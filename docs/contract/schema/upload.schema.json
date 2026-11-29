@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Upload mit Schnellprüfung",
+  "type": "object",
+  "required": [
+    "id",
+    "fileName",
+    "size",
+    "type",
+    "state",
+    "quickCheck"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "fileName": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer"
+    },
+    "type": {
+      "enum": [
+        "pdf",
+        "ai",
+        "eps",
+        "jpg",
+        "png",
+        "tiff",
+        "psd"
+      ],
+      "description": "am Inhalt erkannt"
+    },
+    "state": {
+      "enum": [
+        "uploading",
+        "checking",
+        "checked",
+        "failed"
+      ]
+    },
+    "pageCount": {
+      "type": "integer"
+    },
+    "pageList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer"
+          },
+          "trimMm": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              }
+            }
+          },
+          "bleedMm": {
+            "type": "object",
+            "properties": {
+              "top": {
+                "type": "number"
+              },
+              "right": {
+                "type": "number"
+              },
+              "bottom": {
+                "type": "number"
+              },
+              "left": {
+                "type": "number"
+              }
+            }
+          },
+          "effectiveDpi": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "colorSpace": {
+      "enum": [
+        "cmyk",
+        "rgb",
+        "gray",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "spotColors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "cutContour": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "nur bei Freiformschnitt",
+      "properties": {
+        "status": {
+          "enum": [
+            "found",
+            "choose",
+            "missing"
+          ]
+        },
+        "selected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "browser": {
+          "type": "boolean",
+          "description": "Frontend kann die Originaldatei selbst anzeigen (PDF über pdf.js, JPG, PNG)"
+        },
+        "server": {
+          "type": "boolean",
+          "description": "Vorschaubilder über /preview/{page} vorhanden"
+        },
+        "fileUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "quickCheck": {
+      "type": "object",
+      "required": [
+        "status",
+        "results"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "warning",
+            "error",
+            "not_checked",
+            "skipped"
+          ],
+          "description": "schlechtestes Einzelergebnis"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/result"
+          }
+        }
+      }
+    },
+    "pages": {
+      "type": "object",
+      "required": [
+        "total",
+        "quantity",
+        "mode"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "description": "Seiten über alle Dateien der Position"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "bestellte Gesamtstückzahl"
+        },
+        "motifs": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "perMotif": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pagesPerMotif": {
+          "type": "integer",
+          "default": 1,
+          "description": "2 bei doppelseitig (Frage Q6)"
+        },
+        "mode": {
+          "enum": [
+            "match",
+            "even",
+            "manual",
+            "single"
+          ],
+          "description": "match = Seiten = Motive; even = gleichmäßig teilbar (Vorschlag bestätigen); manual = Kunde verteilt selbst; single = eine Seite für alle"
+        },
+        "suggestion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "uploadId",
+              "page",
+              "quantity"
+            ],
+            "properties": {
+              "uploadId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "nicht bestellte Uploads werden danach gelöscht"
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": [
+        "key",
+        "status",
+        "message"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Regel-Schlüssel aus PRUEFREGELN.md, z. B. format.size"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "warning",
+            "error",
+            "not_checked",
+            "skipped"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "Text für den Kunden (Sprache des Kontexts)"
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Was der Kunde tun kann"
+        },
+        "value": {
+          "description": "gemessener Wert (z. B. {\"widthMm\":1004,\"heightMm\":704})"
+        },
+        "expected": {
+          "description": "Sollwert"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "betroffene Seiten, leer = alle"
+        }
+      }
+    }
+  }
+}

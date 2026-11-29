@@ -1,0 +1,227 @@
+openapi: 3.1.0
+info:
+  title: Proba Store-API
+  version: 0.1.0
+  description: |
+    Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
+    später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
+    Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
+    Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
+    den Kontext-Token nicht an HTML/JS herausgibt.
+
+    Ablauf Upload: `POST /ld-proba/upload` (anmelden) → `PUT …/chunk/{index}` (Teilstücke) →
+    `POST …/complete` (zusammensetzen + Schnellprüfung) → Ergebnis anzeigen → mit „In den Warenkorb“
+    (`ldProba.uploadIds`) oder `PATCH /ld-proba/cart/line-item/{id}/artwork` an die Position hängen.
+servers:
+  - url: /store-api
+paths:
+  /ld-proba/options:
+    get:
+      summary: Einstellungen für das Frontend (Formate, Grenzen, andere Lieferwege, Texte)
+      operationId: probaOptions
+      responses:
+        '200':
+          description: Einstellungen
+          content:
+            application/json:
+              schema: { $ref: 'schema/options.schema.json' }
+              examples:
+                standard: { externalValue: 'fixtures/options.json' }
+  /ld-proba/upload:
+    post:
+      summary: Upload anmelden
+      description: |
+        Prüft Dateiname, Größe und Typ vorab (`file.size`, `file.type` anhand der Endung; die echte Prüfung folgt
+        beim Abschluss am Inhalt). Über `maxSize` → 413 mit Hinweis auf den anderen Lieferweg.
+      operationId: probaUploadStart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fileName, size]
+              properties:
+                fileName: { type: string, maxLength: 255 }
+                size: { type: integer, minimum: 1, description: Bytes }
+                mimeType: { type: string }
+                sha256: { type: string, pattern: '^[0-9a-f]{64}$', description: optional, zum Erkennen doppelter Uploads }
+      responses:
+        '201':
+          description: Upload angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uploadId, chunkSize, chunks]
+                properties:
+                  uploadId: { $ref: '#/components/schemas/Id' }
+                  chunkSize: { type: integer, description: Bytes je Teilstück (Standard 5 MiB) }
+                  chunks: { type: integer }
+        '413': { description: 'Datei zu groß', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '415': { description: 'Format nicht erlaubt', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/upload/{uploadId}/chunk/{index}:
+    put:
+      summary: Teilstück hochladen (0-basiert, beliebige Reihenfolge, wiederholbar)
+      operationId: probaUploadChunk
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: angenommen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, missing]
+                properties:
+                  received: { type: integer, description: Anzahl angekommener Teilstücke }
+                  missing: { type: array, items: { type: integer }, description: fehlende Indizes (zum Wiederaufnehmen) }
+  /ld-proba/upload/{uploadId}/complete:
+    post:
+      summary: Upload abschließen und Schnellprüfung ausführen
+      description: |
+        Setzt die Teilstücke zusammen, erkennt den Typ am Inhalt und führt die Schnellprüfung (PRUEFREGELN.md
+        Abschnitt 2) gegen die Sollwerte aus `target` aus. Antwort in der Regel unter 3 Sekunden.
+      operationId: probaUploadComplete
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Target' }
+      responses:
+        '200':
+          description: Upload mit Schnellprüfung
+          content:
+            application/json:
+              schema: { $ref: 'schema/upload.schema.json' }
+              examples:
+                pdfOk: { externalValue: 'fixtures/upload/pdf-ok.json' }
+                ohneBeschnittRgb: { externalValue: 'fixtures/upload/pdf-ohne-beschnitt-rgb.json' }
+                dreiSeiten: { externalValue: 'fixtures/upload/pdf-3-seiten-30-stueck.json' }
+                konturUnklar: { externalValue: 'fixtures/upload/pdf-freiform-konturfarbe-unklar.json' }
+                konturFehlt: { externalValue: 'fixtures/upload/pdf-freiform-ohne-kontur.json' }
+                jpgAufloesung: { externalValue: 'fixtures/upload/jpg-aufloesung-gering.json' }
+                epsOhneVorschau: { externalValue: 'fixtures/upload/eps-ohne-vorschau.json' }
+        '422': { description: 'Teilstücke fehlen oder Datei unlesbar', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/upload/{uploadId}:
+    get:
+      summary: Upload mit Schnellprüfung lesen
+      operationId: probaUploadGet
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200': { description: Upload, content: { application/json: { schema: { $ref: 'schema/upload.schema.json' } } } }
+        '404': { description: 'unbekannt oder gehört nicht zu diesem Kontext' }
+    delete:
+      summary: Upload verwerfen (nur solange keiner Bestellung zugeordnet)
+      operationId: probaUploadDelete
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '204': { description: gelöscht }
+  /ld-proba/upload/{uploadId}/preview/{page}:
+    get:
+      summary: Vorschaubild einer Seite (PNG/JPG). Nur, wenn `preview.server` true ist
+      operationId: probaUploadPreview
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: page, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Bild, content: { image/png: {}, image/jpeg: {} } }
+        '404': { description: 'keine Vorschau' }
+  /ld-proba/upload/{uploadId}/file:
+    get:
+      summary: Originaldatei für die Vorschau im Browser (pdf.js, JPG, PNG); nur für den eigenen Kontext
+      operationId: probaUploadFile
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200': { description: Datei }
+  /ld-proba/quick-check:
+    post:
+      summary: Schnellprüfung mit neuen Sollwerten wiederholen
+      description: Im Konfigurator, wenn der Kunde nach dem Upload Format, Schnittart oder Menge ändert (entprellt).
+      operationId: probaQuickCheck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uploadIds, target]
+              properties:
+                uploadIds: { type: array, items: { $ref: '#/components/schemas/Id' }, minItems: 1 }
+                target: { $ref: '#/components/schemas/Target' }
+      responses:
+        '200':
+          description: Schnellprüfung je Upload und gesamt (Seiten über alle Dateien)
+          content:
+            application/json:
+              schema: { $ref: 'schema/quick-check.schema.json' }
+              examples:
+                formatGeaendert: { externalValue: 'fixtures/quick-check/format-geaendert.json' }
+  /ld-proba/cart/artwork:
+    get:
+      summary: Druckdaten-Stand aller Positionen im Warenkorb
+      description: |
+        Für Warenkorb und Bestellbestätigung. `canOrder: false`, solange eine Position mit `requiresArtwork` keinen
+        Lieferweg hat (Pflichtwahl, Frage Q1). Das Backend verhindert die Bestellung zusätzlich serverseitig.
+      operationId: probaCartArtwork
+      responses:
+        '200':
+          description: Stand je Position
+          content:
+            application/json:
+              schema: { $ref: 'schema/cart-artwork.schema.json' }
+              examples:
+                zweiPositionen: { externalValue: 'fixtures/cart/zwei-positionen-eine-offen.json' }
+  /ld-proba/cart/line-item/{lineItemId}/artwork:
+    patch:
+      summary: Lieferweg, Dateien, Aufteilung und Konturfarbe einer Warenkorbposition setzen
+      description: Schreibt den Payload `ldProba` der Position. Felder, die fehlen, bleiben unverändert.
+      operationId: probaCartLineItemArtwork
+      parameters:
+        - { name: lineItemId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/line-item-artwork.schema.json' }
+      responses:
+        '200': { description: neuer Stand der Position, content: { application/json: { schema: { $ref: 'schema/cart-artwork.schema.json#/$defs/item' } } } }
+        '422': { description: 'z. B. Summe der Aufteilung ≠ Stückzahl, Upload gehört nicht zum Kontext', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+components:
+  schemas:
+    Id: { type: string, pattern: '^[0-9a-f]{32}$' }
+    Target:
+      type: object
+      description: |
+        Sollwerte für die Schnellprüfung. Entweder `lineItemId` (Warenkorbposition, Sollwerte aus ihrem Payload) oder
+        `productId` + `configuration` (Mensura-Konfiguration aus dem Konfigurator, wie bei `/ld-mensura/calculate`).
+        Ohne Target laufen nur die Regeln ohne Sollwerte.
+      properties:
+        lineItemId: { type: string }
+        productId: { $ref: '#/components/schemas/Id' }
+        configuration: { type: object, description: 'Mensura-Konfiguration (sw6-mensura/docs/contract/schema/configuration.schema.json)' }
+    Errors:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            required: [code, detail]
+            properties:
+              code: { type: string, examples: ['PROBA__FILE_TOO_LARGE', 'PROBA__FORMAT_NOT_ALLOWED', 'PROBA__DISTRIBUTION_SUM'] }
+              detail: { type: string, description: Text für den Kunden (Sprache des Kontexts) }
+              meta: { type: object }

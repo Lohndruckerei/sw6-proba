@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proba-Einstellungen für das Frontend",
+  "type": "object",
+  "required": [
+    "formats",
+    "maxSize",
+    "chunkSize",
+    "external"
+  ],
+  "properties": {
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preferred": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "maxSize": {
+      "type": "integer",
+      "description": "Bytes"
+    },
+    "chunkSize": {
+      "type": "integer"
+    },
+    "external": {
+      "type": "object",
+      "properties": {
+        "mail": {
+          "type": "string"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "hint": {
+          "type": "string"
+        }
+      }
+    },
+    "contourNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "uploadInConfigurator": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "formats": [
+    {
+      "type": "pdf",
+      "extensions": [
+        "pdf"
+      ],
+      "preferred": true
+    },
+    {
+      "type": "ai",
+      "extensions": [
+        "ai"
+      ]
+    },
+    {
+      "type": "eps",
+      "extensions": [
+        "eps"
+      ]
+    },
+    {
+      "type": "jpg",
+      "extensions": [
+        "jpg",
+        "jpeg"
+      ]
+    },
+    {
+      "type": "tiff",
+      "extensions": [
+        "tif",
+        "tiff"
+      ]
+    },
+    {
+      "type": "png",
+      "extensions": [
+        "png"
+      ]
+    },
+    {
+      "type": "psd",
+      "extensions": [
+        "psd"
+      ]
+    }
+  ],
+  "maxSize": 524288000,
+  "chunkSize": 5242880,
+  "external": {
+    "mail": "druckdaten@example.invalid",
+    "channels": [
+      {
+        "key": "wetransfer",
+        "label": "WeTransfer"
+      },
+      {
+        "key": "mail",
+        "label": "E-Mail"
+      },
+      {
+        "key": "link",
+        "label": "Download-Link (Dropbox, Google Drive …)"
+      },
+      {
+        "key": "other",
+        "label": "Anderer Weg"
+      }
+    ],
+    "hint": "Bitte geben Sie bei der Übertragung Ihre Bestellnummer an. Wir ordnen die Daten Ihrer Bestellung zu."
+  },
+  "contourNames": [
+    "cutcontour",
+    "contour",
+    "kontur",
+    "konturschnitt",
+    "schnitt",
+    "schneidlinie",
+    "stanze",
+    "stanzkontur",
+    "cut",
+    "thru-cut",
+    "cutline",
+    "plotter",
+    "perfcut",
+    "kisscut"
+  ],
+  "uploadInConfigurator": true
+}

@@ -1,0 +1,73 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d84",
+  "fileName": "logo.eps",
+  "size": 912384,
+  "type": "eps",
+  "pageCount": 1,
+  "pageList": [
+    {
+      "page": 1,
+      "trimMm": {
+        "width": 1000,
+        "height": 700
+      },
+      "bleedMm": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "effectiveDpi": null
+    }
+  ],
+  "colorSpace": "unknown",
+  "spotColors": [],
+  "cutContour": null,
+  "preview": {
+    "browser": false,
+    "server": false,
+    "fileUrl": null
+  },
+  "quickCheck": {
+    "status": "not_checked",
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "EPS erkannt."
+      },
+      {
+        "key": "format.size",
+        "status": "ok",
+        "message": "Format laut Dateikopf 1000 × 700 mm."
+      },
+      {
+        "key": "bleed.present",
+        "status": "not_checked",
+        "message": "Den Beschnitt prüfen wir nach der Bestellung."
+      },
+      {
+        "key": "color.space",
+        "status": "not_checked",
+        "message": "Den Farbraum prüfen wir nach der Bestellung."
+      }
+    ]
+  },
+  "pages": {
+    "total": 1,
+    "quantity": 1,
+    "motifs": 1,
+    "perMotif": 1,
+    "pagesPerMotif": 1,
+    "mode": "match",
+    "suggestion": [
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d84",
+        "page": 1,
+        "quantity": 1
+      }
+    ]
+  },
+  "state": "checked",
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}

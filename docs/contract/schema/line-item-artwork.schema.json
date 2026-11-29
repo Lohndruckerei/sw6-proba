@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Payload ldProba einer Warenkorb-/Bestellposition",
+  "description": "Wird mit „In den Warenkorb“ (Feld ldProba) oder per PATCH gesetzt. Fehlende Felder bleiben unverändert.",
+  "type": "object",
+  "properties": {
+    "delivery": {
+      "enum": [
+        "upload",
+        "later",
+        "external",
+        null
+      ],
+      "description": "bewusste Wahl des Kunden (U4); null = noch nicht gewählt"
+    },
+    "uploadIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      }
+    },
+    "external": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "nur bei delivery = external",
+      "required": [
+        "channel"
+      ],
+      "properties": {
+        "channel": {
+          "enum": [
+            "wetransfer",
+            "mail",
+            "link",
+            "other"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "z. B. Link oder Absender"
+        }
+      }
+    },
+    "distribution": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "uploadId",
+          "page",
+          "quantity"
+        ],
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "description": "Stück je Seite; Summe = Stückzahl"
+    },
+    "cutContourColor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "vom Kunden gewählte Volltonfarbe der Schneidlinie"
+    }
+  }
+}

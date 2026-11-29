@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Druckdaten-Stand im Warenkorb",
+  "type": "object",
+  "required": [
+    "canOrder",
+    "items"
+  ],
+  "properties": {
+    "canOrder": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "lineItemId",
+        "requiresArtwork",
+        "artwork",
+        "state"
+      ],
+      "properties": {
+        "lineItemId": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "requiresArtwork": {
+          "type": "boolean",
+          "description": "false z. B. für Zubehör ohne Druck"
+        },
+        "artwork": {
+          "$ref": "line-item-artwork.schema.json"
+        },
+        "state": {
+          "enum": [
+            "choice_missing",
+            "later",
+            "external",
+            "upload_ok",
+            "upload_warning",
+            "upload_error",
+            "not_required"
+          ],
+          "description": "zusammengefasst für die Anzeige im Warenkorb"
+        },
+        "uploads": {
+          "type": "array",
+          "items": {
+            "$ref": "upload.schema.json"
+          }
+        },
+        "reminder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Hinweistext, wenn etwas fehlt"
+        }
+      }
+    }
+  }
+}

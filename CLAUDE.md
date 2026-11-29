@@ -3,6 +3,7 @@
 Arbeitsname „Proba“ – Druckdaten: Upload je Position, automatische Prüfung, Fehlermeldungen, Korrekturabzug und Kundenfreigabe, Druckdaten-Archiv.
 Konzept und offene Entscheidungen: docs/KONZEPT.md · Schnittstellen: docs/INTEGRATION.md ·
 Branches und Prüfung: docs/ENTWICKLUNG.md (bei Änderungen mitpflegen).
+Prüfregeln: docs/PRUEFREGELN.md · Frontend-Plan: docs/FRONTEND.md · Offene Fragen: docs/KONZEPT.md Abschnitt 7.
 Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
 
 ## Umgebung

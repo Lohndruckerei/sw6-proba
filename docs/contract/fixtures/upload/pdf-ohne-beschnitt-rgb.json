@@ -1,0 +1,84 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d7f",
+  "fileName": "schild-ohne-beschnitt.pdf",
+  "size": 4823112,
+  "type": "pdf",
+  "pageCount": 1,
+  "pageList": [
+    {
+      "page": 1,
+      "trimMm": {
+        "width": 1000,
+        "height": 700
+      },
+      "bleedMm": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "effectiveDpi": null
+    }
+  ],
+  "colorSpace": "rgb",
+  "spotColors": [],
+  "cutContour": null,
+  "preview": {
+    "browser": true,
+    "server": false,
+    "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d7f/file"
+  },
+  "quickCheck": {
+    "status": "error",
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "PDF erkannt."
+      },
+      {
+        "key": "format.size",
+        "status": "ok",
+        "message": "Format passt: 1000 × 700 mm."
+      },
+      {
+        "key": "bleed.present",
+        "status": "error",
+        "message": "Es fehlt der Beschnitt.",
+        "fix": "Bitte legen Sie 2 mm Beschnitt an jeder Seite an (Datei 1004 × 704 mm, Endformat 1000 × 700 mm).",
+        "value": 0,
+        "expected": 2
+      },
+      {
+        "key": "color.space",
+        "status": "warning",
+        "message": "Die Datei ist in RGB angelegt. Farben können im Druck abweichen.",
+        "fix": "Für exakte Farben legen Sie die Datei bitte in CMYK an.",
+        "value": "rgb",
+        "expected": "cmyk"
+      },
+      {
+        "key": "pages.count",
+        "status": "ok",
+        "message": "1 Seite für 1 Motiv."
+      }
+    ]
+  },
+  "pages": {
+    "total": 1,
+    "quantity": 5,
+    "motifs": 1,
+    "perMotif": 5,
+    "pagesPerMotif": 1,
+    "mode": "match",
+    "suggestion": [
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7f",
+        "page": 1,
+        "quantity": 5
+      }
+    ]
+  },
+  "state": "checked",
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}

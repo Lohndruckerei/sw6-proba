@@ -1,0 +1,50 @@
+{
+  "status": "error",
+  "uploads": [
+    {
+      "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7e",
+      "status": "error",
+      "results": [
+        {
+          "key": "format.size",
+          "status": "error",
+          "message": "Die Datei ist 1000 × 700 mm groß, gewählt ist 1200 × 800 mm.",
+          "fix": "Bitte laden Sie eine Datei im Format 1204 × 804 mm (mit Beschnitt) hoch oder ändern Sie das Format.",
+          "value": {
+            "widthMm": 1000,
+            "heightMm": 700
+          },
+          "expected": {
+            "widthMm": 1200,
+            "heightMm": 800
+          }
+        },
+        {
+          "key": "format.ratio",
+          "status": "warning",
+          "message": "Das Seitenverhältnis weicht ab (10:7 statt 3:2)."
+        },
+        {
+          "key": "bleed.present",
+          "status": "ok",
+          "message": "Beschnitt 2 mm vorhanden."
+        }
+      ]
+    }
+  ],
+  "pages": {
+    "total": 1,
+    "quantity": 5,
+    "motifs": 1,
+    "perMotif": 5,
+    "pagesPerMotif": 1,
+    "mode": "match",
+    "suggestion": [
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7e",
+        "page": 1,
+        "quantity": 5
+      }
+    ]
+  }
+}

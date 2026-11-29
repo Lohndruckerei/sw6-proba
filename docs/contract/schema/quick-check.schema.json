@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Schnellprüfung mehrerer Uploads gegen neue Sollwerte",
+  "type": "object",
+  "required": [
+    "status",
+    "uploads"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "ok",
+        "warning",
+        "error",
+        "not_checked",
+        "skipped"
+      ]
+    },
+    "uploads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "uploadId",
+          "status",
+          "results"
+        ],
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warning",
+              "error",
+              "not_checked",
+              "skipped"
+            ]
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "upload.schema.json#/$defs/result"
+            }
+          }
+        }
+      }
+    },
+    "pages": {
+      "type": "object",
+      "required": [
+        "total",
+        "quantity",
+        "mode"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "description": "Seiten über alle Dateien der Position"
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "bestellte Gesamtstückzahl"
+        },
+        "motifs": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "perMotif": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pagesPerMotif": {
+          "type": "integer",
+          "default": 1,
+          "description": "2 bei doppelseitig (Frage Q6)"
+        },
+        "mode": {
+          "enum": [
+            "match",
+            "even",
+            "manual",
+            "single"
+          ],
+          "description": "match = Seiten = Motive; even = gleichmäßig teilbar (Vorschlag bestätigen); manual = Kunde verteilt selbst; single = eine Seite für alle"
+        },
+        "suggestion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "uploadId",
+              "page",
+              "quantity"
+            ],
+            "properties": {
+              "uploadId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

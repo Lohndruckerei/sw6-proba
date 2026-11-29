@@ -6,7 +6,7 @@ Claude-Sitzung und einem eigenen Worktree entwickelt. Dazu kommt die Hauptsitzun
 | Bereich (Sitzung) | Ordner | Inhalt |
 |---|---|---|
 | **Prüfung** („Proba Prüfung“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Message/`, `src/Command/`, `src/Subscriber/`, `src/Controller/Store/`, `src/Resources/config/services/pruefung.xml`, `tests/Backend/Pruefung/` | **Datenmodell** (alle `ld_proba_*`-Entities, Status, Versionen), Datei-Ablage, Upload-Service, Store-API, **automatische Prüfung** (`PreflightEngineInterface`, Ghostscript/qpdf/pdfcpu, asynchron über die Message Queue), Prüfbericht und Vorschaubilder, Prüfprofile, Events `proba.artwork.*` |
-| **Arbeitsplatz** („Proba Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Arbeitsplatz Datenprüfung** für Mitarbeiter: Warteschlange, Vorschau, Prüfbericht, Konfiguration, Entscheidungen (Freigeben, Fehlermeldung, Korrekturabzug), Upload durch Mitarbeiter, Textbausteine, Admin-API, ACL `ld_proba.*` |
+| **Arbeitsplatz** („Proba Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo) für die Datenprüfung: Eingang, Warteschlange, Vorschau, Prüfbericht, Konfiguration, Entscheidungen (Freigeben, Fehlermeldung, Korrekturabzug), Upload durch Mitarbeiter, Textbausteine, Admin-API, ACL `ld_proba.*` |
 | **Frontend** („Proba Frontend“) | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `tests/Frontend/` | Upload je Position im Checkout und Kundenkonto, Freigabe-/Ablehnungsseite des Korrekturabzugs, Fehlermeldung mit erneutem Upload |
 | **Vertrag** | `docs/contract/` | Store-API (Prüfung → Frontend) und Admin-API (Prüfung → Arbeitsplatz): Routen, Schemas, Beispielfälle |
 | gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdProba.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
@@ -20,9 +20,8 @@ Regeln für die Zusammenarbeit:
 - Migrationen: Prüfung ab `1795500000`, Arbeitsplatz ab `1795550000`. So kommen sich die Zeitstempel nicht in die Quere.
 - Services registriert jeder Bereich in seiner eigenen Datei unter `src/Resources/config/services/`. Die
   Hauptsitzung bindet diese Dateien einmalig in `services.xml` ein.
-- Der Arbeitsplatz läuft zuerst als eigenes Proba-Modul in der Administration (`ld.proba.*`). Später bindet Ordo
-  ihn in seinen Vollbild-Arbeitsplatz „Datenprüfung“ ein (siehe `../sw6-ordo/docs/KONZEPT.md`). Proba bleibt
-  allein lauffähig.
+- Proba hat eine **eigene Arbeitsoberfläche wie Ordo**: Vollbild-Arbeitsplatz `#/proba/<bereich>` ohne Shopware-Menü
+  (KONZEPT 3.6). Ordo verlinkt nur dorthin. Proba bleibt allein lauffähig.
 
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.

@@ -1,0 +1,83 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d83",
+  "fileName": "foto.jpg",
+  "size": 1843200,
+  "type": "jpg",
+  "pageCount": 1,
+  "pageList": [
+    {
+      "page": 1,
+      "trimMm": {
+        "width": 2000,
+        "height": 1000
+      },
+      "bleedMm": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "effectiveDpi": 30.5
+    }
+  ],
+  "colorSpace": "rgb",
+  "spotColors": [],
+  "cutContour": null,
+  "preview": {
+    "browser": true,
+    "server": false,
+    "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d83/file"
+  },
+  "quickCheck": {
+    "status": "error",
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "JPG erkannt."
+      },
+      {
+        "key": "format.ratio",
+        "status": "ok",
+        "message": "Seitenverhältnis 2:1 passt zum Endformat 2000 × 1000 mm.",
+        "value": "2400 × 1200 px"
+      },
+      {
+        "key": "bleed.present",
+        "status": "warning",
+        "message": "Bilddaten haben keinen Beschnitt. Wir vergrößern das Bild um 2 mm je Seite.",
+        "fix": "Wichtige Inhalte bitte nicht an den Rand legen."
+      },
+      {
+        "key": "image.resolution",
+        "status": "error",
+        "message": "Die Auflösung ist für 2000 × 1000 mm zu gering (30 dpi).",
+        "fix": "Bitte laden Sie ein Bild mit mindestens 72 dpi im Endformat hoch (mind. 5670 × 2835 px).",
+        "value": 30.5,
+        "expected": 72
+      },
+      {
+        "key": "color.space",
+        "status": "warning",
+        "message": "Das Bild ist in RGB. Farben können im Druck abweichen."
+      }
+    ]
+  },
+  "pages": {
+    "total": 1,
+    "quantity": 1,
+    "motifs": 1,
+    "perMotif": 1,
+    "pagesPerMotif": 1,
+    "mode": "match",
+    "suggestion": [
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d83",
+        "page": 1,
+        "quantity": 1
+      }
+    ]
+  },
+  "state": "checked",
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}

@@ -1,0 +1,141 @@
+{
+  "canOrder": false,
+  "items": [
+    {
+      "lineItemId": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "label": "Aluverbund 1000 × 700 mm, 5 Stück",
+      "requiresArtwork": true,
+      "artwork": {
+        "delivery": "upload",
+        "uploadIds": [
+          "0190a1b2c3d4e5f60718293a4b5c6d7e"
+        ],
+        "external": null,
+        "distribution": [
+          {
+            "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7e",
+            "page": 1,
+            "quantity": 5
+          }
+        ],
+        "cutContourColor": null
+      },
+      "state": "upload_ok",
+      "uploads": [
+        {
+          "id": "0190a1b2c3d4e5f60718293a4b5c6d7e",
+          "fileName": "schild-1000x700.pdf",
+          "size": 4823112,
+          "type": "pdf",
+          "pageCount": 1,
+          "pageList": [
+            {
+              "page": 1,
+              "trimMm": {
+                "width": 1000,
+                "height": 700
+              },
+              "bleedMm": {
+                "top": 2,
+                "right": 2,
+                "bottom": 2,
+                "left": 2
+              },
+              "effectiveDpi": null
+            }
+          ],
+          "colorSpace": "cmyk",
+          "spotColors": [],
+          "cutContour": null,
+          "preview": {
+            "browser": true,
+            "server": false,
+            "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d7e/file"
+          },
+          "quickCheck": {
+            "status": "ok",
+            "results": [
+              {
+                "key": "file.type",
+                "status": "ok",
+                "message": "PDF erkannt."
+              },
+              {
+                "key": "format.size",
+                "status": "ok",
+                "message": "Format passt: 1000 × 700 mm.",
+                "value": {
+                  "widthMm": 1000,
+                  "heightMm": 700
+                },
+                "expected": {
+                  "widthMm": 1000,
+                  "heightMm": 700
+                }
+              },
+              {
+                "key": "bleed.present",
+                "status": "ok",
+                "message": "Beschnitt 2 mm an allen Seiten vorhanden.",
+                "value": 2,
+                "expected": 2
+              },
+              {
+                "key": "color.space",
+                "status": "ok",
+                "message": "Farbraum CMYK."
+              },
+              {
+                "key": "pages.count",
+                "status": "ok",
+                "message": "1 Seite für 1 Motiv."
+              }
+            ]
+          },
+          "pages": {
+            "total": 1,
+            "quantity": 5,
+            "motifs": 1,
+            "perMotif": 5,
+            "pagesPerMotif": 1,
+            "mode": "match",
+            "suggestion": [
+              {
+                "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7e",
+                "page": 1,
+                "quantity": 5
+              }
+            ]
+          },
+          "state": "checked",
+          "expiresAt": "2026-12-29T10:00:00+01:00"
+        }
+      ],
+      "reminder": null
+    },
+    {
+      "lineItemId": "b1b2c3d4e5f60718293a4b5c6d7e8f91",
+      "label": "Klebefolie Freiform 500 × 500 mm, 20 Stück",
+      "requiresArtwork": true,
+      "artwork": {
+        "delivery": null,
+        "uploadIds": [],
+        "external": null,
+        "distribution": [],
+        "cutContourColor": null
+      },
+      "state": "choice_missing",
+      "uploads": [],
+      "reminder": "Für diese Position fehlen noch Druckdaten. Bitte jetzt hochladen oder wählen, wie die Daten zu uns kommen."
+    },
+    {
+      "lineItemId": "c1b2c3d4e5f60718293a4b5c6d7e8f92",
+      "label": "Versandrolle",
+      "requiresArtwork": false,
+      "artwork": {},
+      "state": "not_required",
+      "uploads": [],
+      "reminder": null
+    }
+  ]
+}

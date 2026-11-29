@@ -1,0 +1,119 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d80",
+  "fileName": "aufkleber-3-motive.pdf",
+  "size": 4823112,
+  "type": "pdf",
+  "pageCount": 3,
+  "pageList": [
+    {
+      "page": 1,
+      "trimMm": {
+        "width": 100,
+        "height": 100
+      },
+      "bleedMm": {
+        "top": 2,
+        "right": 2,
+        "bottom": 2,
+        "left": 2
+      },
+      "effectiveDpi": null
+    },
+    {
+      "page": 2,
+      "trimMm": {
+        "width": 100,
+        "height": 100
+      },
+      "bleedMm": {
+        "top": 2,
+        "right": 2,
+        "bottom": 2,
+        "left": 2
+      },
+      "effectiveDpi": null
+    },
+    {
+      "page": 3,
+      "trimMm": {
+        "width": 100,
+        "height": 100
+      },
+      "bleedMm": {
+        "top": 2,
+        "right": 2,
+        "bottom": 2,
+        "left": 2
+      },
+      "effectiveDpi": null
+    }
+  ],
+  "colorSpace": "cmyk",
+  "spotColors": [],
+  "cutContour": null,
+  "preview": {
+    "browser": true,
+    "server": false,
+    "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d80/file"
+  },
+  "quickCheck": {
+    "status": "warning",
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "PDF erkannt."
+      },
+      {
+        "key": "format.size",
+        "status": "ok",
+        "message": "Format passt: 100 × 100 mm."
+      },
+      {
+        "key": "bleed.present",
+        "status": "ok",
+        "message": "Beschnitt 2 mm vorhanden."
+      },
+      {
+        "key": "color.space",
+        "status": "ok",
+        "message": "Farbraum CMYK."
+      },
+      {
+        "key": "pages.count",
+        "status": "warning",
+        "message": "3 Seiten bei 30 Stück: Wir drucken jede Seite 10-mal.",
+        "fix": "Bitte bestätigen Sie die Aufteilung oder verteilen Sie die Stückzahl selbst.",
+        "value": 3,
+        "expected": 1
+      }
+    ]
+  },
+  "pages": {
+    "total": 3,
+    "quantity": 30,
+    "motifs": 1,
+    "perMotif": 30,
+    "pagesPerMotif": 1,
+    "mode": "even",
+    "suggestion": [
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d80",
+        "page": 1,
+        "quantity": 10
+      },
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d80",
+        "page": 2,
+        "quantity": 10
+      },
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d80",
+        "page": 3,
+        "quantity": 10
+      }
+    ]
+  },
+  "state": "checked",
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}
