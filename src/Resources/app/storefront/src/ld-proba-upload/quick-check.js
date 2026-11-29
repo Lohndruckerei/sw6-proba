@@ -1,0 +1,54 @@
+/**
+ * Auswertung der Schnellprüfung einer Datei (F2, KONZEPT S1–S5, S8, S9; upload.schema.json → quickCheck).
+ * Rein funktional. Die Texte (`message`, `fix`) kommen fertig vom Backend in der Sprache des Kontexts.
+ */
+
+/** Reihenfolge: Wichtiges zuerst. */
+const ORDER = { error: 0, warning: 1, not_checked: 2, skipped: 3, ok: 4 };
+
+/**
+ * Ergebnisse aufteilen: `attention` (Fehler, Hinweise, später geprüft – in dieser Reihenfolge, sonst wie geliefert)
+ * und `ok` (in Ordnung bzw. übersprungen).
+ */
+export function groupResults(upload) {
+    const results = upload?.quickCheck?.results || [];
+    const indexed = results.map((r, i) => ({ r, i }));
+    const attention = indexed.filter(({ r }) => ['error', 'warning', 'not_checked'].includes(r.status))
+        .sort((a, b) => (ORDER[a.r.status] - ORDER[b.r.status]) || (a.i - b.i)).map(({ r }) => r);
+    const ok = results.filter((r) => !['error', 'warning', 'not_checked'].includes(r.status));
+    return { attention, ok };
+}
+
+/** Gesamtergebnis; ohne Angabe aus den Einzelergebnissen (schlechtestes). */
+export function overallStatus(upload) {
+    const q = upload?.quickCheck;
+    if (!q) return null;
+    if (q.skipped) return 'skipped';
+    if (q.status) return q.status;
+    const worst = (q.results || []).map((r) => r.status).sort((a, b) => ORDER[a] - ORDER[b])[0];
+    return worst || 'ok';
+}
+
+/** Schlüssel der Hinweise, die der Kunde ausdrücklich bestätigen muss (S9). */
+export function approvalKeys(upload) {
+    return (upload?.quickCheck?.results || []).filter((r) => r.customerApproval).map((r) => r.key);
+}
+
+/** Noch nicht bestätigte Hinweise eines Eintrags (acks = Liste bestätigter Schlüssel). */
+export function openApprovals(entry) {
+    const acks = entry?.acks || [];
+    return approvalKeys(entry?.upload).filter((k) => !acks.includes(k));
+}
+
+/** `acknowledgements` für den Payload der Position (line-item-artwork.schema.json). */
+export function acknowledgements(entries) {
+    return entries.filter((e) => e.status === 'done' && e.upload?.id)
+        .flatMap((e) => (e.acks || []).filter((k) => approvalKeys(e.upload).includes(k)).map((key) => ({ uploadId: e.upload.id, key })));
+}
+
+/** Bestätigung umschalten: neue acks-Liste. */
+export function toggleAck(acks, key, checked) {
+    const set = new Set(acks || []);
+    if (checked) set.add(key); else set.delete(key);
+    return [...set];
+}

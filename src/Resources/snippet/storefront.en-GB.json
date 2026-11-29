@@ -51,12 +51,37 @@
                 "removed": "%name% removed.",
                 "cancelled": "Upload of %name% cancelled.",
                 "replaced": "%old% is replaced by %name%.",
-                "resumed": "Upload of %name% continues at %percent% %."
+                "resumed": "Upload of %name% continues at %percent% %.",
+                "acked": "Note confirmed.",
+                "unacked": "Confirmation withdrawn."
             },
             "chooseAgain": "Choose file again",
             "chooseAgainLabel": "Choose %name% again and continue the upload",
             "discard": "Discard",
-            "discardLabel": "Discard the interrupted upload of %name%"
+            "discardLabel": "Discard the interrupted upload of %name%",
+            "check": {
+                "title": "Quick check",
+                "summary": {
+                    "ok": "Everything is fine.",
+                    "warning": "Please read the notes.",
+                    "error": "The file has errors. Please correct it and upload it again.",
+                    "not_checked": "We will check some points after you order.",
+                    "skipped": "We will check and prepare your open files after you order."
+                },
+                "approvalsOpen": "Please confirm %count% note(s).",
+                "status": {
+                    "ok": "Fine",
+                    "warning": "Note",
+                    "error": "Error",
+                    "not_checked": "Checked later",
+                    "skipped": "Not checked"
+                },
+                "fix": "What to do?",
+                "pages": "page %pages%",
+                "okCount": "%count% points fine",
+                "approve": "I have read the note and want it printed like this.",
+                "ackError": "Your confirmation could not be saved. Please try again."
+            }
         }
     }
 }

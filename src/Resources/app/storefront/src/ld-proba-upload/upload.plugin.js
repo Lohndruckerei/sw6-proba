@@ -10,10 +10,16 @@
  * wieder online ist) bei den fehlenden Teilstücken weiter. Nach dem Neuladen zeigt der Baustein den unterbrochenen
  * Upload; wählt der Kunde dieselbe Datei erneut, geht es dort weiter (resume-store.js). Prüfergebnis je Datei: F2.
  *
- * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds }, ldProbaUpload/uploaded { entry, upload }
+ * Schnellprüfung (F2): unter der fertigen Datei Ampel je Prüfpunkt mit „Was tun?“; Hinweise mit Kundenfreigabe
+ * (RGB, geringe Auflösung) bestätigt der Kunde per Häkchen, gespeichert als `acknowledgements` an der Position.
+ *
+ * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals },
+ * ldProbaUpload/uploaded { entry, upload }
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
 import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadIds } from './file-list.js';
+import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
+import { checkSummary } from './render-check.js';
 import { createResumeStore, targetKey } from './resume-store.js';
 import { bytesDone, errorCode, uploadFile } from './uploader.js';
 import { allowedFormats } from './validate.js';
@@ -109,6 +115,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.add(input.files);
             input.value = '';
         });
+        this.el.addEventListener('change', (e) => {
+            const box = e.target.closest?.('[data-lp-ack]');
+            if (box) this.acknowledge(box.getAttribute('data-lp-ack'), box.getAttribute('data-lp-ack-key'), box.checked, box);
+        });
 
         // Ziehen & Ablegen: Zähler, weil dragenter/dragleave auch beim Wechsel auf Kindelemente feuern
         let depth = 0;
@@ -195,6 +205,41 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.changed();
     }
 
+    /** Hinweis bestätigen bzw. Bestätigung zurücknehmen (S9) und an der Position speichern. */
+    async acknowledge(id, key, checked, box) {
+        const entry = this.entries.find((e) => e.id === id);
+        if (!entry) return;
+        const before = entry.acks || [];
+        this.setEntry(id, { acks: toggleAck(before, key, checked) });
+        this.updateSummary(id);
+        this.announce(this.t(checked ? 'live.acked' : 'live.unacked'));
+        this.changed();
+        const lineItemId = this.options.target?.lineItemId;
+        if (!lineItemId) return;
+        try {
+            await this.client.updateLineItemArtwork(lineItemId, { uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+        } catch (err) {
+            console.warn('[LdProbaUpload] Bestätigung', err);
+            if (!this.entries.some((e) => e.id === id)) return;
+            this.setEntry(id, { acks: before });
+            if (box) box.checked = before.includes(key);
+            this.updateSummary(id);
+            this.notice(this.t('check.ackError'));
+            this.changed();
+        }
+    }
+
+    updateSummary(id) {
+        const entry = this.entries.find((e) => e.id === id);
+        const el = this.dom.list.querySelector(`[data-lp-item="${CSS.escape(id)}"] [data-lp-check-summary]`);
+        if (entry && el) el.textContent = checkSummary(entry, this.ctx());
+    }
+
+    /** Anzahl offener Bestätigungen (für Warenkorb/Bestellen, F4). */
+    openApprovals() {
+        return this.entries.filter((e) => e.status === 'done').reduce((n, e) => n + openApprovals(e).length, 0);
+    }
+
     retry(id) {
         const entry = this.entries.find((e) => e.id === id);
         if (!entry || entry.status !== 'failed') return;
@@ -243,7 +288,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             });
             this.resumeStore.clear(this.resumeKey);
             this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null }, true);
-            this.announce(this.t('live.done', { name: entry.name }));
+            const doneEntry = this.entries.find((e) => e.id === entry.id);
+            this.announce(`${this.t('live.done', { name: entry.name })} ${this.t('check.title')}: ${checkSummary(doneEntry, this.ctx())}`);
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });
         } catch (e) {
             const code = errorCode(e);
@@ -297,7 +343,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     }
 
     changed() {
-        this.$emitter?.publish('ldProbaUpload/change', { entries: this.entries, uploadIds: uploadIds(this.entries) });
+        this.$emitter?.publish('ldProbaUpload/change', { entries: this.entries, uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals() });
     }
 
     announce(text) {

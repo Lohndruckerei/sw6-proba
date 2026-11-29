@@ -3,6 +3,8 @@
  * --bs-*-Variablen), eigenes Layout mit Präfix lp- in scss/base.scss. Status nie nur als Farbe: Symbol + Text.
  */
 import { percent } from './file-list.js';
+import { renderCheck } from './render-check.js';
+import { overallStatus } from './quick-check.js';
 import { acceptAttribute, formatBytes } from './validate.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -72,7 +74,7 @@ function statusLine(entry, ctx) {
     switch (entry.status) {
     case 'queued': return { text: t('status.queued') };
     case 'uploading': return { text: t('status.uploading') };
-    case 'done': return { text: t('status.done'), cls: 'text-success' };
+    case 'done': return { text: t('status.done'), cls: ['ok', 'skipped', null].includes(overallStatus(entry.upload)) ? 'text-success' : '' };
     case 'interrupted': return { text: t('status.interrupted', { percent: percent(entry) }) };
     case 'failed': return {
         sr: t('status.failed'),
@@ -114,7 +116,8 @@ export function renderItem(entry, ctx) {
     actions.push(uploading
         ? `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
         : `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
-    return renderRow(entry, ctx, line, uploading ? renderProgress(entry, ctx) : '', external, actions);
+    const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) : '');
+    return renderRow(entry, ctx, line, below, external, actions);
 }
 
 function renderRow(entry, { locale }, line, progress, external, actions) {

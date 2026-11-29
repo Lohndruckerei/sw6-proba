@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { GB, loadFixture, SRC } from './helpers.mjs';
+import { GB, loadFakeFixtures, loadFixture, SRC } from './helpers.mjs';
 
 const U = await import(join(SRC, 'uploader.js'));
 const { FakeClient, ProbaApiError } = await import(join(SRC, 'api-client.js'));
-const fixtures = { options: loadFixture('options'), uploads: { pdfOk: loadFixture('upload/pdf-ok'), zipTakeover: loadFixture('upload/zip-uebernahme-offener-daten') } };
+const fixtures = loadFakeFixtures();
 const MiB = 1024 * 1024;
 
 /** Datei ohne echten Inhalt: slice liefert nur die Größe (reicht für FakeClient und Bereiche). */

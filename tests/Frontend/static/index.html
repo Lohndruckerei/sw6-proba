@@ -38,7 +38,10 @@
     const { FakeClient } = await import('/src/Resources/app/storefront/src/ld-proba-upload/api-client.js');
     const F = '/docs/contract/fixtures';
     const get = async (p) => (await fetch(`${F}/${p}.json`)).json();
-    const fixtures = { options: await get('options'), uploads: { pdfOk: await get('upload/pdf-ok'), zipTakeover: await get('upload/zip-uebernahme-offener-daten') } };
+    const names = { pdfOk: 'pdf-ok', ohneBeschnittRgb: 'pdf-ohne-beschnitt-rgb', dreiSeiten: 'pdf-3-seiten-30-stueck', konturUnklar: 'pdf-freiform-konturfarbe-unklar', freiformOhneKontur: 'pdf-freiform-ohne-kontur', jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite', zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau' };
+    const uploads = {};
+    for (const [k, f] of Object.entries(names)) uploads[k] = await get(`upload/${f}`);
+    const fixtures = { options: await get('options'), uploads };
     // Wie im Shop mit fake: true, nur die Fixtures kommen per fetch statt aus dem Bundle
     class TestPlugin extends Plugin {
         async createClient() { return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption }); }

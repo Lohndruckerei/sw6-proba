@@ -3,14 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { loadFixture, SRC } from './helpers.mjs';
+import { loadFakeFixtures, loadFixture, SRC } from './helpers.mjs';
 
 const U = await import(join(SRC, 'uploader.js'));
 const RS = await import(join(SRC, 'resume-store.js'));
 const L = await import(join(SRC, 'file-list.js'));
 const { FakeClient, ProbaApiError } = await import(join(SRC, 'api-client.js'));
 const options = loadFixture('options');
-const fixtures = { options, uploads: { pdfOk: loadFixture('upload/pdf-ok'), zipTakeover: loadFixture('upload/zip-uebernahme-offener-daten') } };
+const fixtures = loadFakeFixtures();
 const MiB = 1024 * 1024;
 const fakeFile = (name, size, lastModified = 1700000000000) => ({ name, size, lastModified, type: '', slice: (a, b) => ({ size: b - a }) });
 

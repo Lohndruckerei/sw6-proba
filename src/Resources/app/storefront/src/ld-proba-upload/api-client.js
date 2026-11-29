@@ -12,6 +12,7 @@
  *   uploadChunk(uploadId, index, blob, { signal, onProgress(bytesSent) }) → { received, missing }
  *   uploadComplete(uploadId, target, { signal }) → Upload mit Schnellprüfung (upload.schema.json)
  *   uploadDelete(uploadId) → void
+ *   updateLineItemArtwork(lineItemId, payload) → Stand der Position (cart-artwork.schema.json#/$defs/item)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
 import { extensionOf, validateFile } from './validate.js';
@@ -89,6 +90,31 @@ export class StorefrontClient {
     async uploadDelete(uploadId) {
         await this.request('DELETE', `/ld-proba/upload/${enc(uploadId)}`);
     }
+
+    /** Payload `ldProba` der Warenkorbposition setzen (line-item-artwork.schema.json); fehlende Felder bleiben. */
+    updateLineItemArtwork(lineItemId, payload) {
+        return this.request('PATCH', `/ld-proba/cart/line-item/${enc(lineItemId)}/artwork`, payload);
+    }
+}
+
+/**
+ * Beispielfall für den Testbetrieb nach Dateiname bzw. Endung, damit sich jeder Fall im Shop ausprobieren lässt
+ * (z. B. „schild-rgb.pdf“ → Beschnitt fehlt + RGB). Schlüssel = Name in fixtures.uploads.
+ */
+export const FAKE_CASES = [
+    { match: /ohne-?kontur/i, fixture: 'freiformOhneKontur' },
+    { match: /kontur|freiform/i, fixture: 'konturUnklar' },
+    { match: /rgb|ohne-?beschnitt/i, fixture: 'ohneBeschnittRgb' },
+    { match: /seiten|motive/i, fixture: 'dreiSeiten' },
+    { match: /4-?4|rueckseite|rückseite|flyer/i, fixture: 'beidseitigEineSeite' },
+];
+
+export function fakeFixtureFor(fileName, { takeover = false } = {}) {
+    const ext = extensionOf(fileName);
+    if (takeover || ext === 'zip') return 'zipTakeover';
+    if (['jpg', 'jpeg', 'png', 'tif', 'tiff', 'psd'].includes(ext)) return 'jpgAufloesung';
+    if (['eps', 'ai'].includes(ext)) return 'epsOhneVorschau';
+    return FAKE_CASES.find((c) => c.match.test(fileName))?.fixture || 'pdfOk';
 }
 
 /**
@@ -187,13 +213,27 @@ export class FakeClient {
             for (let i = 0; i < u.chunks; i++) if (!u.received.has(i)) missing.push(i);
             throw new ProbaApiError(422, [{ code: 'PROBA__CHUNKS_MISSING', detail: 'Teilstücke fehlen', meta: { missing } }]);
         }
-        const base = u.takeover || extensionOf(u.fileName) === 'zip' ? this.fixtures.uploads.zipTakeover : this.fixtures.uploads.pdfOk;
-        return { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size };
+        const name = fakeFixtureFor(u.fileName, { takeover: u.takeover });
+        const base = this.fixtures.uploads[name] || this.fixtures.uploads.pdfOk;
+        const upload = { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size };
+        // Verweise im Beispielfall auf die neue Upload-ID umstellen
+        if (upload.preview?.fileUrl) upload.preview.fileUrl = `/ld-proba/upload/${uploadId}/file`;
+        for (const s of upload.pages?.suggestion || []) s.uploadId = uploadId;
+        return upload;
     }
 
     async uploadDelete(uploadId) {
         await this.wait(this.delayMs);
         this.uploads.delete(uploadId);
         this.save();
+    }
+
+    /** Merkt sich den Payload je Position (nur im Arbeitsspeicher) und gibt ihn zurück. */
+    async updateLineItemArtwork(lineItemId, payload) {
+        await this.wait(this.delayMs);
+        this.lineItems = this.lineItems || new Map();
+        const next = { ...(this.lineItems.get(lineItemId) || {}), ...payload };
+        this.lineItems.set(lineItemId, next);
+        return { lineItemId, ldProba: structuredClone(next) };
     }
 }

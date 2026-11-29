@@ -51,12 +51,37 @@
                 "removed": "%name% entfernt.",
                 "cancelled": "Upload von %name% abgebrochen.",
                 "replaced": "%old% wird durch %name% ersetzt.",
-                "resumed": "Upload von %name% wird bei %percent% % fortgesetzt."
+                "resumed": "Upload von %name% wird bei %percent% % fortgesetzt.",
+                "acked": "Hinweis bestätigt.",
+                "unacked": "Bestätigung zurückgenommen."
             },
             "chooseAgain": "Datei erneut wählen",
             "chooseAgainLabel": "%name% erneut wählen und Upload fortsetzen",
             "discard": "Verwerfen",
-            "discardLabel": "Unterbrochenen Upload von %name% verwerfen"
+            "discardLabel": "Unterbrochenen Upload von %name% verwerfen",
+            "check": {
+                "title": "Schnellprüfung",
+                "summary": {
+                    "ok": "Alles in Ordnung.",
+                    "warning": "Bitte lesen Sie die Hinweise.",
+                    "error": "Die Datei hat Fehler. Bitte korrigieren Sie sie und laden Sie sie erneut hoch.",
+                    "not_checked": "Einige Punkte prüfen wir nach der Bestellung.",
+                    "skipped": "Offene Daten prüfen und bearbeiten wir nach der Bestellung für Sie."
+                },
+                "approvalsOpen": "Bitte bestätigen Sie noch %count% Hinweis(e).",
+                "status": {
+                    "ok": "In Ordnung",
+                    "warning": "Hinweis",
+                    "error": "Fehler",
+                    "not_checked": "Prüfen wir später",
+                    "skipped": "Nicht geprüft"
+                },
+                "fix": "Was tun?",
+                "pages": "Seite %pages%",
+                "okCount": "%count% Punkte in Ordnung",
+                "approve": "Ich habe den Hinweis gelesen und möchte so drucken.",
+                "ackError": "Ihre Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+            }
         }
     }
 }

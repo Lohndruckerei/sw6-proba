@@ -22,3 +22,14 @@ export function flatten(obj, prefix = '') {
 }
 
 export const GB = 1024 ** 3;
+
+/** Alle Upload-Beispielfälle unter den Namen, die fake-fixtures.js verwendet. */
+export const UPLOAD_FIXTURES = {
+    pdfOk: 'pdf-ok', ohneBeschnittRgb: 'pdf-ohne-beschnitt-rgb', dreiSeiten: 'pdf-3-seiten-30-stueck',
+    konturUnklar: 'pdf-freiform-konturfarbe-unklar', freiformOhneKontur: 'pdf-freiform-ohne-kontur',
+    jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite',
+    zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau',
+};
+export function loadFakeFixtures() {
+    return { options: loadFixture('options'), uploads: Object.fromEntries(Object.entries(UPLOAD_FIXTURES).map(([k, f]) => [k, loadFixture(`upload/${f}`)])) };
+}
