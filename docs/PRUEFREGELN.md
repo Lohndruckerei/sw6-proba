@@ -10,7 +10,7 @@ Der Katalog wächst. Neue Regeln kommen hinzu, bestehende Schlüssel werden nie 
 - **Kundenfreigabe:** Ein `warning` kann `customerApproval: true` tragen (Standard bei `color.space` = RGB und bei
   `image.resolution` unter 72 dpi). Der Kunde muss den Hinweis ausdrücklich bestätigen (KONZEPT S9), sonst kein
   Bestellen bzw. keine Freigabe.
-- **Prüfprofil** (`ld_proba_check_profile`) je Kalkulation, Material oder Daten-Option (`none`, `check`, `takeover`, KONZEPT 3.8): Regel an/aus, Grenzwerte,
+- **Prüfprofil** (`ld_proba_check_profile`) je Kalkulation, Material oder Daten-Option (`none`, `check`, `takeover`, KONZEPT 3.8). Hier stehen **alle Druckdaten-Vorgaben** an einer Stelle: Beschnitt (mm), „immer manuell prüfen“, Mindestauflösung, Konturnamen …. Zuordnung über die IDs von Kalkulation und Material aus der Mensura-Konfiguration (ohne Fremdschlüssel). Das spezifischere Profil gewinnt (Kalkulation + Material vor Material vor Standard): Regel an/aus, Grenzwerte,
   Schwere (`warning` oder `error`). Ein Standardprofil gilt, wenn nichts zugeordnet ist.
 - **Sollwerte** kommen aus der Konfiguration der Position (Mensura-Schnappschuss): Endformat, Schnittart, Motive,
   Stückzahl, Teilung, Material. Ohne Mensura nur die Regeln, die keine Sollwerte brauchen.
@@ -28,12 +28,12 @@ Reines PHP, nur Kopfdaten. Sind die freien Werkzeuge installiert, werden sie gen
 | `file.size` | Dateigröße unter der Grenze (2 GB, einstellbar) | error → Hinweis anderer Weg | PHP |
 | `format.size` | Endformat (Breite × Höhe, auch gedreht) aus TrimBox bzw. Dokument minus Beschnitt | Toleranz ±1 mm → sonst error | PHP |
 | `format.ratio` | Seitenverhältnis passt (für skalierbare Daten, z. B. Plakat 1:10 angelegt) | warning „wird skaliert“ | PHP |
-| `bleed.present` | Beschnitt je Seite ≥ Soll **je Material**: Platten 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm (aus Mensura, ohne Angabe 2 mm) | error | PHP |
+| `bleed.present` | Beschnitt je Seite ≥ Soll **je Material**: Platten 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm (gepflegt im **Proba-Prüfprofil** je Material, ohne Angabe 2 mm) | error | PHP |
 | `color.space` | CMYK / RGB / Graustufen / gemischt | RGB = warning **mit Kundenfreigabe** | PHP (Kopf), Ghostscript genauer |
 | `image.resolution` | effektive Auflösung im Endformat | < 150 dpi warning; < 72 dpi bei richtigem Format warning **mit Kundenfreigabe**; Grenzen je Material | PHP |
 | `pages.count` | Seiten gegen Motive × Seiten je Motiv (aus **Farbigkeit**: 4/0 = 1, 4/4 = 2) und Stück je Motiv; Vorschlag für die Aufteilung | warning bzw. Frage bei Unstimmigkeit | PHP |
 | `pages.sides` | doppelseitig gewählt, aber Seitenzahl ungerade bzw. passt nicht (z. B. 4/4, 1 Seite geliefert) | warning mit Frage: Rückseite leer lassen / gleiche Rückseite für alle / Datei ergänzen | PHP |
-| `review.required` | Produkt verlangt immer manuelle Sichtung (z. B. Roll-up, Kennzeichen aus Mensura) | Info → Arbeitsplatz | – |
+| `review.required` | Produkt verlangt immer manuelle Sichtung (z. B. Roll-up; Kennzeichen „immer manuell prüfen“ im **Proba-Prüfprofil**) | Info → Arbeitsplatz | – |
 | `spot.colors` | Liste der Volltonfarben (Name, Seiten) | Info | PHP (`/Separation`, `/DeviceN`) |
 | `cut.contour` | bei Freiformschnitt: Konturfarbe vorhanden und erkannt | fehlt = error, unklar = Kunde wählt | PHP |
 

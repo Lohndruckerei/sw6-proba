@@ -24,11 +24,11 @@ Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 |---|---|---|
 | Upload im Konfigurator (V1) | Proba hängt sich als eigener Block in die Konfigurator-Vorlage ein (Twig-Block `ld_mensura_configurator_artwork`, leer, wenn Proba fehlt) und schickt die `uploadIds` beim „In den Warenkorb“ mit | Block in `configurator.html.twig` vorsehen; Formularfeld `ldProba[...]` an die Position durchreichen |
 | Vorschau / Teilung (V2) | Proba liefert Vorschaubild-URL, TrimBox/BleedBox in mm; Mensura zeichnet in F17 das Motiv als Hintergrund | JS-Ereignis `ldProba:preview` im Konfigurator empfangen |
-| Sollwerte | `ConfigurationReader::fromLineItem()` bzw. Schnappschuss: Endformat (mm), Schnittart (`cutType`: rechteckig, Freiform …), Beschnitt-Soll, Motive, `perMotif`, Seiten je Motiv, Material, Teilung, max. Druckmaß, Daten-Option, Pflicht-Sichtung | Felder `cutType`, `bleedMm`, `sides`, `checkOption`, `reviewRequired` im Payload ergänzen (F16) |
-| Beschnitt je Material (Q10) | Platten (Aluverbund, Hartschaum, Acrylglas …) 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm | Feld `bleedMm` am Material (Standard 2 mm), im Payload als `bleedMm` |
+| Sollwerte | `ConfigurationReader::fromLineItem()` bzw. Schnappschuss: Endformat (mm), Schnittart (`cutType`: rechteckig, Freiform …), Motive, `perMotif`, Seiten je Motiv, Kalkulations- und Material-ID (für die Zuordnung des Proba-Prüfprofils), Teilung, max. Druckmaß, Daten-Option | Felder `cutType`, `sides`, `checkOption` im Payload ergänzen, falls noch nicht vorhanden (F16) |
+| Beschnitt je Material (Q10, Q18) | wird **in Proba** am Prüfprofil gepflegt (Platten 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm) | nichts |
 | Seiten je Motiv (Q6) | aus der Option **Farbigkeit** (4/0 → 1, 4/4 → 2, auch 1/0, 1/1 …) | Optionswert bekommt `sides` (1/2), im Payload als `sides` |
 | Daten-Option (Q5) | Optionsgruppe **„Daten“** mit den Werten Kein Datencheck / Mit Datencheck / Übernahme offener Daten (Preise in Mensura) | Werte bekommen einen technischen Schlüssel `checkOption` = `none` / `check` / `takeover` |
-| Pflicht-Sichtung (Q17) | Produkte mit komplizierter Vorlage (Roll-up …) immer manuell prüfen | Kennzeichen `reviewRequired` je Kalkulation |
+| Pflicht-Sichtung (Q17) | wird **in Proba** am Prüfprofil gepflegt („immer manuell prüfen“, z. B. Roll-ups) | nichts |
 | Liefertermin ab Dateneingang (Q1) | Proba braucht den Termin bei Eingang zu einem Zeitpunkt X | Service `DeliveryDateCalculator::fromArtworkReceived($lineItemId, $receivedAt)` (Produktionszeit, Annahmeschluss); Hinweis „gilt ab Eingang der Druckdaten“ im Konfigurator/Warenkorb |
 | Vor dem Warenkorb | Store-API `POST /store-api/ld-mensura/calculate` liefert dieselben Sollwerte für die Schnellprüfung im Konfigurator | nichts, nur lesen |
 

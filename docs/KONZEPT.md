@@ -275,7 +275,7 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
   aus Mensura, Annahmeschluss), in Ordo, Bestellung und Partnerportal aktualisiert, und der Kunde bekommt den neuen Termin.
 - **Erinnerung täglich** (Mail mit Upload-Link). Nach der **dritten** Erinnerung meldet Proba
   `proba.artwork.reminders_exhausted` → Ordo legt für den Kundenservice die Aufgabe „Kunden wegen Druckdaten
-  kontaktieren“ an. Proba erinnert danach nicht mehr automatisch (Frage Q16).
+  kontaktieren“ an. Proba erinnert danach nicht mehr automatisch; der Kundenservice kann die Erinnerungen in Proba neu starten. Erinnert wird **nur an Werktagen** (Mo–Fr, Feiertage nach Shop-Einstellung) (Q16).
 
 ## 4. Datenmodell (Entwurf)
 
@@ -286,7 +286,7 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 | `ld_proba_artwork_file` | Version: Datei (privat bzw. extern), Prüfsumme, hochgeladen von (Kunde/Mitarbeiter/Link), Versionstatus, Schnellprüfung, Prüfbericht (JSON), Seiten, Aufteilung, Vorschaubilder |
 | `ld_proba_acknowledgement` | Kundenfreigabe von Hinweisen (S9): Version, Regel, Wortlaut, Zeitpunkt, IP, Quelle (Shop, Link, Portal) |
 | `ld_proba_check_item` | Checkliste je Version: Regel, Ergebnis, Wert, automatisch/manuell, wer, wann |
-| `ld_proba_check_profile` | Prüfregeln je Kalkulation/Material/Prüfoption: Regel an/aus, Grenzwert, Schwere |
+| `ld_proba_check_profile` | Prüfregeln je Kalkulation/Material/Daten-Option: Regel an/aus, Grenzwert, Schwere, **Beschnitt (mm)**, **immer manuell prüfen**, Konturnamen; Zuordnung über Kalkulations-/Material-ID (Q17, Q18) |
 | `ld_proba_approval` | Korrekturabzug: Token, gültig bis, Ergebnis, Zeitpunkt, IP, Wortlaut, Kommentar |
 | `ld_proba_handover` | Übergabe je Position und Version: Ziel (`opus`/`supplier`), Lieferant-ID, Weg, Dateien (Paket), Link-Token und gültig bis, Ergebnis, gesendet/abgerufen am, ersetzt durch |
 | `ld_proba_message` | Kommunikation je Position: Richtung, Art (Fehlermeldung, Rückfrage, Freigabe, Notiz), Text, Mail-Bezug |
@@ -317,7 +317,7 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 - Fristen: **täglich** erinnern, nach drei Erinnerungen übernimmt der Kundenservice über Ordo; kein automatisches Storno (ersetzt E7, 2026-11-29).
 - Archiv: Netzlaufwerk wie heute (E4).
 
-### Entscheidungen vom 2026-11-29 (Fragenrunde)
+### Entscheidungen vom 2026-11-29 (Fragenrunden)
 
 | Nr. | Frage | Entscheidung |
 |---|---|---|
@@ -336,11 +336,12 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 | Q13 | Vollbild-Rahmen | **ins ld-admin-design** (gemeinsam für Ordo, Proba, Opus) |
 | Q14 | Vorgaben je Lieferant | **im LieferLotse** |
 | Q15 | Druckdaten an Lieferanten | **per Klick**, später automatisch je Lieferant |
+| Q16 | Erinnerungen | **nur Werktage**; nach der Übergabe an den Kundenservice keine automatischen Erinnerungen mehr, der Kundenservice kann sie neu starten |
+| Q17 | Pflicht-Sichtung (Roll-up u. Ä.) | **im Proba-Prüfprofil** („immer manuell prüfen“) |
+| Q18 | Beschnitt je Material | **im Proba-Prüfprofil** (ohne Angabe 2 mm) |
 
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-| Q16 | Tägliche Erinnerung auch am Wochenende? Und nach dem Kundenservice-Kontakt: weiter erinnern oder Ruhe? | **nur Werktage**; nach der Übergabe an den Kundenservice keine automatischen Erinnerungen mehr, Kundenservice kann sie neu starten |
-| Q17 | Pflicht-Sichtung je Produkt (Roll-up u. Ä.): wo kennzeichnen? | **in Mensura je Kalkulation** („Druckdaten immer manuell prüfen“), Proba liest das Kennzeichen |
-| Q18 | Wo pflegen wir den Beschnitt je Material? | **in Mensura am Material** (`bleedMm`), Proba liest ihn; ohne Angabe 2 mm |
+Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q19.
