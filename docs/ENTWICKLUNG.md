@@ -1,25 +1,55 @@
 # Entwicklung Proba
 
-Proba ist **ein Plugin und ein Repository** mit zwei Arbeitsbereichen, die getrennt entwickelt werden können
-(eigene Claude-Sitzungen „Proba Backend“ und „Proba Frontend“, wie bei Mensura). Verbunden sind sie nur über den
-**Vertrag** in `docs/contract/`.
+Proba ist **ein Plugin und ein Repository** mit drei Arbeitsbereichen. Jeder Bereich wird in einer eigenen
+Claude-Sitzung und einem eigenen Worktree entwickelt. Dazu kommt die Hauptsitzung „Proba“, die koordiniert.
 
-| Bereich | Ordner | Inhalt |
+| Bereich (Sitzung) | Ordner | Inhalt |
 |---|---|---|
-| **Backend** | `src/Core/`, `src/Service/`, `src/Migration/`, `src/Extension/`, `src/Controller/`, `src/Subscriber/`, `src/Command/`, `src/Resources/config/`, `src/Resources/app/administration/`, `tests/Backend/` | Datenmodell, Status, Services, Admin-API, Store-API, Administration |
-| **Frontend** | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `tests/Frontend/` | Upload je Position im Checkout und Kundenkonto, Freigabe-/Ablehnungsseite des Korrekturabzugs, Fehlermeldung mit erneutem Upload |
-| **Vertrag** | `docs/contract/` | Store-API-Beschreibung, Schemas, Beispielfälle |
-| gemeinsam | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/` | Doku, Version, Prüfungen (Version und CLAUDE.md nur in der Hauptsitzung ändern) |
+| **Prüfung** („Proba Prüfung“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Message/`, `src/Command/`, `src/Subscriber/`, `src/Controller/Store/`, `src/Resources/config/services/pruefung.xml`, `tests/Backend/Pruefung/` | **Datenmodell** (alle `ld_proba_*`-Entities, Status, Versionen), Datei-Ablage, Upload-Service, Store-API, **automatische Prüfung** (`PreflightEngineInterface`, Ghostscript/qpdf/pdfcpu, asynchron über die Message Queue), Prüfbericht und Vorschaubilder, Prüfprofile, Events `proba.artwork.*` |
+| **Arbeitsplatz** („Proba Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Arbeitsplatz Datenprüfung** für Mitarbeiter: Warteschlange, Vorschau, Prüfbericht, Konfiguration, Entscheidungen (Freigeben, Fehlermeldung, Korrekturabzug), Upload durch Mitarbeiter, Textbausteine, Admin-API, ACL `ld_proba.*` |
+| **Frontend** („Proba Frontend“) | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `tests/Frontend/` | Upload je Position im Checkout und Kundenkonto, Freigabe-/Ablehnungsseite des Korrekturabzugs, Fehlermeldung mit erneutem Upload |
+| **Vertrag** | `docs/contract/` | Store-API (Prüfung → Frontend) und Admin-API (Prüfung → Arbeitsplatz): Routen, Schemas, Beispielfälle |
+| gemeinsam (Hauptsitzung) | `docs/`, `README.md`, `CLAUDE.md`, `composer.json`, `.github/`, `src/LdProba.php`, `src/Resources/config/services.xml`, `config.xml` | Doku, Version, Prüfungen, Plugin-Klasse. Version und CLAUDE.md nur in der Hauptsitzung ändern |
 
-Jeder Bereich ändert nur seine eigenen Ordner. Braucht das Frontend etwas Neues, wird es zuerst im Vertrag ergänzt.
+Regeln für die Zusammenarbeit:
+- Jeder Bereich ändert nur seine eigenen Ordner. Braucht ein Bereich etwas aus einem anderen, wird es zuerst im
+  **Vertrag** beschrieben (Branch `contract/<thema>`). Erst danach wird es umgesetzt.
+- **Das Datenmodell gehört der Sitzung Prüfung.** Sie liefert es als Erstes nach `main` (Entities, Migration,
+  Status, `ArtworkStatusProvider`). Bis dahin arbeiten Arbeitsplatz und Frontend gegen den Vertrag und die
+  Beispielfälle in `docs/contract/fixtures/`.
+- Migrationen: Prüfung ab `1795500000`, Arbeitsplatz ab `1795550000`. So kommen sich die Zeitstempel nicht in die Quere.
+- Services registriert jeder Bereich in seiner eigenen Datei unter `src/Resources/config/services/`. Die
+  Hauptsitzung bindet diese Dateien einmalig in `services.xml` ein.
+- Der Arbeitsplatz läuft zuerst als eigenes Proba-Modul in der Administration (`ld.proba.*`). Später bindet Ordo
+  ihn in seinen Vollbild-Arbeitsplatz „Datenprüfung“ ein (siehe `../sw6-ordo/docs/KONZEPT.md`). Proba bleibt
+  allein lauffähig.
 
 ## Branches
 - `main` ist immer lauffähig und im Shop getestet.
 - `contract/<thema>`: Vertragsänderung, geht zuerst nach `main`.
-- Arbeits-Branches `backend/<thema>` bzw. `frontend/<thema>`, regelmäßig `main` holen.
+- Arbeits-Branches `pruefung/<thema>`, `arbeitsplatz/<thema>` bzw. `frontend/<thema>`, regelmäßig `main` holen.
 - Schnittstellen zu anderen Plugins zuerst in docs/INTEGRATION.md beschreiben (und im anderen Plugin
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
+
+## Sitzungen und Worktrees
+Der Container lädt das Plugin aus dem Hauptordner `sw6-proba` (Hauptsitzung, Branch `main`). Die drei Bereiche
+arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht versioniert):
+
+| Sitzung | Ordner | Start-Branch |
+|---|---|---|
+| Proba (Hauptsitzung) | `sw6-proba` | `main` |
+| Proba Prüfung | `sw6-proba/.claude/worktrees/pruefung` | `pruefung/datenmodell` |
+| Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/warteschlange` |
+| Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/upload` |
+
+Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere
+Sitzung gerade testet. Danach zurück auf `main`. Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+
+Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
+> Du bist die Sitzung „Proba <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
+> docs/KONZEPT.md und docs/contract/. Arbeite nur in deinen Ordnern und auf deinem Branch. Verschaffe dir einen
+> Überblick und schlage mir den ersten kleinen Schritt vor, bevor du loslegst.
 
 ## Prüfen
 - Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdProba shopware bash .github/scripts/check-all.sh`
