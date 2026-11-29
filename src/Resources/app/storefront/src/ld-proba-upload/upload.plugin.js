@@ -261,9 +261,17 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     }
 
     announce(text) {
-        // Erst leeren, damit gleiche Meldungen erneut vorgelesen werden
+        if (!text) return;
+        // Meldungen kurz sammeln, damit „ersetzt“ und „gestartet“ nicht einander überschreiben;
+        // erst leeren, damit gleiche Meldungen erneut vorgelesen werden
+        this.pendingAnnouncements = [...(this.pendingAnnouncements || []), text];
+        if (this.announceTimer) return;
         this.dom.live.textContent = '';
-        window.setTimeout(() => { this.dom.live.textContent = text; }, 50);
+        this.announceTimer = window.setTimeout(() => {
+            this.dom.live.textContent = this.pendingAnnouncements.join(' ');
+            this.pendingAnnouncements = [];
+            this.announceTimer = null;
+        }, 50);
     }
 }
 
