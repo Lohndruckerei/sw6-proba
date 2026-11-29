@@ -2,7 +2,7 @@
 
 Proba übernimmt alles rund um die **Druckdaten**: Upload (schon im Konfigurator), Schnellprüfung direkt nach dem
 Upload, automatische Tiefenprüfung, manuelle Prüfung im Arbeitsplatz, Fehlermeldungen, Korrekturabzug,
-Kundenfreigabe, Freigabe an die Produktion und das Druckdaten-Archiv. Proba ist eigenständig lauffähig; im
+Kundenfreigabe, Freigabe an die Produktion (Opus) bzw. **Bereitstellung an die Lieferanten** und das Druckdaten-Archiv. Proba ist eigenständig lauffähig; im
 Zusammenspiel meldet es Ordo, Opus und dem Partnerportal den Stand je Position.
 
 Stand: 2026-11-29 · Status: Konzept, Gerüst angelegt · Gesamtablauf: `sw6-ordo/docs/KONZEPT.md` ·
@@ -121,7 +121,24 @@ verlinkt nur dorthin (Knopf „In Proba öffnen“). Umsetzung siehe 3.6.
 | K3 | **Automatische Freigabe**, wenn alle Prüfungen ok sind und kein Korrekturabzug verlangt ist; dann Weitergabe an die Produktion (oder Warten auf Mitarbeiter, siehe Frage Q7) | P |
 | K4 | Alle Mails als Shopware-Mail-Templates und Flow-Ereignisse `proba.artwork.*` (anpassbar ohne Code) | P |
 
-### 2.8 Andere Plugins
+### 2.8 Bereitstellung an Lieferanten
+
+Positionen, die ein Lieferant fertigt (Lieferant aus Mensura bzw. LieferLotse), bekommen ihre Druckdaten **aus Proba**.
+Proba stellt das Paket zusammen, den Versand übernimmt der LieferLotse über die Schnittstelle des Lieferanten
+(Zweck `artwork_out`). Details: 3.7.
+
+| Nr. | Anforderung | Bereich |
+|---|---|---|
+| L1 | Nach der Druckfreigabe stellt Proba ein **Druckdatenpaket** je Lieferant und Bestellung zusammen: Dateien der freigegebenen Version, einheitlich benannt, plus **Auftragsblatt** (PDF: Bestellung, Position, Konfiguration, Stückzahl, Aufteilung je Seite, Konturfarbe, Vorschau, Prüfergebnis) | P |
+| L2 | Übergabe auf dem Weg, den der Lieferant hat: **Mail mit Download-Link** (keine großen Anhänge), **FTP/SFTP** in seinen Ordner, **manuell** in sein Upload-Portal (Mitarbeiter lädt hoch, hakt ab) | P, X (LieferLotse) |
+| L3 | Auslösen durch den Proba-Mitarbeiter („An Lieferant übergeben“) oder automatisch bei Freigabe, wenn die Lieferantenbestellung schon gesendet ist (Frage Q15) | A, P |
+| L4 | **Protokoll** je Übergabe: wann, an wen, welcher Weg, welche Version, Ergebnis; bei Links zusätzlich, wann der Lieferant abgerufen hat | P, A |
+| L5 | **Download-Link für Lieferanten**: signiert, ohne Login, begrenzt gültig (Vorschlag 14 Tage), einzeln oder als ZIP; wird bei neuer Version ungültig | P |
+| L6 | **Datentausch nach Übergabe**: neue Version → Mitarbeiter klärt mit dem Lieferanten (Mail „Achtung, neue Druckdaten – bitte alte nicht verwenden“), alter Link wird gesperrt, Übergabe erneut | A, P |
+| L7 | **Vorgaben je Lieferant** (Dateibenennung, PDF/X, mit/ohne Beschnitt, Kontur als eigene Datei oder eigene Ebene, ein PDF je Motiv oder mehrseitig) – Pflege im Lieferanten (LieferLotse) oder in Proba (Frage Q14) | P, X |
+| L8 | Arbeitsplatz: Bereich `freigabe` zeigt je Position das Ziel (Opus oder Lieferant) mit Stand der Übergabe; Fehler (z. B. SFTP nicht erreichbar) als Aufgabe | A |
+
+### 2.9 Andere Plugins
 
 | Nr. | Anforderung | Bereich |
 |---|---|---|
@@ -129,6 +146,7 @@ verlinkt nur dorthin (Knopf „In Proba öffnen“). Umsetzung siehe 3.6.
 | X2 | **Opus**: Übergabe freigegebener Daten an die Produktion; Datentausch während der Produktion (Anhalten bis Klärung oder Rückfrage) | X |
 | X3 | **Ordo**: Status je Position über `ArtworkStatusProvider`; Ordo-Bereich „Datenprüfung“ verlinkt in den Proba-Arbeitsplatz (keine eigene Prüfoberfläche in Ordo) | X |
 | X4 | **Mensura**: Upload und Vorschau im Konfigurator, Sollwerte (Format, Beschnitt, Schnittart, Motive, Teilung, Prüfoption) | X |
+| X5 | **LieferLotse**: Versand der Druckdatenpakete über die Lieferanten-Schnittstelle `artwork_out`, Lieferant je Position (2.8) | X |
 
 ## 3. Vorschläge zum Aufbau
 
@@ -165,7 +183,7 @@ Vorschlag: Die Schnellprüfung läuft in **reinem PHP** und liest nur Kopfdaten:
 | `question` | Rückfrage an den Kunden (ohne neue Daten) | Rückfrage |
 | `awaiting_approval` | Korrekturabzug gesendet | Freigabe offen |
 | `approved` | druckfertig freigegeben | freigegeben |
-| `released` | an die Produktion übergeben, Datentausch gesperrt | in Produktion |
+| `released` | an die Produktion (Opus) bzw. an den Lieferanten übergeben, Datentausch nur über Klärung | in Produktion |
 | `exchange_requested` | Datentausch während der Produktion angefragt | Rückfrage |
 
 - Jede Version hat einen eigenen Status: `current`, `superseded` (ersetzt), `rejected`. Nur `current` lässt sich
@@ -176,6 +194,9 @@ Vorschlag: Die Schnellprüfung läuft in **reinem PHP** und liest nur Kopfdaten:
 Ist die Position `released`, nimmt der Shop keine Datei direkt an, sondern eine **Anfrage mit Datei**. Proba setzt
 `exchange_requested` und sendet `proba.artwork.exchange_requested`; Opus hält den Auftrag an („Klärung Datentausch“),
 bis der Proba-Mitarbeiter entscheidet: übernehmen (neue Version, Opus bekommt sie) oder ablehnen (Kunde bekommt Antwort).
+
+Bei Lieferanten gilt dasselbe: Nach der Übergabe nimmt Proba neue Daten nur als Anfrage an; der Mitarbeiter klärt
+mit dem Lieferanten und übergibt neu (L6).
 
 ### 3.5 Prüfwerkzeug und Kosten (E3)
 
@@ -214,6 +235,19 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 - Vorschlag (Q13): Vollbild-Rahmen und Workspace-Guard nicht zweimal bauen, sondern aus Ordo in `ld-admin-design`
   übernehmen, damit Ordo, Proba und Opus denselben Rahmen nutzen.
 
+### 3.7 Bereitstellung an Lieferanten
+- **Ziel je Position** ermittelt Proba lose: Lieferant aus `ld_mensura_order_line_item.supplierId` bzw. aus der
+  LieferLotse-Lieferantenbestellung; ohne Lieferant → interne Produktion (Opus).
+- **Paket**: Proba erzeugt aus der freigegebenen Version die Lieferdateien (Benennung nach Vorlage, z. B.
+  `{bestellnummer}_{position}_{motiv}_{stueck}x_{breite}x{hoehe}.pdf`) und das Auftragsblatt. Gespeichert im privaten
+  Dateisystem, damit es jederzeit erneut gesendet werden kann.
+- **Versand über den LieferLotse**: Proba ruft dessen Schnittstelle mit Zweck `artwork_out` auf (Mail mit Vorlage
+  `ld_supplier_artwork` und Download-Link, FTP/SFTP in `lieferlotse/{nummer}/outbox` bzw. den Ordner des Lieferanten,
+  manuell im Portal). Proba sendet nichts selbst an Lieferanten, Zugangsdaten bleiben im LieferLotse.
+- **Ohne LieferLotse** (Proba allein): Der Mitarbeiter lädt das Paket herunter oder kopiert den Download-Link und
+  schickt ihn selbst.
+- Ergebnis und Abruf werden protokolliert; Fehler landen als Aufgabe im Arbeitsplatz (Bereich `freigabe`).
+
 ## 4. Datenmodell (Entwurf)
 
 | Entity | Inhalt |
@@ -224,6 +258,7 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 | `ld_proba_check_item` | Checkliste je Version: Regel, Ergebnis, Wert, automatisch/manuell, wer, wann |
 | `ld_proba_check_profile` | Prüfregeln je Kalkulation/Material/Prüfoption: Regel an/aus, Grenzwert, Schwere |
 | `ld_proba_approval` | Korrekturabzug: Token, gültig bis, Ergebnis, Zeitpunkt, IP, Wortlaut, Kommentar |
+| `ld_proba_handover` | Übergabe je Position und Version: Ziel (`opus`/`supplier`), Lieferant-ID, Weg, Dateien (Paket), Link-Token und gültig bis, Ergebnis, gesendet/abgerufen am, ersetzt durch |
 | `ld_proba_message` | Kommunikation je Position: Richtung, Art (Fehlermeldung, Rückfrage, Freigabe, Notiz), Text, Mail-Bezug |
 | `ld_proba_message_block` | Textbausteine für Fehlermeldungen (übersetzbar) |
 | `ld_proba_log` | Protokoll aller Änderungen |
@@ -236,7 +271,7 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 | 2 | Upload und Vorschau im Konfigurator (pdf.js), Aufteilung mehrseitiger PDFs, Auswahl der Konturfarbe | F, P, Mensura |
 | 3 | Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung mit Link, Datei zuordnen | A, P |
 | 4 | Tiefenprüfung je Prüfoption, Vorschauen für TIFF/PSD/EPS/AI, Kontur in der Vorschau | P |
-| 5 | Korrekturabzug und Freigabe-Link, automatische Freigabe, Freigabe an Opus, Datentausch in Produktion | P, A, F, Opus |
+| 5 | Korrekturabzug und Freigabe-Link, automatische Freigabe, Freigabe an Opus, **Bereitstellung an Lieferanten** (Paket, Auftragsblatt, Versand über LieferLotse, Download-Link), Datentausch in Produktion | P, A, F, Opus, LieferLotse |
 | 6 | Partnerportal-Anbindung, Kundenkonto, Erinnerungsmails, Archiv extern (E4) | X, F, P |
 | 7 | Heuristische Konturerkennung, ggf. PitStop Server oder callas pdfToolbox | P |
 
@@ -269,4 +304,6 @@ Bis zur Antwort gilt der **Vorschlag** (fett), damit die Arbeit weitergehen kann
 | Q10 | Beschnitt: überall 2 mm oder je Material/Kalkulation unterschiedlich? | **Je Kalkulation einstellbar**, Standard 2 mm |
 | Q11 | Gestaltungs-/Korrekturservice durch die Lohndruckerei (kostenpflichtige Option)? | offen |
 | Q13 | Vollbild-Rahmen und Workspace-Guard aus Ordo ins gemeinsame `ld-admin-design` verschieben (für Ordo, Proba, Opus)? | **Ja**, Abstimmung mit der Ordo-Sitzung; bis dahin baut Proba nach demselben Muster |
+| Q14 | Vorgaben je Lieferant (Dateibenennung, PDF/X, Beschnitt, Kontur separat, ein PDF je Motiv): wo pflegen? Habt ihr heute schon solche Vorgaben je Lieferant? | **Im LieferLotse** am Lieferanten (Stammdaten) bzw. an der Schnittstelle `artwork_out`; Proba liest sie. Standard: ein PDF je Motiv, mit Beschnitt, Kontur in derselben Datei |
+| Q15 | Druckdaten an Lieferanten automatisch bei Freigabe senden oder immer per Mitarbeiter-Klick? | **Mitarbeiter-Klick** zum Start; automatisch später je Lieferant einschaltbar |
 | Q12 | Späterer automatischer Ausbau: PitStop Server (gleiche Profile wie PitStop Pro) statt callas? Welche PitStop-Profile nutzt ihr heute? | **PitStop Server prüfen** (Angebot beim Händler), Profile als Vorlage für die Regeln exportieren |
