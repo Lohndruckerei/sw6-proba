@@ -25,7 +25,7 @@ export function formatList(formats, t, { takeover = false } = {}) {
     }).join(', ');
 }
 
-const ICON = { queued: '…', uploading: '⇪', done: '✓', failed: '!', rejected: '✕' };
+const ICON = { queued: '…', uploading: '⇪', done: '✓', failed: '!', rejected: '✕', interrupted: '⏸' };
 
 /** Grundgerüst: Ablagefläche mit Dateiauswahl, Liste, Live-Region. */
 export function renderShell({ formats, options, t, locale, fake = false, inputId }) {
@@ -73,7 +73,12 @@ function statusLine(entry, ctx) {
     case 'queued': return { text: t('status.queued') };
     case 'uploading': return { text: t('status.uploading') };
     case 'done': return { text: t('status.done'), cls: 'text-success' };
-    case 'failed': return { sr: t('status.failed'), text: rejectMessage(entry, ctx), cls: 'text-danger' };
+    case 'interrupted': return { text: t('status.interrupted', { percent: percent(entry) }) };
+    case 'failed': return {
+        sr: t('status.failed'),
+        text: entry.loaded > 0 && entry.resume ? `${rejectMessage(entry, ctx)} ${t('status.resumeAt', { percent: percent(entry) })}` : rejectMessage(entry, ctx),
+        cls: 'text-danger',
+    };
     default: return { sr: t('status.rejected'), text: rejectMessage(entry, ctx), cls: 'text-danger' };
     }
 }
@@ -98,12 +103,21 @@ export function renderItem(entry, ctx) {
         ? `<p class="lp-upload__item-extra">${esc(options.external.hint)}</p>` : '';
     const uploading = entry.status === 'uploading';
     const actions = [];
+    if (entry.status === 'interrupted') {
+        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-choose aria-label="${esc(t('chooseAgainLabel', { name: entry.name }))}">${esc(t('chooseAgain'))}</button>`);
+        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('discardLabel', { name: entry.name }))}">${esc(t('discard'))}</button>`);
+        return renderRow(entry, ctx, line, '', external, actions);
+    }
     if (entry.status === 'failed' && entry.code !== 'tooLarge' && entry.code !== 'format') {
         actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-retry="${esc(entry.id)}" aria-label="${esc(t('retryLabel', { name: entry.name }))}">${esc(t('retry'))}</button>`);
     }
     actions.push(uploading
         ? `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
         : `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
+    return renderRow(entry, ctx, line, uploading ? renderProgress(entry, ctx) : '', external, actions);
+}
+
+function renderRow(entry, { locale }, line, progress, external, actions) {
     return `
 <li class="lp-upload__item is-${esc(entry.status)}" data-lp-item="${esc(entry.id)}">
     <span class="lp-upload__item-icon" aria-hidden="true">${ICON[entry.status] || ''}</span>
@@ -111,7 +125,7 @@ export function renderItem(entry, ctx) {
         <span class="lp-upload__item-name">${esc(entry.name)}</span>
         <span class="lp-upload__item-size">${esc(formatBytes(entry.size, locale))}</span>
         <p class="lp-upload__item-status${line.cls ? ` ${line.cls}` : ''}">${line.sr ? `<span class="lp-sr">${esc(line.sr)} </span>` : ''}${esc(line.text)}</p>
-        ${uploading ? renderProgress(entry, ctx) : ''}
+        ${progress}
         ${external}
     </div>
     <div class="lp-upload__actions">${actions.join('')}</div>

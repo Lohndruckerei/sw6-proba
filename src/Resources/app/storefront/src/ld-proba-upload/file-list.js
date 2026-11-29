@@ -5,27 +5,44 @@
  * Jede gewählte Datei wird sofort vorgeprüft (validate.js); eine abgelehnte bleibt mit Grund stehen, bis der Kunde
  * eine andere wählt oder sie entfernt.
  *
- * Eintrag: { id, name, size, status, code, meta, file, uploadId, loaded, upload }
- *   status: queued (wartet) → uploading → done | failed;  rejected = Vorprüfung nicht bestanden (bleibt so)
+ * Eintrag: { id, name, size, status, code, meta, file, uploadId, loaded, upload, resume }
+ *   status: queued (wartet) → uploading → done | failed;  rejected = Vorprüfung nicht bestanden (bleibt so);
+ *           interrupted = nach Neuladen gemerkter, unfertiger Upload ohne Datei (Kunde wählt sie erneut)
  *   file   = File-Objekt für den Upload, loaded = übertragene Bytes, upload = Antwort von complete (upload.schema.json)
+ *   resume = { uploadId, chunkSize, chunks, done, name, size, lastModified } zum Wiederaufnehmen (F1c)
  */
+import { sameFile } from './resume-store.js';
 import { validateFile } from './validate.js';
 
 let seq = 0;
 const nextId = () => `lp${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 /**
- * Datei für die Position setzen. Ergebnis: { entries, entry, replaced } – `replaced` ist der bisherige Eintrag
- * (laufender Upload abbrechen, fertiger beim Backend verwerfen) oder null.
+ * Datei für die Position setzen. Ergebnis: { entries, entry, replaced, resumed } – `replaced` ist der bisherige
+ * Eintrag (laufender Upload abbrechen, fertiger beim Backend verwerfen) oder null.
+ * Ist der bisherige Eintrag ein unterbrochener oder fehlgeschlagener Upload derselben Datei, geht es dort weiter
+ * (`resumed: true`, nichts wird verworfen).
  */
 export function setFile(entries, file, options, { dataOption = null, idFn = nextId } = {}) {
     const v = validateFile(file, options, { dataOption });
+    const prev = entries[0] || null;
+    const resumed = v.ok && !!prev?.resume && ['interrupted', 'failed'].includes(prev.status) && sameFile(prev.resume, file);
     const entry = {
         id: idFn(), name: file.name, size: file.size, file,
         status: v.ok ? 'queued' : 'rejected', code: v.ok ? null : v.code, meta: v.ok ? { type: v.format.type } : v.meta,
-        uploadId: null, loaded: 0, upload: null,
+        uploadId: resumed ? prev.resume.uploadId : null, loaded: resumed ? prev.loaded : 0, upload: null,
+        resume: resumed ? prev.resume : null,
     };
-    return { entries: [entry], entry, replaced: entries[0] || null };
+    return { entries: [entry], entry, replaced: resumed ? null : prev, resumed };
+}
+
+/** Eintrag für einen gemerkten, unterbrochenen Upload (nach Neuladen, ohne Datei). */
+export function restoredEntry(stored, loaded, { idFn = nextId } = {}) {
+    return {
+        id: idFn(), name: stored.name, size: stored.size, file: null,
+        status: 'interrupted', code: null, meta: {}, uploadId: stored.uploadId, loaded, upload: null,
+        resume: { ...stored },
+    };
 }
 
 export function removeEntry(entries, id) {

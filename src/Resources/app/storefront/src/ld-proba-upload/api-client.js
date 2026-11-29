@@ -94,18 +94,42 @@ export class StorefrontClient {
 /**
  * Spielt den Vertrag nach: prüft Größe und Format wie das Backend (413/415), zählt Teilstücke (422, wenn welche
  * fehlen) und liefert beim Abschluss den passenden Beispielfall mit Name und Größe der Datei.
- * Der Inhalt der Teilstücke wird nicht gelesen.
+ * Der Inhalt der Teilstücke wird nicht gelesen. Mit `storage` (z. B. sessionStorage) überlebt der Stand ein
+ * Neuladen der Seite – so lässt sich das Wiederaufnehmen im Testbetrieb ausprobieren.
  */
 export class FakeClient {
     /** fixtures: { options, uploads: { pdfOk, zipTakeover } } – Inhalte aus docs/contract/fixtures */
-    constructor({ fixtures, delayMs = 0, chunkDelayMs = 0, dataOption = null } = {}) {
+    constructor({ fixtures, delayMs = 0, chunkDelayMs = 0, dataOption = null, storage = null } = {}) {
         this.fixtures = fixtures || {};
         this.delayMs = delayMs;
         this.chunkDelayMs = chunkDelayMs;
         this.dataOption = dataOption;
         this.isFake = true;
+        this.storage = storage;
         this.uploads = new Map();
-        this.seq = 0;
+        this.load();
+    }
+
+    static STORAGE_KEY = 'ldProbaFakeUploads';
+
+    load() {
+        try {
+            const raw = this.storage?.getItem(FakeClient.STORAGE_KEY);
+            for (const [id, u] of Object.entries(raw ? JSON.parse(raw) : {})) this.uploads.set(id, { ...u, received: new Set(u.received) });
+        } catch (e) { /* Speicher nicht verfügbar: nur im Arbeitsspeicher */ }
+    }
+
+    save() {
+        try {
+            const obj = {};
+            for (const [id, u] of this.uploads) obj[id] = { ...u, received: [...u.received] };
+            this.storage?.setItem(FakeClient.STORAGE_KEY, JSON.stringify(obj));
+        } catch (e) { /* egal */ }
+    }
+
+    newId() {
+        const hex = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+        return Array.from({ length: 8 }, hex).join('');
     }
 
     wait(ms, signal) {
@@ -132,8 +156,9 @@ export class FakeClient {
         if (!v.ok && v.code === 'format') throw new ProbaApiError(415, [{ code: 'PROBA__FORMAT_NOT_ALLOWED', detail: 'Format nicht erlaubt' }]);
         const chunkSize = options.chunkSize;
         const chunks = Math.max(1, Math.ceil(size / chunkSize));
-        const uploadId = (this.seq++).toString(16).padStart(32, 'f');
+        const uploadId = this.newId();
         this.uploads.set(uploadId, { fileName, size, chunks, received: new Set(), takeover: !!v.format?.takeover });
+        this.save();
         return { uploadId, chunkSize, chunks };
     }
 
@@ -147,6 +172,7 @@ export class FakeClient {
         await this.wait(this.chunkDelayMs / 2, signal);
         onProgress?.(blob.size);
         u.received.add(index);
+        this.save();
         const missing = [];
         for (let i = 0; i < u.chunks; i++) if (!u.received.has(i)) missing.push(i);
         return { received: u.received.size, missing };
@@ -156,7 +182,11 @@ export class FakeClient {
         await this.wait(this.delayMs, signal);
         const u = this.uploads.get(uploadId);
         if (!u) throw new ProbaApiError(404);
-        if (u.received.size !== u.chunks) throw new ProbaApiError(422, [{ code: 'PROBA__CHUNKS_MISSING', detail: 'Teilstücke fehlen' }]);
+        if (u.received.size !== u.chunks) {
+            const missing = [];
+            for (let i = 0; i < u.chunks; i++) if (!u.received.has(i)) missing.push(i);
+            throw new ProbaApiError(422, [{ code: 'PROBA__CHUNKS_MISSING', detail: 'Teilstücke fehlen', meta: { missing } }]);
+        }
         const base = u.takeover || extensionOf(u.fileName) === 'zip' ? this.fixtures.uploads.zipTakeover : this.fixtures.uploads.pdfOk;
         return { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size };
     }
@@ -164,5 +194,6 @@ export class FakeClient {
     async uploadDelete(uploadId) {
         await this.wait(this.delayMs);
         this.uploads.delete(uploadId);
+        this.save();
     }
 }

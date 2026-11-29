@@ -22,7 +22,9 @@
                 "uploading": "Wird hochgeladen …",
                 "done": "Hochgeladen",
                 "failed": "Upload fehlgeschlagen:",
-                "rejected": "Nicht möglich:"
+                "rejected": "Nicht möglich:",
+                "interrupted": "Upload unterbrochen bei %percent% %. Wählen Sie dieselbe Datei bitte noch einmal, dann geht es dort weiter.",
+                "resumeAt": "Bereits übertragen: %percent% %."
             },
             "progress": "%percent% % · %loaded% von %total%",
             "progressLabel": "Upload von %name%",
@@ -48,8 +50,13 @@
                 "rejected": "%name%: %reason%",
                 "removed": "%name% entfernt.",
                 "cancelled": "Upload von %name% abgebrochen.",
-                "replaced": "%old% wird durch %name% ersetzt."
-            }
+                "replaced": "%old% wird durch %name% ersetzt.",
+                "resumed": "Upload von %name% wird bei %percent% % fortgesetzt."
+            },
+            "chooseAgain": "Datei erneut wählen",
+            "chooseAgainLabel": "%name% erneut wählen und Upload fortsetzen",
+            "discard": "Verwerfen",
+            "discardLabel": "Unterbrochenen Upload von %name% verwerfen"
         }
     }
 }

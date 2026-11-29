@@ -22,7 +22,9 @@
                 "uploading": "Uploading …",
                 "done": "Uploaded",
                 "failed": "Upload failed:",
-                "rejected": "Not possible:"
+                "rejected": "Not possible:",
+                "interrupted": "Upload interrupted at %percent% %. Please choose the same file again to continue from there.",
+                "resumeAt": "Already transferred: %percent% %."
             },
             "progress": "%percent% % · %loaded% of %total%",
             "progressLabel": "Upload of %name%",
@@ -48,8 +50,13 @@
                 "rejected": "%name%: %reason%",
                 "removed": "%name% removed.",
                 "cancelled": "Upload of %name% cancelled.",
-                "replaced": "%old% is replaced by %name%."
-            }
+                "replaced": "%old% is replaced by %name%.",
+                "resumed": "Upload of %name% continues at %percent% %."
+            },
+            "chooseAgain": "Choose file again",
+            "chooseAgainLabel": "Choose %name% again and continue the upload",
+            "discard": "Discard",
+            "discardLabel": "Discard the interrupted upload of %name%"
         }
     }
 }

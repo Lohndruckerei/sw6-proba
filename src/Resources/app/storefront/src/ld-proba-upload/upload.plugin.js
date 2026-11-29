@@ -6,13 +6,16 @@
  * Je Position genau eine Datei (mehrseitige PDF möglich); eine neu gewählte Datei ersetzt die bisherige.
  * Ablauf: Datei wählen oder ablegen → Vorprüfung (Format, Größe) → Upload in Teilstücken mit Fortschritt →
  * „Hochgeladen“. Abbrechen = Entfernen während des Uploads. Mehrere Dateien auf einmal → Hinweis, nichts übernommen.
- * Wiederaufnehmen nach Verbindungsabbruch oder Neuladen folgt in F1c, das Prüfergebnis je Datei in F2.
+ * Wiederaufnehmen (F1c): bricht die Verbindung ab, geht „Erneut versuchen“ (oder automatisch, sobald der Browser
+ * wieder online ist) bei den fehlenden Teilstücken weiter. Nach dem Neuladen zeigt der Baustein den unterbrochenen
+ * Upload; wählt der Kunde dieselbe Datei erneut, geht es dort weiter (resume-store.js). Prüfergebnis je Datei: F2.
  *
  * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds }, ldProbaUpload/uploaded { entry, upload }
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
-import { nextQueued, percent, removeEntry, setFile, updateEntry, uploadIds } from './file-list.js';
-import { errorCode, uploadFile } from './uploader.js';
+import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadIds } from './file-list.js';
+import { createResumeStore, targetKey } from './resume-store.js';
+import { bytesDone, errorCode, uploadFile } from './uploader.js';
 import { allowedFormats } from './validate.js';
 import { esc, progressText, rejectMessage, renderItem, renderShell, translator } from './render.js';
 
@@ -33,6 +36,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     init() {
         this.entries = [];
         this.active = null; // { id, controller } der laufende Upload
+        this.resumeStore = createResumeStore(safeStorage('localStorage'));
+        this.resumeKey = targetKey(this.options.target);
         this.t = translator(this.options.texts);
         this.el.innerHTML = `<p class="lp-upload__loading">${esc(this.t('loading'))}</p>`;
         this.ready = this.start().catch((e) => {
@@ -57,6 +62,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             notice: this.el.querySelector('[data-lp-notice]'),
         };
         this.bind();
+        this.restore();
         this.$emitter?.publish('ldProbaUpload/ready', { plugin: this });
     }
 
@@ -64,7 +70,17 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         const { default: fixtures } = await import('./fake-fixtures.js');
         // Teilstücke im Testbetrieb: 5 MiB je 120 ms, damit der Fortschritt sichtbar ist
-        return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption });
+        // Stand im localStorage, damit Neuladen und Wiederaufnehmen auch im Testbetrieb gehen
+        return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption, storage: safeStorage('localStorage') });
+    }
+
+    /** Gemerkten, unterbrochenen Upload dieser Stelle anzeigen (nach Neuladen). */
+    restore() {
+        const stored = this.resumeStore.get(this.resumeKey);
+        if (!stored) return;
+        this.entries = [restoredEntry(stored, bytesDone(stored.size, stored.chunkSize, stored.done))];
+        this.renderList();
+        this.changed();
     }
 
     /** Im Testbetrieb lässt sich „Übernahme offener Daten“ über ?ldProbaDataOption=takeover ausprobieren. */
@@ -124,6 +140,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         window.addEventListener('beforeunload', (e) => {
             if (this.active) { e.preventDefault(); e.returnValue = ''; }
         });
+        // Wieder online: abgebrochene Uploads von selbst fortsetzen
+        window.addEventListener('online', () => {
+            for (const e of this.entries) if (e.status === 'failed' && e.code === 'network') this.retry(e.id);
+        });
     }
 
     add(files) {
@@ -140,7 +160,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.renderList();
         const e = result.entry;
         const messages = [];
-        if (result.replaced) messages.push(this.t('live.replaced', { name: e.name, old: result.replaced.name }));
+        if (result.replaced && result.replaced.status !== 'interrupted') messages.push(this.t('live.replaced', { name: e.name, old: result.replaced.name }));
         if (e.status === 'rejected') messages.push(this.t('live.rejected', { name: e.name, reason: rejectMessage(e, this.ctx()) }));
         this.announce(messages.join(' '));
         this.changed();
@@ -150,6 +170,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     /** Eintrag aufgeben: laufenden Upload abbrechen, beim Backend angelegten Upload verwerfen. */
     discard(entry) {
         if (this.active?.id === entry.id) this.active.controller.abort();
+        this.resumeStore.clear(this.resumeKey);
         const uploadId = entry.upload?.id || entry.uploadId;
         if (uploadId && entry.status !== 'rejected') {
             this.client.uploadDelete(uploadId).catch((err) => console.warn('[LdProbaUpload] verwerfen', err));
@@ -177,7 +198,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     retry(id) {
         const entry = this.entries.find((e) => e.id === id);
         if (!entry || entry.status !== 'failed') return;
-        this.entries = updateEntry(this.entries, id, { status: 'queued', code: null, meta: {}, loaded: 0, uploadId: null });
+        // Mit gemerktem Stand geht es bei den fehlenden Teilstücken weiter, sonst von vorn
+        const patch = entry.resume ? {} : { loaded: 0, uploadId: null };
+        this.entries = updateEntry(this.entries, id, { status: 'queued', code: null, meta: {}, ...patch });
         this.renderList();
         this.pump();
     }
@@ -189,28 +212,45 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (!entry) return;
         const controller = new AbortController();
         this.active = { id: entry.id, controller };
-        this.setEntry(entry.id, { status: 'uploading', loaded: 0 }, true);
-        this.announce(this.t('live.started', { name: entry.name }));
+        this.setEntry(entry.id, { status: 'uploading' }, true);
+        this.announce(entry.resume && entry.loaded > 0
+            ? this.t('live.resumed', { name: entry.name, percent: percent(entry) })
+            : this.t('live.started', { name: entry.name }));
         let lastPercent = -1;
+        const file = entry.file;
         try {
-            const { upload } = await uploadFile(this.client, entry.file, {
+            const { upload } = await uploadFile(this.client, file, {
                 target: this.options.target,
                 signal: controller.signal,
-                onStart: ({ uploadId }) => this.setEntry(entry.id, { uploadId }),
+                resume: entry.resume,
+                onStart: ({ uploadId, chunkSize, chunks, resumed }) => {
+                    const resume = resumed ? entry.resume : {
+                        uploadId, chunkSize, chunks, done: [], name: file.name, size: file.size, lastModified: file.lastModified || null,
+                    };
+                    this.setEntry(entry.id, { uploadId, resume });
+                    this.resumeStore.set(this.resumeKey, resume);
+                },
+                onChunk: (index) => {
+                    const current = this.entries.find((e) => e.id === entry.id);
+                    if (current?.resume) this.setEntry(entry.id, { resume: { ...current.resume, done: [...current.resume.done, index] } });
+                    this.resumeStore.addDone(this.resumeKey, index);
+                },
                 onProgress: ({ loaded }) => {
                     this.setEntry(entry.id, { loaded });
                     const current = this.entries.find((e) => e.id === entry.id);
                     if (current && percent(current) !== lastPercent) { lastPercent = percent(current); this.updateProgress(current); }
                 },
             });
-            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size }, true);
+            this.resumeStore.clear(this.resumeKey);
+            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null }, true);
             this.announce(this.t('live.done', { name: entry.name }));
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });
         } catch (e) {
             const code = errorCode(e);
             if (code !== 'aborted' && this.entries.some((x) => x.id === entry.id)) {
                 const rejected = code === 'tooLarge' || code === 'format';
-                this.setEntry(entry.id, { status: rejected ? 'rejected' : 'failed', code, meta: { detail: e?.errors?.[0]?.detail || null } }, true);
+                if (rejected) this.resumeStore.clear(this.resumeKey);
+                this.setEntry(entry.id, { status: rejected ? 'rejected' : 'failed', code, meta: { detail: e?.errors?.[0]?.detail || null }, ...(rejected ? { resume: null } : {}) }, true);
                 this.announce(this.t('live.failed', { name: entry.name, reason: rejectMessage({ code, meta: {} }, this.ctx()) }));
                 if (!rejected) console.warn('[LdProbaUpload]', e);
             }
@@ -272,6 +312,19 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.pendingAnnouncements = [];
             this.announceTimer = null;
         }, 50);
+    }
+}
+
+/** localStorage o. ä. oder null, wenn gesperrt (privates Fenster, Einstellungen). */
+function safeStorage(name) {
+    try {
+        const s = window[name];
+        const probe = '__ldProba';
+        s.setItem(probe, '1');
+        s.removeItem(probe);
+        return s;
+    } catch (e) {
+        return null;
     }
 }
 
