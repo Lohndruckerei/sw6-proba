@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Controller\Store;
+
+use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Lohndruckerei\Proba\Service\Upload\UploadOptions;
+use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
+use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Store-API laut docs/contract/store-api.yaml (Upload, Optionen). Partnerportal und Apps rufen diese Routen auf,
+ * der Shop die gleichnamigen Storefront-Routen (ProbaStorefrontController) mit denselben Bodies und Antworten.
+ */
+#[Route(defaults: ['_routeScope' => ['store-api']])]
+class ProbaStoreApiController
+{
+    public const PREFIX = '/store-api/ld-proba';
+
+    private const MIME = [
+        'pdf' => 'application/pdf', 'ai' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png',
+        'tiff' => 'image/tiff', 'eps' => 'application/postscript', 'psd' => 'image/vnd.adobe.photoshop',
+    ];
+
+    public function __construct(
+        private readonly UploadService $uploads,
+        private readonly UploadSerializer $serializer,
+        private readonly UploadOptions $options,
+    ) {
+    }
+
+    #[Route(path: '/store-api/ld-proba/options', name: 'store-api.ld-proba.options', methods: ['GET'])]
+    public function options(SalesChannelContext $context): JsonResponse
+    {
+        return new JsonResponse($this->options->toArray($context));
+    }
+
+    #[Route(path: '/store-api/ld-proba/upload', name: 'store-api.ld-proba.upload.start', methods: ['POST'])]
+    public function uploadStart(Request $request, SalesChannelContext $context): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->uploads->start($this->body($request), $context), 201));
+    }
+
+    #[Route(path: '/store-api/ld-proba/upload/{uploadId}/chunk/{index}', name: 'store-api.ld-proba.upload.chunk', requirements: ['index' => '\d+'], methods: ['PUT'])]
+    public function uploadChunk(string $uploadId, int $index, Request $request, SalesChannelContext $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($uploadId, $index, $request, $context) {
+            $body = $request->getContent(true);
+
+            return new JsonResponse($this->uploads->chunk($uploadId, $index, $body, $context));
+        });
+    }
+
+    #[Route(path: '/store-api/ld-proba/upload/{uploadId}/complete', name: 'store-api.ld-proba.upload.complete', methods: ['POST'])]
+    public function uploadComplete(string $uploadId, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, function () use ($uploadId, $request, $context, $prefix) {
+            // Target (lineItemId bzw. productId + configuration) wird ab Schritt 4 zu Sollwerten aufgelöst
+            $this->body($request, false);
+            $upload = $this->uploads->complete($uploadId, null, $context);
+
+            return new JsonResponse($this->serializer->toArray($upload, $prefix));
+        });
+    }
+
+    #[Route(path: '/store-api/ld-proba/upload/{uploadId}', name: 'store-api.ld-proba.upload.get', methods: ['GET'])]
+    public function uploadGet(string $uploadId, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->serializer->toArray($this->uploads->get($uploadId, $context), $prefix)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/upload/{uploadId}', name: 'store-api.ld-proba.upload.delete', methods: ['DELETE'])]
+    public function uploadDelete(string $uploadId, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, function () use ($uploadId, $context) {
+            $this->uploads->delete($uploadId, $context);
+
+            return new Response(null, 204);
+        });
+    }
+
+    #[Route(path: '/store-api/ld-proba/upload/{uploadId}/file', name: 'store-api.ld-proba.upload.file', methods: ['GET'])]
+    public function uploadFile(string $uploadId, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, function () use ($uploadId, $context) {
+            ['stream' => $stream, 'upload' => $upload] = $this->uploads->readFile($uploadId, $context);
+            $response = new StreamedResponse(static function () use ($stream): void {
+                $out = fopen('php://output', 'wb');
+                if ($out !== false) {
+                    stream_copy_to_stream($stream, $out);
+                    fclose($out);
+                }
+                fclose($stream);
+            });
+            $response->headers->set('Content-Type', self::MIME[$upload->getType() ?? ''] ?? 'application/octet-stream');
+            $response->headers->set('Content-Length', (string) $upload->getSize());
+            $response->headers->set('X-Content-Type-Options', 'nosniff');
+            $response->headers->set('Content-Disposition', $response->headers->makeDisposition(
+                ResponseHeaderBag::DISPOSITION_INLINE,
+                $upload->getFileName(),
+                self::asciiFallback($upload->getFileName())
+            ));
+            $response->setPrivate();
+
+            return $response;
+        });
+    }
+
+    /**
+     * Vorschaubilder vom Server gibt es erst mit den freien Werkzeugen (Stufe 4); bis dahin immer 404.
+     */
+    #[Route(path: '/store-api/ld-proba/upload/{uploadId}/preview/{page}', name: 'store-api.ld-proba.upload.preview', requirements: ['page' => '\d+'], methods: ['GET'])]
+    public function uploadPreview(string $uploadId, int $page, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, function () use ($uploadId, $context) {
+            $this->uploads->get($uploadId, $context);
+
+            return new JsonResponse(['errors' => [['code' => 'PROBA__NO_PREVIEW', 'detail' => 'no preview']]], 404);
+        });
+    }
+
+    /**
+     * @template T of Response
+     *
+     * @param callable(): T $action
+     *
+     * @return T|JsonResponse
+     */
+    private function handle(SalesChannelContext $context, callable $action): Response
+    {
+        try {
+            return $action();
+        } catch (UploadException $e) {
+            $error = [
+                'code' => $e->errorCode,
+                'detail' => ProbaTexts::get($e->textKey, $context->getLanguageInfo()->localeCode, $e->params),
+            ];
+            if ($e->meta !== []) {
+                $error['meta'] = $e->meta;
+            }
+
+            return new JsonResponse(['errors' => [$error]], $e->statusCode);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function body(Request $request, bool $required = true): array
+    {
+        if ($request->getContent() === '') {
+            if ($required) {
+                throw UploadException::invalid('body');
+            }
+
+            return [];
+        }
+        try {
+            $data = json_decode($request->getContent(), true, 32, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw UploadException::invalid('JSON');
+        }
+        if (!\is_array($data)) {
+            throw UploadException::invalid('JSON');
+        }
+
+        return $data;
+    }
+
+    private static function asciiFallback(string $fileName): string
+    {
+        $ascii = preg_replace('/[^\x20-\x7E]/', '_', $fileName) ?? 'datei';
+
+        return str_replace(['/', '\\', '%'], '_', $ascii);
+    }
+}

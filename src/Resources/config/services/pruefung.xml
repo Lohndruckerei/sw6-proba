@@ -36,5 +36,32 @@
         <service id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" public="true">
             <argument type="service" id="ld_proba_artwork.repository"/>
         </service>
+
+        <!-- Protokoll -->
+        <service id="Lohndruckerei\Proba\Service\LogWriter">
+            <argument type="service" id="ld_proba_log.repository"/>
+        </service>
+
+        <!-- Upload in Teilstücken und Schnellprüfung -->
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadOptions"/>
+        <service id="Lohndruckerei\Proba\Service\Upload\FileTypeDetector"/>
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadSerializer"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService"/>
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadService">
+            <argument type="service" id="ld_proba_upload.repository"/>
+            <argument type="service" id="shopware.filesystem.private"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Upload\UploadOptions"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\LogWriter"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\ContextTokenSubscriber"/>
+
+        <!-- Store-API und Storefront-Routen (docs/contract) -->
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaStoreApiController" public="true">
+            <tag name="controller.service_arguments"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaStorefrontController" public="true">
+            <tag name="controller.service_arguments"/>
+        </service>
     </services>
 </container>
