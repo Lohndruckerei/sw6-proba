@@ -1,7 +1,7 @@
 // Statische Testseite des Upload-Bausteins (ohne Shop, gegen docs/contract/fixtures).
 // Aufruf im Plugin-Verzeichnis:  node tests/Frontend/static/serve.mjs [port]   → http://localhost:<port>/
 // Im Docker-Container „shopware“ ist Port 8888 nach außen freigegeben (auch von der Mensura-Testseite benutzt).
-// Spielt die Storefront-Routen aus dem Vertrag nach: GET /ld-proba/options → fixtures/options.json.
+// Die Seite nutzt den FakeClient (Testbetrieb); /ld-proba/options wird zusätzlich aus fixtures/options.json bedient.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';

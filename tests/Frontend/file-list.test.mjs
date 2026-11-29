@@ -1,4 +1,4 @@
-// Dateiliste einer Position: Hinzufügen mit Vorprüfung, Ablehnungen mit Grund, Entfernen.
+// Datei einer Position: genau eine Datei, neue ersetzt die alte, Vorprüfung, Zustände, uploadIds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -9,38 +9,48 @@ const options = loadFixture('options');
 let n = 0;
 const idFn = () => `id${n++}`;
 
-test('gemischte Auswahl: gültige bereit, ungültige mit Grund, Reihenfolge bleibt', () => {
-    const files = [{ name: 'motiv-1.pdf', size: 1000 }, { name: 'brief.docx', size: 10 }, { name: 'banner.pdf', size: 3 * GB }, { name: 'motiv-2.PDF', size: 2000 }];
-    const r = L.addFiles([], files, options, { idFn });
-    assert.deepEqual(r.entries.map((e) => [e.name, e.status, e.code]), [
-        ['motiv-1.pdf', 'ready', null], ['brief.docx', 'rejected', 'format'], ['banner.pdf', 'rejected', 'tooLarge'], ['motiv-2.PDF', 'ready', null],
-    ]);
-    assert.equal(r.added.length, 2);
-    assert.equal(r.rejected.length, 2);
-    assert.deepEqual(L.readyEntries(r.entries).map((e) => e.name), ['motiv-1.pdf', 'motiv-2.PDF']);
-    assert.equal(r.entries[0].meta.type, 'pdf');
-    assert.equal(r.entries[0].file, files[0]);
+test('erste Datei: wartet auf den Upload, Typ aus der Vorprüfung', () => {
+    const file = { name: 'schild.PDF', size: 1000 };
+    const r = L.setFile([], file, options, { idFn });
+    assert.equal(r.entries.length, 1);
+    assert.equal(r.replaced, null);
+    assert.equal(r.entry.status, 'queued');
+    assert.equal(r.entry.meta.type, 'pdf');
+    assert.equal(r.entry.file, file);
+    assert.equal(L.nextQueued(r.entries), r.entry);
 });
 
-test('Duplikat innerhalb derselben Auswahl und gegen vorhandene Liste; abgelehnte zählen nicht', () => {
-    const a = { name: 'a.pdf', size: 5 };
-    const first = L.addFiles([], [a, a], options, { idFn });
-    assert.deepEqual(first.entries.map((e) => e.code), [null, 'duplicate']);
-    const second = L.addFiles(first.entries, [{ name: 'a.pdf', size: 5 }], options, { idFn });
-    assert.equal(second.rejected[0].code, 'duplicate');
-    const big = L.addFiles([], [{ name: 'x.pdf', size: 3 * GB }], options, { idFn });
-    assert.equal(L.addFiles(big.entries, [{ name: 'x.pdf', size: 3 * GB }], options, { idFn }).rejected[0].code, 'tooLarge');
+test('neue Datei ersetzt die bisherige (auch eine fertige), Liste hat nie mehr als einen Eintrag', () => {
+    const first = L.setFile([], { name: 'alt.pdf', size: 10 }, options, { idFn });
+    const done = L.updateEntry(first.entries, first.entry.id, { status: 'done', upload: { id: 'u1' } });
+    const r = L.setFile(done, { name: 'neu.pdf', size: 20 }, options, { idFn });
+    assert.deepEqual(r.entries.map((e) => e.name), ['neu.pdf']);
+    assert.equal(r.replaced.name, 'alt.pdf');
+    assert.equal(r.replaced.upload.id, 'u1');
 });
 
-test('Entfernen lässt die alte Liste unverändert', () => {
-    const r = L.addFiles([], [{ name: 'a.pdf', size: 1 }, { name: 'b.pdf', size: 1 }], options, { idFn });
-    const after = L.removeEntry(r.entries, r.entries[0].id);
-    assert.deepEqual(after.map((e) => e.name), ['b.pdf']);
-    assert.equal(r.entries.length, 2);
+test('abgelehnte Datei bleibt mit Grund stehen, wird nicht hochgeladen', () => {
+    for (const [file, code] of [[{ name: 'brief.docx', size: 10 }, 'format'], [{ name: 'banner.pdf', size: 3 * GB }, 'tooLarge'], [{ name: 'leer.pdf', size: 0 }, 'empty']]) {
+        const r = L.setFile([], file, options, { idFn });
+        assert.equal(r.entry.status, 'rejected', file.name);
+        assert.equal(r.entry.code, code);
+        assert.equal(L.nextQueued(r.entries), null);
+    }
 });
 
-test('Übernahme offener Daten: ZIP bereit', () => {
-    const r = L.addFiles([], [{ name: 'offene-daten.zip', size: 73400320 }], options, { dataOption: 'takeover', idFn });
-    assert.equal(r.entries[0].status, 'ready');
-    assert.equal(r.entries[0].meta.type, 'zip');
+test('Übernahme offener Daten: ZIP wartet auf den Upload', () => {
+    const r = L.setFile([], { name: 'offene-daten.zip', size: 73400320 }, options, { dataOption: 'takeover', idFn });
+    assert.equal(r.entry.status, 'queued');
+    assert.equal(r.entry.meta.type, 'zip');
+});
+
+test('uploadIds nur für fertige Uploads; Prozent ganzzahlig, fertig = 100', () => {
+    const r = L.setFile([], { name: 'a.pdf', size: 200 }, options, { idFn });
+    assert.deepEqual(L.uploadIds(r.entries), []);
+    const up = L.updateEntry(r.entries, r.entry.id, { status: 'uploading', loaded: 99 });
+    assert.equal(L.percent(up[0]), 49);
+    const done = L.updateEntry(up, r.entry.id, { status: 'done', upload: { id: 'u9' } });
+    assert.deepEqual(L.uploadIds(done), ['u9']);
+    assert.equal(L.percent(done[0]), 100);
+    assert.deepEqual(L.removeEntry(done, r.entry.id), []);
 });

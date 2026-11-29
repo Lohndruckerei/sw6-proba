@@ -48,12 +48,6 @@ test('Größe: genau 2 GB geht, 1 Byte mehr nicht (→ anderer Lieferweg), leere
     assert.equal(V.validateFile({ name: 'leer.pdf', size: 0 }, options).code, 'empty');
 });
 
-test('doppelte Datei (gleicher Name und Größe) wird erkannt', () => {
-    const existing = [{ name: 'a.pdf', size: 100 }];
-    assert.equal(V.validateFile({ name: 'a.pdf', size: 100 }, options, { existing }).code, 'duplicate');
-    assert.equal(V.validateFile({ name: 'a.pdf', size: 101 }, options, { existing }).ok, true);
-});
-
 test('Größe lesbar für Kunden', () => {
     assert.equal(V.formatBytes(2 * GB), '2 GB');
     assert.equal(V.formatBytes(5242880), '5 MB');

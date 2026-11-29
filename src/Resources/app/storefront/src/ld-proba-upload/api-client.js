@@ -8,12 +8,32 @@
  *
  * Methoden beider Clients:
  *   options() → Einstellungen (options.schema.json)
+ *   uploadStart({ fileName, size, mimeType }) → { uploadId, chunkSize, chunks }
+ *   uploadChunk(uploadId, index, blob, { signal, onProgress(bytesSent) }) → { received, missing }
+ *   uploadComplete(uploadId, target, { signal }) → Upload mit Schnellprüfung (upload.schema.json)
+ *   uploadDelete(uploadId) → void
+ * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
+import { extensionOf, validateFile } from './validate.js';
+
+export class ProbaApiError extends Error {
+    constructor(status, errors = []) {
+        super(errors[0]?.detail || `HTTP ${status}`);
+        this.name = 'ProbaApiError';
+        this.status = status;
+        this.errors = errors;
+        this.code = errors[0]?.code || null;
+    }
+}
+
+const abortError = () => new DOMException('Abgebrochen', 'AbortError');
+const enc = encodeURIComponent;
 
 export class StorefrontClient {
-    constructor({ baseUrl = '', fetchImpl = null } = {}) {
+    constructor({ baseUrl = '', fetchImpl = null, xhrFactory = null } = {}) {
         this.baseUrl = String(baseUrl || '').replace(/\/$/, '');
         this.fetch = fetchImpl || ((...args) => globalThis.fetch(...args));
+        this.xhrFactory = xhrFactory || (() => new XMLHttpRequest());
     }
 
     async request(method, path, body = undefined, signal = undefined) {
@@ -25,31 +45,124 @@ export class StorefrontClient {
         });
         let json = null;
         try { json = await res.json(); } catch (e) { json = null; }
-        return { status: res.status, ok: res.ok, json };
+        if (!res.ok) throw new ProbaApiError(res.status, json?.errors || []);
+        return json;
     }
 
-    async options() {
-        const r = await this.request('GET', '/ld-proba/options');
-        if (!r.ok || !r.json) throw new Error(`options ${r.status}`);
-        return r.json;
+    options() {
+        return this.request('GET', '/ld-proba/options');
+    }
+
+    uploadStart({ fileName, size, mimeType }, { signal } = {}) {
+        return this.request('POST', '/ld-proba/upload', { fileName, size, mimeType: mimeType || undefined }, signal);
+    }
+
+    /** Teilstück per XHR, weil fetch keinen Upload-Fortschritt meldet. */
+    uploadChunk(uploadId, index, blob, { signal, onProgress } = {}) {
+        return new Promise((resolve, reject) => {
+            if (signal?.aborted) { reject(abortError()); return; }
+            const xhr = this.xhrFactory();
+            const onAbort = () => xhr.abort();
+            xhr.open('PUT', `${this.baseUrl}/ld-proba/upload/${enc(uploadId)}/chunk/${index}`);
+            xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.withCredentials = true;
+            if (onProgress) xhr.upload.onprogress = (e) => onProgress(e.loaded);
+            xhr.onload = () => {
+                signal?.removeEventListener('abort', onAbort);
+                let json = null;
+                try { json = JSON.parse(xhr.responseText); } catch (e) { json = null; }
+                if (xhr.status >= 200 && xhr.status < 300) resolve(json);
+                else reject(new ProbaApiError(xhr.status, json?.errors || []));
+            };
+            xhr.onerror = () => { signal?.removeEventListener('abort', onAbort); reject(new ProbaApiError(0)); };
+            xhr.onabort = () => { signal?.removeEventListener('abort', onAbort); reject(abortError()); };
+            signal?.addEventListener('abort', onAbort, { once: true });
+            xhr.send(blob);
+        });
+    }
+
+    uploadComplete(uploadId, target = {}, { signal } = {}) {
+        return this.request('POST', `/ld-proba/upload/${enc(uploadId)}/complete`, target, signal);
+    }
+
+    async uploadDelete(uploadId) {
+        await this.request('DELETE', `/ld-proba/upload/${enc(uploadId)}`);
     }
 }
 
+/**
+ * Spielt den Vertrag nach: prüft Größe und Format wie das Backend (413/415), zählt Teilstücke (422, wenn welche
+ * fehlen) und liefert beim Abschluss den passenden Beispielfall mit Name und Größe der Datei.
+ * Der Inhalt der Teilstücke wird nicht gelesen.
+ */
 export class FakeClient {
-    /** fixtures: { options, uploads: { [name]: upload } } – Inhalte aus docs/contract/fixtures */
-    constructor({ fixtures, delayMs = 0 } = {}) {
+    /** fixtures: { options, uploads: { pdfOk, zipTakeover } } – Inhalte aus docs/contract/fixtures */
+    constructor({ fixtures, delayMs = 0, chunkDelayMs = 0, dataOption = null } = {}) {
         this.fixtures = fixtures || {};
         this.delayMs = delayMs;
+        this.chunkDelayMs = chunkDelayMs;
+        this.dataOption = dataOption;
         this.isFake = true;
+        this.uploads = new Map();
+        this.seq = 0;
     }
 
-    wait() {
-        return this.delayMs > 0 ? new Promise((r) => setTimeout(r, this.delayMs)) : Promise.resolve();
+    wait(ms, signal) {
+        return new Promise((resolve, reject) => {
+            if (signal?.aborted) { reject(abortError()); return; }
+            if (!(ms > 0)) { resolve(); return; }
+            const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+            const onAbort = () => { clearTimeout(timer); reject(abortError()); };
+            signal?.addEventListener('abort', onAbort, { once: true });
+        });
     }
 
     async options() {
-        await this.wait();
+        await this.wait(this.delayMs);
         if (!this.fixtures.options) throw new Error('options fixture missing');
         return structuredClone(this.fixtures.options);
+    }
+
+    async uploadStart({ fileName, size }, { signal } = {}) {
+        await this.wait(this.delayMs, signal);
+        const options = this.fixtures.options;
+        const v = validateFile({ name: fileName, size }, options, { dataOption: this.dataOption });
+        if (!v.ok && v.code === 'tooLarge') throw new ProbaApiError(413, [{ code: 'PROBA__FILE_TOO_LARGE', detail: 'Datei zu groß' }]);
+        if (!v.ok && v.code === 'format') throw new ProbaApiError(415, [{ code: 'PROBA__FORMAT_NOT_ALLOWED', detail: 'Format nicht erlaubt' }]);
+        const chunkSize = options.chunkSize;
+        const chunks = Math.max(1, Math.ceil(size / chunkSize));
+        const uploadId = (this.seq++).toString(16).padStart(32, 'f');
+        this.uploads.set(uploadId, { fileName, size, chunks, received: new Set(), takeover: !!v.format?.takeover });
+        return { uploadId, chunkSize, chunks };
+    }
+
+    async uploadChunk(uploadId, index, blob, { signal, onProgress } = {}) {
+        const u = this.uploads.get(uploadId);
+        if (!u) throw new ProbaApiError(404);
+        if (index < 0 || index >= u.chunks) throw new ProbaApiError(422, [{ code: 'PROBA__CHUNK_INDEX', detail: 'Teilstück unbekannt' }]);
+        // Fortschritt in zwei Schritten, damit die Anzeige wie beim echten Upload wandert
+        await this.wait(this.chunkDelayMs / 2, signal);
+        onProgress?.(Math.floor(blob.size / 2));
+        await this.wait(this.chunkDelayMs / 2, signal);
+        onProgress?.(blob.size);
+        u.received.add(index);
+        const missing = [];
+        for (let i = 0; i < u.chunks; i++) if (!u.received.has(i)) missing.push(i);
+        return { received: u.received.size, missing };
+    }
+
+    async uploadComplete(uploadId, target = {}, { signal } = {}) {
+        await this.wait(this.delayMs, signal);
+        const u = this.uploads.get(uploadId);
+        if (!u) throw new ProbaApiError(404);
+        if (u.received.size !== u.chunks) throw new ProbaApiError(422, [{ code: 'PROBA__CHUNKS_MISSING', detail: 'Teilstücke fehlen' }]);
+        const base = u.takeover || extensionOf(u.fileName) === 'zip' ? this.fixtures.uploads.zipTakeover : this.fixtures.uploads.pdfOk;
+        return { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size };
+    }
+
+    async uploadDelete(uploadId) {
+        await this.wait(this.delayMs);
+        this.uploads.delete(uploadId);
     }
 }

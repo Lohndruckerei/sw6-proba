@@ -3,13 +3,18 @@
  * Ein Baustein für jede Stelle (Warenkorb, später Konfigurator, Kundenkonto, Link-Seite); die Stelle bestimmt nur
  * `target`. Optionen kommen aus dem Twig-Template (data-ld-proba-upload-options).
  *
- * Stand F1a: Dateien wählen oder ablegen, Vorprüfung von Format und Größe, Liste mit Entfernen.
- * Das Hochladen in Teilstücken folgt in F1b.
+ * Je Position genau eine Datei (mehrseitige PDF möglich); eine neu gewählte Datei ersetzt die bisherige.
+ * Ablauf: Datei wählen oder ablegen → Vorprüfung (Format, Größe) → Upload in Teilstücken mit Fortschritt →
+ * „Hochgeladen“. Abbrechen = Entfernen während des Uploads. Mehrere Dateien auf einmal → Hinweis, nichts übernommen.
+ * Wiederaufnehmen nach Verbindungsabbruch oder Neuladen folgt in F1c, das Prüfergebnis je Datei in F2.
+ *
+ * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds }, ldProbaUpload/uploaded { entry, upload }
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
-import { addFiles, removeEntry } from './file-list.js';
+import { nextQueued, percent, removeEntry, setFile, updateEntry, uploadIds } from './file-list.js';
+import { errorCode, uploadFile } from './uploader.js';
 import { allowedFormats } from './validate.js';
-import { esc, rejectMessage, renderItem, renderShell, translator } from './render.js';
+import { esc, progressText, rejectMessage, renderItem, renderShell, translator } from './render.js';
 
 export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     static options = {
@@ -27,6 +32,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
 
     init() {
         this.entries = [];
+        this.active = null; // { id, controller } der laufende Upload
         this.t = translator(this.options.texts);
         this.el.innerHTML = `<p class="lp-upload__loading">${esc(this.t('loading'))}</p>`;
         this.ready = this.start().catch((e) => {
@@ -36,9 +42,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     }
 
     async start() {
+        this.dataOption = this.resolveDataOption();
         this.client = await this.createClient();
         this.settings = await this.client.options();
-        this.dataOption = this.resolveDataOption();
         this.formats = allowedFormats(this.settings, { dataOption: this.dataOption });
         this.inputId = `lp-upload-${Math.random().toString(36).slice(2, 9)}`;
         this.el.innerHTML = renderShell({ ...this.ctx(), fake: !!this.client.isFake, inputId: this.inputId });
@@ -48,6 +54,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             list: this.el.querySelector('[data-lp-list]'),
             live: this.el.querySelector('[data-lp-live]'),
             choose: this.el.querySelector('[data-lp-choose]'),
+            notice: this.el.querySelector('[data-lp-notice]'),
         };
         this.bind();
         this.$emitter?.publish('ldProbaUpload/ready', { plugin: this });
@@ -56,12 +63,13 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     async createClient() {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         const { default: fixtures } = await import('./fake-fixtures.js');
-        return new FakeClient({ fixtures, delayMs: 150 });
+        // Teilstücke im Testbetrieb: 5 MiB je 120 ms, damit der Fortschritt sichtbar ist
+        return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption });
     }
 
     /** Im Testbetrieb lässt sich „Übernahme offener Daten“ über ?ldProbaDataOption=takeover ausprobieren. */
     resolveDataOption() {
-        if (this.client.isFake) {
+        if (this.options.fake) {
             const forced = new URLSearchParams(window.location.search).get('ldProbaDataOption');
             if (forced) return forced;
         }
@@ -77,7 +85,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.el.addEventListener('click', (e) => {
             if (e.target.closest('[data-lp-choose]')) { input.click(); return; }
             const remove = e.target.closest('[data-lp-remove]');
-            if (remove) this.remove(remove.getAttribute('data-lp-remove'));
+            if (remove) { this.remove(remove.getAttribute('data-lp-remove')); return; }
+            const retry = e.target.closest('[data-lp-retry]');
+            if (retry) this.retry(retry.getAttribute('data-lp-retry'));
         });
         input.addEventListener('change', () => {
             this.add(input.files);
@@ -110,33 +120,144 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.add(e.dataTransfer.files);
         });
         guardWindowDrop();
+        // Laufenden Upload nicht stillschweigend verlieren
+        window.addEventListener('beforeunload', (e) => {
+            if (this.active) { e.preventDefault(); e.returnValue = ''; }
+        });
     }
 
     add(files) {
-        const result = addFiles(this.entries, files, this.settings, { dataOption: this.dataOption });
+        const list = Array.from(files || []);
+        if (!list.length) return;
+        if (list.length > 1) {
+            this.notice(this.t('error.multiple'));
+            return;
+        }
+        this.notice('');
+        const result = setFile(this.entries, list[0], this.settings, { dataOption: this.dataOption });
+        if (result.replaced) this.discard(result.replaced);
         this.entries = result.entries;
         this.renderList();
+        const e = result.entry;
         const messages = [];
-        if (result.added.length) messages.push(this.t('live.added', { count: result.added.length }));
-        for (const r of result.rejected) messages.push(this.t('live.rejected', { name: r.name, reason: rejectMessage(r, this.ctx()) }));
+        if (result.replaced) messages.push(this.t('live.replaced', { name: e.name, old: result.replaced.name }));
+        if (e.status === 'rejected') messages.push(this.t('live.rejected', { name: e.name, reason: rejectMessage(e, this.ctx()) }));
         this.announce(messages.join(' '));
-        this.$emitter?.publish('ldProbaUpload/change', { entries: this.entries });
+        this.changed();
+        this.pump();
     }
 
+    /** Eintrag aufgeben: laufenden Upload abbrechen, beim Backend angelegten Upload verwerfen. */
+    discard(entry) {
+        if (this.active?.id === entry.id) this.active.controller.abort();
+        const uploadId = entry.upload?.id || entry.uploadId;
+        if (uploadId && entry.status !== 'rejected') {
+            this.client.uploadDelete(uploadId).catch((err) => console.warn('[LdProbaUpload] verwerfen', err));
+        }
+    }
+
+    notice(text) {
+        this.dom.notice.textContent = text;
+        this.dom.notice.hidden = !text;
+    }
+
+    /** Entfernen; während des Uploads = Abbrechen. Fertige Uploads werden beim Backend verworfen. */
     remove(id) {
         const entry = this.entries.find((e) => e.id === id);
         if (!entry) return;
+        this.discard(entry);
+        this.notice('');
         this.entries = removeEntry(this.entries, id);
         this.renderList();
         this.dom.choose.focus();
-        this.announce(this.t('live.removed', { name: entry.name }));
-        this.$emitter?.publish('ldProbaUpload/change', { entries: this.entries });
+        this.announce(this.t(entry.status === 'uploading' ? 'live.cancelled' : 'live.removed', { name: entry.name }));
+        this.changed();
+    }
+
+    retry(id) {
+        const entry = this.entries.find((e) => e.id === id);
+        if (!entry || entry.status !== 'failed') return;
+        this.entries = updateEntry(this.entries, id, { status: 'queued', code: null, meta: {}, loaded: 0, uploadId: null });
+        this.renderList();
+        this.pump();
+    }
+
+    /** Nächste wartende Datei hochladen, solange keine läuft. */
+    async pump() {
+        if (this.active) return;
+        const entry = nextQueued(this.entries);
+        if (!entry) return;
+        const controller = new AbortController();
+        this.active = { id: entry.id, controller };
+        this.setEntry(entry.id, { status: 'uploading', loaded: 0 }, true);
+        this.announce(this.t('live.started', { name: entry.name }));
+        let lastPercent = -1;
+        try {
+            const { upload } = await uploadFile(this.client, entry.file, {
+                target: this.options.target,
+                signal: controller.signal,
+                onStart: ({ uploadId }) => this.setEntry(entry.id, { uploadId }),
+                onProgress: ({ loaded }) => {
+                    this.setEntry(entry.id, { loaded });
+                    const current = this.entries.find((e) => e.id === entry.id);
+                    if (current && percent(current) !== lastPercent) { lastPercent = percent(current); this.updateProgress(current); }
+                },
+            });
+            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size }, true);
+            this.announce(this.t('live.done', { name: entry.name }));
+            this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });
+        } catch (e) {
+            const code = errorCode(e);
+            if (code !== 'aborted' && this.entries.some((x) => x.id === entry.id)) {
+                const rejected = code === 'tooLarge' || code === 'format';
+                this.setEntry(entry.id, { status: rejected ? 'rejected' : 'failed', code, meta: { detail: e?.errors?.[0]?.detail || null } }, true);
+                this.announce(this.t('live.failed', { name: entry.name, reason: rejectMessage({ code, meta: {} }, this.ctx()) }));
+                if (!rejected) console.warn('[LdProbaUpload]', e);
+            }
+        } finally {
+            this.active = null;
+            this.changed();
+            this.pump();
+        }
+    }
+
+    setEntry(id, patch, render = false) {
+        this.entries = updateEntry(this.entries, id, patch);
+        if (render) this.renderList();
+    }
+
+    /** Fortschritt in der Zeile aktualisieren, ohne die Liste neu zu bauen (Fokus bleibt auf den Knöpfen). */
+    updateProgress(entry) {
+        const item = this.dom.list.querySelector(`[data-lp-item="${CSS.escape(entry.id)}"]`);
+        if (!item) return;
+        const bar = item.querySelector('[data-lp-progress]');
+        const text = item.querySelector('[data-lp-progress-text]');
+        const p = percent(entry);
+        if (bar) {
+            bar.setAttribute('aria-valuenow', String(p));
+            bar.firstElementChild.style.width = `${p}%`;
+        }
+        if (text) text.textContent = progressText(entry, this.ctx());
     }
 
     renderList() {
         const ctx = this.ctx();
+        const focusedAction = document.activeElement?.closest?.('[data-lp-item]') ? document.activeElement : null;
+        const focusKey = focusedAction && ['data-lp-remove', 'data-lp-retry'].find((a) => focusedAction.hasAttribute(a));
+        const focusId = focusKey && focusedAction.getAttribute(focusKey);
         this.dom.list.innerHTML = this.entries.map((e) => renderItem(e, ctx)).join('');
         this.dom.list.hidden = this.entries.length === 0;
+        // Ist schon eine Datei da, ersetzt die nächste Auswahl sie
+        this.dom.choose.textContent = this.t(this.entries.length ? 'chooseOther' : 'choose');
+        // Fokus nach dem Neuaufbau zurück auf denselben Knopf, sonst auf „Entfernen“ derselben Zeile
+        if (focusId) {
+            const again = this.dom.list.querySelector(`[${focusKey}="${CSS.escape(focusId)}"]`) || this.dom.list.querySelector(`[data-lp-remove="${CSS.escape(focusId)}"]`);
+            again?.focus();
+        }
+    }
+
+    changed() {
+        this.$emitter?.publish('ldProbaUpload/change', { entries: this.entries, uploadIds: uploadIds(this.entries) });
     }
 
     announce(text) {

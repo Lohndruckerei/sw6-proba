@@ -2,6 +2,7 @@
  * HTML des Upload-Bausteins (reine Funktionen, Texte über `t`). Gestaltung = Shopware-Theme (Bootstrap-Klassen,
  * --bs-*-Variablen), eigenes Layout mit Präfix lp- in scss/base.scss. Status nie nur als Farbe: Symbol + Text.
  */
+import { percent } from './file-list.js';
 import { acceptAttribute, formatBytes } from './validate.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -24,7 +25,7 @@ export function formatList(formats, t, { takeover = false } = {}) {
     }).join(', ');
 }
 
-const ICON = { ready: '✓', rejected: '✕' };
+const ICON = { queued: '…', uploading: '⇪', done: '✓', failed: '!', rejected: '✕' };
 
 /** Grundgerüst: Ablagefläche mit Dateiauswahl, Liste, Live-Region. */
 export function renderShell({ formats, options, t, locale, fake = false, inputId }) {
@@ -35,47 +36,84 @@ export function renderShell({ formats, options, t, locale, fake = false, inputId
         <span class="lp-upload__drop-icon" aria-hidden="true">⇪</span>
         <p class="lp-upload__drop-text">${esc(t('drop'))}</p>
         <button type="button" class="btn btn-outline-primary btn-sm" data-lp-choose aria-describedby="${esc(inputId)}-hint">${esc(t('choose'))}</button>
-        <input type="file" id="${esc(inputId)}" class="lp-sr" multiple tabindex="-1" aria-hidden="true" accept="${esc(acceptAttribute(formats))}" data-lp-input>
+        <input type="file" id="${esc(inputId)}" class="lp-sr" tabindex="-1" aria-hidden="true" accept="${esc(acceptAttribute(formats))}" data-lp-input>
         <p class="lp-upload__hint" id="${esc(inputId)}-hint">
-            ${esc(t('formats', { formats: formatList(formats, t) }))} · ${esc(t('maxSize', { size: formatBytes(options.maxSize, locale) }))}
+            ${esc(t('formats', { formats: formatList(formats, t) }))} · ${esc(t('maxSize', { size: formatBytes(options.maxSize, locale) }))}<br>
+            ${esc(t('single'))}
             ${hasTakeover ? `<br>${esc(t('takeoverFormats', { formats: formatList(formats, t, { takeover: true }) }))} ${esc(t('takeoverNoCheck'))}` : ''}
         </p>
     </div>
+    <div class="alert alert-warning lp-upload__notice" role="alert" data-lp-notice hidden></div>
     <ul class="lp-upload__list" data-lp-list hidden aria-label="${esc(t('listLabel'))}"></ul>
     <div class="lp-sr" aria-live="polite" data-lp-live></div>
     ${fake ? `<p class="lp-upload__fake">${esc(t('fake'))}</p>` : ''}
 </div>`;
 }
 
-/** Fehlertext zu einer abgelehnten Datei (Codes aus validate.js). */
+/** Fehlertext zu einer abgelehnten oder fehlgeschlagenen Datei (Codes aus validate.js bzw. uploader.js errorCode). */
 export function rejectMessage(entry, { formats, options, t, locale }) {
     switch (entry.code) {
     case 'format': return t('error.format', { formats: formatList(formats, t) });
     case 'empty': return t('error.empty');
-    case 'duplicate': return t('error.duplicate');
     case 'tooLarge': return t('error.tooLarge', { maxSize: formatBytes(options.maxSize, locale), mail: options.external?.mail ?? '' });
+    case 'network': return t('error.network');
+    case 'server': return entry.meta?.detail || t('error.server');
     default: return t('error.generic');
     }
 }
 
-/** Eine Zeile der Dateiliste. entry: { id, name, size, status: 'ready'|'rejected', code } */
+/** Fortschritt als Text: „45 % · 32 MB von 70 MB“. */
+export function progressText(entry, { t, locale }) {
+    return t('progress', { percent: percent(entry), loaded: formatBytes(entry.loaded, locale), total: formatBytes(entry.size, locale) });
+}
+
+function statusLine(entry, ctx) {
+    const { t } = ctx;
+    switch (entry.status) {
+    case 'queued': return { text: t('status.queued') };
+    case 'uploading': return { text: t('status.uploading') };
+    case 'done': return { text: t('status.done'), cls: 'text-success' };
+    case 'failed': return { sr: t('status.failed'), text: rejectMessage(entry, ctx), cls: 'text-danger' };
+    default: return { sr: t('status.rejected'), text: rejectMessage(entry, ctx), cls: 'text-danger' };
+    }
+}
+
+/** Fortschrittsbalken (Bootstrap .progress) mit Text daneben; aktualisiert in place über data-lp-progress. */
+function renderProgress(entry, ctx) {
+    const p = percent(entry);
+    return `
+        <div class="lp-upload__progress">
+            <div class="progress" role="progressbar" aria-label="${esc(ctx.t('progressLabel', { name: entry.name }))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" data-lp-progress>
+                <div class="progress-bar" style="width: ${p}%"></div>
+            </div>
+            <span class="lp-upload__progress-text" data-lp-progress-text>${esc(progressText(entry, ctx))}</span>
+        </div>`;
+}
+
+/** Eine Zeile der Dateiliste (Eintrag aus file-list.js). */
 export function renderItem(entry, ctx) {
     const { t, locale, options } = ctx;
-    const rejected = entry.status === 'rejected';
-    const statusText = rejected ? rejectMessage(entry, ctx) : t('status.ready');
-    const external = rejected && entry.code === 'tooLarge' && options.external?.hint
+    const line = statusLine(entry, ctx);
+    const external = entry.code === 'tooLarge' && options.external?.hint
         ? `<p class="lp-upload__item-extra">${esc(options.external.hint)}</p>` : '';
+    const uploading = entry.status === 'uploading';
+    const actions = [];
+    if (entry.status === 'failed' && entry.code !== 'tooLarge' && entry.code !== 'format') {
+        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-retry="${esc(entry.id)}" aria-label="${esc(t('retryLabel', { name: entry.name }))}">${esc(t('retry'))}</button>`);
+    }
+    actions.push(uploading
+        ? `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
+        : `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
     return `
 <li class="lp-upload__item is-${esc(entry.status)}" data-lp-item="${esc(entry.id)}">
     <span class="lp-upload__item-icon" aria-hidden="true">${ICON[entry.status] || ''}</span>
     <div class="lp-upload__item-body">
         <span class="lp-upload__item-name">${esc(entry.name)}</span>
         <span class="lp-upload__item-size">${esc(formatBytes(entry.size, locale))}</span>
-        <p class="lp-upload__item-status${rejected ? ' text-danger' : ''}">
-            <span class="lp-sr">${esc(rejected ? t('status.rejected') : '')}</span>${esc(statusText)}
-        </p>
+        <p class="lp-upload__item-status${line.cls ? ` ${line.cls}` : ''}">${line.sr ? `<span class="lp-sr">${esc(line.sr)} </span>` : ''}${esc(line.text)}</p>
+        ${uploading ? renderProgress(entry, ctx) : ''}
         ${external}
     </div>
-    <button type="button" class="btn btn-link btn-sm lp-upload__remove" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>
+    <div class="lp-upload__actions">${actions.join('')}</div>
 </li>`;
 }

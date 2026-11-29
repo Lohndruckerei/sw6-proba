@@ -9,10 +9,12 @@
 #}
 {% block ld_proba_upload %}
     {% set lpTextKeys = [
-        'loading', 'loadError', 'fake', 'drop', 'choose', 'formats', 'maxSize', 'preferred', 'takeoverFormats',
-        'takeoverNoCheck', 'listLabel', 'status.ready', 'status.rejected', 'error.format', 'error.empty',
-        'error.duplicate', 'error.tooLarge', 'error.generic', 'remove', 'removeLabel', 'live.added', 'live.rejected',
-        'live.removed'
+        'loading', 'loadError', 'fake', 'drop', 'choose', 'chooseOther', 'formats', 'maxSize', 'single', 'preferred',
+        'takeoverFormats', 'takeoverNoCheck', 'listLabel', 'status.queued', 'status.uploading', 'status.done',
+        'status.failed', 'status.rejected', 'progress', 'progressLabel', 'error.format', 'error.empty',
+        'error.tooLarge', 'error.multiple', 'error.network', 'error.server', 'error.generic', 'remove',
+        'removeLabel', 'cancel', 'cancelLabel', 'retry', 'retryLabel', 'live.started', 'live.done', 'live.failed',
+        'live.rejected', 'live.removed', 'live.cancelled', 'live.replaced'
     ] %}
     {% set lpTexts = {} %}
     {% for key in lpTextKeys %}

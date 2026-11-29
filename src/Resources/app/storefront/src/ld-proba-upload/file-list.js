@@ -1,36 +1,54 @@
 /**
- * Dateiliste einer Position (rein funktional). Jede gewählte Datei wird sofort vorgeprüft (validate.js); abgelehnte
- * bleiben mit Grund in der Liste, bis der Kunde sie entfernt – so sieht er, welche Datei nicht ging und warum.
- * Eintrag: { id, name, size, status: 'ready'|'rejected', code, meta, file }  (`file` = File-Objekt für den Upload, F1b)
+ * Datei einer Position (rein funktional). **Je Position genau eine Datei** (mehrseitige PDF möglich, Entscheidung
+ * 2026-11-30); eine neu gewählte Datei ersetzt die bisherige. Die Liste hat deshalb höchstens einen Eintrag, bleibt
+ * aber eine Liste, damit Anzeige und `uploadIds` (Vertrag) gleich bleiben.
+ * Jede gewählte Datei wird sofort vorgeprüft (validate.js); eine abgelehnte bleibt mit Grund stehen, bis der Kunde
+ * eine andere wählt oder sie entfernt.
+ *
+ * Eintrag: { id, name, size, status, code, meta, file, uploadId, loaded, upload }
+ *   status: queued (wartet) → uploading → done | failed;  rejected = Vorprüfung nicht bestanden (bleibt so)
+ *   file   = File-Objekt für den Upload, loaded = übertragene Bytes, upload = Antwort von complete (upload.schema.json)
  */
 import { validateFile } from './validate.js';
 
 let seq = 0;
 const nextId = () => `lp${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-/** Dateien hinzufügen. Ergebnis: { entries, added: [...], rejected: [...] } (neue Liste, alte bleibt unverändert). */
-export function addFiles(entries, files, options, { dataOption = null, idFn = nextId } = {}) {
-    const next = [...entries];
-    const added = [];
-    const rejected = [];
-    for (const file of Array.from(files || [])) {
-        const existing = next.filter((e) => e.status === 'ready');
-        const v = validateFile(file, options, { dataOption, existing });
-        const entry = {
-            id: idFn(), name: file.name, size: file.size, file,
-            status: v.ok ? 'ready' : 'rejected', code: v.ok ? null : v.code, meta: v.ok ? { type: v.format.type } : v.meta,
-        };
-        next.push(entry);
-        (v.ok ? added : rejected).push(entry);
-    }
-    return { entries: next, added, rejected };
+/**
+ * Datei für die Position setzen. Ergebnis: { entries, entry, replaced } – `replaced` ist der bisherige Eintrag
+ * (laufender Upload abbrechen, fertiger beim Backend verwerfen) oder null.
+ */
+export function setFile(entries, file, options, { dataOption = null, idFn = nextId } = {}) {
+    const v = validateFile(file, options, { dataOption });
+    const entry = {
+        id: idFn(), name: file.name, size: file.size, file,
+        status: v.ok ? 'queued' : 'rejected', code: v.ok ? null : v.code, meta: v.ok ? { type: v.format.type } : v.meta,
+        uploadId: null, loaded: 0, upload: null,
+    };
+    return { entries: [entry], entry, replaced: entries[0] || null };
 }
 
 export function removeEntry(entries, id) {
     return entries.filter((e) => e.id !== id);
 }
 
-/** Dateien, die hochgeladen werden können. */
-export function readyEntries(entries) {
-    return entries.filter((e) => e.status === 'ready');
+export function updateEntry(entries, id, patch) {
+    return entries.map((e) => (e.id === id ? { ...e, ...patch } : e));
+}
+
+/** Nächste wartende Datei, null wenn keine. */
+export function nextQueued(entries) {
+    return entries.find((e) => e.status === 'queued') || null;
+}
+
+/** ID der fertig hochgeladenen Datei als Liste – geht als `uploadIds` an die Position (Vertrag). */
+export function uploadIds(entries) {
+    return entries.filter((e) => e.status === 'done' && e.upload?.id).map((e) => e.upload.id);
+}
+
+/** Fortschritt in ganzen Prozent (0–100). */
+export function percent(entry) {
+    if (entry.status === 'done') return 100;
+    if (!(entry.size > 0)) return 0;
+    return Math.min(100, Math.floor((entry.loaded / entry.size) * 100));
 }

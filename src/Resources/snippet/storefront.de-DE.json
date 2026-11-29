@@ -6,32 +6,49 @@
         "upload": {
             "loading": "Upload wird vorbereitet …",
             "loadError": "Der Upload ist gerade nicht verfügbar. Bitte laden Sie die Seite neu.",
-            "fake": "Testbetrieb: Es wird noch nichts hochgeladen.",
+            "fake": "Testbetrieb: Die Datei wird nicht wirklich übertragen.",
             "drop": "Druckdaten hierher ziehen oder",
-            "choose": "Dateien auswählen",
+            "choose": "Datei auswählen",
+            "chooseOther": "Andere Datei wählen",
             "formats": "Erlaubt: %formats%",
-            "maxSize": "bis %size% je Datei",
+            "maxSize": "bis %size%",
+            "single": "Eine Datei je Position. Mehrere Seiten oder Motive bitte in einer mehrseitigen PDF.",
             "preferred": "empfohlen",
             "takeoverFormats": "Für die Übernahme offener Daten zusätzlich: %formats%.",
             "takeoverNoCheck": "Diese Dateien prüfen wir nicht automatisch, sondern bearbeiten sie für Sie.",
-            "listLabel": "Gewählte Dateien",
+            "listLabel": "Ihre Datei",
             "status": {
-                "ready": "Bereit zum Hochladen",
+                "queued": "Wartet auf den Upload …",
+                "uploading": "Wird hochgeladen …",
+                "done": "Hochgeladen",
+                "failed": "Upload fehlgeschlagen:",
                 "rejected": "Nicht möglich:"
             },
+            "progress": "%percent% % · %loaded% von %total%",
+            "progressLabel": "Upload von %name%",
             "error": {
                 "format": "Dieses Dateiformat können wir nicht verarbeiten. Erlaubt sind: %formats%.",
                 "empty": "Die Datei ist leer. Bitte prüfen Sie die Datei und wählen Sie sie erneut.",
-                "duplicate": "Diese Datei haben Sie bereits gewählt.",
                 "tooLarge": "Die Datei ist größer als %maxSize%. Bitte senden Sie sie auf anderem Weg, zum Beispiel per WeTransfer an %mail%.",
+                "multiple": "Bitte nur eine Datei wählen. Mehrere Seiten oder Motive legen Sie bitte als eine mehrseitige PDF an.",
+                "network": "Die Verbindung wurde unterbrochen. Bitte versuchen Sie es erneut.",
+                "server": "Die Datei konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
                 "generic": "Diese Datei können wir nicht annehmen."
             },
             "remove": "Entfernen",
             "removeLabel": "%name% entfernen",
+            "cancel": "Abbrechen",
+            "cancelLabel": "Upload von %name% abbrechen",
+            "retry": "Erneut versuchen",
+            "retryLabel": "%name% erneut hochladen",
             "live": {
-                "added": "Dateien hinzugefügt: %count%.",
+                "started": "Upload von %name% gestartet.",
+                "done": "%name% hochgeladen.",
+                "failed": "%name%: %reason%",
                 "rejected": "%name%: %reason%",
-                "removed": "%name% entfernt."
+                "removed": "%name% entfernt.",
+                "cancelled": "Upload von %name% abgebrochen.",
+                "replaced": "%old% wird durch %name% ersetzt."
             }
         }
     }

@@ -39,10 +39,9 @@ export function acceptAttribute(formats) {
 /**
  * Prüft eine Datei ({ name, size }) vor dem Hochladen.
  * Ergebnis: { ok: true, format } oder { ok: false, code, meta }.
- * Codes: `empty`, `format` (Endung nicht erlaubt), `tooLarge` (über maxSize → anderer Lieferweg), `duplicate`.
- * `existing` = bereits gewählte Dateien ({ name, size }) dieser Position.
+ * Codes: `empty`, `format` (Endung nicht erlaubt), `tooLarge` (über maxSize → anderer Lieferweg).
  */
-export function validateFile(file, options, { dataOption = null, existing = [] } = {}) {
+export function validateFile(file, options, { dataOption = null } = {}) {
     const formats = allowedFormats(options, { dataOption });
     const ext = extensionOf(file?.name);
     const format = formats.find((f) => f.extensions.includes(ext)) || null;
@@ -51,7 +50,6 @@ export function validateFile(file, options, { dataOption = null, existing = [] }
     if (!(file.size > 0)) return { ok: false, code: 'empty', meta: {} };
     const maxSize = Number(options?.maxSize) || 0;
     if (maxSize > 0 && file.size > maxSize) return { ok: false, code: 'tooLarge', meta: { maxSize, size: file.size } };
-    if (existing.some((e) => e.name === file.name && e.size === file.size)) return { ok: false, code: 'duplicate', meta: {} };
     return { ok: true, format };
 }
 

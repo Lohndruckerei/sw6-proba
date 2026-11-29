@@ -15,12 +15,14 @@ test('Formatliste für Kunden: PDF empfohlen, offene Daten mit allen Endungen', 
     assert.equal(R.formatList(ctx('takeover').formats, t, { takeover: true }), 'ZIP, INDD, IDML, CDR, SVG, DOCX, PPTX');
 });
 
-test('Gerüst: Dateifeld mit accept und multiple, Live-Region, Hinweis offene Daten nur bei takeover, Testbetrieb sichtbar', () => {
+test('Gerüst: Dateifeld mit accept für eine Datei, Live-Region, Hinweis offene Daten nur bei takeover, Testbetrieb sichtbar', () => {
     const html = R.renderShell({ ...ctx(), fake: true, inputId: 'x' });
     assert.match(html, /accept="\.pdf,\.ai,/);
-    assert.match(html, /multiple/);
+    assert.doesNotMatch(html, /multiple/);
     assert.match(html, /aria-live="polite"/);
-    assert.match(html, /bis 2 GB je Datei/);
+    assert.match(html, /bis 2 GB/);
+    assert.match(html, /Eine Datei je Position\. Mehrere Seiten oder Motive bitte in einer mehrseitigen PDF/);
+    assert.match(html, /data-lp-notice hidden/);
     assert.doesNotMatch(html, /offener Daten/);
     assert.match(html, /Testbetrieb/);
     const tk = R.renderShell({ ...ctx('takeover'), inputId: 'x' });
@@ -38,16 +40,39 @@ test('zu große Datei: Text mit Grenze, Mailadresse und Hinweis zur Bestellnumme
     assert.match(html, /Nicht möglich:/);
 });
 
-test('bereite Datei: Symbol und Text, Entfernen mit Dateiname; Namen werden escaped', () => {
-    const html = R.renderItem({ id: 'b', name: '<img src=x>.pdf', size: 1024, status: 'ready', code: null }, ctx());
-    assert.match(html, /✓/);
-    assert.match(html, /Bereit zum Hochladen/);
+test('Zustände: Symbol und Text je Status, Fortschritt nur beim Hochladen, Knöpfe passend', () => {
+    const base = { id: 'b', name: 'schild.pdf', size: 70 * 1024 * 1024, code: null, meta: {}, loaded: 0 };
+    const queued = R.renderItem({ ...base, status: 'queued' }, ctx());
+    assert.match(queued, /Wartet auf den Upload/);
+    assert.match(queued, />Entfernen</);
+    assert.doesNotMatch(queued, /data-lp-progress/);
+
+    const up = R.renderItem({ ...base, status: 'uploading', loaded: 32 * 1024 * 1024 }, ctx());
+    assert.match(up, /role="progressbar"[^>]*aria-valuenow="45"/);
+    assert.match(up, /width: 45%/);
+    assert.match(up, /45 % · 32 MB von 70 MB/);
+    assert.match(up, />Abbrechen</);
+    assert.match(up, /aria-label="Upload von schild\.pdf abbrechen"/);
+
+    const done = R.renderItem({ ...base, status: 'done', upload: { id: 'x' } }, ctx());
+    assert.match(done, /✓/);
+    assert.match(done, /Hochgeladen/);
+
+    const failed = R.renderItem({ ...base, status: 'failed', code: 'network' }, ctx());
+    assert.match(failed, /Upload fehlgeschlagen:/);
+    assert.match(failed, /Verbindung wurde unterbrochen/);
+    assert.match(failed, /data-lp-retry="b"/);
+    assert.match(R.renderItem({ ...base, status: 'failed', code: 'server', meta: { detail: 'Speicher voll' } }, ctx()), /Speicher voll/);
+});
+
+test('Dateinamen werden escaped', () => {
+    const html = R.renderItem({ id: 'b', name: '<img src=x>.pdf', size: 1024, status: 'queued', code: null, loaded: 0 }, ctx());
     assert.match(html, /aria-label="&lt;img src=x&gt;\.pdf entfernen"/);
     assert.doesNotMatch(html, /<img/);
 });
 
 test('jeder Ablehnungsgrund hat einen eigenen Text', () => {
-    for (const code of ['format', 'empty', 'duplicate', 'tooLarge']) {
+    for (const code of ['format', 'empty', 'tooLarge', 'network', 'server']) {
         const msg = R.rejectMessage({ code }, ctx());
         assert.ok(msg && !msg.startsWith('error.'), code);
         assert.notEqual(msg, t('error.generic'));

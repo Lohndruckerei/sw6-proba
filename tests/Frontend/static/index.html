@@ -12,7 +12,7 @@
 <main class="container" style="max-width: 960px">
     <h1 class="h4">Proba Upload – Testseite</h1>
     <p class="text-secondary small">
-        Ohne Shop, Einstellungen aus <code>docs/contract/fixtures/options.json</code>.
+        Ohne Shop, Testbetrieb mit den Beispielfällen aus <code>docs/contract/fixtures</code>.
         <a href="?">Standard</a> · <a href="?dataOption=takeover">Übernahme offener Daten</a> · <a href="?locale=en-GB">English</a>
     </p>
     <div class="card"><div class="card-body">
@@ -35,8 +35,17 @@
     const flatten = (obj, prefix = '') => Object.entries(obj).reduce((acc, [k, v]) => (v && typeof v === 'object' ? { ...acc, ...flatten(v, prefix ? `${prefix}.${k}` : k) } : { ...acc, [prefix ? `${prefix}.${k}` : k]: v }), {});
     const snippets = await (await fetch(`/src/Resources/snippet/storefront.${locale}.json`)).json();
     const { default: Plugin } = await import('/src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
+    const { FakeClient } = await import('/src/Resources/app/storefront/src/ld-proba-upload/api-client.js');
+    const F = '/docs/contract/fixtures';
+    const get = async (p) => (await fetch(`${F}/${p}.json`)).json();
+    const fixtures = { options: await get('options'), uploads: { pdfOk: await get('upload/pdf-ok'), zipTakeover: await get('upload/zip-uebernahme-offener-daten') } };
+    // Wie im Shop mit fake: true, nur die Fixtures kommen per fetch statt aus dem Bundle
+    class TestPlugin extends Plugin {
+        async createClient() { return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption }); }
+        resolveDataOption() { return this.options.dataOption; }
+    }
     const el = document.querySelector('[data-ld-proba-upload]');
-    window.lpPlugin = new Plugin(el, { storefrontUrl: '', target: { lineItemId: 'test' }, dataOption: params.get('dataOption'), locale, texts: flatten(snippets.ldProba.upload), fake: false });
+    window.lpPlugin = new TestPlugin(el, { storefrontUrl: '', target: { lineItemId: 'test' }, dataOption: params.get('dataOption'), locale, texts: flatten(snippets.ldProba.upload), fake: true });
 </script>
 </body>
 </html>

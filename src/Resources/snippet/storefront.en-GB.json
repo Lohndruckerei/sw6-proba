@@ -1,37 +1,54 @@
 {
     "ldProba": {
         "lineItem": {
-            "title": "Print files"
+            "title": "Print file"
         },
         "upload": {
             "loading": "Preparing upload …",
             "loadError": "The upload is not available right now. Please reload the page.",
-            "fake": "Test mode: nothing is uploaded yet.",
-            "drop": "Drag your print files here or",
-            "choose": "Choose files",
+            "fake": "Test mode: the file is not really transferred.",
+            "drop": "Drag your print file here or",
+            "choose": "Choose file",
+            "chooseOther": "Choose another file",
             "formats": "Allowed: %formats%",
-            "maxSize": "up to %size% per file",
+            "maxSize": "up to %size%",
+            "single": "One file per item. Please put several pages or designs into one multi-page PDF.",
             "preferred": "recommended",
             "takeoverFormats": "For our artwork service, also: %formats%.",
             "takeoverNoCheck": "We do not check these files automatically; we prepare them for you.",
-            "listLabel": "Selected files",
+            "listLabel": "Your file",
             "status": {
-                "ready": "Ready to upload",
+                "queued": "Waiting to upload …",
+                "uploading": "Uploading …",
+                "done": "Uploaded",
+                "failed": "Upload failed:",
                 "rejected": "Not possible:"
             },
+            "progress": "%percent% % · %loaded% of %total%",
+            "progressLabel": "Upload of %name%",
             "error": {
                 "format": "We cannot process this file format. Allowed: %formats%.",
                 "empty": "The file is empty. Please check the file and choose it again.",
-                "duplicate": "You have already chosen this file.",
                 "tooLarge": "The file is larger than %maxSize%. Please send it another way, for example via WeTransfer to %mail%.",
+                "multiple": "Please choose only one file. Put several pages or designs into one multi-page PDF.",
+                "network": "The connection was interrupted. Please try again.",
+                "server": "The file could not be accepted. Please try again.",
                 "generic": "We cannot accept this file."
             },
             "remove": "Remove",
             "removeLabel": "Remove %name%",
+            "cancel": "Cancel",
+            "cancelLabel": "Cancel upload of %name%",
+            "retry": "Try again",
+            "retryLabel": "Upload %name% again",
             "live": {
-                "added": "Files added: %count%.",
+                "started": "Upload of %name% started.",
+                "done": "%name% uploaded.",
+                "failed": "%name%: %reason%",
                 "rejected": "%name%: %reason%",
-                "removed": "%name% removed."
+                "removed": "%name% removed.",
+                "cancelled": "Upload of %name% cancelled.",
+                "replaced": "%old% is replaced by %name%."
             }
         }
     }
