@@ -64,12 +64,17 @@ class ProbaStoreApiController
     public function uploadComplete(string $uploadId, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
     {
         return $this->handle($context, function () use ($uploadId, $request, $context, $prefix) {
-            // Target (lineItemId bzw. productId + configuration) wird ab Schritt 4 zu Sollwerten aufgelöst
-            $this->body($request, false);
-            $upload = $this->uploads->complete($uploadId, null, $context);
+            // Body = Target (lineItemId bzw. productId + configuration), optional
+            $upload = $this->uploads->complete($uploadId, $this->body($request, false), $context);
 
             return new JsonResponse($this->serializer->toArray($upload, $prefix));
         });
+    }
+
+    #[Route(path: '/store-api/ld-proba/quick-check', name: 'store-api.ld-proba.quick-check', methods: ['POST'])]
+    public function quickCheck(Request $request, SalesChannelContext $context): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->uploads->quickCheck($this->body($request), $context)));
     }
 
     #[Route(path: '/store-api/ld-proba/upload/{uploadId}', name: 'store-api.ld-proba.upload.get', methods: ['GET'])]

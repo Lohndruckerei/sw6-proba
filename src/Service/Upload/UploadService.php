@@ -9,7 +9,11 @@ use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadCollection;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Core\Content\Upload\UploadState;
 use Lohndruckerei\Proba\Service\LogWriter;
+use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\QuickCheck\PagesCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
+use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -37,6 +41,9 @@ class UploadService
         private readonly UploadOptions $options,
         private readonly QuickCheckService $quickCheck,
         private readonly LogWriter $log,
+        private readonly TargetResolver $targets,
+        private readonly CheckProfileResolver $profiles,
+        private readonly PagesCheck $pagesCheck,
     ) {
     }
 
@@ -143,9 +150,9 @@ class UploadService
     }
 
     /**
-     * @param array<string, mixed>|null $target aufgelöste Sollwerte (ab Schritt 4)
+     * @param array<string, mixed> $rawTarget Vertrag Target (lineItemId bzw. productId + configuration), leer = ohne Sollwerte
      */
-    public function complete(string $uploadId, ?array $target, SalesChannelContext $context): ProbaUploadEntity
+    public function complete(string $uploadId, array $rawTarget, SalesChannelContext $context): ProbaUploadEntity
     {
         $upload = $this->load($uploadId, $context);
         if ($upload->getState() === UploadState::CHECKED) {
@@ -161,6 +168,9 @@ class UploadService
             throw new UploadException(422, 'PROBA__CHUNKS_MISSING', 'error.chunks_missing', [], ['missing' => $missing]);
         }
 
+        $target = $this->targets->resolve($rawTarget, $context);
+        $profile = $this->profiles->resolve($target, $context->getContext());
+
         $path = $this->assemble($upload);
         try {
             $sha256 = hash_file('sha256', $path);
@@ -171,7 +181,9 @@ class UploadService
             }
 
             $this->update($upload, ['state' => UploadState::CHECKING], $context);
-            $check = $this->quickCheck->check($path, $upload->getFileName(), $target, $context->getLanguageInfo()->localeCode);
+            $read = $this->quickCheck->read($path, $upload->getFileName());
+            $check = $this->quickCheck->evaluate($read['type'], $read['raw'], $target, $profile, $context->getLanguageInfo()->localeCode, $uploadId);
+            $check['type'] = $read['type'];
 
             $storagePath = self::DIR . $uploadId . '/file';
             $stream = fopen($path, 'rb');
@@ -197,8 +209,8 @@ class UploadService
             'sha256' => $sha256,
             'storagePath' => $storagePath,
             'chunksReceived' => range(0, $upload->getChunkCount() - 1),
-            'pageCount' => $check['analysis']['pageCount'] ?? null,
-            'colorSpace' => $check['analysis']['colorSpace'] ?? null,
+            'pageCount' => $check['pageCount'],
+            'colorSpace' => $check['colorSpace'],
             'analysis' => $check['analysis'],
             'quickCheck' => $check['quickCheck'],
             'quickCheckStatus' => $status,
@@ -208,6 +220,64 @@ class UploadService
         ]);
 
         return $this->load($uploadId, $context);
+    }
+
+    /**
+     * Schnellprüfung mehrerer Uploads mit neuen Sollwerten wiederholen (Konfigurator: Format, Schnitt oder Menge
+     * geändert). Nutzt die gespeicherten Kopfdaten, liest die Dateien nicht erneut. Seiten zählen über alle Uploads.
+     *
+     * @param array<string, mixed> $payload {uploadIds, target}
+     *
+     * @return array<string, mixed> Vertrag quick-check.schema.json
+     */
+    public function quickCheck(array $payload, SalesChannelContext $context): array
+    {
+        $ids = $payload['uploadIds'] ?? null;
+        if (!\is_array($ids) || $ids === [] || \count($ids) > 50) {
+            throw UploadException::invalid('uploadIds');
+        }
+        if (!\is_array($payload['target'] ?? null)) {
+            throw UploadException::invalid('target');
+        }
+        $target = $this->targets->resolve($payload['target'], $context);
+        $profile = $this->profiles->resolve($target, $context->getContext());
+        $locale = $context->getLanguageInfo()->localeCode;
+
+        $uploads = [];
+        $files = [];
+        $statuses = [];
+        foreach (array_values(array_unique($ids)) as $id) {
+            $upload = $this->load((string) $id, $context);
+            if ($upload->getState() !== UploadState::CHECKED) {
+                throw new UploadException(409, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
+            }
+            $raw = $upload->getAnalysis()['raw'] ?? [];
+            $check = $this->quickCheck->evaluate($upload->getType() ?? 'other', $raw, $target, $profile, $locale, $upload->getId());
+            $this->update($upload, [
+                'analysis' => $check['analysis'],
+                'quickCheck' => $check['quickCheck'],
+                'quickCheckStatus' => $check['quickCheck']['status'],
+            ], $context);
+
+            // Seiten werden über alle Uploads bewertet, nicht je Datei
+            $results = array_values(array_filter($check['quickCheck']['results'], static fn (array $r): bool => !str_starts_with($r['key'], 'pages.')));
+            $status = ($check['quickCheck']['skipped'] ?? false) ? CheckResult::SKIPPED : CheckResult::worst(array_column($results, 'status'));
+            $uploads[] = ['uploadId' => $upload->getId(), 'status' => $status, 'results' => $results];
+            $statuses[] = $status;
+            $files[] = ['uploadId' => $upload->getId(), 'pageCount' => max(1, (int) ($upload->getPageCount() ?? 1))];
+        }
+
+        $response = ['status' => CheckResult::SKIPPED, 'uploads' => $uploads];
+        if ($target !== null) {
+            [$pages, $pagesResult] = $this->pagesCheck->check($files, $target, $locale);
+            $response['pages'] = $pages;
+            if ($pagesResult !== null) {
+                $statuses[] = $pagesResult['status'];
+            }
+        }
+        $response['status'] = CheckResult::worst($statuses);
+
+        return $response;
     }
 
     public function get(string $uploadId, SalesChannelContext $context): ProbaUploadEntity

@@ -47,6 +47,12 @@ class ProbaStorefrontController
         return $this->private($this->storeApi->uploadComplete($uploadId, $request, $context, self::PREFIX));
     }
 
+    #[Route(path: '/ld-proba/quick-check', name: 'frontend.ld-proba.quick-check', methods: ['POST'])]
+    public function quickCheck(Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->quickCheck($request, $context));
+    }
+
     #[Route(path: '/ld-proba/upload/{uploadId}', name: 'frontend.ld-proba.upload.get', methods: ['GET'])]
     public function uploadGet(string $uploadId, SalesChannelContext $context): Response
     {

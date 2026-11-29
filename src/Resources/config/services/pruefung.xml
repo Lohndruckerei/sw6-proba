@@ -47,12 +47,22 @@
         <service id="Lohndruckerei\Proba\Service\Upload\FileTypeDetector"/>
         <service id="Lohndruckerei\Proba\Service\Upload\UploadSerializer"/>
         <service id="Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\PagesCheck"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\TargetResolver"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver">
+            <argument type="service" id="ld_proba_check_profile.repository"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Service\Analysis\ImageAnalyzer"/>
+        <service id="Lohndruckerei\Proba\Service\Analysis\FileAnalyzer"/>
         <service id="Lohndruckerei\Proba\Service\Upload\UploadService">
             <argument type="service" id="ld_proba_upload.repository"/>
             <argument type="service" id="shopware.filesystem.private"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\Upload\UploadOptions"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\LogWriter"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\TargetResolver"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\PagesCheck"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\ContextTokenSubscriber"/>
 
