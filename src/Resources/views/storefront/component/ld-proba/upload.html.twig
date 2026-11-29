@@ -1,0 +1,31 @@
+{#
+    Druckdaten-Upload (JS-Plugin LdProbaUpload, docs/FRONTEND.md). Ein Baustein für jede Stelle; die Stelle gibt nur
+    `lpTarget` (Ziel im Vertrag, z. B. { lineItemId }) und `lpDataOption` (Mensura „Daten“) mit.
+    Das JS ruft die Storefront-Routen /ld-proba/… auf (Sitzungskontext, docs/contract/README.md) – nie context.token.
+    Die Liste lpTextKeys muss zu den Snippets ldProba.upload.* passen (geprüft in tests/Frontend).
+
+    lpFake: Solange das Backend die Routen nicht liefert, laufen die Beispielfälle aus docs/contract/fixtures.
+    Abschalten, sobald /ld-proba/options im Shop antwortet.
+#}
+{% block ld_proba_upload %}
+    {% set lpTextKeys = [
+        'loading', 'loadError', 'fake', 'drop', 'choose', 'formats', 'maxSize', 'preferred', 'takeoverFormats',
+        'takeoverNoCheck', 'listLabel', 'status.ready', 'status.rejected', 'error.format', 'error.empty',
+        'error.duplicate', 'error.tooLarge', 'error.generic', 'remove', 'removeLabel', 'live.added', 'live.rejected',
+        'live.removed'
+    ] %}
+    {% set lpTexts = {} %}
+    {% for key in lpTextKeys %}
+        {% set lpTexts = lpTexts|merge({ (key): ('ldProba.upload.' ~ key)|trans }) %}
+    {% endfor %}
+
+    {% set lpOptions = {
+        storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+        target: lpTarget ?? {},
+        dataOption: lpDataOption ?? null,
+        locale: app.request.locale|replace({ '_': '-' }),
+        texts: lpTexts,
+        fake: lpFake ?? true
+    } %}
+    <div class="lp-upload-host" data-ld-proba-upload data-ld-proba-upload-options="{{ lpOptions|json_encode }}"></div>
+{% endblock %}

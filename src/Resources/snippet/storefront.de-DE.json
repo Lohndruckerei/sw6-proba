@@ -1,0 +1,38 @@
+{
+    "ldProba": {
+        "lineItem": {
+            "title": "Druckdaten"
+        },
+        "upload": {
+            "loading": "Upload wird vorbereitet …",
+            "loadError": "Der Upload ist gerade nicht verfügbar. Bitte laden Sie die Seite neu.",
+            "fake": "Testbetrieb: Es wird noch nichts hochgeladen.",
+            "drop": "Druckdaten hierher ziehen oder",
+            "choose": "Dateien auswählen",
+            "formats": "Erlaubt: %formats%",
+            "maxSize": "bis %size% je Datei",
+            "preferred": "empfohlen",
+            "takeoverFormats": "Für die Übernahme offener Daten zusätzlich: %formats%.",
+            "takeoverNoCheck": "Diese Dateien prüfen wir nicht automatisch, sondern bearbeiten sie für Sie.",
+            "listLabel": "Gewählte Dateien",
+            "status": {
+                "ready": "Bereit zum Hochladen",
+                "rejected": "Nicht möglich:"
+            },
+            "error": {
+                "format": "Dieses Dateiformat können wir nicht verarbeiten. Erlaubt sind: %formats%.",
+                "empty": "Die Datei ist leer. Bitte prüfen Sie die Datei und wählen Sie sie erneut.",
+                "duplicate": "Diese Datei haben Sie bereits gewählt.",
+                "tooLarge": "Die Datei ist größer als %maxSize%. Bitte senden Sie sie auf anderem Weg, zum Beispiel per WeTransfer an %mail%.",
+                "generic": "Diese Datei können wir nicht annehmen."
+            },
+            "remove": "Entfernen",
+            "removeLabel": "%name% entfernen",
+            "live": {
+                "added": "Dateien hinzugefügt: %count%.",
+                "rejected": "%name%: %reason%",
+                "removed": "%name% entfernt."
+            }
+        }
+    }
+}

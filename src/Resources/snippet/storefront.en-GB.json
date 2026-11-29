@@ -1,0 +1,38 @@
+{
+    "ldProba": {
+        "lineItem": {
+            "title": "Print files"
+        },
+        "upload": {
+            "loading": "Preparing upload …",
+            "loadError": "The upload is not available right now. Please reload the page.",
+            "fake": "Test mode: nothing is uploaded yet.",
+            "drop": "Drag your print files here or",
+            "choose": "Choose files",
+            "formats": "Allowed: %formats%",
+            "maxSize": "up to %size% per file",
+            "preferred": "recommended",
+            "takeoverFormats": "For our artwork service, also: %formats%.",
+            "takeoverNoCheck": "We do not check these files automatically; we prepare them for you.",
+            "listLabel": "Selected files",
+            "status": {
+                "ready": "Ready to upload",
+                "rejected": "Not possible:"
+            },
+            "error": {
+                "format": "We cannot process this file format. Allowed: %formats%.",
+                "empty": "The file is empty. Please check the file and choose it again.",
+                "duplicate": "You have already chosen this file.",
+                "tooLarge": "The file is larger than %maxSize%. Please send it another way, for example via WeTransfer to %mail%.",
+                "generic": "We cannot accept this file."
+            },
+            "remove": "Remove",
+            "removeLabel": "Remove %name%",
+            "live": {
+                "added": "Files added: %count%.",
+                "rejected": "%name%: %reason%",
+                "removed": "%name% removed."
+            }
+        }
+    }
+}

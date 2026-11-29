@@ -1,0 +1,21 @@
+{% sw_extends '@Storefront/storefront/component/line-item/type/product.html.twig' %}
+
+{#
+    Druckdaten je Position (FRONTEND.md Stufe 1). Vorläufig (F1a): Upload-Baustein auf der Warenkorbseite unter jeder
+    Produktposition, damit er im Shop testbar ist. Mit F4 entscheidet `requiresArtwork` aus /ld-proba/cart/artwork,
+    ob und wie die Position Druckdaten braucht.
+#}
+{% block component_line_item_type_product_row %}
+    {{ parent() }}
+    {% if displayMode == 'default' and app.request.attributes.get('_route') == 'frontend.checkout.cart.page' %}
+        {% block ld_proba_line_item_artwork %}
+            <div class="lp-line-artwork">
+                <p class="lp-line-artwork__title">{{ 'ldProba.lineItem.title'|trans|sw_sanitize }}</p>
+                {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
+                    lpTarget: { lineItemId: lineItem.id },
+                    lpDataOption: null
+                } %}
+            </div>
+        {% endblock %}
+    {% endif %}
+{% endblock %}
