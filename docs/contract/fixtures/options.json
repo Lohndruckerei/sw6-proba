@@ -46,10 +46,10 @@
       ]
     }
   ],
-  "maxSize": 524288000,
+  "maxSize": 2147483648,
   "chunkSize": 5242880,
   "external": {
-    "mail": "druckdaten@example.invalid",
+    "mail": "daten@lohndruckerei.eu",
     "channels": [
       {
         "key": "wetransfer",
@@ -86,5 +86,29 @@
     "perfcut",
     "kisscut"
   ],
-  "uploadInConfigurator": true
+  "uploadInConfigurator": true,
+  "takeoverFormats": [
+    {
+      "type": "zip",
+      "extensions": [
+        "zip"
+      ]
+    },
+    {
+      "type": "indd",
+      "extensions": [
+        "indd",
+        "idml"
+      ]
+    },
+    {
+      "type": "other",
+      "extensions": [
+        "cdr",
+        "svg",
+        "docx",
+        "pptx"
+      ]
+    }
+  ]
 }

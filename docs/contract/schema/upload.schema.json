@@ -29,9 +29,10 @@
         "jpg",
         "png",
         "tiff",
-        "psd"
+        "psd",
+        "other"
       ],
-      "description": "am Inhalt erkannt"
+      "description": "am Inhalt erkannt; other = offene Daten (ZIP, INDD, IDML …), nur bei „Übernahme offener Daten“"
     },
     "state": {
       "enum": [
@@ -187,6 +188,11 @@
           "items": {
             "$ref": "#/$defs/result"
           }
+        },
+        "skipped": {
+          "type": "boolean",
+          "default": false,
+          "description": "true bei Daten-Option „Übernahme offener Daten“: keine Vorprüfung"
         }
       }
     },
@@ -218,19 +224,15 @@
             "null"
           ]
         },
-        "pagesPerMotif": {
-          "type": "integer",
-          "default": 1,
-          "description": "2 bei doppelseitig (Frage Q6)"
-        },
         "mode": {
           "enum": [
             "match",
             "even",
             "manual",
-            "single"
+            "single",
+            "ask"
           ],
-          "description": "match = Seiten = Motive; even = gleichmäßig teilbar (Vorschlag bestätigen); manual = Kunde verteilt selbst; single = eine Seite für alle"
+          "description": "match = Seiten = Motive; even = gleichmäßig teilbar (Vorschlag bestätigen); manual = Kunde verteilt selbst; single = eine Seite für alle; ask = Unstimmigkeit, Kunde beantwortet `question`"
         },
         "suggestion": {
           "type": "array",
@@ -253,6 +255,54 @@
               "quantity": {
                 "type": "integer",
                 "minimum": 0
+              }
+            }
+          }
+        },
+        "sides": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ],
+          "default": 1,
+          "description": "Seiten je Motiv aus der Mensura-Option Farbigkeit (4/0 = 1, 4/4 = 2)"
+        },
+        "expected": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "erwartete Seiten = Motive × sides (null ohne Mensura)"
+        },
+        "question": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Frage an den Kunden bei Unstimmigkeit (z. B. 4/4 gewählt, 1 Seite geliefert)",
+          "properties": {
+            "key": {
+              "type": "string",
+              "examples": [
+                "pages.sides"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "answers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
@@ -310,6 +360,11 @@
             "type": "integer"
           },
           "description": "betroffene Seiten, leer = alle"
+        },
+        "customerApproval": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hinweis muss der Kunde ausdrücklich bestätigen (RGB, Auflösung < 72 dpi …), KONZEPT S9"
         }
       }
     }

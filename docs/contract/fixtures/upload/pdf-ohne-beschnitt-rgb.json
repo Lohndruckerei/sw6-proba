@@ -45,17 +45,18 @@
         "key": "bleed.present",
         "status": "error",
         "message": "Es fehlt der Beschnitt.",
-        "fix": "Bitte legen Sie 2 mm Beschnitt an jeder Seite an (Datei 1004 × 704 mm, Endformat 1000 × 700 mm).",
+        "fix": "Bitte legen Sie 5 mm Beschnitt an jeder Seite an (Datei 1010 × 710 mm, Endformat 1000 × 700 mm).",
         "value": 0,
-        "expected": 2
+        "expected": 5
       },
       {
         "key": "color.space",
         "status": "warning",
-        "message": "Die Datei ist in RGB angelegt. Farben können im Druck abweichen.",
+        "message": "Die Datei ist in RGB angelegt. Farben können im Druck abweichen. Bitte bestätigen Sie, dass wir so drucken sollen.",
         "fix": "Für exakte Farben legen Sie die Datei bitte in CMYK an.",
         "value": "rgb",
-        "expected": "cmyk"
+        "expected": "cmyk",
+        "customerApproval": true
       },
       {
         "key": "pages.count",
@@ -69,7 +70,6 @@
     "quantity": 5,
     "motifs": 1,
     "perMotif": 5,
-    "pagesPerMotif": 1,
     "mode": "match",
     "suggestion": [
       {
@@ -77,7 +77,10 @@
         "page": 1,
         "quantity": 5
       }
-    ]
+    ],
+    "sides": 1,
+    "expected": 1,
+    "question": null
   },
   "state": "checked",
   "expiresAt": "2026-12-29T10:00:00+01:00"

@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
+    0.2: Entscheidungen Q1–Q15 (2 GB, Kundenfreigabe von Hinweisen, Farbigkeit/Seiten, Daten-Option, Liefertermin-Hinweis).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -31,6 +32,7 @@ paths:
     post:
       summary: Upload anmelden
       description: |
+        Bei Daten-Option „Übernahme offener Daten“ sind zusätzlich `takeoverFormats` erlaubt (ZIP, INDD …), ohne Schnellprüfung.
         Prüft Dateiname, Größe und Typ vorab (`file.size`, `file.type` anhand der Endung; die echte Prüfung folgt
         beim Abschluss am Inhalt). Über `maxSize` → 413 mit Hinweis auf den anderen Lieferweg.
       operationId: probaUploadStart
@@ -110,6 +112,8 @@ paths:
                 konturUnklar: { externalValue: 'fixtures/upload/pdf-freiform-konturfarbe-unklar.json' }
                 konturFehlt: { externalValue: 'fixtures/upload/pdf-freiform-ohne-kontur.json' }
                 jpgAufloesung: { externalValue: 'fixtures/upload/jpg-aufloesung-gering.json' }
+                beidseitigEineSeite: { externalValue: 'fixtures/upload/pdf-4-4-nur-vorderseite.json' }
+                uebernahmeOffenerDaten: { externalValue: 'fixtures/upload/zip-uebernahme-offener-daten.json' }
                 epsOhneVorschau: { externalValue: 'fixtures/upload/eps-ohne-vorschau.json' }
         '422': { description: 'Teilstücke fehlen oder Datei unlesbar', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
   /ld-proba/upload/{uploadId}:
@@ -174,7 +178,9 @@ paths:
       summary: Druckdaten-Stand aller Positionen im Warenkorb
       description: |
         Für Warenkorb und Bestellbestätigung. `canOrder: false`, solange eine Position mit `requiresArtwork` keinen
-        Lieferweg hat (Pflichtwahl, Frage Q1). Das Backend verhindert die Bestellung zusätzlich serverseitig.
+        Lieferweg hat (Pflichtwahl, Q1) oder Hinweise mit Kundenfreigabe offen sind (`openApprovals`, S9) oder eine
+        Frage zu den Seiten unbeantwortet ist. Das Backend verhindert die Bestellung zusätzlich serverseitig.
+        Bei `later`/`external` steht in `deliveryNote`, dass der Liefertermin ab Dateneingang gilt.
       operationId: probaCartArtwork
       responses:
         '200':
@@ -184,10 +190,11 @@ paths:
               schema: { $ref: 'schema/cart-artwork.schema.json' }
               examples:
                 zweiPositionen: { externalValue: 'fixtures/cart/zwei-positionen-eine-offen.json' }
+                hinweisUndSpaeter: { externalValue: 'fixtures/cart/hinweis-freigabe-offen-und-spaeter.json' }
   /ld-proba/cart/line-item/{lineItemId}/artwork:
     patch:
       summary: Lieferweg, Dateien, Aufteilung und Konturfarbe einer Warenkorbposition setzen
-      description: Schreibt den Payload `ldProba` der Position. Felder, die fehlen, bleiben unverändert.
+      description: Schreibt den Payload `ldProba` der Position (Lieferweg, Uploads, Aufteilung, Konturfarbe, Kundenfreigaben von Hinweisen, Antworten auf Seiten-Fragen). Felder, die fehlen, bleiben unverändert.
       operationId: probaCartLineItemArtwork
       parameters:
         - { name: lineItemId, in: path, required: true, schema: { type: string } }

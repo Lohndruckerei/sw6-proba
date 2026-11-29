@@ -36,10 +36,10 @@
                 "height": 700
               },
               "bleedMm": {
-                "top": 2,
-                "right": 2,
-                "bottom": 2,
-                "left": 2
+                "top": 5,
+                "right": 5,
+                "bottom": 5,
+                "left": 5
               },
               "effectiveDpi": null
             }
@@ -76,9 +76,9 @@
               {
                 "key": "bleed.present",
                 "status": "ok",
-                "message": "Beschnitt 2 mm an allen Seiten vorhanden.",
-                "value": 2,
-                "expected": 2
+                "message": "Beschnitt 5 mm an allen Seiten vorhanden (Plattenmaterial).",
+                "value": 5,
+                "expected": 5
               },
               {
                 "key": "color.space",
@@ -97,7 +97,6 @@
             "quantity": 5,
             "motifs": 1,
             "perMotif": 5,
-            "pagesPerMotif": 1,
             "mode": "match",
             "suggestion": [
               {
@@ -105,13 +104,19 @@
                 "page": 1,
                 "quantity": 5
               }
-            ]
+            ],
+            "sides": 1,
+            "expected": 1,
+            "question": null
           },
           "state": "checked",
           "expiresAt": "2026-12-29T10:00:00+01:00"
         }
       ],
-      "reminder": null
+      "reminder": null,
+      "checkOption": "check",
+      "deliveryNote": null,
+      "openApprovals": []
     },
     {
       "lineItemId": "b1b2c3d4e5f60718293a4b5c6d7e8f91",
@@ -126,7 +131,10 @@
       },
       "state": "choice_missing",
       "uploads": [],
-      "reminder": "Für diese Position fehlen noch Druckdaten. Bitte jetzt hochladen oder wählen, wie die Daten zu uns kommen."
+      "reminder": "Für diese Position fehlen noch Druckdaten. Bitte jetzt hochladen oder wählen, wie die Daten zu uns kommen.",
+      "checkOption": "none",
+      "deliveryNote": null,
+      "openApprovals": []
     },
     {
       "lineItemId": "c1b2c3d4e5f60718293a4b5c6d7e8f92",
@@ -135,7 +143,10 @@
       "artwork": {},
       "state": "not_required",
       "uploads": [],
-      "reminder": null
+      "reminder": null,
+      "checkOption": null,
+      "deliveryNote": null,
+      "openApprovals": []
     }
   ]
 }

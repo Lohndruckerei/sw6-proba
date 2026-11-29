@@ -58,7 +58,6 @@
     "quantity": 1,
     "motifs": 1,
     "perMotif": 1,
-    "pagesPerMotif": 1,
     "mode": "match",
     "suggestion": [
       {
@@ -66,7 +65,10 @@
         "page": 1,
         "quantity": 1
       }
-    ]
+    ],
+    "sides": 1,
+    "expected": 1,
+    "question": null
   },
   "state": "checked",
   "expiresAt": "2026-12-29T10:00:00+01:00"

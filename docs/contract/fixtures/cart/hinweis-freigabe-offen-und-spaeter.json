@@ -1,0 +1,152 @@
+{
+  "canOrder": false,
+  "items": [
+    {
+      "lineItemId": "d1b2c3d4e5f60718293a4b5c6d7e8f93",
+      "label": "Banner 2000 × 1000 mm, 1 Stück",
+      "requiresArtwork": true,
+      "checkOption": "none",
+      "artwork": {
+        "delivery": "upload",
+        "uploadIds": [
+          "0190a1b2c3d4e5f60718293a4b5c6d83"
+        ],
+        "external": null,
+        "distribution": [
+          {
+            "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d83",
+            "page": 1,
+            "quantity": 1
+          }
+        ],
+        "cutContourColor": null,
+        "acknowledgements": [
+          {
+            "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d83",
+            "key": "color.space"
+          }
+        ],
+        "answers": []
+      },
+      "state": "approval_missing",
+      "uploads": [
+        {
+          "id": "0190a1b2c3d4e5f60718293a4b5c6d83",
+          "fileName": "banner-foto.jpg",
+          "size": 1843200,
+          "type": "jpg",
+          "pageCount": 1,
+          "pageList": [
+            {
+              "page": 1,
+              "trimMm": {
+                "width": 2000,
+                "height": 1000
+              },
+              "bleedMm": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "effectiveDpi": 30.5
+            }
+          ],
+          "colorSpace": "rgb",
+          "spotColors": [],
+          "cutContour": null,
+          "preview": {
+            "browser": true,
+            "server": false,
+            "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d83/file"
+          },
+          "quickCheck": {
+            "status": "warning",
+            "results": [
+              {
+                "key": "file.type",
+                "status": "ok",
+                "message": "JPG erkannt."
+              },
+              {
+                "key": "format.ratio",
+                "status": "ok",
+                "message": "Seitenverhältnis 2:1 passt zum Endformat 2000 × 1000 mm.",
+                "value": "2400 × 1200 px"
+              },
+              {
+                "key": "bleed.present",
+                "status": "warning",
+                "message": "Bilddaten haben keinen Beschnitt. Wir vergrößern das Bild um 10 mm je Seite (Banner).",
+                "fix": "Wichtige Inhalte bitte nicht an den Rand legen."
+              },
+              {
+                "key": "image.resolution",
+                "status": "warning",
+                "message": "Die Auflösung ist für 2000 × 1000 mm gering (30 dpi). Das Bild kann unscharf oder pixelig wirken. Bitte bestätigen Sie, dass wir so drucken sollen.",
+                "fix": "Für ein scharfes Ergebnis laden Sie ein Bild mit mindestens 72 dpi im Endformat hoch (mind. 5670 × 2835 px).",
+                "value": 30.5,
+                "expected": 72,
+                "customerApproval": true
+              },
+              {
+                "key": "color.space",
+                "status": "warning",
+                "message": "Das Bild ist in RGB. Farben können im Druck abweichen. Bitte bestätigen Sie, dass wir so drucken sollen.",
+                "customerApproval": true
+              }
+            ]
+          },
+          "pages": {
+            "total": 1,
+            "quantity": 1,
+            "motifs": 1,
+            "perMotif": 1,
+            "mode": "match",
+            "suggestion": [
+              {
+                "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d83",
+                "page": 1,
+                "quantity": 1
+              }
+            ],
+            "sides": 1,
+            "expected": 1,
+            "question": null
+          },
+          "state": "checked",
+          "expiresAt": "2026-12-29T10:00:00+01:00"
+        }
+      ],
+      "deliveryNote": null,
+      "openApprovals": [
+        {
+          "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d83",
+          "key": "image.resolution",
+          "message": "Die Auflösung ist für 2000 × 1000 mm gering (30 dpi). Bitte bestätigen Sie, dass wir so drucken sollen."
+        }
+      ],
+      "reminder": "Bitte bestätigen Sie den Hinweis zur Auflösung oder laden Sie eine bessere Datei hoch."
+    },
+    {
+      "lineItemId": "e1b2c3d4e5f60718293a4b5c6d7e8f94",
+      "label": "Aluverbund 600 × 400 mm, 2 Stück",
+      "requiresArtwork": true,
+      "checkOption": "check",
+      "artwork": {
+        "delivery": "later",
+        "uploadIds": [],
+        "external": null,
+        "distribution": [],
+        "cutContourColor": null,
+        "acknowledgements": [],
+        "answers": []
+      },
+      "state": "later",
+      "uploads": [],
+      "deliveryNote": "Der Liefertermin gilt ab Eingang der Druckdaten. Bei Eingang heute: Donnerstag, 03.12.2026.",
+      "openApprovals": [],
+      "reminder": "Wir erinnern Sie täglich per E-Mail, bis die Druckdaten da sind."
+    }
+  ]
+}

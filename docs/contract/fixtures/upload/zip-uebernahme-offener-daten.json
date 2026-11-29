@@ -1,0 +1,40 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d86",
+  "fileName": "offene-daten.zip",
+  "size": 73400320,
+  "type": "other",
+  "state": "checked",
+  "pageCount": 0,
+  "pageList": [],
+  "colorSpace": "unknown",
+  "spotColors": [],
+  "cutContour": null,
+  "preview": {
+    "browser": false,
+    "server": false,
+    "fileUrl": null
+  },
+  "quickCheck": {
+    "status": "skipped",
+    "skipped": true,
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "Offene Daten (ZIP) für die Bearbeitung durch uns."
+      }
+    ]
+  },
+  "pages": {
+    "total": 0,
+    "quantity": 100,
+    "motifs": 1,
+    "perMotif": 100,
+    "sides": 1,
+    "expected": 1,
+    "mode": "single",
+    "suggestion": [],
+    "question": null
+  },
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}

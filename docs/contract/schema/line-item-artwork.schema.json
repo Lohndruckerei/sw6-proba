@@ -77,6 +77,50 @@
         "null"
       ],
       "description": "vom Kunden gewählte Volltonfarbe der Schneidlinie"
+    },
+    "acknowledgements": {
+      "type": "array",
+      "description": "Kundenfreigaben von Hinweisen mit customerApproval (S9); der Server speichert Zeitpunkt, Wortlaut und IP",
+      "items": {
+        "type": "object",
+        "required": [
+          "uploadId",
+          "key"
+        ],
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "key": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "answers": {
+      "type": "array",
+      "description": "Antworten auf pages.question je Upload",
+      "items": {
+        "type": "object",
+        "required": [
+          "uploadId",
+          "key",
+          "answer"
+        ],
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "key": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

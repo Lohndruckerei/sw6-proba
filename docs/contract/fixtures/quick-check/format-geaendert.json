@@ -9,7 +9,7 @@
           "key": "format.size",
           "status": "error",
           "message": "Die Datei ist 1000 × 700 mm groß, gewählt ist 1200 × 800 mm.",
-          "fix": "Bitte laden Sie eine Datei im Format 1204 × 804 mm (mit Beschnitt) hoch oder ändern Sie das Format.",
+          "fix": "Bitte laden Sie eine Datei im Format 1210 × 810 mm (mit 5 mm Beschnitt) hoch oder ändern Sie das Format.",
           "value": {
             "widthMm": 1000,
             "heightMm": 700
@@ -27,7 +27,7 @@
         {
           "key": "bleed.present",
           "status": "ok",
-          "message": "Beschnitt 2 mm vorhanden."
+          "message": "Beschnitt 5 mm vorhanden."
         }
       ]
     }
@@ -37,7 +37,6 @@
     "quantity": 5,
     "motifs": 1,
     "perMotif": 5,
-    "pagesPerMotif": 1,
     "mode": "match",
     "suggestion": [
       {
@@ -45,6 +44,9 @@
         "page": 1,
         "quantity": 5
       }
-    ]
+    ],
+    "sides": 1,
+    "expected": 1,
+    "question": null
   }
 }

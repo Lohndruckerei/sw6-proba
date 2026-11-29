@@ -1,0 +1,96 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d85",
+  "fileName": "flyer-a5-vorderseite.pdf",
+  "size": 4823112,
+  "type": "pdf",
+  "pageCount": 1,
+  "pageList": [
+    {
+      "page": 1,
+      "trimMm": {
+        "width": 148,
+        "height": 210
+      },
+      "bleedMm": {
+        "top": 2,
+        "right": 2,
+        "bottom": 2,
+        "left": 2
+      },
+      "effectiveDpi": null
+    }
+  ],
+  "colorSpace": "cmyk",
+  "spotColors": [],
+  "cutContour": null,
+  "preview": {
+    "browser": true,
+    "server": false,
+    "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d85/file"
+  },
+  "quickCheck": {
+    "status": "warning",
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "PDF erkannt."
+      },
+      {
+        "key": "format.size",
+        "status": "ok",
+        "message": "Format passt: 148 × 210 mm."
+      },
+      {
+        "key": "bleed.present",
+        "status": "ok",
+        "message": "Beschnitt 2 mm vorhanden.",
+        "value": 2,
+        "expected": 2
+      },
+      {
+        "key": "color.space",
+        "status": "ok",
+        "message": "Farbraum CMYK."
+      },
+      {
+        "key": "pages.sides",
+        "status": "warning",
+        "message": "Sie haben beidseitigen Druck (4/4) gewählt, die Datei hat aber nur 1 Seite.",
+        "fix": "Bitte wählen Sie, wie wir die Rückseite drucken sollen, oder laden Sie eine Datei mit 2 Seiten hoch.",
+        "value": 1,
+        "expected": 2
+      }
+    ]
+  },
+  "pages": {
+    "total": 1,
+    "quantity": 500,
+    "motifs": 1,
+    "perMotif": 500,
+    "sides": 2,
+    "expected": 2,
+    "mode": "ask",
+    "suggestion": [],
+    "question": {
+      "key": "pages.sides",
+      "text": "Wie sollen wir die Rückseite drucken?",
+      "answers": [
+        {
+          "key": "back_blank",
+          "label": "Rückseite leer lassen (ich ändere auf 4/0)"
+        },
+        {
+          "key": "back_same",
+          "label": "Rückseite gleich wie Vorderseite"
+        },
+        {
+          "key": "upload_more",
+          "label": "Ich lade eine Datei mit Rückseite hoch"
+        }
+      ]
+    }
+  },
+  "state": "checked",
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}

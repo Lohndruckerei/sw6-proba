@@ -12,7 +12,7 @@ Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 | Was | Form | Für |
 |---|---|---|
 | Status je Position | Service `ArtworkStatusProvider::forOrder($orderId)` / `forLineItem($id)` → Status (KONZEPT 3.3), aktuelle Version, Checkliste kurz, offene Aktion für den Kunden | Ordo, Partnerportal, Opus |
-| Ereignisse | Flow/Events `proba.artwork.uploaded`, `.quick_checked`, `.checked`, `.rejected`, `.question`, `.approval_requested`, `.approved`, `.released`, `.handover_sent`, `.handover_failed`, `.handover_downloaded`, `.exchange_requested`, `.exchange_decided`, `.superseded` | alle, Mails |
+| Ereignisse | Flow/Events `proba.artwork.uploaded`, `.quick_checked`, `.checked`, `.rejected`, `.question`, `.approval_requested`, `.awaiting`, `.received`, `.reminded`, `.reminders_exhausted`, `.approved`, `.released`, `.handover_sent`, `.handover_failed`, `.handover_downloaded`, `.exchange_requested`, `.exchange_decided`, `.superseded` | alle, Mails |
 | Store-API | `docs/contract/store-api.yaml` (Upload, Schnellprüfung, Lieferweg, Aufteilung, Konturfarbe, Status) | Storefront, Partnerportal |
 | Datei der freigegebenen Version | Service `ArtworkFileProvider::releasedFiles($lineItemId)` (Pfad im privaten Dateisystem, Prüfsumme, Aufteilung) | Opus, LieferLotse |
 | Druckdatenpaket für Lieferanten | Service `SupplierPackageProvider::forOrder($orderId, $supplierId)` (Lieferdateien, Auftragsblatt, Download-Link) und Storefront-Route `GET /ld-proba/supplier-download/{token}` (signiert, ohne Login, begrenzt gültig) | LieferLotse, Lieferanten |
@@ -24,14 +24,22 @@ Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 |---|---|---|
 | Upload im Konfigurator (V1) | Proba hängt sich als eigener Block in die Konfigurator-Vorlage ein (Twig-Block `ld_mensura_configurator_artwork`, leer, wenn Proba fehlt) und schickt die `uploadIds` beim „In den Warenkorb“ mit | Block in `configurator.html.twig` vorsehen; Formularfeld `ldProba[...]` an die Position durchreichen |
 | Vorschau / Teilung (V2) | Proba liefert Vorschaubild-URL, TrimBox/BleedBox in mm; Mensura zeichnet in F17 das Motiv als Hintergrund | JS-Ereignis `ldProba:preview` im Konfigurator empfangen |
-| Sollwerte | `ConfigurationReader::fromLineItem()` bzw. Schnappschuss: Endformat (mm), Schnittart (`cutType`: rechteckig, Freiform …), Beschnitt-Soll, Motive, `perMotif`, Seiten je Motiv (Q6), Material, Teilung, max. Druckmaß, Prüfoption | Felder `cutType`, `bleedMm`, `pagesPerMotif`, `checkOption` im Payload ergänzen (F16) |
+| Sollwerte | `ConfigurationReader::fromLineItem()` bzw. Schnappschuss: Endformat (mm), Schnittart (`cutType`: rechteckig, Freiform …), Beschnitt-Soll, Motive, `perMotif`, Seiten je Motiv, Material, Teilung, max. Druckmaß, Daten-Option, Pflicht-Sichtung | Felder `cutType`, `bleedMm`, `sides`, `checkOption`, `reviewRequired` im Payload ergänzen (F16) |
+| Beschnitt je Material (Q10) | Platten (Aluverbund, Hartschaum, Acrylglas …) 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm | Feld `bleedMm` am Material (Standard 2 mm), im Payload als `bleedMm` |
+| Seiten je Motiv (Q6) | aus der Option **Farbigkeit** (4/0 → 1, 4/4 → 2, auch 1/0, 1/1 …) | Optionswert bekommt `sides` (1/2), im Payload als `sides` |
+| Daten-Option (Q5) | Optionsgruppe **„Daten“** mit den Werten Kein Datencheck / Mit Datencheck / Übernahme offener Daten (Preise in Mensura) | Werte bekommen einen technischen Schlüssel `checkOption` = `none` / `check` / `takeover` |
+| Pflicht-Sichtung (Q17) | Produkte mit komplizierter Vorlage (Roll-up …) immer manuell prüfen | Kennzeichen `reviewRequired` je Kalkulation |
+| Liefertermin ab Dateneingang (Q1) | Proba braucht den Termin bei Eingang zu einem Zeitpunkt X | Service `DeliveryDateCalculator::fromArtworkReceived($lineItemId, $receivedAt)` (Produktionszeit, Annahmeschluss); Hinweis „gilt ab Eingang der Druckdaten“ im Konfigurator/Warenkorb |
 | Vor dem Warenkorb | Store-API `POST /store-api/ld-mensura/calculate` liefert dieselben Sollwerte für die Schnellprüfung im Konfigurator | nichts, nur lesen |
-| Prüfoptionen (Q5) | Optionsgruppe „Datencheck“ (Basis/Profi) in Mensura mit Aufpreis; Proba ordnet Prüfprofile zu | Optionsgruppe anlegen (Daten, kein Code) |
 
 ## 3. Partnerportal
 
 - Liest `ArtworkStatusProvider` und setzt `printFiles`, Status `checking`/`action_required` und `todo[].type = approval`
   daraus (bisher Fallback aus `ldMensura.artwork`).
+- **„Warten auf Druckdaten“** (Proba `missing`/`external_pending`) wird dem Kunden angezeigt, mit Knopf
+  „Druckdaten hochladen“ (Upload direkt im Portal, gleiche Store-API wie im Shop) und dem Liefertermin „ab Dateneingang“.
+- **Übernahme offener Daten**: Den Korrekturabzug des Mitarbeiters sieht der Kunde im Portal als Freigabe-Aufgabe.
+- **Kundenfreigabe von Hinweisen** (RGB, geringe Auflösung) auch im Portal möglich.
 - Freigaben über die geplanten Routen `POST /approvals/{id}/decide` (store-api.md Stufe 2). Proba stellt dafür
   `ApprovalService::decide()` bereit.
 - Neue Daten aus dem Portal: dieselbe Proba-Store-API wie im Shop (Upload + `attach` an eine Bestellposition).
@@ -47,6 +55,12 @@ Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 
 ## 5. Ordo
 - Ordo-Status `artwork_check` liest `ArtworkStatusProvider`; Proba-Ereignisse bewegen den Ordo-Status.
+- **Neuer Ordo-Status „Warten auf Druckdaten“** (Q1): bei `proba.artwork.awaiting`; verlassen bei `proba.artwork.received`.
+  Der Liefertermin der Position wird dann aus dem Dateneingang neu berechnet (Mensura) und in Ordo aktualisiert.
+- **Kundenservice-Aufgabe** bei `proba.artwork.reminders_exhausted` (nach drei täglichen Erinnerungen): „Kunden wegen
+  Druckdaten kontaktieren“, mit Sprung in die Proba-Akte. Ordo kann die Erinnerungen in Proba neu starten.
+- **Übernahme offener Daten**: Auch Ordo-Mitarbeiter (Kundenservice) dürfen den Korrekturabzug an den Kunden senden
+  (Proba-Service `ApprovalService::request()`, Recht `ld_proba.editor` oder `ld_ordo.service`).
 - Arbeitsplatz Datenprüfung: **eigener Proba-Vollbild-Arbeitsplatz** `#/proba/<bereich>` (KONZEPT 3.6). Der
   Ordo-Bereich „Datenprüfung“ (`ld_ordo.artwork`) zeigt nur die Liste mit Status und verlinkt jede Position in die
   Proba-Akte (`#/proba/pruefung/akte/<artworkId>`). In Ordo abstimmen: dort ist bisher eine eigene Prüf-Warteschlange vorgesehen.

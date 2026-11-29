@@ -48,7 +48,8 @@
             "upload_ok",
             "upload_warning",
             "upload_error",
-            "not_required"
+            "not_required",
+            "approval_missing"
           ],
           "description": "zusammengefasst für die Anzeige im Warenkorb"
         },
@@ -64,6 +65,41 @@
             "null"
           ],
           "description": "Hinweistext, wenn etwas fehlt"
+        },
+        "checkOption": {
+          "enum": [
+            "none",
+            "check",
+            "takeover",
+            null
+          ],
+          "description": "Mensura-Option „Daten“ (KONZEPT 3.8), null ohne Mensura"
+        },
+        "deliveryNote": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "z. B. „Der Liefertermin gilt ab Eingang der Druckdaten.“ bei later/external"
+        },
+        "openApprovals": {
+          "type": "array",
+          "description": "Hinweise, die der Kunde noch bestätigen muss (blockiert canOrder)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uploadId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "key": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }

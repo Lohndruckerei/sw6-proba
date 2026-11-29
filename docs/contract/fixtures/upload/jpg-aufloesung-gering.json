@@ -1,6 +1,6 @@
 {
   "id": "0190a1b2c3d4e5f60718293a4b5c6d83",
-  "fileName": "foto.jpg",
+  "fileName": "banner-foto.jpg",
   "size": 1843200,
   "type": "jpg",
   "pageCount": 1,
@@ -29,7 +29,7 @@
     "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d83/file"
   },
   "quickCheck": {
-    "status": "error",
+    "status": "warning",
     "results": [
       {
         "key": "file.type",
@@ -45,21 +45,23 @@
       {
         "key": "bleed.present",
         "status": "warning",
-        "message": "Bilddaten haben keinen Beschnitt. Wir vergrößern das Bild um 2 mm je Seite.",
+        "message": "Bilddaten haben keinen Beschnitt. Wir vergrößern das Bild um 10 mm je Seite (Banner).",
         "fix": "Wichtige Inhalte bitte nicht an den Rand legen."
       },
       {
         "key": "image.resolution",
-        "status": "error",
-        "message": "Die Auflösung ist für 2000 × 1000 mm zu gering (30 dpi).",
-        "fix": "Bitte laden Sie ein Bild mit mindestens 72 dpi im Endformat hoch (mind. 5670 × 2835 px).",
+        "status": "warning",
+        "message": "Die Auflösung ist für 2000 × 1000 mm gering (30 dpi). Das Bild kann unscharf oder pixelig wirken. Bitte bestätigen Sie, dass wir so drucken sollen.",
+        "fix": "Für ein scharfes Ergebnis laden Sie ein Bild mit mindestens 72 dpi im Endformat hoch (mind. 5670 × 2835 px).",
         "value": 30.5,
-        "expected": 72
+        "expected": 72,
+        "customerApproval": true
       },
       {
         "key": "color.space",
         "status": "warning",
-        "message": "Das Bild ist in RGB. Farben können im Druck abweichen."
+        "message": "Das Bild ist in RGB. Farben können im Druck abweichen. Bitte bestätigen Sie, dass wir so drucken sollen.",
+        "customerApproval": true
       }
     ]
   },
@@ -68,7 +70,6 @@
     "quantity": 1,
     "motifs": 1,
     "perMotif": 1,
-    "pagesPerMotif": 1,
     "mode": "match",
     "suggestion": [
       {
@@ -76,7 +77,10 @@
         "page": 1,
         "quantity": 1
       }
-    ]
+    ],
+    "sides": 1,
+    "expected": 1,
+    "question": null
   },
   "state": "checked",
   "expiresAt": "2026-12-29T10:00:00+01:00"

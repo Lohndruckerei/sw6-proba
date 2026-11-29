@@ -69,6 +69,24 @@
     },
     "uploadInConfigurator": {
       "type": "boolean"
+    },
+    "takeoverFormats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "zusätzlich erlaubt bei „Übernahme offener Daten“"
     }
   }
 }

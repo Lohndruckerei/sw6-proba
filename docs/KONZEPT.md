@@ -19,7 +19,7 @@ noch, was die Automatik nicht sicher entscheiden kann.
         │
         ▼
  Lieferweg je Position ──┬─ Upload ──► Schnellprüfung (sofort, im Shop sichtbar)
-                         ├─ später  ──► Erinnerungen (2 und 5 Werktage)
+                         ├─ später  ──► täglich Erinnerung, Liefertermin verschiebt sich; nach 3 → Kundenservice (Ordo)
                          └─ anderer Weg (WeTransfer, Mail, …) ──► Mitarbeiter ordnet Eingang zu
         │
         ▼ (nach der Bestellung)
@@ -45,10 +45,11 @@ Nummeriert, damit Sitzungen, Commits und Fragen darauf verweisen können. Bereic
 | U1 | Upload **im Konfigurator** (optional, vor dem Warenkorb) und **im Warenkorb/Checkout** je Position. Später auch im Kundenkonto, über den Link aus einer Proba-Mail und im Partnerportal | F, P |
 | U2 | Formate: **PDF (bevorzugt), JPG, TIFF, PNG, EPS, PSD, AI**. Erkennung am Dateiinhalt, nicht an der Endung | F, P |
 | U3 | Mehrere Dateien je Position möglich (z. B. ein PDF je Motiv). Jede Datei ist eine **Version**; alte Versionen bleiben erhalten | P |
-| U4 | **Lieferweg je Position** ist eine bewusste Wahl des Kunden: `upload` (Datei hochgeladen), `later` (lade ich später hoch), `external` (kommt per WeTransfer, Mail oder anderem Dienst; Dienst und Hinweis angeben). So wissen wir, dass Daten auf anderem Weg kommen | F, P |
-| U5 | Hinweis auf den anderen Weg, wenn der Kunde nicht hochladen will oder die Datei zu groß ist (über der Grenze automatisch vorgeschlagen), mit Mailadresse und Bestellnummer/Referenz zum Angeben | F |
-| U6 | **Erinnerung**, wenn der Upload fehlt: im Warenkorb und auf der Bestellbestätigungsseite (Hinweis je Position) sowie nach der Bestellung per Mail (2 und 5 Werktage, E7; kein automatisches Storno) | F, P |
-| U7 | Große Dateien: Upload in **Teilstücken** mit Fortschrittsanzeige, Abbrechen und Wiederaufnehmen | F, P |
+| U4 | **Lieferweg je Position** ist eine bewusste Wahl des Kunden: `upload` (Datei hochgeladen), `later` (lade ich später hoch), `external` (kommt per WeTransfer, Mail oder anderem Dienst; Dienst und Hinweis angeben). So wissen wir, dass Daten auf anderem Weg kommen. **Die Wahl ist Pflicht**, bestellen geht erst danach; „später“ ist erlaubt (Q1) | F, P |
+| U5 | Hinweis auf den anderen Weg, wenn der Kunde nicht hochladen will oder die Datei zu groß ist (über der Grenze automatisch vorgeschlagen), mit Mailadresse (Standard `daten@lohndruckerei.eu`, einstellbar) und Bestellnummer/Referenz zum Angeben | F |
+| U6 | **Erinnerung**, wenn der Upload fehlt: im Warenkorb und auf der Bestellbestätigungsseite (Hinweis je Position) sowie nach der Bestellung **täglich per Mail**; nach **drei Erinnerungen** bekommt der Kundenservice in Ordo eine Aufgabe, den Kunden zu kontaktieren. Kein automatisches Storno. Siehe 3.9 | F, P, X |
+| U7 | Große Dateien bis **2 GB**: Upload in **Teilstücken** mit Fortschrittsanzeige, Abbrechen und Wiederaufnehmen (Q4) | F, P |
+| U10 | **Liefertermin** hängt bei „später“ und „anderer Weg“ vom Dateneingang ab: Der Kunde sieht beim Bestellen „Liefertermin gilt ab Eingang der Druckdaten“; kommen die Daten, wird der Termin neu berechnet und in Ordo, Partnerportal und Bestellung aktualisiert (3.9) | F, P, X |
 | U8 | **Neue Daten senden**, solange die Position nicht an die Produktion übergeben ist. Die neue Version ersetzt die alte sofort; Prüfaufgaben zur alten Version werden geschlossen, der Arbeitsplatz zeigt nur die aktuelle (siehe 3.3) | F, P, A |
 | U9 | Ist die Position schon in der Produktion: Kunde kann nur einen **Datentausch anfragen**; Mitarbeiter klärt mit Opus (siehe 3.4) | F, A, X |
 
@@ -61,9 +62,10 @@ Läuft sofort (Ziel unter 3 Sekunden) und zeigt dem Kunden ein Ergebnis je Prüf
 |---|---|---|
 | S1 | Dateityp und Lesbarkeit (beschädigt, passwortgeschützt) | P |
 | S2 | **Format** gegen das im Konfigurator gewählte Endformat (Breite × Höhe, auch gedreht), Seitenverhältnis | P, F |
-| S3 | **Beschnitt** (z. B. 2 mm umlaufend, je Kalkulation einstellbar) – aus TrimBox/BleedBox bzw. Dokumentgröße | P |
-| S4 | **Farbsystem** CMYK oder RGB (RGB = Hinweis, kein Fehler, wenn das Prüfprofil es erlaubt) | P |
-| S5 | **Auflösung** bei Bilddaten im Endformat (effektive dpi) | P |
+| S3 | **Beschnitt je Material** (Q10): Platten (Aluverbund, Hartschaum, Acrylglas …) 5 mm, Folien 2 mm, Banner und Planen 10 mm, Etiketten auf Rolle 3 mm – aus TrimBox/BleedBox bzw. Dokumentgröße. Produkte mit komplizierter Vorlage (z. B. Roll-ups) gehen **immer** in die manuelle Prüfung | P |
+| S4 | **Farbsystem** CMYK oder RGB. RGB ist kein Fehler, aber der Kunde muss den Hinweis „Farben können abweichen“ **ausdrücklich freigeben** (Q9) | P, F |
+| S5 | **Auflösung** bei Bilddaten im Endformat (effektive dpi). Unter 72 dpi bei richtigem Format: Hinweis, den der Kunde **ausdrücklich freigeben** muss (Q9) | P, F |
+| S9 | **Kundenfreigabe von Hinweisen**: Hinweise mit Freigabepflicht (RGB, geringe Auflösung, später weitere) bestätigt der Kunde je Datei („Ich habe den Hinweis gelesen und möchte so drucken“). Gespeichert mit Zeitpunkt, Wortlaut und Version. Ohne Bestätigung kein Bestellen bzw. keine Freigabe | F, P |
 | S6 | **Seiten / Motive**: Seitenzahl gegen Stückzahl und Motive, Vorschlag zur Aufteilung (siehe 2.3) | P, F |
 | S7 | **Schmuckfarben finden**: Liste der Volltonfarben im PDF. Bei **Freiformschnitt ohne Volltonfarbe** sofort Hinweis an den Kunden; bei Volltonfarben ohne passenden Namen fragt der Shop, welche davon die Schneidkontur ist (siehe 2.4) | P, F |
 | S8 | Ergebnis der Schnellprüfung wird gespeichert und im Arbeitsplatz angezeigt (positive Punkte als erledigt in der Checkliste) | P, A |
@@ -76,7 +78,7 @@ Läuft sofort (Ziel unter 3 Sekunden) und zeigt dem Kunden ein Ergebnis je Prüf
 | M2 | Gleichmäßig teilbar: Vorschlag „3 Seiten × 10 Stück = 30“ zum Bestätigen | F |
 | M3 | Nicht teilbar oder abweichend: Kunde verteilt selbst je Seite („Seite 1: 10, Seite 2: 19, Seite 3: 1“); Summe muss die Stückzahl ergeben, sonst Hinweis | F |
 | M4 | Die Aufteilung wird je Version gespeichert (`distribution`) und geht an Arbeitsplatz und Produktion | P |
-| M5 | Offen: doppelseitiger Druck (Vorder-/Rückseite = 2 Seiten je Motiv), siehe Frage Q6 | – |
+| M5 | **Doppelseitiger Druck** (Q6): Die Mensura-Option **Farbigkeit** (z. B. 4/0, 4/4) bestimmt die Seiten je Motiv. Erwartet werden Motive × Seiten je Motiv; zusammen mit Stück je Motiv und den gelieferten Seiten prüft Proba die Daten. Bei Unstimmigkeit warnt oder fragt Proba (z. B. „4/4 gewählt, aber nur 1 Seite geliefert – Rückseite leer lassen oder Datei ergänzen?“) | P, F |
 
 ### 2.4 Vorschau im Konfigurator und Schneidkontur
 
@@ -93,7 +95,7 @@ Läuft sofort (Ziel unter 3 Sekunden) und zeigt dem Kunden ein Ergebnis je Prüf
 | Nr. | Anforderung | Bereich |
 |---|---|---|
 | T1 | Tiefenprüfung asynchron nach der Bestellung (Message Queue), austauschbares Werkzeug (`PreflightEngineInterface`, E3) | P |
-| T2 | **Prüfoptionen** (z. B. Datencheck Basis / Profi, gewählt im Konfigurator als Mensura-Option) bestimmen, welche Regeln laufen: Schmuckfarben, eingebettetes Farbprofil, Konturlinien, Mindest-Strichstärke, Stegbreiten, Winkel, Schriften, Transparenzen, Gesamtfarbauftrag … | P |
+| T2 | Die **Mensura-Option „Daten“** (Kein Datencheck / Mit Datencheck / Übernahme offener Daten, siehe 3.8) bestimmt Ablauf und Regeln: Schmuckfarben, eingebettetes Farbprofil, Konturlinien, Mindest-Strichstärke, Stegbreiten, Winkel, Schriften, Transparenzen, Gesamtfarbauftrag … | P |
 | T3 | Regeln sind **anpassbar** (Prüfprofil je Kalkulation/Material: Regel an/aus, Grenzwert, Schwere). Welche Regeln es gibt, wird mit der Werkzeugwahl ermittelt (PRUEFREGELN.md Abschnitt 3) | P, A |
 | T4 | Kann die Automatik eine Regel nicht prüfen oder findet sie Fehler/Warnungen, geht die Position in den Arbeitsplatz (manuelle Bearbeitung) | P, A |
 | T5 | **Checkliste** je Version: jede Regel mit Ergebnis und Herkunft (automatisch / Mitarbeiter, wer, wann). Der Mitarbeiter hakt offene Punkte ab | P, A |
@@ -118,7 +120,7 @@ verlinkt nur dorthin (Knopf „In Proba öffnen“). Umsetzung siehe 3.6.
 |---|---|---|
 | K1 | Fehlermeldung an den Kunden mit Knopf **„Neue Daten hochladen“** (signierter Link, ohne Login, begrenzt gültig); der neue Upload landet als neue Version direkt in Proba | P, F, A |
 | K2 | **Druckfreigabe-Mail** (Korrekturabzug) mit Knöpfen „Freigeben“ und „Änderung / neue Daten“; Freigabe mit Zeitpunkt, Version, IP und Wortlaut gespeichert (Haftung) | P, F |
-| K3 | **Automatische Freigabe**, wenn alle Prüfungen ok sind und kein Korrekturabzug verlangt ist; dann Weitergabe an die Produktion (oder Warten auf Mitarbeiter, siehe Frage Q7) | P |
+| K3 | **Automatische Freigabe** bei „Kein Datencheck“, wenn Format und Beschnitt ok sind und kein Korrekturabzug verlangt ist. Die **Übergabe** an Opus bzw. Lieferant macht ein Mitarbeiter mit einem Klick (Q7, Q15); später je Option bzw. Lieferant automatisch einschaltbar. Bei „Mit Datencheck“ und „Übernahme offener Daten“ gibt immer ein Mitarbeiter frei | P, A |
 | K4 | Alle Mails als Shopware-Mail-Templates und Flow-Ereignisse `proba.artwork.*` (anpassbar ohne Code) | P |
 
 ### 2.8 Bereitstellung an Lieferanten
@@ -175,8 +177,9 @@ Vorschlag: Die Schnellprüfung läuft in **reinem PHP** und liest nur Kopfdaten:
 
 | Status `ld_proba_artwork` | Bedeutung | Partnerportal |
 |---|---|---|
-| `missing` | noch keine Daten, Lieferweg „später“ | Daten fehlen |
-| `external_pending` | Daten kommen auf anderem Weg | Daten angekündigt |
+| `missing` | noch keine Daten, Lieferweg „später“ (Ordo: „Warten auf Druckdaten“) | Warten auf Druckdaten (mit Upload-Knopf) |
+| `external_pending` | Daten kommen auf anderem Weg (Ordo: „Warten auf Druckdaten“) | Warten auf Druckdaten |
+| `in_work` | „Übernahme offener Daten“: Mitarbeiter bearbeitet | Daten in Bearbeitung |
 | `checking` | Upload da, Prüfung läuft | in Prüfung |
 | `manual_review` | Warnung oder nicht prüfbar, liegt im Arbeitsplatz | in Prüfung |
 | `customer_action` | Fehlermeldung gesendet, neue Daten nötig | neue Daten nötig |
@@ -190,7 +193,7 @@ Vorschlag: Die Schnellprüfung läuft in **reinem PHP** und liest nur Kopfdaten:
   prüfen, freigeben oder übergeben. Der Server prüft das bei jeder Aktion (Version-ID mitsenden), nicht nur die Oberfläche.
 - Jede Status- und Datenänderung wird protokolliert (wer/Automatik, wann, Grund).
 
-### 3.4 Datentausch während der Produktion (Vorschlag, offen: Q3)
+### 3.4 Datentausch während der Produktion (entschieden: automatisch anhalten, Q3)
 Ist die Position `released`, nimmt der Shop keine Datei direkt an, sondern eine **Anfrage mit Datei**. Proba setzt
 `exchange_requested` und sendet `proba.artwork.exchange_requested`; Opus hält den Auftrag an („Klärung Datentausch“),
 bis der Proba-Mitarbeiter entscheidet: übernehmen (neue Version, Opus bekommt sie) oder ablehnen (Kunde bekommt Antwort).
@@ -212,8 +215,8 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 - Der Arbeitsplatz bietet „Datei herunterladen / in PitStop bearbeiten“. Der Mitarbeiter korrigiert in Acrobat
   (Beschnitt, Farbraum, Kontur) und lädt das Ergebnis als **neue Version (Mitarbeiter-Korrektur)** hoch. Die alte
   Version bleibt erhalten, die Checkliste vermerkt „korrigiert in PitStop“.
-- Die PitStop-Prüfprofile (`.ppp`) der Lohndruckerei sind die fachliche Vorlage für die Regeln in
-  [PRUEFREGELN.md](PRUEFREGELN.md). Kommt später PitStop Server, laufen dieselben Profile automatisch.
+- **Später (Q12):** Die PitStop-Prüfprofile (`.ppp`) der Lohndruckerei als Vorlage für die Regeln in
+  [PRUEFREGELN.md](PRUEFREGELN.md); mit PitStop Server liefen dieselben Profile automatisch.
 - Später möglich: Proba legt Dateien in einen Austauschordner, den der Mitarbeiter in Acrobat mit einer
   PitStop-Aktionsliste abarbeitet (halbautomatisch).
 
@@ -232,8 +235,9 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
   (Workspace-Guard wie Ordo); Daten schützt der Server.
 - Bedienregeln wie Ordo (`sw6-ordo/docs/KONZEPT.md` Abschnitt 7): Aufgabenliste statt Menüs, eine Hauptaktion je
   Ansicht, Erklärkarte je Bereich, Hilfetext mit Praxisbeispiel, Bestätigung bzw. „Rückgängig“, nie nur Farbe.
-- Vorschlag (Q13): Vollbild-Rahmen und Workspace-Guard nicht zweimal bauen, sondern aus Ordo in `ld-admin-design`
-  übernehmen, damit Ordo, Proba und Opus denselben Rahmen nutzen.
+- **Entschieden (Q13):** Vollbild-Rahmen und Workspace-Guard werden nicht zweimal gebaut, sondern aus Ordo in
+  `ld-admin-design` übernommen; Ordo, Proba und Opus nutzen denselben Rahmen. Reihenfolge: zuerst im
+  ld-admin-design (mit der Ordo-Sitzung abstimmen), dann nutzt Proba ihn.
 
 ### 3.7 Bereitstellung an Lieferanten
 - **Ziel je Position** ermittelt Proba lose: Lieferant aus `ld_mensura_order_line_item.supplierId` bzw. aus der
@@ -248,13 +252,39 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
   schickt ihn selbst.
 - Ergebnis und Abruf werden protokolliert; Fehler landen als Aufgabe im Arbeitsplatz (Bereich `freigabe`).
 
+### 3.8 Mensura-Option „Daten“ steuert den Ablauf (Q5, Q11)
+
+| Wert | Schnellprüfung (Shop) | Tiefenprüfung | Mitarbeiter | Freigabe |
+|---|---|---|---|---|
+| **Kein Datencheck** | Format, Beschnitt, Seiten/Motive; Hinweise mit Kundenfreigabe (RGB, Auflösung) | – | nur bei Fehlern, nicht prüfbaren Daten oder Produkten mit Pflicht-Sichtung (z. B. Roll-up) | automatisch bei ok; Übergabe per Klick |
+| **Mit Datencheck** | wie oben | alle Regeln des Profils (Farbprofil, Farbsystem, Konturlinien, Schmuckfarben …), so weit automatisch möglich | **immer**: sichtet Daten und Prüfergebnis, hakt die Checkliste ab | immer durch Mitarbeiter, ggf. Korrekturabzug an den Kunden |
+| **Übernahme offener Daten** (Gestaltungs-/Korrekturservice) | keine Vorprüfung, nur Upload (offene Daten, Schriften, Bilder; auch ZIP) | – | **bearbeitet** die Daten (Status `in_work`), erzeugt das Druck-PDF als neue Version | Korrekturabzug an den Kunden durch Proba- **oder** Ordo-Mitarbeiter; Kunde gibt im Shop-Link oder Partnerportal frei |
+
+- Die Option ist eine Mensura-Optionsgruppe (Preis dort). Proba liest den Wert aus der Konfiguration
+  (`checkOption`: `none`, `check`, `takeover`) und ordnet je Wert ein Prüfprofil zu.
+- Bei „Übernahme offener Daten“ sind zusätzlich **ZIP** und offene Formate (z. B. INDD, IDML, AI mit Verknüpfungen)
+  erlaubt, ohne Schnellprüfung.
+
+### 3.9 Fehlende Daten: Liefertermin und Erinnerungen (Q1)
+- Lieferweg „später“ oder „anderer Weg“: Der Kunde kann bestellen. Im Checkout und in der Bestellbestätigung steht
+  „Der Liefertermin gilt ab Eingang der Druckdaten“ mit dem Termin bei Eingang heute.
+- Proba meldet `proba.artwork.awaiting` → Ordo setzt die Position auf **„Warten auf Druckdaten“**; das Partnerportal
+  zeigt den Status mit Knopf „Druckdaten hochladen“.
+- Kommen die Daten (Upload, Portal, Link oder vom Mitarbeiter zugeordneter Eingang), meldet Proba
+  `proba.artwork.received` mit Zeitpunkt. Der Liefertermin wird ab diesem Zeitpunkt neu berechnet (Produktionszeit
+  aus Mensura, Annahmeschluss), in Ordo, Bestellung und Partnerportal aktualisiert, und der Kunde bekommt den neuen Termin.
+- **Erinnerung täglich** (Mail mit Upload-Link). Nach der **dritten** Erinnerung meldet Proba
+  `proba.artwork.reminders_exhausted` → Ordo legt für den Kundenservice die Aufgabe „Kunden wegen Druckdaten
+  kontaktieren“ an. Proba erinnert danach nicht mehr automatisch (Frage Q16).
+
 ## 4. Datenmodell (Entwurf)
 
 | Entity | Inhalt |
 |---|---|
 | `ld_proba_upload` | Upload vor der Bestellung: Kontext/Kunde, Datei, Prüfsumme, Größe, Typ, Schnellprüfung (JSON), Vorschau, gültig bis |
-| `ld_proba_artwork` | je Bestellposition: Status (3.3), Lieferweg, externer Dienst/Hinweis, aktuelle Version, Prüfprofil, Schneidkonturfarbe |
+| `ld_proba_artwork` | je Bestellposition: Status (3.3), Lieferweg, externer Dienst/Hinweis, Daten-Option (`none`/`check`/`takeover`), aktuelle Version, Prüfprofil, Schneidkonturfarbe, Daten eingegangen am, Anzahl Erinnerungen, letzte Erinnerung |
 | `ld_proba_artwork_file` | Version: Datei (privat bzw. extern), Prüfsumme, hochgeladen von (Kunde/Mitarbeiter/Link), Versionstatus, Schnellprüfung, Prüfbericht (JSON), Seiten, Aufteilung, Vorschaubilder |
+| `ld_proba_acknowledgement` | Kundenfreigabe von Hinweisen (S9): Version, Regel, Wortlaut, Zeitpunkt, IP, Quelle (Shop, Link, Portal) |
 | `ld_proba_check_item` | Checkliste je Version: Regel, Ergebnis, Wert, automatisch/manuell, wer, wann |
 | `ld_proba_check_profile` | Prüfregeln je Kalkulation/Material/Prüfoption: Regel an/aus, Grenzwert, Schwere |
 | `ld_proba_approval` | Korrekturabzug: Token, gültig bis, Ergebnis, Zeitpunkt, IP, Wortlaut, Kommentar |
@@ -284,26 +314,33 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
   später (Q12). PitStop Pro bleibt Werkzeug der manuellen Korrektur (2026-11-29, ersetzt Frage Q2).
 - Formate: PDF bevorzugt, zusätzlich JPG, PNG, TIFF (E15), **erweitert um EPS, PSD, AI** (2026-11-29).
 - Korrekturabzug: auf Kundenwunsch oder wenn die Datenprüfung es verlangt (E11).
-- Fristen: Erinnerungen nach 2 und 5 Werktagen, kein automatisches Storno (E7).
+- Fristen: **täglich** erinnern, nach drei Erinnerungen übernimmt der Kundenservice über Ordo; kein automatisches Storno (ersetzt E7, 2026-11-29).
 - Archiv: Netzlaufwerk wie heute (E4).
+
+### Entscheidungen vom 2026-11-29 (Fragenrunde)
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q1 | Bestellen ohne gewählten Lieferweg? | **Pflichtwahl** je Position; „später“ erlaubt. Liefertermin gilt ab Dateneingang, Ordo-Status „Warten auf Druckdaten“ (auch im Partnerportal, dort mit Upload), tägliche Erinnerung, nach drei Erinnerungen Kundenservice über Ordo (3.9) |
+| Q2 | Werkzeuge | **freie Werkzeuge zuerst** (siehe oben) |
+| Q3 | Datentausch in der Produktion | **Opus automatisch anhalten** bis zur Klärung; beim Lieferanten klärt der Mitarbeiter |
+| Q4 | Dateigröße | **2 GB** im direkten Upload (Teilstücke) |
+| Q5 | Prüfoptionen | Mensura-Option **„Daten“**: Kein Datencheck / Mit Datencheck / Übernahme offener Daten (3.8) |
+| Q6 | Doppelseitig | Option **Farbigkeit** (4/0, 4/4) bestimmt die Seiten je Motiv; mit Motiven, Stück je Motiv und gelieferten Seiten prüfen, bei Unstimmigkeit warnen oder fragen (M5) |
+| Q7 | Freigabe bei „alles ok“ | **automatisch freigeben, Übergabe per Klick**; später einstellbar |
+| Q8 | Anderer Weg | **daten@lohndruckerei.eu**, einstellbar; WeTransfer / E-Mail / Download-Link / Sonstiges |
+| Q9 | RGB | **Hinweis**, Kunde muss ihn **freigeben**; ebenso bei Auflösung unter 72 dpi bei richtigem Format (S9) |
+| Q10 | Beschnitt | **je Material**: Platten 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm; komplizierte Vorlagen (Roll-ups …) immer manuell |
+| Q11 | Gestaltungs-/Korrekturservice | **ja**, das ist die Option „Übernahme offener Daten“ |
+| Q12 | PitStop-Profile / PitStop Server | **später** |
+| Q13 | Vollbild-Rahmen | **ins ld-admin-design** (gemeinsam für Ordo, Proba, Opus) |
+| Q14 | Vorgaben je Lieferant | **im LieferLotse** |
+| Q15 | Druckdaten an Lieferanten | **per Klick**, später automatisch je Lieferant |
 
 ## 7. Offene Fragen
 
-Bis zur Antwort gilt der **Vorschlag** (fett), damit die Arbeit weitergehen kann.
-
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-| Q1 | Darf ohne gewählten Lieferweg bestellt werden? | **Pflichtwahl je Position** (Upload / später / anderer Weg); „später“ löst die Erinnerungen aus |
-| Q3 | Datentausch während der Produktion: Opus automatisch anhalten oder nur Rückfrage? | **Automatisch anhalten** bis zur Klärung durch den Proba-Mitarbeiter |
-| Q4 | Höchste Dateigröße beim direkten Upload? | **500 MB** in Teilstücken; darüber Hinweis auf den anderen Weg |
-| Q5 | Welche Prüfoptionen gibt es für den Kunden, und kosten sie extra (Mensura-Optionsgruppe)? | **Datencheck Basis** (inklusive: Schnellprüfung + Format/Beschnitt/Farbraum/Auflösung) und **Datencheck Profi** (Aufpreis: alle Regeln + Korrekturabzug) |
-| Q6 | Doppelseitiger Druck: wie zählen Seiten (Vorder-/Rückseite)? | **Mensura liefert „Seiten je Motiv“** (1 oder 2); Proba teilt die Seitenzahl dadurch |
-| Q7 | Automatische Freigabe bei „alles ok“ direkt an die Produktion oder immer Mitarbeiter-Klick? | **Automatisch freigeben, Übergabe an Opus durch Mitarbeiter** (kurze Kontrolle), später pro Prüfprofil einstellbar |
-| Q8 | Welche Mailadresse und welche Dienste beim „anderen Weg“ (WeTransfer, Mail, Dropbox, …)? | **druckdaten@…** (Adresse festlegen) und Auswahl WeTransfer / Mail / Link (Dropbox, Google Drive) / Sonstiges |
-| Q9 | RGB-Daten: Hinweis, Warnung oder automatische Umwandlung? | **Hinweis an den Kunden** („Farben können abweichen“), Umwandlung erst mit Server-Werkzeugen und nur nach Prüfprofil |
-| Q10 | Beschnitt: überall 2 mm oder je Material/Kalkulation unterschiedlich? | **Je Kalkulation einstellbar**, Standard 2 mm |
-| Q11 | Gestaltungs-/Korrekturservice durch die Lohndruckerei (kostenpflichtige Option)? | offen |
-| Q13 | Vollbild-Rahmen und Workspace-Guard aus Ordo ins gemeinsame `ld-admin-design` verschieben (für Ordo, Proba, Opus)? | **Ja**, Abstimmung mit der Ordo-Sitzung; bis dahin baut Proba nach demselben Muster |
-| Q14 | Vorgaben je Lieferant (Dateibenennung, PDF/X, Beschnitt, Kontur separat, ein PDF je Motiv): wo pflegen? Habt ihr heute schon solche Vorgaben je Lieferant? | **Im LieferLotse** am Lieferanten (Stammdaten) bzw. an der Schnittstelle `artwork_out`; Proba liest sie. Standard: ein PDF je Motiv, mit Beschnitt, Kontur in derselben Datei |
-| Q15 | Druckdaten an Lieferanten automatisch bei Freigabe senden oder immer per Mitarbeiter-Klick? | **Mitarbeiter-Klick** zum Start; automatisch später je Lieferant einschaltbar |
-| Q12 | Späterer automatischer Ausbau: PitStop Server (gleiche Profile wie PitStop Pro) statt callas? Welche PitStop-Profile nutzt ihr heute? | **PitStop Server prüfen** (Angebot beim Händler), Profile als Vorlage für die Regeln exportieren |
+| Q16 | Tägliche Erinnerung auch am Wochenende? Und nach dem Kundenservice-Kontakt: weiter erinnern oder Ruhe? | **nur Werktage**; nach der Übergabe an den Kundenservice keine automatischen Erinnerungen mehr, Kundenservice kann sie neu starten |
+| Q17 | Pflicht-Sichtung je Produkt (Roll-up u. Ä.): wo kennzeichnen? | **in Mensura je Kalkulation** („Druckdaten immer manuell prüfen“), Proba liest das Kennzeichen |
+| Q18 | Wo pflegen wir den Beschnitt je Material? | **in Mensura am Material** (`bleedMm`), Proba liest ihn; ohne Angabe 2 mm |
