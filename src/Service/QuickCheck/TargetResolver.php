@@ -14,7 +14,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * Liest nur, was Mensura ohnehin liefert (Konfiguration im Payload `ldMensura` bzw. aus dem Konfigurator) –
  * keine Mensura-Klassen, keine Mensura-Tabellen. Ohne Mensura bleibt nur die Stückzahl der Position.
  *
- * Sollwerte: widthMm, heightMm, motifs, perMotif, quantity, sides (1|2), cutType (rectangular|freeform|roll|null),
+ * Sollwerte: widthMm, heightMm, motifs, perMotif, quantity, sides (1|2), cutType (rectangular|trim|freeform|roll|null),
  * checkOption (none|check|takeover|null), materialId, calculationId, productId.
  *
  * Bis Mensura die technischen Schlüssel `sides`, `cutType`, `checkOption` liefert (INTEGRATION.md 2), gilt die
@@ -29,9 +29,13 @@ class TargetResolver
     /** Optionsgruppe „Farbigkeit“: Wert „4-4“, „5-5-voll“ … → Rückseite bedruckt = 2 Seiten je Motiv */
     public const SIDES_GROUP = 'farbigkeit';
 
-    /** Optionsgruppe „Schnitt“ → Schnittart */
+    /**
+     * Optionsgruppe „Schnitt“ → Schnittart. Nur freeform braucht eine Schneidlinie (cut.contour).
+     * trim = Zuschnitt auf das bestellte Endformat: Beschnitt nötig, fehlt er, prüft ein Mitarbeiter (kein Fehler).
+     * roll = Etiketten auf Rolle, ohne Konturlinie.
+     */
     public const CUT_GROUP = 'schnitt';
-    public const CUT_VALUES = ['recht' => 'rectangular', 'kontur' => 'freeform', 'durchschneiden' => 'freeform', 'auf-rolle' => 'roll'];
+    public const CUT_VALUES = ['recht' => 'rectangular', 'kontur' => 'freeform', 'durchschneiden' => 'trim', 'auf-rolle' => 'roll'];
 
     public function __construct(private readonly CartService $cartService)
     {

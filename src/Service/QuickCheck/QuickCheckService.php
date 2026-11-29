@@ -254,6 +254,10 @@ class QuickCheckService
             'bw' => self::n($w + 2 * $bleed), 'bh' => self::n($h + 2 * $bleed)];
         if ($short === []) {
             $results[] = self::result('bleed.present', CheckResult::OK, $t('bleed.ok', ['v' => self::n($min)]), null, $min, $bleed);
+        } elseif (($target['cutType'] ?? null) === 'trim') {
+            // Zuschnitt auf das Endformat: fehlender Beschnitt ist kein Fehler, ein Mitarbeiter prüft die Datei
+            $results[] = self::result('bleed.present', CheckResult::NOT_CHECKED, $t($min <= 0.25 ? 'bleed.missing_manual' : 'bleed.short_manual', $params), $t('bleed.fix', $params), $min, $bleed,
+                \count($pageList) > 1 ? $short : []);
         } else {
             $results[] = self::result('bleed.present', CheckResult::ERROR, $t($min <= 0.25 ? 'bleed.missing' : 'bleed.short', $params), $t('bleed.fix', $params), $min, $bleed,
                 \count($pageList) > 1 ? $short : []);
