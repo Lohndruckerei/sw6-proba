@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Core\Content\ArtworkFile;
 
+use Lohndruckerei\Proba\Core\Content\Acknowledgement\ProbaAcknowledgementCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
+use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 
@@ -35,6 +37,8 @@ class ProbaArtworkFileEntity extends Entity
     protected ?string $note = null;
     protected ?\DateTimeInterface $supersededAt = null;
     protected ?ProbaArtworkEntity $artwork = null;
+    protected ?ProbaCheckItemCollection $checkItems = null;
+    protected ?ProbaAcknowledgementCollection $acknowledgements = null;
 
     public function getArtworkId(): string { return $this->artworkId; }
     public function setArtworkId(string $artworkId): void { $this->artworkId = $artworkId; }
@@ -82,4 +86,8 @@ class ProbaArtworkFileEntity extends Entity
     public function setSupersededAt(?\DateTimeInterface $supersededAt): void { $this->supersededAt = $supersededAt; }
     public function getArtwork(): ?ProbaArtworkEntity { return $this->artwork; }
     public function setArtwork(?ProbaArtworkEntity $artwork): void { $this->artwork = $artwork; }
+    public function getCheckItems(): ?ProbaCheckItemCollection { return $this->checkItems; }
+    public function setCheckItems(?ProbaCheckItemCollection $checkItems): void { $this->checkItems = $checkItems; }
+    public function getAcknowledgements(): ?ProbaAcknowledgementCollection { return $this->acknowledgements; }
+    public function setAcknowledgements(?ProbaAcknowledgementCollection $acknowledgements): void { $this->acknowledgements = $acknowledgements; }
 }

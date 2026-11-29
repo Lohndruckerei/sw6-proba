@@ -19,6 +19,9 @@ class LdProba extends Plugin
      * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
      */
     public const TABLES = [
+        'ld_proba_check_item',
+        'ld_proba_acknowledgement',
+        'ld_proba_check_profile',
         'ld_proba_log',
         'ld_proba_artwork_file',
         'ld_proba_artwork',

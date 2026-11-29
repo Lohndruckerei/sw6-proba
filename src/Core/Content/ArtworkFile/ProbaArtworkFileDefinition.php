@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Core\Content\ArtworkFile;
 
+use Lohndruckerei\Proba\Core\Content\Acknowledgement\ProbaAcknowledgementDefinition;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkDefinition;
+use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\CascadeDelete;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 
 /**
@@ -66,6 +70,8 @@ class ProbaArtworkFileDefinition extends EntityDefinition
             new StringField('note', 'note', 500), // z. B. „korrigiert in PitStop“
             new DateTimeField('superseded_at', 'supersededAt'),
             new ManyToOneAssociationField('artwork', 'artwork_id', ProbaArtworkDefinition::class, 'id', false),
+            (new OneToManyAssociationField('checkItems', ProbaCheckItemDefinition::class, 'artwork_file_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('acknowledgements', ProbaAcknowledgementDefinition::class, 'artwork_file_id'))->addFlags(new CascadeDelete()),
         ]);
     }
 }

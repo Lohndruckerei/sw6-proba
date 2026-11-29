@@ -19,8 +19,22 @@
         <service id="Lohndruckerei\Proba\Core\Content\Log\ProbaLogDefinition">
             <tag name="shopware.entity.definition" entity="ld_proba_log"/>
         </service>
+        <service id="Lohndruckerei\Proba\Core\Content\CheckProfile\ProbaCheckProfileDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_check_profile"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\Acknowledgement\ProbaAcknowledgementDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_acknowledgement"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_check_item"/>
+        </service>
 
         <!-- Rückverweis an der Bestellposition -->
         <service id="Lohndruckerei\Proba\Extension\OrderLineItemExtension"/>
+
+        <!-- Stand je Position für Ordo, Partnerportal, Opus (öffentlich, damit andere Plugins ihn lose holen können) -->
+        <service id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" public="true">
+            <argument type="service" id="ld_proba_artwork.repository"/>
+        </service>
     </services>
 </container>
