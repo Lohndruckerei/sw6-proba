@@ -55,8 +55,8 @@ class ProbaCheckItemDefinition extends EntityDefinition
             (new StringField('origin', 'origin', 16))->addFlags(new Required()), // CheckOrigin
             new BoolField('manual', 'manual'), // manueller Punkt aus dem Profil
             new StringField('message', 'message', 1000),
-            new JsonField('value', 'value'),
-            new JsonField('expected', 'expected'),
+            new JsonField('value', 'value'), // gemessener Wert; einzelne Werte als {"value": …}
+            new JsonField('expected', 'expected'), // Sollwert; einzelne Werte als {"value": …}
             new BoolField('done', 'done'),
             new IdField('done_by_user_id', 'doneByUserId'),
             new DateTimeField('done_at', 'doneAt'),
