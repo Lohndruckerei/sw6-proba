@@ -20,9 +20,9 @@ export function pageState(approval) {
     return approval.canDecide === false ? 'expired' : 'open';
 }
 
-/** Leerer Stand des Formulars. */
-export function emptyForm() {
-    return { choice: null, acks: [], confirmed: false, name: '', comment: '' };
+/** Leerer Stand des Formulars; der Name ist mit dem Namen aus der Bestellung vorbelegt (Q26, Vertrag 0.5.2). */
+export function emptyForm(approval = null) {
+    return { choice: null, acks: [], confirmed: false, name: String(approval?.customerName || '').trim(), comment: '' };
 }
 
 /** Dateityp für die Vorschau aus dem Dateinamen (wie upload.type). */
@@ -250,8 +250,9 @@ export function renderChoice({ t }) {
         </fieldset>`;
 }
 
-/** Bereich „Freigeben“: Hinweise, Wortlaut der Freigabe, Name. */
+/** Bereich „Freigeben“: Hinweise, Wortlaut der Freigabe, Name (vorbelegt mit customerName, änderbar). */
 export function renderApprovePanel(approval, { t }) {
+    const name = String(approval.customerName || '').trim();
     const acks = (approval.acknowledgements || []).map((a, i) => `
         <div class="lp-approval__ack">
             <p class="lp-approval__ack-message"><span class="lp-check__icon" aria-hidden="true">!</span> ${esc(a.message)}</p>
@@ -268,8 +269,8 @@ export function renderApprovePanel(approval, { t }) {
         </div>
         <div class="lp-approval__name">
             <label class="form-label" for="lp-approval-name">${esc(t('approval.name'))}</label>
-            <input class="form-control" type="text" id="lp-approval-name" maxlength="255" autocomplete="name" data-lp-approval-name aria-describedby="lp-approval-name-help">
-            <p class="form-text" id="lp-approval-name-help">${esc(t('approval.nameHelp'))}</p>
+            <input class="form-control" type="text" id="lp-approval-name" maxlength="255" autocomplete="name" value="${esc(name)}" data-lp-approval-name aria-describedby="lp-approval-name-help">
+            <p class="form-text" id="lp-approval-name-help">${esc(t(name ? 'approval.nameHelpPrefilled' : 'approval.nameHelp'))}</p>
         </div>`;
 }
 
