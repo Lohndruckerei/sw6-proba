@@ -127,9 +127,11 @@ SQL);
                 continue;
             }
             $id = Uuid::randomBytes();
-            $connection->insert('ld_proba_message_block', [
-                'id' => $id, 'key' => $key, 'rule_key' => $ruleKey, 'position' => $position, 'active' => 1, 'created_at' => $now,
-            ]);
+            // `key` ist in MySQL reserviert – deshalb eigenes SQL mit Backticks statt insert()
+            $connection->executeStatement(
+                'INSERT INTO `ld_proba_message_block` (`id`, `key`, `rule_key`, `position`, `active`, `created_at`) VALUES (?, ?, ?, ?, 1, ?)',
+                [$id, $key, $ruleKey, $position, $now]
+            );
             $written = [];
             foreach ($languages as $languageId => $code) {
                 [$name, $text] = str_starts_with((string) $code, 'de') ? $de : $en;
