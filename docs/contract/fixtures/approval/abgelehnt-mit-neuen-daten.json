@@ -115,5 +115,6 @@
     "comment": "Die Telefonnummer war falsch, ich habe eine korrigierte Datei hochgeladen.",
     "newVersion": true
   },
-  "contactEmail": "daten@lohndruckerei.eu"
+  "contactEmail": "daten@lohndruckerei.eu",
+  "customerName": "Anna Beispiel"
 }
