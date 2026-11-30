@@ -8,7 +8,8 @@ Vertrag erfüllen, können sie unabhängig entwickelt werden. Vertragsänderunge
 Stand: 2026-11-30 · Store-API **0.4.1** (Aufteilung bei 4/4 je Motiv über die Vorderseiten; Ersatzfarbe der Volltonfarben): 0.2 für Stufe 1–2 und 0.3 (Link „Neue Daten hochladen“, eine Datei je Position,
 ZIP in `formats`) sind umgesetzt; 0.4 ergänzt `distribution`/`answers` beim `attach` und den Sicherheitsabstand `safetyMm`. · Admin-API **0.1 (Entwurf)** für
 Stufe 3 (Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung, Datei zuordnen).
-Routen für Kundenkonto, Korrekturabzug/Freigabe und Datentausch kommen mit Stufe 5/6.
+Store-API **0.5 (freigegeben 2026-11-30, noch nicht umgesetzt)**: Korrekturabzug zur Druckfreigabe über einen Link ohne Login
+(K2, Stufe 5), siehe Abschnitt „Druckfreigabe“ unten. Routen für Kundenkonto und Datentausch kommen mit Stufe 5/6.
 
 ## Admin-API (Prüfung ↔ Arbeitsplatz)
 Die Prüfung liefert Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten, signierte Links,
@@ -33,6 +34,7 @@ und der aktuellen Akte (W5).
 | `schema/line-item-artwork.schema.json` | Payload `ldProba` einer Position (Lieferweg, Uploads, externer Weg, Aufteilung, Konturfarbe) |
 | `schema/cart-artwork.schema.json` | Stand aller Warenkorbpositionen, `canOrder` |
 | `schema/artwork-link.schema.json` | Link „Neue Daten hochladen“ aus der Fehlermeldung (0.3) |
+| `schema/approval.schema.json` | Korrekturabzug zur Druckfreigabe: Version, Vorschau, was gedruckt wird, Hinweise, Wortlaut, Entscheidung (0.5 Entwurf) |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Das Backend muss sie liefern, das Frontend nutzt sie als Testdaten, solange das Backend fehlt |
 
 ## Storefront-Routen (Aufruf aus dem Shop)
@@ -59,3 +61,37 @@ Partnerportal und Apps.
 | `fixtures/cart/zwei-positionen-eine-offen.json` | Warenkorb: eine Position fertig, eine ohne Lieferweg (`canOrder: false`), Zubehör ohne Druck |
 | `fixtures/link/fehlermeldung-offen.json` | Link aus der Fehlermeldung: Beschnitt fehlt, Upload möglich (0.3) |
 | `fixtures/cart/hinweis-freigabe-offen-und-spaeter.json` | Hinweis zur Auflösung noch nicht bestätigt (`canOrder: false`), zweite Position „später“ mit Liefertermin-Hinweis |
+| `fixtures/approval/offen.json` | Korrekturabzug V2 nach „Übernahme offener Daten“ (Flyer 4/4, PDF), Freigabe möglich; Vorschau nur im Browser über pdf.js (`server: false`) (0.5) |
+| `fixtures/approval/offen-mit-hinweis.json` | Korrekturabzug auf Kundenwunsch, Banner-JPG mit 30 dpi und RGB: zwei Hinweise müssen mit bestätigt werden; Vorschau direkt im Browser (0.5) |
+| `fixtures/approval/freigegeben.json` | schon freigegeben (Seite zeigt Ergebnis) (0.5) |
+| `fixtures/approval/abgelehnt-mit-neuen-daten.json` | abgelehnt, neue Datei mitgeschickt (0.5) |
+| `fixtures/approval/abgelaufen.json` | Link abgelaufen (Seite zeigt Kontakt) (0.5) |
+| `fixtures/approval/ueberholt.json` | neuerer Korrekturabzug vorhanden (0.5) |
+
+## Druckfreigabe (Store-API 0.5, freigegeben 2026-11-30, Umsetzung offen)
+
+Ablauf: Mitarbeiter sendet den Korrekturabzug (Arbeitsplatz, oder Ordo-Kundenservice bei „Übernahme offener Daten“,
+`ApprovalService::request()`) → Status `awaiting_approval`, Mail mit Link `/ld-proba/freigabe/{token}` → Kunde sieht
+die Seite (`GET /ld-proba/approval/{token}`) → **Freigeben** (Häkchen zu Hinweisen, Wortlaut bestätigen) oder
+**Ändern** (Kommentar und/oder neue Datei) über `POST …/decide`. Gespeichert wird in `ld_proba_approval` (Zeitpunkt,
+Version, IP, Wortlaut, Name, Kommentar). Je Position ist höchstens ein Korrekturabzug offen; ein neuer Abzug oder neue
+Daten auf anderem Weg machen den älteren Link `superseded`. Neue Daten beim „Ändern“ werden wie beim `attach` nach K3
+eingeordnet (`approved`, `manual_review` oder `in_work`).
+
+Was dafür zu bauen ist:
+- **Prüfung**: `ld_proba_approval` (Token-Hash, gültig bis, Ergebnis …), `ApprovalService::request()/decide()`,
+  Store- und Storefront-Routen, Seitenroute `frontend.ld-proba.approval.page` (wie `neue-daten`), Mail-Vorlage
+  „Druckfreigabe“, Ereignisse `proba.artwork.approval_requested`, `.approved`, neu `.approval_declined`.
+- **Arbeitsplatz**: Aktion „Korrekturabzug senden“ (Admin-API, eigener Entwurf), Anzeige der Entscheidung in der Akte.
+- **Frontend**: Freigabeseite (eigenes JS-Plugin, Vorschau und Upload wie Link-Seite).
+
+Fragen zum Entwurf (Nummern ab Q24, weil der Entwurf `contract/uebergabe` Q19–Q23 belegt):
+
+**Entschieden am 2026-11-30** (Benutzer, Prüfung einverstanden): alle vier wie vorgeschlagen.
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q24 | Gültigkeit des Freigabe-Links | 14 Tage wie K1; Erinnerung wie bei fehlenden Daten (täglich, Werktage, Q16); Mitarbeiter kann neu senden |
+| Q25 | Status nach „Ändern“ nur mit Kommentar | zurück in den Arbeitsplatz: `manual_review`, bei „Übernahme offener Daten“ `in_work`; neues Ereignis `proba.artwork.approval_declined` |
+| Q26 | Name des Freigebenden | optional, vorbelegt mit dem Namen aus der Bestellung; Zeitpunkt, IP und Version reichen für den Nachweis |
+| Q27 | Teilfreigabe einzelner Seiten | nein, der Korrekturabzug wird immer als Ganzes freigegeben oder abgelehnt |
