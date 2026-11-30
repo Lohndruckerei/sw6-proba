@@ -12,7 +12,8 @@
 import { esc } from './render.js';
 
 export const PROBA_PREVIEW = 'ldProba:preview';
-/** Sicherheitsabstand, solange Vertrag/Prüfprofil keinen Wert liefern (mm, innen am Endformat). */
+/** Sicherheitsabstand, wenn die Seite keinen Wert mitbringt (mm, innen am Endformat). Ab Vertrag 0.4 kommt er aus
+ *  dem Prüfprofil je Material: pageList[].safetyMm. */
 export const DEFAULT_SAFETY_MM = 3;
 
 const IMAGE_TYPES = ['jpg', 'png'];
@@ -25,6 +26,7 @@ export function pageInfo(upload, page = 1) {
     const bleed = { top: +b.top || 0, right: +b.right || 0, bottom: +b.bottom || 0, left: +b.left || 0 };
     return {
         page: p.page || page,
+        safetyMm: Number.isFinite(+p.safetyMm) && p.safetyMm !== null ? +p.safetyMm : null,
         trimMm: { width: +p.trimMm.width, height: +p.trimMm.height },
         bleedMm: bleed,
         mediaMm: { width: +p.trimMm.width + bleed.left + bleed.right, height: +p.trimMm.height + bleed.top + bleed.bottom },
@@ -76,6 +78,8 @@ const fmt = (v, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits
 export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '', safetyMm = DEFAULT_SAFETY_MM, page = 1 } = {}) {
     const info = pageInfo(upload, page);
     if (!info) return '';
+    // Wert der Seite (Prüfprofil, Vertrag 0.4) vor dem Standard
+    safetyMm = info.safetyMm ?? safetyMm;
     const bx = boxes(info, safetyMm);
     const { width: W, height: H } = info.mediaMm;
     const url = imageUrl(upload, { storefrontUrl, page });
@@ -118,5 +122,6 @@ export function previewDetail(upload, { storefrontUrl = '', productId = null, li
     return {
         uploadId: upload.id, productId, lineItemId, page: info.page, pages: upload.pageCount || (upload.pageList || []).length || 1,
         imageUrl: imageUrl(upload, { storefrontUrl, page }), trimMm: info.trimMm, bleedMm: info.bleedMm, mediaMm: info.mediaMm,
+        safetyMm: info.safetyMm ?? DEFAULT_SAFETY_MM,
     };
 }

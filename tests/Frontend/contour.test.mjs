@@ -51,7 +51,7 @@ test('Anzeige bei fehlender Schneidlinie: aufklappbare Anleitung in vier Schritt
     assert.match(html, /<summary>So legen Sie eine Schneidlinie an<\/summary>/);
     assert.equal((html.match(/<li>/g) || []).length, 4);
     assert.match(html, /„CutContour“/);
-    assert.equal(RC.renderContour({ id: 'e', status: 'done', upload: unklar }, { ...ctx, pagesDisabled: true }), '');
+    assert.equal(RC.renderContour({ id: 'e', status: 'done', upload: unklar }, { ...ctx, contourDisabled: true }), '', 'Link-Seite: Konturfarbe nicht im attach-Vertrag');
     assert.equal(RC.renderContour({ id: 'e', status: 'done', upload: fx.uploads.pdfOk }, ctx), '');
 });
 

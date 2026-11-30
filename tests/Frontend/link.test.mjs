@@ -94,3 +94,28 @@ test('abgelehnte Datei: nur Fehler und Hinweise mit „Was tun?“, kein „Alle
     assert.match(err, /Was tun\?<\/strong> Bitte legen Sie 5 mm Beschnitt/);
 });
 
+test('Vertrag 0.4: Frage offen sperrt „Neue Daten senden“; Aufteilung und Antworten gehen ohne uploadId mit', () => {
+    assert.equal(K.attachBlocker({ uploadIds: ['u'], openApprovals: 0, questionOpen: true }), 'question');
+    const body = K.attachPayload({ uploadIds: ['u'], acknowledgements: [], distribution: [{ page: 1, quantity: 5 }], answers: [{ key: 'pages.sides', answer: 'back_same' }] });
+    assert.deepEqual(body, { uploadId: 'u', acknowledgements: [], distribution: [{ page: 1, quantity: 5 }], answers: [{ key: 'pages.sides', answer: 'back_same' }] });
+    assert.deepEqual(Object.keys(K.attachPayload({ uploadIds: ['u'] })), ['uploadId', 'acknowledgements']);
+    assert.match(K.renderAttach({ uploadIds: ['u'], questionOpen: true }, ctx, null, 'de-DE'), /Bitte beantworten Sie zuerst die Frage/);
+});
+
+test('Vertrag 0.4: Sicherheitsabstand aus den Sollwerten der Link-Seite', () => {
+    assert.match(K.renderProblem(link, ctx), /<dt>Sicherheitsabstand<\/dt><dd>3 mm vom Rand – wichtige Inhalte bitte innerhalb<\/dd>/);
+    const without = { ...link, target: { ...link.target, safetyMm: undefined } };
+    assert.doesNotMatch(K.renderProblem(without, ctx), /Sicherheitsabstand/);
+});
+
+test('Testbetrieb 0.4: attach mit offener Rückseiten-Frage → 422 ANSWER_MISSING, mit Antwort benutzt; falsche Summe → 422', async () => {
+    const client = new FakeClient({ fixtures: fx });
+    const { uploadId } = await U.uploadFile(client, fakeFile('flyer-4-4.pdf'), { target: { linkToken: 'x'.repeat(40) } });
+    await assert.rejects(client.attachArtworkLink('x'.repeat(40), { uploadId }), (e) => e.code === 'PROBA__ANSWER_MISSING');
+    const used = await client.attachArtworkLink('x'.repeat(40), { uploadId, answers: [{ key: 'pages.sides', answer: 'back_same' }] });
+    assert.equal(used.state, 'used');
+    const c2 = new FakeClient({ fixtures: fx });
+    const three = await U.uploadFile(c2, fakeFile('aufkleber-3-seiten.pdf'), { target: { linkToken: 'y'.repeat(40) } });
+    await assert.rejects(c2.attachArtworkLink('y'.repeat(40), { uploadId: three.uploadId, distribution: [{ page: 1, quantity: 1 }] }), (e) => e.code === 'PROBA__DISTRIBUTION_SUM');
+});
+

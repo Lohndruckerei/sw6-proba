@@ -12,9 +12,9 @@
    eingebundenen Vorlage und lässt sich von hier nicht überschreiben). #}
 {% block base_content %}
     {% set lpLinkKeys = ['title', 'order', 'position', 'problemTitle', 'messageDate', 'rejectedFile', 'targetTitle',
-        'targetFormat', 'targetBleed', 'targetBleedValue', 'targetQuantity', 'targetSides', 'sidesOne', 'sidesBoth',
+        'targetFormat', 'targetBleed', 'targetBleedValue', 'targetSafety', 'targetSafetyValue', 'targetQuantity', 'targetSides', 'sidesOne', 'sidesBoth',
         'uploadTitle', 'attach', 'attaching', 'attachHint', 'attachError', 'attachBlocked.noFile',
-        'attachBlocked.uploading', 'attachBlocked.approval', 'validUntil', 'invalid', 'expired', 'expiredAt', 'used',
+        'attachBlocked.uploading', 'attachBlocked.approval', 'attachBlocked.question', 'validUntil', 'invalid', 'expired', 'expiredAt', 'used',
         'closed', 'contact'] %}
     {% set lpLinkTexts = {} %}
     {% for key in lpLinkKeys %}

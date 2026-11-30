@@ -7,7 +7,7 @@ import { contourMissing, NONE, needsContourChoice } from './contour.js';
 
 export function renderContour(entry, ctx) {
     const { t } = ctx;
-    if (entry.status !== 'done' || ctx.pagesDisabled) return '';
+    if (entry.status !== 'done' || ctx.contourDisabled) return '';
     if (contourMissing(entry.upload)) {
         return `
         <details class="lp-pages lp-contour-help">

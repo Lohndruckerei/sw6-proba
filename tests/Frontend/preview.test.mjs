@@ -95,3 +95,14 @@ test('pdf.js steht als Abhängigkeit im Storefront und wird nur bei Bedarf gelad
     assert.match(src, /globalThis\.pdfjsWorker = worker/);
 });
 
+test('Vertrag 0.4: Sicherheitsabstand je Seite aus dem Prüfprofil geht vor dem Standard', () => {
+    const u = { ...fx.uploads.pdfOk, pageList: [{ ...fx.uploads.pdfOk.pageList[0], safetyMm: 10 }] };
+    assert.equal(P.pageInfo(u).safetyMm, 10);
+    const html = P.renderPreview(u, { ...ctx, safetyMm: 3 });
+    assert.match(html, /Sicherheitsabstand 10 mm/);
+    assert.match(html, /x="15" y="15" width="980" height="680"/, 'Linie 10 mm innen am Endformat (Beschnitt 5 mm)');
+    assert.equal(P.previewDetail(u).safetyMm, 10);
+    const old = { ...fx.uploads.pdfOk, pageList: [{ ...fx.uploads.pdfOk.pageList[0], safetyMm: undefined }] };
+    assert.match(P.renderPreview(old, ctx), /Sicherheitsabstand 3 mm/, 'ohne Wert: Standard');
+});
+

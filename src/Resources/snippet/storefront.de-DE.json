@@ -144,7 +144,8 @@
                 "attachBlocked": {
                     "noFile": "Bitte laden Sie zuerst die neue Datei hoch.",
                     "uploading": "Bitte warten Sie, bis die Datei hochgeladen ist.",
-                    "approval": "Bitte bestätigen Sie zuerst die Hinweise zu Ihrer Datei."
+                    "approval": "Bitte bestätigen Sie zuerst die Hinweise zu Ihrer Datei.",
+                    "question": "Bitte beantworten Sie zuerst die Frage zu Ihrer Datei."
                 },
                 "validUntil": "Dieser Link gilt bis %date%.",
                 "invalid": "Dieser Link ist ungültig.",
@@ -152,7 +153,9 @@
                 "expiredAt": "Er galt bis %date%.",
                 "used": "Vielen Dank! Ihre neuen Druckdaten sind bei uns angekommen. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
                 "closed": "Für diese Position können Sie hier gerade keine neuen Daten hochladen.",
-                "contact": "Bitte senden Sie die Druckdaten an %mail% und geben Sie Ihre Bestellnummer an."
+                "contact": "Bitte senden Sie die Druckdaten an %mail% und geben Sie Ihre Bestellnummer an.",
+                "targetSafety": "Sicherheitsabstand",
+                "targetSafetyValue": "%mm% mm vom Rand – wichtige Inhalte bitte innerhalb"
             },
             "preview": {
                 "show": "Vorschau anzeigen",

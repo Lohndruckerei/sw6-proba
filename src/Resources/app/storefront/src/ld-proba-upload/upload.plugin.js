@@ -290,8 +290,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             formats: this.formats, options: this.settings, t: this.t, locale: this.options.locale,
             storefrontUrl: this.options.storefrontUrl, safetyMm: this.options.safetyMm,
             previewOpen: this.options.context === 'configurator' || this.options.context === 'link',
-            // Link-Seite: Aufteilung/Antworten sind im Vertrag (attach) nicht vorgesehen
-            pagesDisabled: this.options.context === 'link',
+            // Link-Seite: Aufteilung/Antworten gehen mit attach mit (Vertrag 0.4), die Konturfarbe nicht
+            contourDisabled: this.options.context === 'link',
         };
     }
 
@@ -729,9 +729,14 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         }
         if (this.onLinkPage) {
             // Für die Link-Seite: „Neue Daten senden“ erst mit fertiger Datei und bestätigten Hinweisen
+            const pages = this.pagesPayload();
             document.dispatchEvent(new CustomEvent(PROBA_LINK_ARTWORK, { detail: {
                 uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals(), uploading: !!this.active,
                 acknowledgements: acknowledgements(this.entries),
+                // Vertrag 0.4: attach nimmt Aufteilung und Antworten (ohne uploadId, es gilt die angehängte Datei)
+                distribution: (pages.distribution || []).map((r) => ({ page: r.page, quantity: r.quantity })),
+                answers: (pages.answers || []).map((a) => ({ key: a.key, answer: a.answer })),
+                questionOpen: this.entries.some((e) => e.status === 'done' && e.upload?.pages?.question && !e.answer),
             } }));
         }
         if (this.inConfigurator) {

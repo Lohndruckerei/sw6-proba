@@ -16,19 +16,22 @@ export function pageState(link) {
     return link.canUpload === false ? 'closed' : 'open';
 }
 
-/** Darf „Neue Daten senden“? Grund, warum nicht: 'noFile' | 'uploading' | 'approval' | null */
+/** Darf „Neue Daten senden“? Grund, warum nicht: 'noFile' | 'uploading' | 'approval' | 'question' | null */
 export function attachBlocker(artwork) {
     if (artwork?.uploading) return 'uploading';
     if (!artwork?.uploadIds?.length) return 'noFile';
     if ((artwork.openApprovals || 0) > 0) return 'approval';
+    if (artwork.questionOpen) return 'question';
     return null;
 }
 
-/** Body für POST …/attach (Bestätigungen ohne uploadId, wie im Vertrag). */
+/** Body für POST …/attach (Bestätigungen, Aufteilung und Antworten ohne uploadId, Vertrag 0.4). */
 export function attachPayload(artwork) {
     return {
         uploadId: artwork.uploadIds[0],
         acknowledgements: (artwork.acknowledgements || []).filter((a) => a.uploadId === artwork.uploadIds[0]).map((a) => ({ key: a.key })),
+        ...(artwork.distribution?.length ? { distribution: artwork.distribution } : {}),
+        ...(artwork.answers?.length ? { answers: artwork.answers } : {}),
     };
 }
 
@@ -66,6 +69,7 @@ export function renderProblem(link, ctx) {
     const rows = [];
     if (tg.widthMm && tg.heightMm) rows.push([t('link.targetFormat'), `${fmtNum(tg.widthMm, locale)} × ${fmtNum(tg.heightMm, locale)} mm`]);
     if (tg.bleedMm != null) rows.push([t('link.targetBleed'), t('link.targetBleedValue', { mm: fmtNum(tg.bleedMm, locale), width: fmtNum(tg.widthMm + 2 * tg.bleedMm, locale), height: fmtNum(tg.heightMm + 2 * tg.bleedMm, locale) })]);
+    if (tg.safetyMm != null) rows.push([t('link.targetSafety'), t('link.targetSafetyValue', { mm: fmtNum(tg.safetyMm, locale) })]);
     if (tg.quantity) rows.push([t('link.targetQuantity'), String(tg.quantity)]);
     if (tg.sides) rows.push([t('link.targetSides'), t(tg.sides > 1 ? 'link.sidesBoth' : 'link.sidesOne')]);
     const target = rows.length ? `

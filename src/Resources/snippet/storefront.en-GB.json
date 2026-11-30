@@ -144,7 +144,8 @@
                 "attachBlocked": {
                     "noFile": "Please upload the new file first.",
                     "uploading": "Please wait until the file has been uploaded.",
-                    "approval": "Please confirm the notes on your file first."
+                    "approval": "Please confirm the notes on your file first.",
+                    "question": "Please answer the question about your file first."
                 },
                 "validUntil": "This link is valid until %date%.",
                 "invalid": "This link is invalid.",
@@ -152,7 +153,9 @@
                 "expiredAt": "It was valid until %date%.",
                 "used": "Thank you! Your new print files have arrived. We will check them and get in touch if anything is still missing.",
                 "closed": "You cannot upload new files for this item here at the moment.",
-                "contact": "Please send the print files to %mail% and quote your order number."
+                "contact": "Please send the print files to %mail% and quote your order number.",
+                "targetSafety": "Safety margin",
+                "targetSafetyValue": "%mm% mm from the edge – keep important content inside"
             },
             "preview": {
                 "show": "Show preview",

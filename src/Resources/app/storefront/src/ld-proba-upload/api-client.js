@@ -309,7 +309,7 @@ export class FakeClient {
         return link;
     }
 
-    async attachArtworkLink(token, { uploadId, acknowledgements = [] }) {
+    async attachArtworkLink(token, { uploadId, acknowledgements = [], distribution = [], answers = [] }) {
         await this.wait(this.delayMs);
         this.load();
         const link = await this.artworkLink(token);
@@ -318,6 +318,17 @@ export class FakeClient {
         if (!upload) throw new ProbaApiError(404);
         const open = upload.quickCheck.results.filter((r) => r.customerApproval && !acknowledgements.some((a) => a.key === r.key));
         if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
+        // Vertrag 0.4: offene Frage zur Rückseite, Summe der Aufteilung
+        const q = upload.pages?.question;
+        if (q && !(answers || []).some((a) => a.key === q.key)) {
+            throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
+        }
+        if ((distribution || []).length) {
+            const sum = distribution.reduce((n, r) => n + r.quantity, 0);
+            if (sum !== link.target?.quantity) {
+                throw new ProbaApiError(422, [{ code: 'PROBA__DISTRIBUTION_SUM', detail: `Die Aufteilung ergibt ${sum} Stück, bestellt sind ${link.target?.quantity}.` }]);
+            }
+        }
         this.usedLinks = this.usedLinks || new Set();
         this.usedLinks.add(token);
         return { ...link, state: 'used', canUpload: false, uploads: [upload] };
