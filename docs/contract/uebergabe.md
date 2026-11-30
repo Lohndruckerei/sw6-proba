@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.1
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.3
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -35,7 +35,7 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
 
 | Quelle | Regel |
 |---|---|
-| **LieferLotse** (Pflege, Vorschlag LieferLotse) | neue Tabelle `ld_supplier_material` (`supplier_id`, `material_id` = Mensura-ID ohne Fremdschlüssel, `is_default`, `priority`, `active`), höchstens ein Standard je Material, Reiter „Materialien“ am Lieferanten. Lesend `Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider::forMaterial($materialId, $ctx): ?{materialId, defaultSupplierId, suppliers[{id, supplierNumber, name, internal, priority, isDefault}]}` und `forMaterials()`; nur aktive, Standard zuerst; `null` = Material unbekannt, `defaultSupplierId` null = kein Standard gepflegt (kein stilles Ausweichen). Neues Feld `ld_supplier.internal`; fester Datensatz „INTERN“ (`LdLieferLotse::INTERNAL_SUPPLIER_ID`, nicht löschbar). **Entscheiden nur am Feld `internal`, nicht an der ID.** An interne Lieferanten sendet der LieferLotse nie (`TransportResult::failure`) |
+| **LieferLotse** (Pflege, Vorschlag LieferLotse) | neue Tabelle `ld_supplier_material` (`supplier_id`, `material_id` = Mensura-ID ohne Fremdschlüssel, `is_default`, `priority`, `active`), höchstens ein Standard je Material, Reiter „Materialien“ am Lieferanten. Lesend `Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider::forMaterial($materialId, $ctx): {materialId, defaultSupplierId: ?string, suppliers[{id, supplierNumber, name, internal, isDefault, priority, code}]}` (immer ein Array, nie null; unbekanntes Material = leere `suppliers`) und `forMaterials()`; nur aktive, Standard zuerst; `defaultSupplierId` null = kein Standard gepflegt (kein stilles Ausweichen). Änderungen nur über DAL-Ereignisse `ld_supplier_material.written/.deleted`, kein eigenes Ereignis. Neues Feld `ld_supplier.internal`; fester Datensatz „INTERN“ (`LdLieferLotse::INTERNAL_SUPPLIER_ID`, nicht löschbar). **Entscheiden nur am Feld `internal`, nicht an der ID.** An interne Lieferanten sendet der LieferLotse nie (`TransportResult::failure`) |
 | **Ordo** (Auftragsverteilung, Umleitung, Vorschlag Ordo, sw6-ordo 92a3df8) | `Lohndruckerei\Ordo\Service\PositionTargetProvider::forLineItem($lineItemId, $ctx): ?{supplierId, supplierName, internal, redirected, source, locked}` und `forOrder()`. `null` = keine Akte oder Ziel noch offen → **Proba bietet keine Übergabe an**. `locked` = beim Lieferanten bestellt oder Produktion gestartet, Umleiten nur noch mit Storno. Ereignis `ordo.position.target_changed` (lineItemId, orderId, previousSupplierId, supplierId, internal, reason, actor) ist für Proba Anlass zum Neulesen; nach schon erfolgter Übergabe sperrt Proba den alten Link (L6) und bietet die Übergabe neu an |
 | **Proba** | fragt Ordo lose ab (Dienst vorhanden?), ohne Ordo den Standard-Lieferanten aus dem LieferLotse, ohne beides „intern“. `target` der Übergabe ist `opus`, wenn der Lieferant intern ist, sonst `supplier` |
 | Mitarbeiter in Proba | sieht das Ziel in der Akte; ändern nur über Ordo (Umleitung). Ohne Ordo darf er es in Proba wählen (protokolliert) |
@@ -88,13 +88,10 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
   Proba-Auftragsblatt hängt als Anhang dran (Druckdaten, Aufteilung, Konturfarbe, Prüfergebnis, Kundenfreigaben). Für
   **Lieferanten** enthält das Proba-Auftragsblatt zusätzlich **Liefertermin** und **Versandart** (lose aus Bestellung,
   Mensura, Vectura). Nichts doppelt.
-  **Ergänzung 1.1** (Benutzer in Opus: „Beides“, sw6-opus ae798f4): Das Proba-Auftragsblatt zeigt bei internen
-  Aufträgen zusätzlich **Station und Maschine**, sobald Opus sie kennt. Proba liest sie lose über
-  `JobPlanProvider::forLineItem($lineItemId): ?{jobId, jobNumber, station, machine, plannedAt}` (station = aktueller
-  bzw. nächster Schritt, machine = Druckstation laut Route oder null, plannedAt null bis zur Kapazitätsplanung, null =
-  kein Job). Auf `opus.job.planned` (lineItemId, jobId, station, machine, plannedAt) erzeugt **Proba** das Auftragsblatt
-  neu; Opus erzeugt keine Proba-Dokumente. Der Opus-Laufzettel mit QR bleibt zusätzlich. Bei neuer Version
-  (`proba.artwork.superseded` bzw. neuer Übergabe) übernimmt Opus die Version am bestehenden Job (idempotent).
+  Station und Maschine stehen **nur auf dem Opus-Laufzettel**, nicht im Proba-Auftragsblatt (Benutzer, bestätigt in
+  Opus „Stand Proba gilt“, sw6-opus 256e7f5; die Ergänzung 1.1 mit `JobPlanProvider`/`opus.job.planned` ist
+  gestrichen). Bei neuer Version (`proba.artwork.superseded` bzw. neuer Übergabe) übernimmt Opus die Version am
+  bestehenden Job (idempotent, protokolliert).
 - **Datentausch (Q31)**: bis zum Produktionsstart ersetzt Proba die Datei (neue Version, `proba.artwork.superseded`,
   neue Übergabe). Ab **`opus.job.started`** (neu in Opus: erster Schritt nach der Datenprüfung gestartet) nur noch über
   die Klärung (Q3): `proba.artwork.exchange_requested` → Opus setzt den laufenden bzw. nächsten Schritt auf blocked
@@ -117,6 +114,14 @@ der Mitarbeiter kann bei der Übergabe eine andere wählen (`interfaceId`; die A
 Schnittstellen des Lieferanten an). Je Schnittstelle ist einstellbar, ob Dateien übertragen werden oder nur der Link
 (z. B. SFTP „nur Link“). Ohne Schnittstelle meldet der LieferLotse `failure`, Proba fällt auf „manuell“ zurück
 (Paket herunterladen, Link kopieren).
+
+Technisch (Vorschlag LieferLotse, 2026-11-30, Umsetzung nach Freigabe dort):
+- Feld `ld_supplier_interface.artwork_mode` = `files` | `link` (Vorgabe: email → link, ftp/sftp → files,
+  portal_manual → link), nur für Zweck `artwork_out`, in der Schnittstellen-Maske wählbar.
+- Lesend `SupplierArtworkService::interfacesFor($supplierId, $ctx): list<{id, name, transport, artworkMode, active, position}>`
+  (nur `artwork_out`, aktive zuerst, dann nach Name). Proba bietet diese Liste in der Admin-API bei `release` an.
+- `send()` wie oben; `artworkMode` link → nur der Link, files → Dateien aus `path`. `TransportResult.details` zusätzlich
+  mit `artworkMode`. Für Lieferanten mit `internal` liefert `send()` immer `failure` (Übergabe über Opus).
 
 Proba sendet nie selbst an Lieferanten; Zugangsdaten bleiben im LieferLotse.
 
@@ -171,4 +176,4 @@ Protokoll `ld_proba_log`.
 | LieferLotse | `ld_supplier_material`, `MaterialSupplierProvider`, Lieferant „INTERN“, `SupplierArtworkService`, Weg je Schnittstelle (Dateien oder nur Link) | Vorschlag des LieferLotse eingearbeitet (2., 5.); Umsetzung nach Freigabe durch den Benutzer im LieferLotse |
 | Ordo | `PositionTargetProvider`, `ordo.position.target_changed`, Ordo Archiv (`ArchiveService`/`ArchiveProvider`) | Vorschlag von Ordo eingearbeitet (sw6-ordo 92a3df8); offen beim Benutzer: Aufbewahrungsdauer und Ablageort des Archivs |
 | Ordo ↔ Mensura | Woher Ordo die Material-ID einer Position nimmt | Sache von Ordo und Mensura |
-| Opus | `released` als Auslöser, Lesen aus dem Archiv, Station/Maschine fürs Auftragsblatt, `JobStatusProvider`/`opus.job.started` | **abgestimmt** (sw6-opus 7d10a60 und ae798f4, INTEGRATION.md „Proba → Opus“, vom Benutzer freigegeben; dazu `JobPlanProvider`, `opus.job.planned`); Umsetzung in „Opus Produktion“ |
+| Opus | `released` als Auslöser, Lesen aus dem Archiv, eigener Laufzettel, `JobStatusProvider`/`opus.job.started` | **abgestimmt** (sw6-opus 256e7f5, INTEGRATION.md „Proba → Opus“, vom Benutzer freigegeben); Umsetzung in „Opus Produktion“ |
