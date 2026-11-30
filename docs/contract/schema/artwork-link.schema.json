@@ -105,6 +105,13 @@
             "string",
             "null"
           ]
+        },
+        "safetyMm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "ab 0.4: Sicherheitsabstand in mm (Prüfprofil)"
         }
       }
     },

@@ -32,7 +32,8 @@
     "bleedMm": 5,
     "quantity": 5,
     "sides": 1,
-    "cutType": "rectangular"
+    "cutType": "rectangular",
+    "safetyMm": 3
   },
   "expiresAt": "2026-12-14T10:15:00+01:00",
   "canUpload": true,

@@ -1,13 +1,15 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
     0.2: Entscheidungen Q1–Q15 (2 GB, Kundenfreigabe von Hinweisen, Farbigkeit/Seiten, Daten-Option, Liefertermin-Hinweis).
     0.3 (Entwurf, Stufe 3): Link „Neue Daten hochladen“ aus der Fehlermeldung (`artwork-link`), Target `linkToken`;
     eine Datei je Position (`PROBA__ONE_FILE_ONLY`); ZIP auch in `formats` (Inhalt wird nach der Bestellung geprüft).
+    0.4 (2026-11-30): `attach` nimmt `distribution` und `answers` wie PATCH line-item; Sicherheitsabstand `safetyMm`
+    je Seite in `pageList` (aus dem Prüfprofil, Standard 3 mm) und in den Sollwerten der Link-Seite.
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -247,11 +249,13 @@ paths:
               properties:
                 uploadId: { $ref: '#/components/schemas/Id' }
                 acknowledgements: { type: array, description: 'Kundenfreigaben von Hinweisen wie im Warenkorb (S9)', items: { type: object, required: [key], properties: { key: { type: string } } } }
+                distribution: { type: array, description: 'ab 0.4: Stück je Seite wie line-item-artwork distribution (Summe = Stückzahl der Position, sonst 422 PROBA__DISTRIBUTION_SUM)', items: { type: object, required: [page, quantity], properties: { page: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0 } } } }
+                answers: { type: array, description: 'ab 0.4: Antworten auf pages.question der neuen Datei (z. B. pages.sides: back_same), sonst 422 PROBA__ANSWER_INVALID', items: { type: object, required: [key, answer], properties: { key: { type: string }, answer: { type: string } } } }
       responses:
         '200': { description: neuer Stand (state used), content: { application/json: { schema: { $ref: 'schema/artwork-link.schema.json' } } } }
         '404': { description: 'unbekannter Token oder Upload' }
         '410': { description: 'Link abgelaufen oder schon benutzt (PROBA__LINK_EXPIRED, PROBA__LINK_USED)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
-        '422': { description: 'Hinweise mit Kundenfreigabe nicht bestätigt (PROBA__APPROVAL_MISSING) oder Upload nicht geprüft', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '422': { description: 'Hinweise mit Kundenfreigabe nicht bestätigt (PROBA__APPROVAL_MISSING), Aufteilung oder Antwort ungültig, Frage zur Rückseite unbeantwortet (PROBA__ANSWER_MISSING) oder Upload nicht geprüft', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }

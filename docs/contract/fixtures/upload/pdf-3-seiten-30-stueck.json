@@ -17,7 +17,8 @@
         "bottom": 2,
         "left": 2
       },
-      "effectiveDpi": null
+      "effectiveDpi": null,
+      "safetyMm": 3
     },
     {
       "page": 2,
@@ -31,7 +32,8 @@
         "bottom": 2,
         "left": 2
       },
-      "effectiveDpi": null
+      "effectiveDpi": null,
+      "safetyMm": 3
     },
     {
       "page": 3,
@@ -45,7 +47,8 @@
         "bottom": 2,
         "left": 2
       },
-      "effectiveDpi": null
+      "effectiveDpi": null,
+      "safetyMm": 3
     }
   ],
   "colorSpace": "cmyk",

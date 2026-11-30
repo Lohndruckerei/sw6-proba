@@ -142,7 +142,8 @@
       "preview": {
         "browser": true,
         "server": false
-      }
+      },
+      "answers": []
     },
     {
       "id": "0190b1c2d3e4f5061728394a5b6c7e01",
@@ -229,7 +230,8 @@
       "preview": {
         "browser": true,
         "server": false
-      }
+      },
+      "answers": []
     }
   ],
   "checklist": [
