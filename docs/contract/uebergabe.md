@@ -103,6 +103,11 @@ Proba sendet nie selbst an Lieferanten; Zugangsdaten bleiben im LieferLotse.
   Download für Mitarbeiter in Ordo (`GET /api/_action/ld-ordo/archive/{id}/download`, Recht `ld_ordo.archive`); die
   Proba-Akte verlinkt dorthin. Ohne Ordo bleiben die Dateien nur in Probas privatem Dateisystem.
 - Links für Lieferanten und Kunden bleiben bei Proba. Aufbewahrungsdauer und Ablageort stellt der Benutzer in Ordo ein.
+- **Löschregel** (Ordo, sw6-ordo be4ce13, KONZEPT 8a): Dauer je Art einstellbar, auch unbegrenzt, ab Abschluss des
+  Auftrags; einzelne Aufträge lassen sich ausnehmen. Gelöschte Einträge bleiben in `ArchiveProvider::forLineItem()` mit
+  `deletedAt`, `stream()` liefert dafür null. Auf `ordo.archive.deleted` (archiveFileId, lineItemId) entfernt Proba den
+  Verweis in `ld_proba_handover.files` bzw. zeigt ihn in der Akte als gelöscht. Probas eigenes Übergabe-Verzeichnis ist
+  davon nicht betroffen.
 
 ## 6. Datenmodell `ld_proba_handover` (KONZEPT 4)
 
