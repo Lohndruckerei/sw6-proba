@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\QuickCheck;
+
+use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
+use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+
+/**
+ * Macht aus dem Vertrag-Target (lineItemId bzw. productId + configuration) die Sollwerte der Schnellprüfung.
+ * Liest nur, was Mensura ohnehin liefert (Konfiguration im Payload `ldMensura` bzw. aus dem Konfigurator) –
+ * keine Mensura-Klassen, keine Mensura-Tabellen. Ohne Mensura bleibt nur die Stückzahl der Position.
+ *
+ * Sollwerte: widthMm, heightMm, motifs, perMotif, quantity, sides (1|2), cutType (rectangular|trim|freeform|roll|null),
+ * checkOption (none|check|takeover|null), materialId, calculationId, productId.
+ *
+ * Bis Mensura die technischen Schlüssel `sides`, `cutType`, `checkOption` liefert (INTEGRATION.md 2), gilt die
+ * Zuordnung über die technischen Namen der Optionsgruppen unten.
+ */
+class TargetResolver
+{
+    /** Optionsgruppe „Daten“ → CheckOption */
+    public const CHECK_OPTION_GROUP = 'datencheck';
+    public const CHECK_OPTION_VALUES = ['kein' => CheckOption::NONE, 'check' => CheckOption::CHECK, 'offen' => CheckOption::TAKEOVER];
+
+    /** Optionsgruppe „Farbigkeit“: Wert „4-4“, „5-5-voll“ … → Rückseite bedruckt = 2 Seiten je Motiv */
+    public const SIDES_GROUP = 'farbigkeit';
+
+    /**
+     * Optionsgruppe „Schnitt“ → Schnittart. Nur freeform braucht eine Schneidlinie (cut.contour).
+     * trim = Zuschnitt auf das bestellte Endformat: Beschnitt nötig, fehlt er, prüft ein Mitarbeiter (kein Fehler).
+     * roll = Etiketten auf Rolle, ohne Konturlinie.
+     */
+    public const CUT_GROUP = 'schnitt';
+    public const CUT_VALUES = ['recht' => 'rectangular', 'kontur' => 'freeform', 'durchschneiden' => 'trim', 'auf-rolle' => 'roll'];
+
+    public function __construct(private readonly CartService $cartService)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $target Vertrag Target
+     *
+     * @return array<string, mixed>|null null = keine Sollwerte
+     */
+    public function resolve(array $target, SalesChannelContext $context): ?array
+    {
+        if (isset($target['lineItemId'])) {
+            if (!\is_string($target['lineItemId'])) {
+                throw UploadException::invalid('target.lineItemId');
+            }
+
+            return $this->fromLineItem($target['lineItemId'], $context);
+        }
+        if (isset($target['configuration'])) {
+            if (!\is_array($target['configuration'])) {
+                throw UploadException::invalid('target.configuration');
+            }
+
+            return self::fromConfiguration($target['configuration'] + ['productId' => $target['productId'] ?? null], null);
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function fromLineItem(string $lineItemId, SalesChannelContext $context): array
+    {
+        $cart = $this->cartService->getCart($context->getToken(), $context);
+        $lineItem = $cart->getLineItems()->get($lineItemId);
+        if ($lineItem === null) {
+            throw new UploadException(422, 'PROBA__LINE_ITEM_NOT_FOUND', 'error.line_item_not_found');
+        }
+        $payload = $lineItem->getPayloadValue('ldMensura');
+        $configuration = \is_array($payload) ? ($payload['configuration'] ?? null) : null;
+        if (\is_array($configuration)) {
+            return self::fromConfiguration($configuration, $lineItem->getQuantity());
+        }
+
+        return [
+            'widthMm' => null, 'heightMm' => null, 'motifs' => 1, 'perMotif' => $lineItem->getQuantity(),
+            'quantity' => $lineItem->getQuantity(), 'sides' => 1, 'cutType' => null, 'checkOption' => null,
+            'materialId' => null, 'calculationId' => null, 'productId' => $lineItem->getReferencedId(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $c Mensura-Konfiguration (sw6-mensura docs/contract/schema/configuration.schema.json)
+     *
+     * @return array<string, mixed>
+     */
+    public static function fromConfiguration(array $c, ?int $quantity): array
+    {
+        $options = \is_array($c['options'] ?? null) ? $c['options'] : [];
+        $motifs = max(1, (int) ($c['motifs'] ?? 1));
+        $perMotif = max(1, (int) ($c['perMotif'] ?? 1));
+
+        $sides = 1;
+        $color = (string) ($options[self::SIDES_GROUP] ?? '');
+        if (preg_match('/^(\d+)-(\d+)/', $color, $m) === 1 && (int) $m[2] > 0) {
+            $sides = 2;
+        }
+
+        $width = (int) ($c['format']['width'] ?? 0);
+        $height = (int) ($c['format']['height'] ?? 0);
+
+        return [
+            'widthMm' => $width > 0 ? $width : null,
+            'heightMm' => $height > 0 ? $height : null,
+            'motifs' => $motifs,
+            'perMotif' => $perMotif,
+            'quantity' => $quantity ?? $motifs * $perMotif,
+            'sides' => $sides,
+            'cutType' => self::CUT_VALUES[(string) ($options[self::CUT_GROUP] ?? '')] ?? null,
+            'checkOption' => self::CHECK_OPTION_VALUES[(string) ($options[self::CHECK_OPTION_GROUP] ?? '')] ?? null,
+            'materialId' => \is_string($c['materialId'] ?? null) ? $c['materialId'] : null,
+            'calculationId' => \is_string($c['calculationId'] ?? null) ? $c['calculationId'] : null,
+            'productId' => \is_string($c['productId'] ?? null) ? $c['productId'] : null,
+        ];
+    }
+}
