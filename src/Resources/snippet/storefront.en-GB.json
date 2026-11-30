@@ -14,8 +14,8 @@
             "maxSize": "up to %size%",
             "single": "One file per item. Please put several pages or designs into one multi-page PDF.",
             "preferred": "recommended",
-            "takeoverFormats": "For our artwork service, also: %formats%.",
-            "takeoverNoCheck": "We do not check these files automatically; we prepare them for you.",
+            "takeoverFormats": "Also allowed: %formats%.",
+            "takeoverNoCheck": "Artwork service: we do not check your file automatically; we prepare it for you.",
             "listLabel": "Your file",
             "status": {
                 "queued": "Waiting to upload …",
@@ -66,7 +66,7 @@
                     "warning": "Please read the notes.",
                     "error": "The file has errors. Please correct it and upload it again.",
                     "not_checked": "We will check some points after you order.",
-                    "skipped": "We will check and prepare your open files after you order."
+                    "skipped": "Artwork service: we check and prepare your file after you order."
                 },
                 "approvalsOpen": "Please confirm %count% note(s).",
                 "status": {

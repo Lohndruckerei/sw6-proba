@@ -74,13 +74,19 @@ test('Anzeige: alles in Ordnung ohne Einklappen; offene Daten; EPS „prüfen wi
     assert.match(ok, /Alles in Ordnung\./);
     assert.doesNotMatch(ok, /<details/);
     assert.equal((ok.match(/lp-check__item is-ok/g) || []).length, 5);
-    assert.match(RC.renderCheck(entry(fx.uploads.zipTakeover), ctx), /Offene Daten prüfen und bearbeiten wir/);
+    assert.match(RC.renderCheck(entry(fx.uploads.zipTakeover), ctx), /Übernahme offener Daten: Wir prüfen und bearbeiten Ihre Datei nach der Bestellung/);
     const eps = RC.renderCheck(entry(fx.uploads.epsOhneVorschau), ctx);
     assert.match(eps, /Einige Punkte prüfen wir nach der Bestellung\./);
     assert.match(eps, /<span class="lp-sr">Prüfen wir später: <\/span>Den Beschnitt prüfen wir/);
 });
 
-test('Zeile einer fertigen Datei: „Hochgeladen“ nur grün, wenn die Prüfung in Ordnung ist', () => {
+test('Zeile einer fertigen Datei: Symbol nach der Prüfung, „Hochgeladen“ nur grün, wenn in Ordnung', () => {
+    const icon = (u) => R.renderItem(entry(u), ctx).match(/class="lp-upload__item [^"]*"[\s\S]*?lp-upload__item-icon" aria-hidden="true">([^<]*)</);
+    assert.equal(icon(fx.uploads.pdfOk)[1], '✓');
+    assert.equal(icon(fx.uploads.ohneBeschnittRgb)[1], '✕');
+    assert.equal(icon(fx.uploads.jpgAufloesung)[1], '!');
+    assert.equal(icon(fx.uploads.epsOhneVorschau)[1], '○');
+    assert.match(R.renderItem(entry(fx.uploads.ohneBeschnittRgb), ctx), /is-done is-check-error/);
     assert.match(R.renderItem(entry(fx.uploads.pdfOk), ctx), /lp-upload__item-status text-success/);
     assert.doesNotMatch(R.renderItem(entry(fx.uploads.ohneBeschnittRgb), ctx), /text-success/);
     assert.match(R.renderItem(entry(fx.uploads.ohneBeschnittRgb), ctx), /data-lp-check/);
@@ -98,8 +104,9 @@ test('Testbetrieb: Beispielfall nach Dateiname bzw. Endung', () => {
         'schild.pdf': 'pdfOk', 'schild-rgb.pdf': 'ohneBeschnittRgb', 'ohne-beschnitt.pdf': 'ohneBeschnittRgb',
         'aufkleber-3-seiten.pdf': 'dreiSeiten', 'flyer-4-4.pdf': 'beidseitigEineSeite', 'folie-kontur.pdf': 'konturUnklar',
         'folie-ohne-kontur.pdf': 'freiformOhneKontur', 'foto.JPG': 'jpgAufloesung', 'bild.png': 'jpgAufloesung',
-        'logo.eps': 'epsOhneVorschau', 'logo.ai': 'epsOhneVorschau', 'daten.zip': 'zipTakeover',
+        'logo.eps': 'epsOhneVorschau', 'logo.ai': 'epsOhneVorschau', 'daten.zip': 'pdfOk',
     };
     for (const [name, fixture] of Object.entries(cases)) assert.equal(fakeFixtureFor(name), fixture, name);
-    assert.equal(fakeFixtureFor('layout.indd', { takeover: true }), 'zipTakeover');
+    // Offene Daten hängen an der Daten-Option, nicht am Format: jede Datei ohne automatische Prüfung
+    for (const name of ['layout.indd', 'schild.pdf', 'foto.jpg', 'daten.zip']) assert.equal(fakeFixtureFor(name, { takeover: true }), 'zipTakeover', name);
 });

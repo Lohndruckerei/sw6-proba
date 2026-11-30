@@ -58,7 +58,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.settings = await this.client.options();
         this.formats = allowedFormats(this.settings, { dataOption: this.dataOption });
         this.inputId = `lp-upload-${Math.random().toString(36).slice(2, 9)}`;
-        this.el.innerHTML = renderShell({ ...this.ctx(), fake: !!this.client.isFake, inputId: this.inputId });
+        this.el.innerHTML = renderShell({ ...this.ctx(), dataOption: this.dataOption, fake: !!this.client.isFake, inputId: this.inputId });
         this.dom = {
             drop: this.el.querySelector('[data-lp-drop]'),
             input: this.el.querySelector('[data-lp-input]'),

@@ -29,7 +29,10 @@
 }
 .lp-upload__item.is-rejected { border-color: var(--bs-danger-border-subtle); background: var(--bs-danger-bg-subtle); }
 .lp-upload__item-icon { font-weight: 700; width: 1.25rem; text-align: center; }
-.lp-upload__item.is-done .lp-upload__item-icon { color: var(--bs-success); }
+.lp-upload__item.is-check-ok .lp-upload__item-icon { color: var(--bs-success); }
+.lp-upload__item.is-check-warning .lp-upload__item-icon { color: var(--bs-warning-text-emphasis); }
+.lp-upload__item.is-check-error .lp-upload__item-icon { color: var(--bs-danger); }
+.lp-upload__item.is-check-later .lp-upload__item-icon { color: var(--bs-secondary-color); }
 .lp-upload__item.is-rejected .lp-upload__item-icon { color: var(--bs-danger); }
 .lp-upload__item-body { min-width: 0; }
 .lp-upload__item-name { font-weight: 700; overflow-wrap: anywhere; margin-right: .5rem; }

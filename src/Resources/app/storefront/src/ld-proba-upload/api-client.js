@@ -100,6 +100,8 @@ export class StorefrontClient {
 /**
  * Beispielfall für den Testbetrieb nach Dateiname bzw. Endung, damit sich jeder Fall im Shop ausprobieren lässt
  * (z. B. „schild-rgb.pdf“ → Beschnitt fehlt + RGB). Schlüssel = Name in fixtures.uploads.
+ * „Übernahme offener Daten“ hängt nur an der Daten-Option der Position, nie am Format: dann gibt es für jede Datei
+ * keine automatische Prüfung (Beispielfall zipTakeover). Eine ZIP ohne diese Option ist eine normale Datei.
  */
 export const FAKE_CASES = [
     { match: /ohne-?kontur/i, fixture: 'freiformOhneKontur' },
@@ -111,7 +113,7 @@ export const FAKE_CASES = [
 
 export function fakeFixtureFor(fileName, { takeover = false } = {}) {
     const ext = extensionOf(fileName);
-    if (takeover || ext === 'zip') return 'zipTakeover';
+    if (takeover) return 'zipTakeover';
     if (['jpg', 'jpeg', 'png', 'tif', 'tiff', 'psd'].includes(ext)) return 'jpgAufloesung';
     if (['eps', 'ai'].includes(ext)) return 'epsOhneVorschau';
     return FAKE_CASES.find((c) => c.match.test(fileName))?.fixture || 'pdfOk';
@@ -183,7 +185,7 @@ export class FakeClient {
         const chunkSize = options.chunkSize;
         const chunks = Math.max(1, Math.ceil(size / chunkSize));
         const uploadId = this.newId();
-        this.uploads.set(uploadId, { fileName, size, chunks, received: new Set(), takeover: !!v.format?.takeover });
+        this.uploads.set(uploadId, { fileName, size, chunks, received: new Set(), takeover: this.dataOption === 'takeover' });
         this.save();
         return { uploadId, chunkSize, chunks };
     }
@@ -216,6 +218,11 @@ export class FakeClient {
         const name = fakeFixtureFor(u.fileName, { takeover: u.takeover });
         const base = this.fixtures.uploads[name] || this.fixtures.uploads.pdfOk;
         const upload = { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size };
+        if (name === 'zipTakeover') {
+            // Beispielfall ist eine ZIP; im Testbetrieb das Format der gewählten Datei nennen
+            const ext = extensionOf(u.fileName).toUpperCase();
+            for (const r of upload.quickCheck.results) r.message = r.message.replace('(ZIP)', `(${ext})`);
+        }
         // Verweise im Beispielfall auf die neue Upload-ID umstellen
         if (upload.preview?.fileUrl) upload.preview.fileUrl = `/ld-proba/upload/${uploadId}/file`;
         for (const s of upload.pages?.suggestion || []) s.uploadId = uploadId;

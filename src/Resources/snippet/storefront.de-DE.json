@@ -14,8 +14,8 @@
             "maxSize": "bis %size%",
             "single": "Eine Datei je Position. Mehrere Seiten oder Motive bitte in einer mehrseitigen PDF.",
             "preferred": "empfohlen",
-            "takeoverFormats": "Für die Übernahme offener Daten zusätzlich: %formats%.",
-            "takeoverNoCheck": "Diese Dateien prüfen wir nicht automatisch, sondern bearbeiten sie für Sie.",
+            "takeoverFormats": "Zusätzlich erlaubt: %formats%.",
+            "takeoverNoCheck": "Übernahme offener Daten: Wir prüfen Ihre Datei nicht automatisch, sondern bearbeiten sie für Sie.",
             "listLabel": "Ihre Datei",
             "status": {
                 "queued": "Wartet auf den Upload …",
@@ -66,7 +66,7 @@
                     "warning": "Bitte lesen Sie die Hinweise.",
                     "error": "Die Datei hat Fehler. Bitte korrigieren Sie sie und laden Sie sie erneut hoch.",
                     "not_checked": "Einige Punkte prüfen wir nach der Bestellung.",
-                    "skipped": "Offene Daten prüfen und bearbeiten wir nach der Bestellung für Sie."
+                    "skipped": "Übernahme offener Daten: Wir prüfen und bearbeiten Ihre Datei nach der Bestellung."
                 },
                 "approvalsOpen": "Bitte bestätigen Sie noch %count% Hinweis(e).",
                 "status": {

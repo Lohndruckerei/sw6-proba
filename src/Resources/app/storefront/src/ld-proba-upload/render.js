@@ -5,7 +5,7 @@
 import { percent } from './file-list.js';
 import { renderCheck } from './render-check.js';
 import { overallStatus } from './quick-check.js';
-import { acceptAttribute, formatBytes } from './validate.js';
+import { acceptAttribute, DATA_OPTION_TAKEOVER, formatBytes } from './validate.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -28,10 +28,14 @@ export function formatList(formats, t, { takeover = false } = {}) {
 }
 
 const ICON = { queued: '…', uploading: '⇪', done: '✓', failed: '!', rejected: '✕', interrupted: '⏸' };
+/** Fertige Datei: Symbol und Farbe nach dem Ergebnis der Schnellprüfung (kein grünes ✓ vor einer fehlerhaften Datei). */
+const DONE_CHECK = { ok: ['✓', 'ok'], skipped: ['✓', 'ok'], warning: ['!', 'warning'], error: ['✕', 'error'], not_checked: ['○', 'later'] };
 
 /** Grundgerüst: Ablagefläche mit Dateiauswahl, Liste, Live-Region. */
-export function renderShell({ formats, options, t, locale, fake = false, inputId }) {
-    const hasTakeover = formats.some((f) => f.takeover);
+export function renderShell({ formats, options, t, locale, dataOption = null, fake = false, inputId }) {
+    // Offene Daten hängen an der Daten-Option der Position, nicht am Format: dann prüfen wir keine Datei automatisch
+    const takeover = dataOption === DATA_OPTION_TAKEOVER;
+    const extra = formatList(formats, t, { takeover: true });
     return `
 <div class="lp-upload">
     <div class="lp-upload__drop" data-lp-drop>
@@ -42,7 +46,7 @@ export function renderShell({ formats, options, t, locale, fake = false, inputId
         <p class="lp-upload__hint" id="${esc(inputId)}-hint">
             ${esc(t('formats', { formats: formatList(formats, t) }))} · ${esc(t('maxSize', { size: formatBytes(options.maxSize, locale) }))}<br>
             ${esc(t('single'))}
-            ${hasTakeover ? `<br>${esc(t('takeoverFormats', { formats: formatList(formats, t, { takeover: true }) }))} ${esc(t('takeoverNoCheck'))}` : ''}
+            ${takeover ? `<br>${esc(t('takeoverNoCheck'))}${extra ? ` ${esc(t('takeoverFormats', { formats: extra }))}` : ''}` : ''}
         </p>
     </div>
     <div class="alert alert-warning lp-upload__notice" role="alert" data-lp-notice hidden></div>
@@ -121,9 +125,10 @@ export function renderItem(entry, ctx) {
 }
 
 function renderRow(entry, { locale }, line, progress, external, actions) {
+    const check = entry.status === 'done' ? DONE_CHECK[overallStatus(entry.upload)] || DONE_CHECK.ok : null;
     return `
-<li class="lp-upload__item is-${esc(entry.status)}" data-lp-item="${esc(entry.id)}">
-    <span class="lp-upload__item-icon" aria-hidden="true">${ICON[entry.status] || ''}</span>
+<li class="lp-upload__item is-${esc(entry.status)}${check ? ` is-check-${check[1]}` : ''}" data-lp-item="${esc(entry.id)}">
+    <span class="lp-upload__item-icon" aria-hidden="true">${check ? check[0] : (ICON[entry.status] || '')}</span>
     <div class="lp-upload__item-body">
         <span class="lp-upload__item-name">${esc(entry.name)}</span>
         <span class="lp-upload__item-size">${esc(formatBytes(entry.size, locale))}</span>

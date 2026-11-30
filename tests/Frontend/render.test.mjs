@@ -25,9 +25,10 @@ test('Gerüst: Dateifeld mit accept für eine Datei, Live-Region, Hinweis offene
     assert.match(html, /data-lp-notice hidden/);
     assert.doesNotMatch(html, /offener Daten/);
     assert.match(html, /Testbetrieb/);
-    const tk = R.renderShell({ ...ctx('takeover'), inputId: 'x' });
+    const tk = R.renderShell({ ...ctx('takeover'), dataOption: 'takeover', inputId: 'x' });
     assert.match(tk, /\.zip/);
-    assert.match(tk, /Für die Übernahme offener Daten zusätzlich: ZIP/);
+    assert.match(tk, /Übernahme offener Daten: Wir prüfen Ihre Datei nicht automatisch/);
+    assert.match(tk, /Zusätzlich erlaubt: ZIP/);
     assert.doesNotMatch(tk, /Testbetrieb/);
 });
 

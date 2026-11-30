@@ -37,11 +37,16 @@ test('PDF 12 MiB: 3 Teilstücke, Fortschritt steigt bis 100 %, Ergebnis = Beispi
     assert.equal(upload.quickCheck.status, fixtures.uploads.pdfOk.quickCheck.status);
 });
 
-test('Übernahme offener Daten: ZIP liefert den Beispielfall ohne Schnellprüfung', async () => {
+test('Übernahme offener Daten: jede Datei ohne Schnellprüfung (ZIP wie PDF), ohne die Option wird geprüft', async () => {
     const client = new FakeClient({ fixtures, dataOption: 'takeover' });
     const { upload } = await U.uploadFile(client, fakeFile('offene-daten.zip', 7 * MiB));
     assert.equal(upload.quickCheck.skipped, true);
     assert.equal(upload.fileName, 'offene-daten.zip');
+    const pdf = (await U.uploadFile(client, fakeFile('schild-rgb.pdf', MiB))).upload;
+    assert.equal(pdf.quickCheck.skipped, true);
+    assert.match(pdf.quickCheck.results[0].message, /\(PDF\)/);
+    const normal = (await U.uploadFile(new FakeClient({ fixtures }), fakeFile('schild-rgb.pdf', MiB))).upload;
+    assert.equal(normal.quickCheck.status, 'error');
 });
 
 test('Backend lehnt ab: 413 → tooLarge, 415 → format, ohne Teilstücke', async () => {
