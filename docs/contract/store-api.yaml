@@ -323,9 +323,15 @@ paths:
         - nur Kommentar: Status zurück in den Arbeitsplatz (Vorschlag `manual_review`, bei „Übernahme offener Daten“
           `in_work`, Q25), Nachricht `answer` an der Position, Ereignis `proba.artwork.approval_declined` (neu, Q25).
         - mit neuen Daten: wie `artwork-link/{token}/attach` (neue Version Quelle `link`, bisherige `superseded`,
-          Status `checking`, Ereignisse `proba.artwork.superseded`, `.received`), zusätzlich `approval_declined`.
+          Status nach der Einordnung wie attach (K3, `approved`, `manual_review` oder `in_work`), Ereignisse
+          `proba.artwork.superseded`, `.received`), zusätzlich `approval_declined`.
 
-        Danach ist der Link entschieden (state `approved`/`rejected`). Jede Entscheidung kommt ins Protokoll
+        Danach ist der Link entschieden (state `approved`/`rejected`). Je Position ist höchstens **ein** Korrekturabzug
+        offen: Sendet der Mitarbeiter einen neuen oder kommen neue Daten auf anderem Weg (Link, Arbeitsplatz, Portal),
+        wird der ältere Freigabe-Link `superseded`.
+
+        `approvalTextHash` = sha256 (hex, klein) über `approvalText.text` genau so, wie die Seite ihn anzeigt: UTF-8,
+        reiner Text ohne HTML, in der Sprache der Bestellung. Jede Entscheidung kommt ins Protokoll
         (`ld_proba_log`, wer = Kunde über Link). Dasselbe tut `ApprovalService::decide()` für das Partnerportal.
       operationId: probaApprovalDecide
       parameters:

@@ -61,8 +61,8 @@ Partnerportal und Apps.
 | `fixtures/cart/zwei-positionen-eine-offen.json` | Warenkorb: eine Position fertig, eine ohne Lieferweg (`canOrder: false`), Zubehör ohne Druck |
 | `fixtures/link/fehlermeldung-offen.json` | Link aus der Fehlermeldung: Beschnitt fehlt, Upload möglich (0.3) |
 | `fixtures/cart/hinweis-freigabe-offen-und-spaeter.json` | Hinweis zur Auflösung noch nicht bestätigt (`canOrder: false`), zweite Position „später“ mit Liefertermin-Hinweis |
-| `fixtures/approval/offen.json` | Korrekturabzug V2 nach „Übernahme offener Daten“ (Flyer 4/4), Freigabe möglich (0.5) |
-| `fixtures/approval/offen-mit-hinweis.json` | Korrekturabzug auf Kundenwunsch, Banner mit 30 dpi und RGB: zwei Hinweise müssen mit bestätigt werden (0.5) |
+| `fixtures/approval/offen.json` | Korrekturabzug V2 nach „Übernahme offener Daten“ (Flyer 4/4, PDF), Freigabe möglich; Vorschau nur im Browser über pdf.js (`server: false`) (0.5) |
+| `fixtures/approval/offen-mit-hinweis.json` | Korrekturabzug auf Kundenwunsch, Banner-JPG mit 30 dpi und RGB: zwei Hinweise müssen mit bestätigt werden; Vorschau direkt im Browser (0.5) |
 | `fixtures/approval/freigegeben.json` | schon freigegeben (Seite zeigt Ergebnis) (0.5) |
 | `fixtures/approval/abgelehnt-mit-neuen-daten.json` | abgelehnt, neue Datei mitgeschickt (0.5) |
 | `fixtures/approval/abgelaufen.json` | Link abgelaufen (Seite zeigt Kontakt) (0.5) |
@@ -74,7 +74,9 @@ Ablauf: Mitarbeiter sendet den Korrekturabzug (Arbeitsplatz, oder Ordo-Kundenser
 `ApprovalService::request()`) → Status `awaiting_approval`, Mail mit Link `/ld-proba/freigabe/{token}` → Kunde sieht
 die Seite (`GET /ld-proba/approval/{token}`) → **Freigeben** (Häkchen zu Hinweisen, Wortlaut bestätigen) oder
 **Ändern** (Kommentar und/oder neue Datei) über `POST …/decide`. Gespeichert wird in `ld_proba_approval` (Zeitpunkt,
-Version, IP, Wortlaut, Name, Kommentar).
+Version, IP, Wortlaut, Name, Kommentar). Je Position ist höchstens ein Korrekturabzug offen; ein neuer Abzug oder neue
+Daten auf anderem Weg machen den älteren Link `superseded`. Neue Daten beim „Ändern“ werden wie beim `attach` nach K3
+eingeordnet (`approved`, `manual_review` oder `in_work`).
 
 Was die Seiten für den Entwurf brauchen:
 - **Prüfung**: `ld_proba_approval` (Token-Hash, gültig bis, Ergebnis …), `ApprovalService::request()/decide()`,
@@ -87,6 +89,8 @@ Offene Fragen zum Entwurf (Nummern ab Q24, weil der Entwurf `contract/uebergabe`
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
+Prüfung ist mit allen vier Vorschlägen einverstanden (2026-11-30), Entscheidung des Benutzers steht aus.
+
 | Q24 | Gültigkeit des Freigabe-Links | 14 Tage wie K1; Erinnerung wie bei fehlenden Daten (täglich, Werktage, Q16); Mitarbeiter kann neu senden |
 | Q25 | Status nach „Ändern“ nur mit Kommentar | zurück in den Arbeitsplatz: `manual_review`, bei „Übernahme offener Daten“ `in_work`; neues Ereignis `proba.artwork.approval_declined` |
 | Q26 | Name des Freigebenden | optional, vorbelegt mit dem Namen aus der Bestellung; Zeitpunkt, IP und Version reichen für den Nachweis |

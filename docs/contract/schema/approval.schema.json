@@ -22,7 +22,7 @@
         "expired",
         "superseded"
       ],
-      "description": "open = Entscheidung möglich; approved/rejected = schon entschieden (Seite zeigt das Ergebnis); expired = abgelaufen (Seite zeigt Kontakt); superseded = es gibt einen neueren Korrekturabzug oder neue Daten (Link der neueren Mail verwenden)"
+      "description": "open = Entscheidung möglich; approved/rejected = schon entschieden (Seite zeigt das Ergebnis); expired = abgelaufen (Seite zeigt Kontakt); superseded = es gibt einen neueren Korrekturabzug oder neue Daten (Link der neueren Mail verwenden). Je Position ist höchstens ein Freigabe-Link open"
     },
     "orderNumber": {
       "type": "string"
@@ -118,7 +118,7 @@
           "properties": {
             "server": {
               "type": "boolean",
-              "description": "true: GET /ld-proba/approval/{token}/preview/{page} liefert ein Bild je Seite"
+              "description": "true: GET /ld-proba/approval/{token}/preview/{page} liefert ein Bild je Seite. Heute immer false (Ghostscript/ImageMagick fehlen); die Seite muss mit browser allein auskommen (PDF über pdf.js, JPG/PNG direkt)"
             },
             "browser": {
               "type": "boolean",
@@ -266,7 +266,7 @@
         "hash": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$",
-          "description": "sha256 des Wortlauts"
+          "description": "sha256 (hex, klein) über text als UTF-8, reiner Text ohne HTML, in der Sprache der Bestellung"
         }
       }
     },
