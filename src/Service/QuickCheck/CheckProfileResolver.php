@@ -6,7 +6,6 @@ namespace Lohndruckerei\Proba\Service\QuickCheck;
 
 use Lohndruckerei\Proba\Core\Content\CheckProfile\ProbaCheckProfileCollection;
 use Lohndruckerei\Proba\Core\Content\CheckProfile\ProbaCheckProfileEntity;
-use Lohndruckerei\Proba\Migration\Migration1795500100ProbaCheck;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -45,7 +44,7 @@ class CheckProfileResolver
             'alwaysManual' => false,
             'minDpi' => self::DEFAULT_MIN_DPI,
             'warnDpi' => self::DEFAULT_WARN_DPI,
-            'contourNames' => Migration1795500100ProbaCheck::CONTOUR_NAMES,
+            'contourNames' => ContourNames::DEFAULT,
             'rules' => [],
             'profileIds' => [],
         ];

@@ -3,6 +3,23 @@
         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/System/SystemConfig/Schema/config.xsd">
 
     <card>
+        <title>Reminders</title>
+        <title lang="de-DE">Erinnerungen</title>
+
+        <input-field type="textarea">
+            <name>holidays</name>
+            <label>Holidays (no reminders)</label>
+            <label lang="de-DE">Feiertage (keine Erinnerungen)</label>
+            <helpText>Reminders about missing print files are only sent on working days (Mon–Fri) from 8 am. One date per line: "24.12.2026" or "2026-12-24" once, "25.12." or "12-25" every year; a name may follow, e.g. "03.10. Day of German Unity".</helpText>
+            <helpText lang="de-DE">Erinnerungen an fehlende Druckdaten gehen nur an Werktagen (Mo–Fr) ab 8 Uhr raus. Je Zeile ein Datum: „24.12.2026“ bzw. „2026-12-24“ einmalig, „25.12.“ bzw. „12-25“ jedes Jahr; dahinter darf eine Bezeichnung stehen, z. B. „03.10. Tag der Deutschen Einheit“.</helpText>
+            <placeholder>01.01. Neujahr
+03.10. Tag der Deutschen Einheit
+25.12. 1. Weihnachtstag
+26.12. 2. Weihnachtstag</placeholder>
+        </input-field>
+    </card>
+
+    <card>
         <title>Administration</title>
         <title lang="de-DE">Administration</title>
 

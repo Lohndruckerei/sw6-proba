@@ -16,6 +16,8 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          tools: phpunit:11
+          extensions: gd, exif, zlib
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -26,3 +28,5 @@ jobs:
           exit $status
       - name: Snippets de-DE/en-GB vollständig
         run: node .github/scripts/check-snippets.mjs
+      - name: Backend-Tests ohne Shop (PHPUnit, u. a. Schnellprüfung gegen docs/contract/fixtures)
+        run: bash .github/scripts/phpunit.sh

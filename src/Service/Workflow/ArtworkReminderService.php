@@ -22,6 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -32,7 +33,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * proba.artwork.reminders_exhausted → Ordo legt für den Kundenservice eine Aufgabe an. Der Kundenservice kann die
  * Erinnerungen mit restart() neu starten.
  *
- * Feiertage: Shopware hat dafür keine Einstellung; bis das geklärt ist, gelten nur Mo–Fr als Werktage.
+ * Werktage: Mo–Fr ohne die Feiertage aus der Proba-Einstellung LdProba.config.holidays (WorkingDays).
  */
 class ArtworkReminderService
 {
@@ -53,6 +54,7 @@ class ArtworkReminderService
         private readonly ArtworkWorkflowService $workflow,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly SystemConfigService $config,
     ) {
     }
 
@@ -66,6 +68,10 @@ class ArtworkReminderService
         $now = ($now ?? new \DateTimeImmutable())->setTimezone(new \DateTimeZone(self::TIMEZONE));
         if ((int) $now->format('N') > 5) {
             return ['sent' => 0, 'exhausted' => 0, 'skipped' => 'Wochenende'];
+        }
+        $workingDays = new WorkingDays($this->config->getString('LdProba.config.holidays'));
+        if (!$workingDays->isWorkingDay($now)) {
+            return ['sent' => 0, 'exhausted' => 0, 'skipped' => 'Feiertag'];
         }
         if ((int) $now->format('G') < self::START_HOUR) {
             return ['sent' => 0, 'exhausted' => 0, 'skipped' => 'vor ' . self::START_HOUR . ' Uhr'];
