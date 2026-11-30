@@ -1,0 +1,612 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\Workflow;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use League\Flysystem\FilesystemOperator;
+use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileEntity;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
+use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
+use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
+use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
+use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
+use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\Uuid\Uuid;
+
+/**
+ * Lese-Seite des Arbeitsplatzes (Vertrag admin-api.yaml 0.1): Zähler je Bereich, Listen, Akte, Datei einer Version,
+ * Textbausteine – fertig im Format der Schemas admin-queue / admin-artwork. Die Admin-Controller des Arbeitsplatzes
+ * prüfen `ld_proba.viewer` und geben die Arrays unverändert aus. Lesen läuft im System-Scope.
+ */
+class ArtworkQueryService
+{
+    /** Bereiche und Status (KONZEPT 3.6, Vertrag admin-api „workspace/{area}“) */
+    public const AREAS = [
+        'eingang' => [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING],
+        'pruefung' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
+        'ausgang' => [ArtworkStatus::CUSTOMER_ACTION, ArtworkStatus::QUESTION, ArtworkStatus::AWAITING_APPROVAL],
+        'freigabe' => [ArtworkStatus::APPROVED, ArtworkStatus::EXCHANGE_REQUESTED, ArtworkStatus::RELEASED],
+    ];
+    public const RELEASED_DAYS = 14;
+    private const MAX_LIST = 500;
+    private const LOG_LIMIT = 100;
+
+    /** Aktionen, die ld_proba.editor brauchen (sonst reicht ld_proba.viewer für nichts davon) */
+    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload'];
+
+    /**
+     * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
+     */
+    public function __construct(
+        private readonly EntityRepository $artworkRepository,
+        private readonly EntityRepository $messageBlockRepository,
+        private readonly EntityRepository $userRepository,
+        private readonly EntityRepository $languageRepository,
+        private readonly EntityRepository $artworkFileRepository,
+        private readonly FilesystemOperator $privateFilesystem,
+        private readonly Connection $connection,
+    ) {
+    }
+
+    /**
+     * @return array{areas: array<string, array{total: int, overdue: int, dueToday: int}>}
+     */
+    public function counts(Context $context): array
+    {
+        $areas = array_fill_keys(array_keys(self::AREAS), ['total' => 0, 'overdue' => 0, 'dueToday' => 0]);
+        $statusArea = [];
+        foreach (self::AREAS as $area => $statuses) {
+            foreach ($statuses as $status) {
+                $statusArea[$status] = $area;
+            }
+        }
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT a.`status`, a.`updated_at`, a.`created_at`,
+                    JSON_UNQUOTE(JSON_EXTRACT(oli.`payload`, \'$.ldDeliveryDate\')) AS due
+               FROM `ld_proba_artwork` a
+               JOIN `order_line_item` oli ON oli.`id` = a.`order_line_item_id` AND oli.`version_id` = a.`order_line_item_version_id`
+              WHERE a.`status` IN (:statuses)',
+            ['statuses' => array_keys($statusArea)],
+            ['statuses' => ArrayParameterType::STRING]
+        );
+        $releasedSince = (new \DateTimeImmutable('-' . self::RELEASED_DAYS . ' days'))->format('Y-m-d H:i:s');
+        foreach ($rows as $row) {
+            if ($row['status'] === ArtworkStatus::RELEASED && ($row['updated_at'] ?? $row['created_at']) < $releasedSince) {
+                continue;
+            }
+            $area = $statusArea[$row['status']];
+            ++$areas[$area]['total'];
+            $urgency = self::urgency(\is_string($row['due']) && $row['due'] !== 'null' ? $row['due'] : null);
+            if ($urgency === 'overdue') {
+                ++$areas[$area]['overdue'];
+            } elseif ($urgency === 'today') {
+                ++$areas[$area]['dueToday'];
+            }
+        }
+
+        return ['areas' => $areas];
+    }
+
+    /**
+     * @param array<string, mixed> $request listRequest (page, limit, term, filter, sort)
+     *
+     * @return array{total: int, page: int, limit: int, items: list<array<string, mixed>>}
+     */
+    public function list(string $area, array $request, Context $context): array
+    {
+        if ($area !== 'archiv' && !isset(self::AREAS[$area])) {
+            throw new WorkflowException(404, 'PROBA__AREA_UNKNOWN', 'workflow.area_unknown', ['area' => $area]);
+        }
+        $page = max(1, (int) ($request['page'] ?? 1));
+        $limit = max(1, min(100, (int) ($request['limit'] ?? 25)));
+        $sort = \in_array($request['sort'] ?? null, ['urgency', 'orderDate', 'waitingSince'], true) ? $request['sort'] : 'urgency';
+        $filter = \is_array($request['filter'] ?? null) ? $request['filter'] : [];
+        $locale = $this->locale($context);
+
+        $criteria = $this->baseCriteria();
+        $criteria->setLimit(self::MAX_LIST);
+        if ($area !== 'archiv') {
+            $criteria->addFilter(new EqualsAnyFilter('status', self::AREAS[$area]));
+        }
+        if ($area === 'freigabe') {
+            $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsAnyFilter('status', [ArtworkStatus::APPROVED, ArtworkStatus::EXCHANGE_REQUESTED]),
+                new RangeFilter('updatedAt', [RangeFilter::GTE => (new \DateTimeImmutable('-' . self::RELEASED_DAYS . ' days'))->format(\DATE_ATOM)]),
+            ]));
+        }
+        if (\is_array($filter['status'] ?? null) && $filter['status'] !== []) {
+            $criteria->addFilter(new EqualsAnyFilter('status', array_values(array_map('strval', $filter['status']))));
+        }
+        if (\is_array($filter['checkOption'] ?? null) && $filter['checkOption'] !== []) {
+            $criteria->addFilter(new EqualsAnyFilter('checkOption', array_values(array_map('strval', $filter['checkOption']))));
+        }
+        $term = trim((string) ($request['term'] ?? ''));
+        if ($term !== '') {
+            $term = mb_substr($term, 0, 100);
+            $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new ContainsFilter('order.orderNumber', $term),
+                new ContainsFilter('order.orderCustomer.lastName', $term),
+                new ContainsFilter('order.orderCustomer.firstName', $term),
+                new ContainsFilter('order.orderCustomer.company', $term),
+                new ContainsFilter('order.orderCustomer.email', $term),
+                new ContainsFilter('files.fileName', $term),
+            ]));
+        }
+        $criteria->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING));
+
+        $artworks = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkRepository->search($criteria, $c)->getEntities());
+        $items = [];
+        foreach ($artworks as $artwork) {
+            $items[] = $this->queueItem($artwork, $locale);
+        }
+
+        if (\is_array($filter['urgency'] ?? null) && $filter['urgency'] !== []) {
+            $items = array_values(array_filter($items, static fn (array $i): bool => \in_array($i['urgency'], $filter['urgency'], true)));
+        }
+        usort($items, static function (array $a, array $b) use ($sort): int {
+            return match ($sort) {
+                'orderDate' => strcmp($b['order']['orderDate'], $a['order']['orderDate']),
+                'waitingSince' => strcmp($a['waitingSince'], $b['waitingSince']),
+                default => [self::RANK[$a['urgency']], $a['dueDate'] ?? '9999', $a['waitingSince']] <=> [self::RANK[$b['urgency']], $b['dueDate'] ?? '9999', $b['waitingSince']],
+            };
+        });
+
+        return ['total' => \count($items), 'page' => $page, 'limit' => $limit, 'items' => \array_slice($items, ($page - 1) * $limit, $limit)];
+    }
+
+    private const RANK = ['overdue' => 0, 'today' => 1, 'normal' => 2];
+
+    /**
+     * Akte einer Position (Vertrag admin-artwork.schema.json).
+     *
+     * @return array<string, mixed>
+     */
+    public function artwork(string $artworkId, Context $context): array
+    {
+        if (!Uuid::isValid($artworkId)) {
+            throw WorkflowException::notFound();
+        }
+        $criteria = $this->baseCriteria([$artworkId]);
+        $criteria->addAssociation('files.checkItems');
+        $criteria->addAssociation('files.acknowledgements');
+        $criteria->getAssociation('messages')->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING));
+        $criteria->getAssociation('logs')->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING))->setLimit(self::LOG_LIMIT);
+        $artwork = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkRepository->search($criteria, $c)->getEntities()->first());
+        if (!$artwork instanceof ProbaArtworkEntity) {
+            throw WorkflowException::notFound();
+        }
+        $locale = $this->locale($context);
+        $users = $this->userNames($artwork, $context);
+        $customerName = $this->customerName($artwork);
+
+        $files = array_values($artwork->getFiles()?->getElements() ?? []);
+        usort($files, static fn (ProbaArtworkFileEntity $a, ProbaArtworkFileEntity $b): int => $b->getVersionNumber() <=> $a->getVersionNumber());
+        $current = $artwork->getCurrentFileId() !== null ? $artwork->getFiles()?->get($artwork->getCurrentFileId()) : null;
+
+        $checklist = [];
+        foreach ($current?->getCheckItems() ?? [] as $item) {
+            $checklist[] = $this->checkItem($item, $users, $locale);
+        }
+        usort($checklist, static fn (array $a, array $b): int => [$a['done'], $a['position']] <=> [$b['done'], $b['position']]);
+        $checklist = array_map(static function (array $i): array { unset($i['position']); return $i; }, $checklist);
+
+        $acknowledgements = [];
+        foreach ($files as $file) {
+            foreach ($file->getAcknowledgements() ?? [] as $ack) {
+                $acknowledgements[] = [
+                    'versionId' => $file->getId(), 'ruleKey' => $ack->getRuleKey(), 'wording' => $ack->getWording(),
+                    'acknowledgedAt' => $ack->getAcknowledgedAt()->format(\DATE_ATOM), 'source' => $ack->getSource(), 'ipAddress' => $ack->getIpAddress(),
+                ];
+            }
+        }
+
+        $messages = [];
+        foreach ($artwork->getMessages() ?? [] as $message) {
+            /** @var ProbaMessageEntity $message */
+            $messages[] = [
+                'id' => $message->getId(), 'direction' => $message->getDirection(), 'kind' => $message->getKind(), 'text' => $message->getText(),
+                'blockKeys' => array_values($message->getBlockKeys() ?? []), 'versionId' => $message->getArtworkFileId(),
+                'author' => $message->getAuthorName() ?? ($message->getCustomerId() !== null ? $customerName : ProbaTexts::get('actor.system', $locale)),
+                'createdAt' => $message->getCreatedAt()?->format(\DATE_ATOM),
+                'link' => $message->getLinkExpiresAt() !== null
+                    ? ['expiresAt' => $message->getLinkExpiresAt()->format(\DATE_ATOM), 'usedAt' => $message->getLinkUsedAt()?->format(\DATE_ATOM)]
+                    : null,
+            ];
+        }
+
+        $log = [];
+        foreach ($artwork->getLogs() ?? [] as $entry) {
+            $log[] = [
+                'action' => $entry->getAction(),
+                'actor' => $entry->getActorName() ?? ($entry->getUserId() !== null ? ($users[$entry->getUserId()] ?? '?') : ($entry->getCustomerId() !== null ? $customerName : ProbaTexts::get('actor.system', $locale))),
+                'actorType' => $entry->getActorType(), 'oldValue' => $entry->getOldValue(), 'newValue' => $entry->getNewValue(),
+                'reason' => $entry->getReason(), 'createdAt' => $entry->getCreatedAt()?->format(\DATE_ATOM),
+            ];
+        }
+
+        $order = $artwork->getOrder();
+        $lineItem = $artwork->getOrderLineItem();
+        $external = $artwork->getExternalChannel() !== null ? ['channel' => $artwork->getExternalChannel(), 'note' => $artwork->getExternalNote()] : null;
+
+        return [
+            'artworkId' => $artwork->getId(),
+            'status' => $artwork->getStatus(),
+            'area' => self::areaOf($artwork->getStatus()),
+            'order' => [
+                'id' => $artwork->getOrderId(),
+                'orderNumber' => (string) $order?->getOrderNumber(),
+                'orderDate' => ($order?->getOrderDateTime() ?? $artwork->getCreatedAt())?->format(\DATE_ATOM),
+                'adminUrl' => '#/sw/order/detail/' . $artwork->getOrderId(),
+            ],
+            'customer' => $this->customer($artwork),
+            'lineItem' => [
+                'id' => $artwork->getOrderLineItemId(),
+                'label' => (string) $lineItem?->getLabel(),
+                'quantity' => (int) $lineItem?->getQuantity(),
+                'position' => (int) $lineItem?->getPosition(),
+                'options' => $this->options($artwork),
+            ],
+            'target' => $artwork->getTarget(),
+            'checkOption' => $artwork->getCheckOption(),
+            'delivery' => $artwork->getDelivery(),
+            'external' => $external,
+            'cutContourColor' => $artwork->getCutContourColor(),
+            'dueDate' => $this->dueDate($artwork),
+            'receivedAt' => $artwork->getReceivedAt()?->format(\DATE_ATOM),
+            'reminders' => [
+                'count' => $artwork->getReminderCount(),
+                'lastAt' => $artwork->getLastReminderAt()?->format(\DATE_ATOM),
+                'stoppedAt' => $artwork->getRemindersStoppedAt()?->format(\DATE_ATOM),
+            ],
+            'currentVersionId' => $artwork->getCurrentFileId(),
+            'files' => array_map(fn (ProbaArtworkFileEntity $f): array => $this->file($f, $users, $customerName), $files),
+            'checklist' => $checklist,
+            'checklistSummary' => ArtworkStatusProvider::toArray($artwork->assign(['currentFile' => $current]))['checklist'],
+            'acknowledgements' => $acknowledgements,
+            'messages' => $messages,
+            'log' => $log,
+            'allowedActions' => $this->allowedActions($artwork, $context),
+        ];
+    }
+
+    /**
+     * Datei einer Version zum Anzeigen bzw. Herunterladen (einheitlicher Name {Bestellnummer}_{Position}_v{Version}.{Endung}).
+     *
+     * @return array{stream: resource, file: ProbaArtworkFileEntity, downloadName: string}
+     */
+    public function fileStream(string $fileId, Context $context): array
+    {
+        if (!Uuid::isValid($fileId)) {
+            throw WorkflowException::notFound();
+        }
+        $criteria = (new Criteria([$fileId]))->addAssociation('artwork.order')->addAssociation('artwork.orderLineItem');
+        $file = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkFileRepository->search($criteria, $c)->getEntities()->first());
+        if (!$file instanceof ProbaArtworkFileEntity || $file->getStoragePath() === null || !$this->privateFilesystem->fileExists($file->getStoragePath())) {
+            throw WorkflowException::notFound();
+        }
+        $extension = strtolower(pathinfo($file->getFileName(), \PATHINFO_EXTENSION)) ?: (string) $file->getType();
+        $name = \sprintf('%s_%d_v%d.%s', $file->getArtwork()?->getOrder()?->getOrderNumber() ?? 'proba', (int) $file->getArtwork()?->getOrderLineItem()?->getPosition(), $file->getVersionNumber(), $extension);
+
+        return ['stream' => $this->privateFilesystem->readStream($file->getStoragePath()), 'file' => $file, 'downloadName' => $name];
+    }
+
+    /**
+     * @return array{blocks: list<array<string, mixed>>}
+     */
+    public function messageBlocks(Context $context): array
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('active', true))->addSorting(new FieldSorting('position'));
+        $blocks = [];
+        foreach ($context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->messageBlockRepository->search($criteria, $c)->getEntities()) as $block) {
+            /** @var ProbaMessageBlockEntity $block */
+            $blocks[] = [
+                'id' => $block->getId(), 'key' => $block->getKey(), 'ruleKey' => $block->getRuleKey(),
+                'name' => (string) ($block->getTranslation('name') ?? $block->getName()),
+                'text' => (string) ($block->getTranslation('text') ?? $block->getText()),
+                'position' => $block->getPosition(),
+            ];
+        }
+
+        return ['blocks' => $blocks];
+    }
+
+    public static function areaOf(string $status): string
+    {
+        foreach (self::AREAS as $area => $statuses) {
+            if (\in_array($status, $statuses, true)) {
+                return $area;
+            }
+        }
+
+        return 'archiv';
+    }
+
+    public static function urgency(?string $dueDate): string
+    {
+        if ($dueDate === null || preg_match('/^\d{4}-\d{2}-\d{2}/', $dueDate) !== 1) {
+            return 'normal';
+        }
+        $today = (new \DateTimeImmutable('today'))->format('Y-m-d');
+        $due = substr($dueDate, 0, 10);
+
+        return $due < $today ? 'overdue' : ($due === $today ? 'today' : 'normal');
+    }
+
+    /**
+     * @param list<string>|null $ids
+     */
+    private function baseCriteria(?array $ids = null): Criteria
+    {
+        $criteria = new Criteria($ids);
+        $criteria->addAssociation('order.orderCustomer');
+        $criteria->addAssociation('orderLineItem');
+        $criteria->addAssociation('currentFile.checkItems');
+        $criteria->addAssociation('messages');
+        $criteria->addAssociation('logs');
+
+        return $criteria;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function queueItem(ProbaArtworkEntity $artwork, string $locale): array
+    {
+        $file = $artwork->getCurrentFile();
+        $due = $this->dueDate($artwork);
+        $order = $artwork->getOrder();
+
+        return [
+            'artworkId' => $artwork->getId(),
+            'status' => $artwork->getStatus(),
+            'area' => self::areaOf($artwork->getStatus()),
+            'order' => [
+                'id' => $artwork->getOrderId(),
+                'orderNumber' => (string) $order?->getOrderNumber(),
+                'orderDate' => ($order?->getOrderDateTime() ?? $artwork->getCreatedAt())?->format(\DATE_ATOM),
+            ],
+            'customer' => $this->customer($artwork),
+            'lineItem' => [
+                'id' => $artwork->getOrderLineItemId(),
+                'label' => (string) $artwork->getOrderLineItem()?->getLabel(),
+                'quantity' => (int) $artwork->getOrderLineItem()?->getQuantity(),
+                'position' => (int) $artwork->getOrderLineItem()?->getPosition(),
+            ],
+            'checkOption' => $artwork->getCheckOption(),
+            'delivery' => $artwork->getDelivery(),
+            'externalChannel' => $artwork->getExternalChannel(),
+            'currentFile' => $file === null ? null : [
+                'id' => $file->getId(), 'versionNumber' => $file->getVersionNumber(), 'fileName' => $file->getFileName(),
+                'type' => $file->getType() ?? 'other', 'quickCheckStatus' => $file->getQuickCheckStatus(),
+                'createdAt' => $file->getCreatedAt()?->format(\DATE_ATOM),
+            ],
+            'checklist' => ArtworkStatusProvider::toArray($artwork)['checklist'],
+            'dueDate' => $due,
+            'waitingSince' => $this->waitingSince($artwork),
+            'reminderCount' => $artwork->getReminderCount(),
+            'urgency' => self::urgency($due),
+            'nextAction' => ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale),
+        ];
+    }
+
+    /**
+     * Seit wann im aktuellen Status: letzter Statuswechsel im Protokoll, sonst Anlage.
+     */
+    private function waitingSince(ProbaArtworkEntity $artwork): string
+    {
+        $latest = $artwork->getCreatedAt();
+        foreach ($artwork->getLogs() ?? [] as $log) {
+            if (\in_array($log->getAction(), ['status', 'artwork.created'], true) && $log->getCreatedAt() !== null && ($latest === null || $log->getCreatedAt() > $latest)) {
+                $latest = $log->getCreatedAt();
+            }
+        }
+
+        return ($latest ?? new \DateTimeImmutable())->format(\DATE_ATOM);
+    }
+
+    private function dueDate(ProbaArtworkEntity $artwork): ?string
+    {
+        $date = $artwork->getOrderLineItem()?->getPayload()['ldDeliveryDate'] ?? null;
+
+        return \is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}/', $date) === 1 ? substr($date, 0, 10) : null;
+    }
+
+    /**
+     * @return array{name: string, company: string|null, email: string|null, customerNumber: string|null}
+     */
+    private function customer(ProbaArtworkEntity $artwork): array
+    {
+        $customer = $artwork->getOrder()?->getOrderCustomer();
+
+        return [
+            'name' => $this->customerName($artwork),
+            'company' => $customer?->getCompany() ?: null,
+            'email' => $customer?->getEmail() ?: null,
+            'customerNumber' => $customer?->getCustomerNumber() ?: null,
+        ];
+    }
+
+    private function customerName(ProbaArtworkEntity $artwork): string
+    {
+        $customer = $artwork->getOrder()?->getOrderCustomer();
+
+        return $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : '';
+    }
+
+    /**
+     * Konfiguration lesbar (Mensura-Payload: Gruppe und Wert mit Namen).
+     *
+     * @return list<array{group: string, value: string}>
+     */
+    private function options(ProbaArtworkEntity $artwork): array
+    {
+        $options = [];
+        foreach ((array) ($artwork->getOrderLineItem()?->getPayload()['ldMensura']['options'] ?? []) as $option) {
+            if (\is_array($option)) {
+                $options[] = [
+                    'group' => (string) ($option['groupName'] ?? $option['group'] ?? ''),
+                    'value' => (string) ($option['valueName'] ?? $option['value'] ?? ''),
+                ];
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param array<string, string> $users
+     *
+     * @return array<string, mixed>
+     */
+    private function checkItem(ProbaCheckItemEntity $item, array $users, string $locale): array
+    {
+        $label = ProbaTexts::get('rule.' . $item->getRuleKey(), $locale);
+
+        return [
+            'id' => $item->getId(),
+            'ruleKey' => $item->getRuleKey(),
+            'label' => $label === 'rule.' . $item->getRuleKey() ? $item->getRuleKey() : $label,
+            'result' => $item->getResult(),
+            'origin' => $item->getOrigin(),
+            'manual' => $item->getManual(),
+            'message' => $item->getMessage(),
+            'value' => $item->getValue(),
+            'expected' => $item->getExpected(),
+            'done' => $item->getDone(),
+            'doneBy' => $item->getDone()
+                ? ($item->getDoneByUserId() !== null ? ($users[$item->getDoneByUserId()] ?? '?') : ProbaTexts::get('actor.system', $locale))
+                : null,
+            'doneAt' => $item->getDone() ? ($item->getDoneAt() ?? $item->getCreatedAt())?->format(\DATE_ATOM) : null,
+            'note' => $item->getNote(),
+            'position' => $item->getPosition(),
+        ];
+    }
+
+    /**
+     * @param array<string, string> $users
+     *
+     * @return array<string, mixed>
+     */
+    private function file(ProbaArtworkFileEntity $file, array $users, string $customerName): array
+    {
+        $analysis = $file->getAnalysis() ?? [];
+        $uploadedBy = match ($file->getSource()) {
+            ArtworkFileSource::STAFF => $file->getUserId() !== null ? ($users[$file->getUserId()] ?? null) : null,
+            default => $customerName !== '' ? $customerName : null,
+        };
+
+        return [
+            'id' => $file->getId(),
+            'versionNumber' => $file->getVersionNumber(),
+            'status' => $file->getStatus(),
+            'source' => $file->getSource(),
+            'uploadedBy' => $uploadedBy,
+            'fileName' => $file->getFileName(),
+            'size' => $file->getSize(),
+            'type' => $file->getType() ?? 'other',
+            'sha256' => $file->getSha256(),
+            'pageCount' => $file->getPageCount(),
+            'colorSpace' => $file->getColorSpace(),
+            'pageList' => array_values($analysis['pageList'] ?? []),
+            'spotColors' => array_values($analysis['spotColors'] ?? []),
+            'cutContour' => $analysis['cutContour'] ?? null,
+            'quickCheck' => $file->getQuickCheck() ?? ['status' => CheckResult::NOT_CHECKED, 'results' => []],
+            'distribution' => array_values($file->getDistribution() ?? []),
+            'note' => $file->getNote(),
+            'createdAt' => $file->getCreatedAt()?->format(\DATE_ATOM),
+            'supersededAt' => $file->getSupersededAt()?->format(\DATE_ATOM),
+            'fileUrl' => '/api/_action/ld-proba/artwork-file/' . $file->getId() . '/file',
+            'preview' => QuickCheckService::preview($file->getType() ?? 'other'),
+        ];
+    }
+
+    /**
+     * Aktionen nach Status (ArtworkWorkflowService::ALLOWED) und Rechten des Benutzers.
+     *
+     * @return list<string>
+     */
+    private function allowedActions(ProbaArtworkEntity $artwork, Context $context): array
+    {
+        $actions = [];
+        foreach (ArtworkWorkflowService::ALLOWED as $action => $statuses) {
+            if (\in_array($artwork->getStatus(), $statuses, true)) {
+                $actions[] = $action;
+            }
+        }
+        $actions[] = 'note';
+        if (\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
+            $actions[] = 'upload';
+        }
+        if ($artwork->getCurrentFileId() === null) {
+            $actions = array_values(array_diff($actions, ['check_item', 'question']));
+        }
+
+        $source = $context->getSource();
+        if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.editor')) {
+            $actions = array_values(array_diff($actions, self::EDITOR_ACTIONS));
+        }
+
+        return array_values(array_unique($actions));
+    }
+
+    /**
+     * Namen der Benutzer, die in Checkliste, Versionen und Protokoll vorkommen.
+     *
+     * @return array<string, string>
+     */
+    private function userNames(ProbaArtworkEntity $artwork, Context $context): array
+    {
+        $ids = [];
+        foreach ($artwork->getFiles() ?? [] as $file) {
+            if ($file->getUserId() !== null) {
+                $ids[] = $file->getUserId();
+            }
+            foreach ($file->getCheckItems() ?? [] as $item) {
+                if ($item->getDoneByUserId() !== null) {
+                    $ids[] = $item->getDoneByUserId();
+                }
+            }
+        }
+        foreach ($artwork->getLogs() ?? [] as $log) {
+            if ($log->getUserId() !== null) {
+                $ids[] = $log->getUserId();
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+        $names = [];
+        foreach ($context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->userRepository->search(new Criteria($ids), $c)->getEntities()) as $user) {
+            $names[$user->getId()] = trim($user->getFirstName() . ' ' . $user->getLastName()) ?: $user->getUsername();
+        }
+
+        return $names;
+    }
+
+    private function locale(Context $context): string
+    {
+        $criteria = (new Criteria([$context->getLanguageId()]))->addAssociation('locale');
+        $language = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->languageRepository->search($criteria, $c)->getEntities()->first());
+
+        return $language?->getLocale()?->getCode() ?? 'de-DE';
+    }
+}

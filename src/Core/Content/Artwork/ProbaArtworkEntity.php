@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Core\Content\Artwork;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileCollection;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileEntity;
 use Lohndruckerei\Proba\Core\Content\Log\ProbaLogCollection;
+use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -38,6 +39,7 @@ class ProbaArtworkEntity extends Entity
     protected ?ProbaArtworkFileEntity $currentFile = null;
     protected ?ProbaArtworkFileCollection $files = null;
     protected ?ProbaLogCollection $logs = null;
+    protected ?ProbaMessageCollection $messages = null;
 
     public function getOrderId(): string { return $this->orderId; }
     public function setOrderId(string $orderId): void { $this->orderId = $orderId; }
@@ -83,4 +85,6 @@ class ProbaArtworkEntity extends Entity
     public function setFiles(?ProbaArtworkFileCollection $files): void { $this->files = $files; }
     public function getLogs(): ?ProbaLogCollection { return $this->logs; }
     public function setLogs(?ProbaLogCollection $logs): void { $this->logs = $logs; }
+    public function getMessages(): ?ProbaMessageCollection { return $this->messages; }
+    public function setMessages(?ProbaMessageCollection $messages): void { $this->messages = $messages; }
 }

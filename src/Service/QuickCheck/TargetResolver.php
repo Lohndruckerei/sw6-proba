@@ -6,6 +6,7 @@ namespace Lohndruckerei\Proba\Service\QuickCheck;
 
 use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Doctrine\DBAL\Connection;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
@@ -37,8 +38,10 @@ class TargetResolver
     public const CUT_GROUP = 'schnitt';
     public const CUT_VALUES = ['recht' => 'rectangular', 'kontur' => 'freeform', 'durchschneiden' => 'trim', 'auf-rolle' => 'roll'];
 
-    public function __construct(private readonly CartService $cartService)
-    {
+    public function __construct(
+        private readonly CartService $cartService,
+        private readonly Connection $connection,
+    ) {
     }
 
     /**
@@ -55,6 +58,13 @@ class TargetResolver
 
             return $this->fromLineItem($target['lineItemId'], $context);
         }
+        if (isset($target['linkToken'])) {
+            if (!\is_string($target['linkToken'])) {
+                throw UploadException::invalid('target.linkToken');
+            }
+
+            return $this->fromLinkToken($target['linkToken']);
+        }
         if (isset($target['configuration'])) {
             if (!\is_array($target['configuration'])) {
                 throw UploadException::invalid('target.configuration');
@@ -64,6 +74,26 @@ class TargetResolver
         }
 
         return null;
+    }
+
+    /**
+     * Link „Neue Daten hochladen“: Sollwerte der bestellten Position (Schnappschuss beim Bestellabschluss).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fromLinkToken(string $token): ?array
+    {
+        $target = $this->connection->fetchOne(
+            'SELECT a.`target` FROM `ld_proba_message` m JOIN `ld_proba_artwork` a ON a.`id` = m.`artwork_id`
+              WHERE m.`link_token_hash` = :hash AND m.`kind` = \'rejection\'',
+            ['hash' => hash('sha256', $token)]
+        );
+        if ($target === false) {
+            throw new UploadException(404, 'PROBA__LINK_INVALID', 'link.invalid');
+        }
+        $decoded = \is_string($target) ? json_decode($target, true) : null;
+
+        return \is_array($decoded) ? $decoded : null;
     }
 
     /**

@@ -10,6 +10,8 @@ use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkLinkService;
+use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,6 +39,7 @@ class ProbaStoreApiController
         private readonly UploadSerializer $serializer,
         private readonly UploadOptions $options,
         private readonly CartArtworkService $cartArtwork,
+        private readonly ArtworkLinkService $artworkLink,
     ) {
     }
 
@@ -96,6 +99,26 @@ class ProbaStoreApiController
             CartArtworkService::sourceFor($prefix),
             $request->getClientIp()
         )));
+    }
+
+    #[Route(path: '/store-api/ld-proba/artwork-link/{token}', name: 'store-api.ld-proba.artwork-link', methods: ['GET'])]
+    public function artworkLink(string $token, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->artworkLink->view($token, $context, $prefix)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/artwork-link/{token}/attach', name: 'store-api.ld-proba.artwork-link.attach', methods: ['POST'])]
+    public function artworkLinkAttach(string $token, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, function () use ($token, $request, $context, $prefix) {
+            $body = $this->body($request);
+            if (!\is_string($body['uploadId'] ?? null)) {
+                throw UploadException::invalid('uploadId');
+            }
+            $acks = \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [];
+
+            return new JsonResponse($this->artworkLink->attach($token, $body['uploadId'], $acks, $context, $prefix, $request->getClientIp()));
+        });
     }
 
     #[Route(path: '/store-api/ld-proba/upload/{uploadId}', name: 'store-api.ld-proba.upload.get', methods: ['GET'])]
@@ -175,6 +198,8 @@ class ProbaStoreApiController
             }
 
             return new JsonResponse(['errors' => [$error]], $e->statusCode);
+        } catch (WorkflowException $e) {
+            return new JsonResponse(['errors' => [$e->toError($context->getLanguageInfo()->localeCode)]], $e->statusCode);
         }
     }
 
