@@ -12,8 +12,10 @@ Store-API **0.5.1 (freigegeben 2026-11-30, noch nicht umgesetzt; 0.5.1 klärt `a
 (K2, Stufe 5), siehe Abschnitt „Druckfreigabe“ unten. Routen für Kundenkonto und Datentausch kommen mit Stufe 5/6.
 
 ## Übergabe an Produktion und Lieferanten (Stufe 5)
-**Entwurf 0.1** zur Abstimmung: [uebergabe.md](uebergabe.md) – Freigeben, Übergeben, Paket mit Auftragsblatt und
-Download-Link, Wege über Opus und LieferLotse, Datenmodell `ld_proba_handover`, Ereignisse, offene Fragen Q19–Q23.
+**1.0, freigegeben 2026-11-30, noch nicht umgesetzt**: [uebergabe.md](uebergabe.md) – Freigeben, Übergeben, Ziel aus
+Ordo bzw. LieferLotse (Lieferant „INTERN“), Paket mit Auftragsblatt und Download-Link, Wege über Opus und LieferLotse,
+Ordo Archiv, Datenmodell `ld_proba_handover`, Ereignisse, Entscheidungen Q19–Q32. Die Admin-API-Routen daraus kommen
+mit der Umsetzung als admin-api 0.2.
 
 ## Admin-API (Prüfung ↔ Arbeitsplatz)
 Die Prüfung liefert Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten, signierte Links,

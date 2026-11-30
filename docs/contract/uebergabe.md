@@ -1,9 +1,10 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – Entwurf 0.3
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.0
 
-Stand: 2026-11-30 · **Entwurf 0.3**: Q19–Q23 vom Benutzer entschieden (Abschnitt 8); Vorschläge von LieferLotse und
-Ordo eingearbeitet (2., 5.); offen: Opus, Aufbewahrung/Ablageort des Archivs (Abschnitt 9). Grundlage: KONZEPT 2.8, 3.7,
+Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
+abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
+anderen Plugins setzen diese nach Freigabe in ihrer eigenen Sitzung um. Grundlage: KONZEPT 2.8, 3.7,
 K3/W4, L1–L8, Q3, Q7, Q14, Q15; INTEGRATION.md Abschnitte 4 (Opus), 5 (Ordo), 6 (LieferLotse).
-Erst nach Freigabe wird umgesetzt. Nur erweitern, nie brechen; jedes Plugin bleibt allein lauffähig.
+Nur erweitern, nie brechen; jedes Plugin bleibt allein lauffähig. Fehlt ein Partner, gilt der jeweils beschriebene Rückfall.
 
 ## 1. Ablauf
 
