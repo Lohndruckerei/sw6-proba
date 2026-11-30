@@ -1,0 +1,341 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\Analysis\Pdf;
+
+/**
+ * Wertet ein PDF (oder PDF-kompatibles AI) für die Schnellprüfung aus: Seiten mit Endformat und Beschnitt aus
+ * TrimBox/BleedBox, Farbräume und Volltonfarben aus den Seitenressourcen und Inhaltsströmen.
+ */
+final class PdfAnalyzer
+{
+    private const PT_TO_MM = 25.4 / 72;
+    private const MAX_CONTENT = 33554432; // 32 MiB Inhalt je Seite
+
+    /** Prozessfarben in DeviceN, keine Volltonfarben */
+    private const PROCESS = ['Cyan', 'Magenta', 'Yellow', 'Black'];
+
+    private PdfDocument $doc;
+
+    /** @var array<string, true> */
+    private array $spaces = [];
+
+    /** @var array<string, array<int, true>> Volltonfarbe → Seiten */
+    private array $spots = [];
+
+    private int $page = 0;
+
+    /** mindestens ein Inhaltsstrom gelesen (ohne Farboperatoren gilt dann die Standardfarbe Schwarz in DeviceGray) */
+    private bool $decoded = false;
+
+    /** @var array<int, true> bereits ausgewertete Form-XObjects */
+    private array $forms = [];
+
+    /**
+     * @return array{pageCount: int, pageList: list<array<string, mixed>>, boxes: list<array<string, mixed>>, colorSpace: string, spotColors: list<array{name: string, pages: list<int>}>}
+     */
+    public function analyze(string $path): array
+    {
+        $this->doc = new PdfDocument($path);
+        $this->spaces = [];
+        $this->spots = [];
+        $this->decoded = false;
+        $pageList = [];
+        $boxes = [];
+
+        foreach ($this->doc->pages() as $index => $page) {
+            $this->page = $index + 1;
+            $this->forms = [];
+            [$entry, $box] = $this->boxes($page);
+            $pageList[] = ['page' => $this->page] + $entry + ['effectiveDpi' => null];
+            $boxes[] = ['page' => $this->page] + $box;
+
+            $resources = $this->doc->dict($page['Resources'] ?? null) ?? [];
+            $this->resources($resources, 0);
+            $this->contents($page['Contents'] ?? null, $resources);
+        }
+
+        $spotColors = [];
+        foreach ($this->spots as $name => $pages) {
+            $spotColors[] = ['name' => (string) $name, 'pages' => array_map('intval', array_keys($pages))];
+        }
+
+        return [
+            'pageCount' => \count($pageList),
+            'pageList' => $pageList,
+            'boxes' => $boxes,
+            'colorSpace' => $this->spaces === [] && $this->decoded ? 'gray' : self::summary($this->spaces),
+            'spotColors' => $spotColors,
+        ];
+    }
+
+    /**
+     * @param array<string, true> $spaces
+     */
+    public static function summary(array $spaces): string
+    {
+        $rgb = isset($spaces['rgb']);
+        $cmyk = isset($spaces['cmyk']);
+        if ($rgb && $cmyk) {
+            return 'mixed';
+        }
+        if ($rgb) {
+            return 'rgb';
+        }
+        if ($cmyk) {
+            return 'cmyk';
+        }
+
+        return isset($spaces['gray']) ? 'gray' : 'unknown';
+    }
+
+    /**
+     * Endformat = TrimBox (sonst CropBox bzw. MediaBox), Beschnitt = Abstand zur BleedBox (sonst MediaBox).
+     *
+     * @param array<string, mixed> $page
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    private function boxes(array $page): array
+    {
+        $media = $this->rect($page['MediaBox'] ?? null) ?? [0.0, 0.0, 595.276, 841.89];
+        $crop = $this->intersect($this->rect($page['CropBox'] ?? null), $media) ?? $media;
+        $trim = $this->intersect($this->rect($page['TrimBox'] ?? null), $crop);
+        $bleed = $this->intersect($this->rect($page['BleedBox'] ?? null), $crop) ?? $crop;
+        $hasTrim = $trim !== null;
+        $trim ??= $crop;
+
+        $sides = [
+            'top' => max(0.0, $bleed[3] - $trim[3]),
+            'right' => max(0.0, $bleed[2] - $trim[2]),
+            'bottom' => max(0.0, $trim[1] - $bleed[1]),
+            'left' => max(0.0, $trim[0] - $bleed[0]),
+        ];
+        $width = $trim[2] - $trim[0];
+        $height = $trim[3] - $trim[1];
+        $rotate = ((int) ($this->doc->resolve($page['Rotate'] ?? 0) ?? 0) % 360 + 360) % 360;
+        if ($rotate === 90 || $rotate === 270) {
+            [$width, $height] = [$height, $width];
+            $sides = $rotate === 90
+                ? ['top' => $sides['left'], 'right' => $sides['top'], 'bottom' => $sides['right'], 'left' => $sides['bottom']]
+                : ['top' => $sides['right'], 'right' => $sides['bottom'], 'bottom' => $sides['left'], 'left' => $sides['top']];
+        }
+        $outer = $crop;
+        $outerWidth = $outer[2] - $outer[0];
+        $outerHeight = $outer[3] - $outer[1];
+        if ($rotate === 90 || $rotate === 270) {
+            [$outerWidth, $outerHeight] = [$outerHeight, $outerWidth];
+        }
+
+        $entry = [
+            'trimMm' => ['width' => self::mm($width), 'height' => self::mm($height)],
+            'bleedMm' => array_map(static fn (float $v): float => self::mm($v), $sides),
+        ];
+        $box = [
+            'hasTrimBox' => $hasTrim,
+            'mediaMm' => ['width' => self::mm($outerWidth), 'height' => self::mm($outerHeight)],
+        ];
+
+        return [$entry, $box];
+    }
+
+    /**
+     * @param array<string, mixed> $resources
+     */
+    private function resources(array $resources, int $depth): void
+    {
+        if ($depth > 8) {
+            return;
+        }
+        foreach ($this->doc->dict($resources['ColorSpace'] ?? null) ?? [] as $space) {
+            $this->colorSpace($space, 0);
+        }
+        foreach ($this->doc->dict($resources['Shading'] ?? null) ?? [] as $shading) {
+            $this->colorSpace(($this->doc->dict($shading) ?? $this->streamDict($shading) ?? [])['ColorSpace'] ?? null, 0);
+        }
+        foreach ($this->doc->dict($resources['Pattern'] ?? null) ?? [] as $pattern) {
+            $dict = $this->streamDict($pattern) ?? $this->doc->dict($pattern) ?? [];
+            if (isset($dict['Shading'])) {
+                $shading = $this->doc->dict($dict['Shading']) ?? $this->streamDict($dict['Shading']) ?? [];
+                $this->colorSpace($shading['ColorSpace'] ?? null, 0);
+            }
+            if (isset($dict['Resources'])) {
+                $this->resources($this->doc->dict($dict['Resources']) ?? [], $depth + 1);
+            }
+        }
+        foreach ($this->doc->dict($resources['XObject'] ?? null) ?? [] as $xobject) {
+            $dict = $this->streamDict($xobject);
+            if ($dict === null) {
+                continue;
+            }
+            $subtype = $this->doc->name($dict['Subtype'] ?? null);
+            if ($subtype === 'Image') {
+                if (($this->doc->resolve($dict['ImageMask'] ?? false)) !== true) {
+                    $this->colorSpace($dict['ColorSpace'] ?? null, 0);
+                }
+            } elseif ($subtype === 'Form' && $xobject instanceof PdfRef && !isset($this->forms[$xobject->num])) {
+                $this->forms[$xobject->num] = true;
+                $formResources = $this->doc->dict($dict['Resources'] ?? null) ?? [];
+                $this->resources($formResources, $depth + 1);
+                $this->contents($xobject, $formResources);
+            }
+        }
+    }
+
+    /**
+     * Farboperatoren im Inhalt: rg/RG (RGB), k/K (CMYK), g/G (Grau), Inline-Bilder mit /CS.
+     *
+     * @param array<string, mixed> $resources
+     */
+    private function contents(mixed $contents, array $resources): void
+    {
+        $refs = $contents instanceof PdfRef ? [$contents] : (\is_array($this->doc->resolve($contents)) ? $this->doc->resolve($contents) : []);
+        $total = 0;
+        foreach ($refs as $ref) {
+            if (!$ref instanceof PdfRef) {
+                continue;
+            }
+            $data = $this->doc->stream($ref);
+            if ($data === null || ($total += \strlen($data)) > self::MAX_CONTENT) {
+                continue;
+            }
+            $this->decoded = true;
+            $number = '[+-]?(?:\d+\.?\d*|\.\d+)';
+            if (preg_match('/(?:^|[\s\]])' . $number . '\s+' . $number . '\s+' . $number . '\s+(?:rg|RG)(?![A-Za-z])/', $data) === 1) {
+                $this->spaces['rgb'] = true;
+            }
+            if (preg_match('/(?:^|[\s\]])' . $number . '\s+' . $number . '\s+' . $number . '\s+' . $number . '\s+(?:k|K)(?![A-Za-z])/', $data) === 1) {
+                $this->spaces['cmyk'] = true;
+            }
+            if (preg_match('/(?:^|[\s\]])' . $number . '\s+(?:g|G)(?![A-Za-z])/', $data) === 1) {
+                $this->spaces['gray'] = true;
+            }
+            if (preg_match_all('#/(DeviceRGB|DeviceCMYK|DeviceGray)\s+(?:cs|CS)(?![A-Za-z])#', $data, $m) > 0) {
+                foreach ($m[1] as $name) {
+                    $this->colorSpace(new PdfName($name), 0);
+                }
+            }
+            if (preg_match_all('#/(?:CS|ColorSpace)\s*/(RGB|CMYK|G|DeviceRGB|DeviceCMYK|DeviceGray)(?![A-Za-z])#', $data, $m) > 0) {
+                foreach ($m[1] as $name) {
+                    $this->colorSpace(new PdfName($name), 0);
+                }
+            }
+        }
+    }
+
+    private function colorSpace(mixed $value, int $depth): void
+    {
+        if ($depth > 8) {
+            return;
+        }
+        $value = $this->doc->resolve($value);
+        if ($value instanceof PdfName) {
+            match ($value->name) {
+                'DeviceRGB', 'RGB', 'CalRGB', 'Lab' => $this->spaces['rgb'] = true,
+                'DeviceCMYK', 'CMYK' => $this->spaces['cmyk'] = true,
+                'DeviceGray', 'G', 'CalGray' => $this->spaces['gray'] = true,
+                default => null,
+            };
+
+            return;
+        }
+        if (!\is_array($value) || !array_is_list($value) || $value === []) {
+            return;
+        }
+        $family = $this->doc->name($value[0]);
+        switch ($family) {
+            case 'ICCBased':
+                $dict = $this->streamDict($value[1] ?? null) ?? [];
+                $n = $this->doc->resolve($dict['N'] ?? null);
+                match ($n) {
+                    1 => $this->spaces['gray'] = true,
+                    3 => $this->spaces['rgb'] = true,
+                    4 => $this->spaces['cmyk'] = true,
+                    default => $this->colorSpace($dict['Alternate'] ?? null, $depth + 1),
+                };
+                break;
+            case 'CalRGB':
+            case 'Lab':
+                $this->spaces['rgb'] = true;
+                break;
+            case 'CalGray':
+                $this->spaces['gray'] = true;
+                break;
+            case 'Indexed':
+            case 'I':
+            case 'Pattern':
+                $this->colorSpace($value[1] ?? null, $depth + 1);
+                break;
+            case 'Separation':
+                $this->spot($this->doc->name($value[1] ?? null));
+                break;
+            case 'DeviceN':
+                foreach ((array) ($this->doc->resolve($value[1] ?? null) ?? []) as $colorant) {
+                    $name = $this->doc->name($colorant);
+                    if ($name !== null && \in_array($name, self::PROCESS, true)) {
+                        $this->spaces['cmyk'] = true;
+                    } else {
+                        $this->spot($name);
+                    }
+                }
+                break;
+        }
+    }
+
+    private function spot(?string $name): void
+    {
+        if ($name === null || $name === '' || $name === 'All' || $name === 'None' || \in_array($name, self::PROCESS, true)) {
+            return;
+        }
+        $this->spots[$name][$this->page] = true;
+    }
+
+    /**
+     * Dictionary eines Stromobjekts (Bild, Form, ICC-Profil); Ströme sind im Index als Dictionary abgelegt.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function streamDict(mixed $ref): ?array
+    {
+        return $this->doc->dict($ref);
+    }
+
+    /**
+     * @return array{0: float, 1: float, 2: float, 3: float}|null
+     */
+    private function rect(mixed $value): ?array
+    {
+        $value = $this->doc->resolve($value);
+        if (!\is_array($value) || \count($value) !== 4) {
+            return null;
+        }
+        $n = array_map(fn ($v): float => (float) $this->doc->resolve($v), array_values($value));
+
+        return [min($n[0], $n[2]), min($n[1], $n[3]), max($n[0], $n[2]), max($n[1], $n[3])];
+    }
+
+    /**
+     * @param array{0: float, 1: float, 2: float, 3: float}|null $box
+     * @param array{0: float, 1: float, 2: float, 3: float}|null $outer
+     *
+     * @return array{0: float, 1: float, 2: float, 3: float}|null
+     */
+    private function intersect(?array $box, ?array $outer): ?array
+    {
+        if ($box === null) {
+            return null;
+        }
+        if ($outer === null) {
+            return $box;
+        }
+        $r = [max($box[0], $outer[0]), max($box[1], $outer[1]), min($box[2], $outer[2]), min($box[3], $outer[3])];
+
+        return $r[2] > $r[0] && $r[3] > $r[1] ? $r : $outer;
+    }
+
+    private static function mm(float $pt): float
+    {
+        return round($pt * self::PT_TO_MM, 1);
+    }
+}

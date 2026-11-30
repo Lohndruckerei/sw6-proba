@@ -1,0 +1,108 @@
+<?xml version="1.0" ?>
+<!-- Bereich Prüfung (docs/ENTWICKLUNG.md): Datenmodell, Upload, Schnellprüfung, Tiefenprüfung, Übergabe. -->
+<container xmlns="http://symfony.com/schema/dic/services"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://symfony.com/schema/dic/services http://symfony.com/schema/dic/services/services-1.0.xsd">
+    <services>
+        <defaults autowire="true" autoconfigure="true"/>
+
+        <!-- Entities -->
+        <service id="Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_upload"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_artwork"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_artwork_file"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\Log\ProbaLogDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_log"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\CheckProfile\ProbaCheckProfileDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_check_profile"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\Acknowledgement\ProbaAcknowledgementDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_acknowledgement"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_check_item"/>
+        </service>
+
+        <!-- Rückverweis an der Bestellposition -->
+        <service id="Lohndruckerei\Proba\Extension\OrderLineItemExtension"/>
+
+        <!-- Stand je Position für Ordo, Partnerportal, Opus (öffentlich, damit andere Plugins ihn lose holen können) -->
+        <service id="Lohndruckerei\Proba\Service\ArtworkStatusProvider" public="true">
+            <argument type="service" id="ld_proba_artwork.repository"/>
+        </service>
+
+        <!-- Protokoll -->
+        <service id="Lohndruckerei\Proba\Service\LogWriter">
+            <argument type="service" id="ld_proba_log.repository"/>
+        </service>
+
+        <!-- Upload in Teilstücken und Schnellprüfung -->
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadOptions"/>
+        <service id="Lohndruckerei\Proba\Service\Upload\FileTypeDetector"/>
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadSerializer"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\PagesCheck"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\TargetResolver"/>
+        <service id="Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver">
+            <argument type="service" id="ld_proba_check_profile.repository"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Service\Analysis\ImageAnalyzer"/>
+        <service id="Lohndruckerei\Proba\Service\Analysis\FileAnalyzer"/>
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadService">
+            <argument type="service" id="ld_proba_upload.repository"/>
+            <argument type="service" id="shopware.filesystem.private"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Upload\UploadOptions"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\LogWriter"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\TargetResolver"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\PagesCheck"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\ContextTokenSubscriber"/>
+
+        <!-- Warenkorb: Lieferweg, Aufteilung, Kundenfreigaben, Bestellsperre -->
+        <service id="Lohndruckerei\Proba\Service\Cart\CartArtworkService">
+            <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
+        </service>
+        <!-- Bestellabschluss: Druckdaten je Position übernehmen -->
+        <service id="Lohndruckerei\Proba\Service\Order\OrderArtworkService">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$uploadRepository" type="service" id="ld_proba_upload.repository"/>
+            <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
+
+        <!-- Ereignisse proba.artwork.* im Flow Builder -->
+        <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
+
+        <!-- Abgelaufene Uploads löschen: täglich und per Befehl proba:upload:cleanup -->
+        <service id="Lohndruckerei\Proba\Message\UploadCleanupTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Message\UploadCleanupTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Upload\UploadService"/>
+            <!-- Handler über #[AsMessageHandler] (autoconfigure), kein zusätzliches Tag -->
+        </service>
+        <service id="Lohndruckerei\Proba\Command\UploadCleanupCommand"/>
+        <service id="Lohndruckerei\Proba\Service\Cart\ArtworkCartValidator">
+            <tag name="shopware.cart.validator"/>
+        </service>
+
+        <!-- Store-API und Storefront-Routen (docs/contract) -->
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaStoreApiController" public="true">
+            <tag name="controller.service_arguments"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaStorefrontController" public="true">
+            <tag name="controller.service_arguments"/>
+        </service>
+    </services>
+</container>

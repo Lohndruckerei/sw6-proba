@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\Order;
+
+use League\Flysystem\FilesystemOperator;
+use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
+use Lohndruckerei\Proba\Core\Content\Artwork\DeliveryType;
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileStatus;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckOrigin;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+use Lohndruckerei\Proba\Core\Content\Log\LogActor;
+use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
+use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
+use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
+use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+/**
+ * Bestellabschluss (KONZEPT 3.1): je Position mit Druckdaten ein ld_proba_artwork mit Status (3.3), Lieferweg,
+ * Daten-Option und Sollwerten; die Uploads der Position werden zu Versionen (ld_proba_artwork_file) mit
+ * Checkliste aus der Schnellprüfung (PRUEFREGELN 4). Dateien wandern nach `ld-proba/artwork/{artworkId}/`,
+ * Kundenfreigaben hängen danach an der Version. Uploads bleiben als gesperrter Verweis erhalten.
+ *
+ * Darf die Bestellung nie verhindern: Fehler werden protokolliert, die Position fehlt dann in Proba und kann
+ * vom Mitarbeiter nachgetragen werden.
+ */
+class OrderArtworkService
+{
+    private const DIR = 'ld-proba/artwork/';
+
+    /**
+     * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
+     */
+    public function __construct(
+        private readonly EntityRepository $artworkRepository,
+        private readonly EntityRepository $uploadRepository,
+        private readonly EntityRepository $acknowledgementRepository,
+        private readonly UploadService $uploads,
+        private readonly FilesystemOperator $privateFilesystem,
+        private readonly LoggerInterface $logger,
+        private readonly EventDispatcherInterface $dispatcher,
+    ) {
+    }
+
+    /**
+     * @return list<string> angelegte Artwork-IDs
+     */
+    public function createForOrder(OrderEntity $order, SalesChannelContext $context): array
+    {
+        $lineItems = $order->getLineItems()?->getElements() ?? [];
+        $printable = array_values(array_filter($lineItems, static fn (OrderLineItemEntity $li): bool => self::requiresArtwork($li)));
+        if ($printable === []) {
+            return [];
+        }
+
+        $existing = $this->existingLineItems(array_map(static fn (OrderLineItemEntity $li): string => $li->getId(), $printable), $context);
+        $created = [];
+        foreach ($printable as $lineItem) {
+            if (isset($existing[$lineItem->getId()])) {
+                continue;
+            }
+            try {
+                $artwork = $this->createForLineItem($order, $lineItem, $context);
+                $created[] = $artwork['id'];
+            } catch (\Throwable $e) {
+                $this->logger->error('Proba: Druckdaten der Position nicht übernommen', [
+                    'orderId' => $order->getId(), 'lineItemId' => $lineItem->getId(), 'error' => $e->getMessage(),
+                ]);
+                continue;
+            }
+            try {
+                $this->dispatch($order, $artwork, $context);
+            } catch (\Throwable $e) {
+                $this->logger->error('Proba: Ereignis zur Position fehlgeschlagen', [
+                    'artworkId' => $artwork['id'], 'status' => $artwork['status'], 'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $created;
+    }
+
+    public static function requiresArtwork(OrderLineItemEntity $lineItem): bool
+    {
+        $payload = $lineItem->getPayload() ?? [];
+        if (\is_array($payload[CartArtworkService::MENSURA_KEY]['configuration'] ?? null)) {
+            return true;
+        }
+
+        return ($payload[CartArtworkService::PAYLOAD_KEY]['required'] ?? false) === true;
+    }
+
+    /**
+     * @return array<string, mixed> Werte für die Ereignisse (id, status, delivery, lineItemId, …)
+     */
+    private function createForLineItem(OrderEntity $order, OrderLineItemEntity $lineItem, SalesChannelContext $context): array
+    {
+        $payload = $lineItem->getPayload() ?? [];
+        $artwork = (\is_array($payload[CartArtworkService::PAYLOAD_KEY] ?? null) ? $payload[CartArtworkService::PAYLOAD_KEY] : []) + [
+            'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [], 'cutContourColor' => null,
+        ];
+        $configuration = $payload[CartArtworkService::MENSURA_KEY]['configuration'] ?? null;
+        $target = \is_array($configuration) ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity()) : null;
+        $checkOption = $target['checkOption'] ?? null;
+
+        $uploads = $artwork['delivery'] === DeliveryType::UPLOAD
+            ? $this->uploads->loadMany(array_map('strval', (array) $artwork['uploadIds']), $context)
+            : [];
+        $uploads = array_values(array_filter($uploads, static fn (ProbaUploadEntity $u): bool => $u->getArtworkFileId() === null && $u->getStoragePath() !== null));
+
+        $status = match (true) {
+            $uploads !== [] && $checkOption === CheckOption::TAKEOVER => ArtworkStatus::IN_WORK,
+            $uploads !== [] => ArtworkStatus::CHECKING,
+            $artwork['delivery'] === DeliveryType::EXTERNAL => ArtworkStatus::EXTERNAL_PENDING,
+            default => ArtworkStatus::MISSING, // „später“, ohne Wahl (z. B. Bestellung aus der Administration) oder Uploads weg
+        };
+
+        $artworkId = Uuid::randomHex();
+        $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
+        $customerId = $context->getCustomer()?->getId() ?? $order->getOrderCustomer()?->getCustomerId();
+
+        $files = [];
+        $moves = [];
+        foreach ($uploads as $index => $upload) {
+            $fileId = Uuid::randomHex();
+            $filePath = self::DIR . $artworkId . '/' . $fileId;
+            $moves[] = [$upload, $filePath, $fileId];
+            $quickCheck = $upload->getQuickCheck() ?? [];
+            $files[] = [
+                'id' => $fileId,
+                'versionNumber' => $index + 1,
+                'status' => ArtworkFileStatus::CURRENT,
+                'source' => ArtworkFileSource::CUSTOMER,
+                'uploadId' => $upload->getId(),
+                'customerId' => $customerId,
+                'fileName' => $upload->getFileName(),
+                'size' => $upload->getSize(),
+                'mimeType' => $upload->getMimeType(),
+                'sha256' => $upload->getSha256(),
+                'type' => $upload->getType(),
+                'storagePath' => $filePath,
+                'pageCount' => $upload->getPageCount(),
+                'colorSpace' => $upload->getColorSpace(),
+                'analysis' => $upload->getAnalysis(),
+                'quickCheck' => $quickCheck,
+                'quickCheckStatus' => $upload->getQuickCheckStatus(),
+                'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
+                'checkItems' => self::checkItems($quickCheck),
+            ];
+        }
+
+        $this->artworkRepository->create([[
+            'id' => $artworkId,
+            'orderId' => $order->getId(),
+            'orderLineItemId' => $lineItem->getId(),
+            'status' => $status,
+            'delivery' => $artwork['delivery'],
+            'externalChannel' => \is_array($artwork['external']) ? ($artwork['external']['channel'] ?? null) : null,
+            'externalNote' => \is_array($artwork['external']) ? ($artwork['external']['note'] ?? null) : null,
+            'checkOption' => $checkOption,
+            'cutContourColor' => \is_string($artwork['cutContourColor']) ? $artwork['cutContourColor'] : null,
+            'target' => $target,
+            'receivedAt' => $uploads !== [] ? $now : null,
+            'files' => $files,
+            'currentFileId' => null,
+            'logs' => [[
+                'action' => 'artwork.created',
+                'newValue' => ['status' => $status, 'delivery' => $artwork['delivery'], 'files' => \count($files), 'orderNumber' => $order->getOrderNumber()],
+                'reason' => 'Bestellung ' . $order->getOrderNumber(),
+                'actorType' => $customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM,
+                'customerId' => $customerId,
+            ]],
+        ]], $context->getContext());
+
+        if ($files !== []) {
+            // aktuelle Version = erste Datei (bei mehreren Dateien je Motiv sind alle „current“)
+            $this->artworkRepository->update([['id' => $artworkId, 'currentFileId' => $files[0]['id']]], $context->getContext());
+        }
+
+        foreach ($moves as [$upload, $path, $fileId]) {
+            $this->adopt($artworkId, $upload, $path, $fileId, $context);
+        }
+
+        return [
+            'id' => $artworkId,
+            'status' => $status,
+            'delivery' => $artwork['delivery'],
+            'lineItemId' => $lineItem->getId(),
+            'lineItemLabel' => $lineItem->getLabel(),
+            'externalChannel' => \is_array($artwork['external']) ? ($artwork['external']['channel'] ?? null) : null,
+            'externalNote' => \is_array($artwork['external']) ? ($artwork['external']['note'] ?? null) : null,
+            'receivedAt' => $uploads !== [] ? $now : null,
+        ];
+    }
+
+    /**
+     * proba.artwork.received (Daten mit der Bestellung da) bzw. proba.artwork.awaiting (Daten fehlen noch).
+     * Mit dem Namen verschickt, damit andere Plugins ohne Proba-Klassen zuhören können.
+     *
+     * @param array<string, mixed> $artwork
+     */
+    private function dispatch(OrderEntity $order, array $artwork, SalesChannelContext $context): void
+    {
+        $event = \in_array($artwork['status'], [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)
+            ? new ArtworkAwaitingEvent($order, $artwork, $context->getContext())
+            : new ArtworkReceivedEvent($order, $artwork, $context->getContext());
+        $this->dispatcher->dispatch($event, $event->getName());
+    }
+
+    /**
+     * Datei an den Ort der Version verschieben, Upload sperren, Kundenfreigaben an die Version hängen.
+     */
+    private function adopt(string $artworkId, ProbaUploadEntity $upload, string $path, string $fileId, SalesChannelContext $context): void
+    {
+        $storagePath = (string) $upload->getStoragePath();
+        try {
+            $this->privateFilesystem->move($storagePath, $path);
+        } catch (\Throwable $e) {
+            // Datei bleibt am Upload-Ort; die Version zeigt dorthin
+            $this->logger->error('Proba: Datei der Version nicht verschoben', ['uploadId' => $upload->getId(), 'error' => $e->getMessage()]);
+            $path = $storagePath;
+            $this->artworkRepository->update([['id' => $artworkId, 'files' => [['id' => $fileId, 'storagePath' => $path]]]], $context->getContext());
+        }
+
+        $this->uploadRepository->update([[
+            'id' => $upload->getId(),
+            'artworkFileId' => $fileId,
+            'storagePath' => $path,
+            'expiresAt' => null,
+        ]], $context->getContext());
+
+        $criteria = (new Criteria())->addFilter(new EqualsAnyFilter('uploadId', [$upload->getId()]));
+        $updates = [];
+        foreach ($this->acknowledgementRepository->searchIds($criteria, $context->getContext())->getIds() as $ackId) {
+            $updates[] = ['id' => $ackId, 'artworkFileId' => $fileId];
+        }
+        if ($updates !== []) {
+            $this->acknowledgementRepository->update($updates, $context->getContext());
+        }
+    }
+
+    /**
+     * Checkliste der Version aus der Schnellprüfung; positive Punkte sind schon abgehakt (PRUEFREGELN 4).
+     *
+     * @param array<string, mixed> $quickCheck
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function checkItems(array $quickCheck): array
+    {
+        $items = [];
+        $seen = [];
+        foreach ($quickCheck['results'] ?? [] as $position => $result) {
+            $key = (string) ($result['key'] ?? '');
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $status = \in_array($result['status'] ?? null, CheckResult::ALL, true) ? $result['status'] : CheckResult::NOT_CHECKED;
+            $items[] = [
+                'ruleKey' => $key,
+                'result' => $status,
+                'origin' => CheckOrigin::QUICK_CHECK,
+                'manual' => false,
+                'message' => isset($result['message']) ? mb_substr((string) $result['message'], 0, 1000) : null,
+                'value' => self::wrap($result['value'] ?? null),
+                'expected' => self::wrap($result['expected'] ?? null),
+                'done' => $status === CheckResult::OK || $status === CheckResult::SKIPPED,
+                'position' => (int) $position,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    private static function wrap(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return \is_array($value) ? $value : ['value' => $value];
+    }
+
+    /**
+     * @param list<string> $lineItemIds
+     *
+     * @return array<string, true>
+     */
+    private function existingLineItems(array $lineItemIds, SalesChannelContext $context): array
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsAnyFilter('orderLineItemId', $lineItemIds));
+        $result = [];
+        foreach ($this->artworkRepository->search($criteria, $context->getContext())->getEntities() as $artwork) {
+            $result[$artwork->getOrderLineItemId()] = true;
+        }
+
+        return $result;
+    }
+}
