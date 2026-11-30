@@ -115,6 +115,16 @@
             <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
         </service>
 
+        <!-- Arbeitsplatz: Zähler, Listen, Akte, Datei, Textbausteine (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
+        <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$messageBlockRepository" type="service" id="ld_proba_message_block.repository"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
+            <argument key="$languageRepository" type="service" id="language.repository"/>
+            <argument key="$artworkFileRepository" type="service" id="ld_proba_artwork_file.repository"/>
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
+
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
 
@@ -139,6 +149,12 @@
         </service>
         <service id="Lohndruckerei\Proba\Controller\Store\ProbaStorefrontController" public="true">
             <tag name="controller.service_arguments"/>
+        </service>
+        <!-- Seite „Neue Daten hochladen“ (Template von der Frontend-Sitzung) -->
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaArtworkLinkPageController" public="true">
+            <tag name="controller.service_arguments"/>
+            <call method="setContainer"><argument type="service" id="service_container"/></call>
+            <call method="setTwig"><argument type="service" id="twig"/></call>
         </service>
     </services>
 </container>
