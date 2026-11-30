@@ -28,7 +28,7 @@ test('Payload für PATCH: nur Vollständiges, Hinweis gekürzt und ohne Leerraum
     assert.equal(D.deliveryPayload(D.emptyDelivery()), null);
     assert.deepEqual(D.deliveryPayload(state('later')), { delivery: 'later', external: null });
     assert.deepEqual(D.deliveryPayload(state('upload')), { delivery: 'upload', external: null });
-    assert.equal(D.deliveryPayload(state('external')), null);
+    assert.deepEqual(D.deliveryPayload(state('external')), { delivery: null, external: null }, 'ohne Dienst: noch nicht gewählt');
     assert.deepEqual(D.deliveryPayload(state('external', { channel: 'mail', note: '  ' })), { delivery: 'external', external: { channel: 'mail' } });
     const long = 'x'.repeat(600);
     assert.equal(D.deliveryPayload(state('external', { channel: 'link', note: long })).external.note.length, 500);
@@ -70,9 +70,9 @@ test('Anzeige anderer Weg: Dienste aus den Einstellungen, Mailadresse, Bitte um 
     const html = RD.renderDeliveryDetail(state('external', { channel: 'link', note: 'https://x' }), ctx, 'p');
     for (const c of fx.options.external.channels) assert.match(html, new RegExp(`value="${c.key}"`));
     assert.match(html, /value="link" selected/);
-    assert.match(html, /Bitte senden Sie die Druckdaten an daten@lohndruckerei\.eu\./);
+    assert.match(html, /Bitte senden Sie die Druckdaten an <a class="lp-delivery__mail" href="mailto:daten@lohndruckerei\.eu">daten@lohndruckerei\.eu<\/a>\./);
+    assert.equal((html.match(/daten@lohndruckerei\.eu/g) || []).length, 2, 'Adresse nur einmal sichtbar (Link + Text)');
     assert.match(html, /Bestellnummer/);
-    assert.match(html, /href="mailto:daten@lohndruckerei\.eu"/);
     assert.match(html, /value="https:\/\/x"/);
     assert.match(html, /Der Liefertermin gilt ab Eingang der Druckdaten\./);
     const later = RD.renderDeliveryDetail(state('later', {}, 'Ab Eingang: Do, 03.12.2026.'), ctx, 'p');

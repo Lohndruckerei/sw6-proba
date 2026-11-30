@@ -95,7 +95,7 @@
                 "channelChoose": "Bitte wählen …",
                 "note": "Hinweis für uns (optional)",
                 "notePlaceholder": "z. B. Link oder Absender",
-                "externalText": "Bitte senden Sie die Druckdaten an %mail%.",
+                "externalText": "Bitte senden Sie die Druckdaten an",
                 "missing": {
                     "choose": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
                     "channel": "Bitte wählen Sie, wie Sie die Daten senden."

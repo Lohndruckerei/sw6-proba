@@ -95,7 +95,7 @@
                 "channelChoose": "Please choose …",
                 "note": "Note for us (optional)",
                 "notePlaceholder": "e.g. link or sender",
-                "externalText": "Please send the print files to %mail%.",
+                "externalText": "Please send the print files to",
                 "missing": {
                     "choose": "Please choose how the print files will reach us.",
                     "channel": "Please choose how you will send the files."

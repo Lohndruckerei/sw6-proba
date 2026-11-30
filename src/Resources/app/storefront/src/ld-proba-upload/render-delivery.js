@@ -45,8 +45,7 @@ export function renderDeliveryDetail(state, { t, options }, prefix) {
                 <label class="form-label" for="${esc(prefix)}-ext-note">${esc(t('delivery.note'))}</label>
                 <input type="text" class="form-control" id="${esc(prefix)}-ext-note" maxlength="500" value="${esc(state.external.note)}" placeholder="${esc(t('delivery.notePlaceholder'))}" data-lp-ext-note>
             </div>
-            <p class="lp-delivery__text">${esc(t('delivery.externalText', { mail }))} ${esc(options.external?.hint || '')}</p>
-            ${mail ? `<p class="lp-delivery__mail"><a href="mailto:${esc(mail)}">${esc(mail)}</a></p>` : ''}
+            <p class="lp-delivery__text">${mail ? `${esc(t('delivery.externalText'))} <a class="lp-delivery__mail" href="mailto:${esc(mail)}">${esc(mail)}</a>.` : ''} ${esc(options.external?.hint || '')}</p>
         </div>${note}`;
 }
 

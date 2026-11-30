@@ -21,12 +21,15 @@ export function deliveryFromItem(item) {
     };
 }
 
-/** Payload für PATCH …/artwork zur aktuellen Wahl; null, wenn noch nichts Speicherbares gewählt ist. */
+/**
+ * Payload für PATCH …/artwork zur aktuellen Wahl; null, wenn noch nichts gewählt ist.
+ * „Anderer Weg“ ohne Dienst ist noch keine gültige Wahl (Schema: channel Pflicht) → `delivery: null`, damit an der
+ * Position kein alter Lieferweg stehen bleibt und das Bestellen gesperrt ist.
+ */
 export function deliveryPayload(state) {
     if (!DELIVERY.includes(state?.delivery)) return null;
     if (state.delivery !== 'external') return { delivery: state.delivery, external: null };
-    // Ohne Dienst ist „anderer Weg“ noch nicht vollständig (Schema: channel Pflicht)
-    if (!state.external?.channel) return null;
+    if (!state.external?.channel) return { delivery: null, external: null };
     const note = String(state.external.note || '').trim().slice(0, 500);
     return { delivery: 'external', external: { channel: state.external.channel, ...(note ? { note } : {}) } };
 }
