@@ -278,6 +278,43 @@
           "description": "Begleittext des Mitarbeiters (was geändert wurde, worauf achten)"
         }
       }
+    },
+    "exchangeDecide": {
+      "type": "object",
+      "description": "Datentausch entscheiden (0.6): accept = angefragte Version wird aktuell und neu eingeordnet, alte Übergaben gesperrt; decline = Anfrage abgelehnt, zurück auf released",
+      "required": [
+        "versionId",
+        "decision"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "die angefragte Version (exchange.versionId)"
+        },
+        "decision": {
+          "enum": [
+            "accept",
+            "decline"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000,
+          "description": "interne Notiz (Protokoll)"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000,
+          "description": "Nachricht an den Kunden (nur bei decline, optional; Ereignis exchange_decided)"
+        }
+      }
     }
   }
 }

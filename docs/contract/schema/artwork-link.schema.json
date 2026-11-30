@@ -128,6 +128,10 @@
       "items": {
         "$ref": "upload.schema.json"
       }
+    },
+    "exchange": {
+      "type": "boolean",
+      "description": "true: die Position ist schon übergeben (released); ein Upload wird zur Anfrage zum Datentausch, die ein Mitarbeiter entscheidet (Store-API 0.6). Die Seite sagt das vor dem Upload"
     }
   }
 }
