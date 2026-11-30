@@ -139,6 +139,40 @@ final class ApprovalRules
         return $checks;
     }
 
+    public const MAX_REMINDERS = 3;
+
+    /**
+     * Ist heute eine Erinnerung fällig? (Q24: frühestens am Tag nach dem Senden, höchstens einmal am Tag, nicht nach
+     * der dritten bzw. wenn entschieden, überholt oder abgelaufen; Werktag und Uhrzeit prüft der Dienst)
+     */
+    public static function reminderDue(
+        ?string $result,
+        ?\DateTimeInterface $supersededAt,
+        ?\DateTimeInterface $stoppedAt,
+        \DateTimeInterface $createdAt,
+        ?\DateTimeInterface $lastReminderAt,
+        \DateTimeInterface $expiresAt,
+        int $reminderCount,
+        \DateTimeInterface $todayStart,
+        \DateTimeInterface $now,
+    ): bool {
+        return $result === null
+            && $supersededAt === null
+            && $stoppedAt === null
+            && $reminderCount < self::MAX_REMINDERS
+            && $createdAt < $todayStart
+            && ($lastReminderAt === null || $lastReminderAt < $todayStart)
+            && $expiresAt > $now;
+    }
+
+    /**
+     * Soll „Link abgelaufen“ gemeldet werden? (einmalig, nur für offene, nicht überholte Abzüge)
+     */
+    public static function expiryDue(?string $result, ?\DateTimeInterface $supersededAt, ?\DateTimeInterface $notifiedAt, \DateTimeInterface $expiresAt, \DateTimeInterface $now): bool
+    {
+        return $result === null && $supersededAt === null && $notifiedAt === null && $expiresAt <= $now;
+    }
+
     /**
      * Status nach „Ändern“ nur mit Kommentar (Q25): zurück in den Arbeitsplatz.
      */

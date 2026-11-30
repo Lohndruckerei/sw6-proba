@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\LongTextField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
@@ -39,6 +40,11 @@ class ProbaApprovalDefinition extends EntityDefinition
         return ProbaApprovalCollection::class;
     }
 
+    public function getDefaults(): array
+    {
+        return ['reminderCount' => 0];
+    }
+
     protected function defineFields(): FieldCollection
     {
         return new FieldCollection([
@@ -47,7 +53,12 @@ class ProbaApprovalDefinition extends EntityDefinition
             (new IdField('artwork_file_id', 'artworkFileId'))->addFlags(new Required()), // Version des Korrekturabzugs
             new IdField('message_id', 'messageId'), // Begleittext (ld_proba_message, kind approval_request)
             (new StringField('token_hash', 'tokenHash', 64))->addFlags(new Required()),
+            new StringField('link_token', 'linkToken', 255), // verschlüsselt (TokenVault), derselbe Link in der Erinnerung
             (new DateTimeField('expires_at', 'expiresAt'))->addFlags(new Required()),
+            new IntField('reminder_count', 'reminderCount', 0),
+            new DateTimeField('last_reminder_at', 'lastReminderAt'),
+            new DateTimeField('reminders_stopped_at', 'remindersStoppedAt'), // nach der dritten Erinnerung (Kundenservice)
+            new DateTimeField('expired_notified_at', 'expiredNotifiedAt'), // proba.artwork.approval_expired gesendet
             new StringField('result', 'result', 16), // ApprovalResult
             new DateTimeField('decided_at', 'decidedAt'),
             new DateTimeField('superseded_at', 'supersededAt'),

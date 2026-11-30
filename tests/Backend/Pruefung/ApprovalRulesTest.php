@@ -99,6 +99,39 @@ final class ApprovalRulesTest extends TestCase
         self::assertSame('PROBA__UPLOAD_NOT_ALLOWED', ApprovalRules::validate(['decision' => 'reject', 'uploadId' => 'u1', 'comment' => 'x'], $hash, [], false)[1]);
     }
 
+    public function testReminderDue(): void
+    {
+        $today = new \DateTimeImmutable('2026-12-02 00:00');
+        $now = new \DateTimeImmutable('2026-12-02 09:00');
+        $sent = new \DateTimeImmutable('2026-12-01 15:00');
+        $expires = new \DateTimeImmutable('2026-12-15 15:00');
+        $due = static fn (array $o = []): bool => ApprovalRules::reminderDue(
+            $o['result'] ?? null, $o['superseded'] ?? null, $o['stopped'] ?? null, $o['created'] ?? $sent,
+            \array_key_exists('last', $o) ? $o['last'] : null, $o['expires'] ?? $expires, $o['count'] ?? 0, $today, $now,
+        );
+
+        self::assertTrue($due(), 'am Werktag nach dem Senden');
+        self::assertFalse($due(['created' => new \DateTimeImmutable('2026-12-02 08:30')]), 'nicht am Tag des Sendens');
+        self::assertFalse($due(['last' => new \DateTimeImmutable('2026-12-02 08:05')]), 'höchstens einmal am Tag');
+        self::assertTrue($due(['last' => new \DateTimeImmutable('2026-12-01 09:00'), 'count' => 1]));
+        self::assertFalse($due(['count' => 3]), 'nach der dritten nicht mehr');
+        self::assertFalse($due(['stopped' => $sent]), 'an den Kundenservice übergeben');
+        self::assertFalse($due(['result' => 'approved']));
+        self::assertFalse($due(['superseded' => $sent]));
+        self::assertFalse($due(['expires' => new \DateTimeImmutable('2026-12-02 08:00')]), 'abgelaufen');
+    }
+
+    public function testExpiryDueOnce(): void
+    {
+        $now = new \DateTimeImmutable('2026-12-16 10:00');
+        $past = new \DateTimeImmutable('2026-12-15 15:00');
+        self::assertTrue(ApprovalRules::expiryDue(null, null, null, $past, $now));
+        self::assertFalse(ApprovalRules::expiryDue(null, null, $now, $past, $now), 'nur einmal');
+        self::assertFalse(ApprovalRules::expiryDue('rejected', null, null, $past, $now));
+        self::assertFalse(ApprovalRules::expiryDue(null, $past, null, $past, $now), 'überholt, nicht abgelaufen');
+        self::assertFalse(ApprovalRules::expiryDue(null, null, null, new \DateTimeImmutable('2026-12-17'), $now));
+    }
+
     public function testStatusAfterDecline(): void
     {
         self::assertSame(ArtworkStatus::IN_WORK, ApprovalRules::statusAfterDecline(CheckOption::TAKEOVER));

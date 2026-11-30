@@ -16,7 +16,12 @@ class ProbaApprovalEntity extends Entity
     protected string $artworkFileId;
     protected ?string $messageId = null;
     protected string $tokenHash;
+    protected ?string $linkToken = null;
     protected \DateTimeInterface $expiresAt;
+    protected int $reminderCount = 0;
+    protected ?\DateTimeInterface $lastReminderAt = null;
+    protected ?\DateTimeInterface $remindersStoppedAt = null;
+    protected ?\DateTimeInterface $expiredNotifiedAt = null;
     protected ?string $result = null;
     protected ?\DateTimeInterface $decidedAt = null;
     protected ?\DateTimeInterface $supersededAt = null;
@@ -35,6 +40,11 @@ class ProbaApprovalEntity extends Entity
     public function getMessageId(): ?string { return $this->messageId; }
     public function getTokenHash(): string { return $this->tokenHash; }
     public function getExpiresAt(): \DateTimeInterface { return $this->expiresAt; }
+    public function getLinkToken(): ?string { return $this->linkToken; }
+    public function getReminderCount(): int { return $this->reminderCount; }
+    public function getLastReminderAt(): ?\DateTimeInterface { return $this->lastReminderAt; }
+    public function getRemindersStoppedAt(): ?\DateTimeInterface { return $this->remindersStoppedAt; }
+    public function getExpiredNotifiedAt(): ?\DateTimeInterface { return $this->expiredNotifiedAt; }
     public function getResult(): ?string { return $this->result; }
     public function getDecidedAt(): ?\DateTimeInterface { return $this->decidedAt; }
     public function getSupersededAt(): ?\DateTimeInterface { return $this->supersededAt; }
