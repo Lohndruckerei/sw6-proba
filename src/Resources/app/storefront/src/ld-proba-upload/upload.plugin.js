@@ -292,6 +292,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             previewOpen: this.options.context === 'configurator' || this.options.context === 'link',
             // Link-Seite: Aufteilung/Antworten gehen mit attach mit (Vertrag 0.4), die Konturfarbe nicht
             contourDisabled: this.options.context === 'link',
+            linkPage: this.options.context === 'link',
         };
     }
 

@@ -58,7 +58,7 @@ function renderQuestion(entry, ctx) {
                 <input class="form-check-input" type="radio" name="${esc(name)}" id="${esc(name)}-${i}" value="${esc(a.key)}" data-lp-answer="${esc(entry.id)}"${entry.answer === a.key ? ' checked' : ''}>
                 <label class="form-check-label" for="${esc(name)}-${i}">${esc(a.label)}</label>
             </div>`).join('')}
-            ${entry.answer ? '' : `<p class="lp-pages__open">${esc(t('pages.questionOpen'))}</p>`}
+            ${entry.answer ? '' : `<p class="lp-pages__open">${esc(t(ctx.linkPage ? 'pages.questionOpenLink' : 'pages.questionOpen'))}</p>`}
             ${entry.answer === 'upload_more' ? `<p class="lp-pages__hint">${esc(t('pages.uploadMore'))}</p>` : ''}
         </fieldset>`;
 }

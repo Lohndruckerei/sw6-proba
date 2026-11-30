@@ -181,7 +181,8 @@
                 "saved": "Split saved.",
                 "saveError": "Your entry could not be saved. Please try again.",
                 "questionOpen": "Please choose an answer – you cannot order before that.",
-                "uploadMore": "Please use “Choose another file” to upload a file with front and back."
+                "uploadMore": "Please use “Choose another file” to upload a file with front and back.",
+                "questionOpenLink": "Please choose an answer – you cannot send the new files before that."
             },
             "contour": {
                 "question": "Which colour is your cut line?",

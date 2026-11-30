@@ -74,6 +74,7 @@ test('Anzeige Frage: Antworten als Radiogruppe, offene Frage mit Hinweis, „Rü
     assert.match(more, /value="upload_more" data-lp-answer="f" checked/);
     assert.match(more, /„Andere Datei wählen“/);
     assert.doesNotMatch(more, /vorher können Sie nicht bestellen/);
+    assert.match(RP.renderPages(entry, { ...ctx, linkPage: true }), /vorher können Sie die neuen Daten nicht senden/, 'Link-Seite: schon bestellt');
 });
 
 test('Stand nach Neuladen aus /cart/artwork und Payload für PATCH', () => {
