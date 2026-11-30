@@ -1,4 +1,4 @@
-import{D as s}from"./ld-proba-AUqwTkp-.js";const r={template:`
+import{D as s}from"./ld-proba-DT53wETZ.js";const r={template:`
 <div class="lp-design-switch" role="group" :aria-label="$tc('lp-design.switchLabel')">
     <span class="lp-design-switch__label">{{ $tc('lp-design.switchLabel') }}</span>
     <button

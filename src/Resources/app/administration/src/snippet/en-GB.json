@@ -1,1 +1,21 @@
-{ "ld-proba": { "general": { "name": "Proba" } } }
+{
+    "ld-proba": {
+        "general": {
+            "name": "Proba"
+        }
+    },
+    "sw-privileges": {
+        "permissions": {
+            "ld_proba": {
+                "label": "Proba (print file check)"
+            }
+        },
+        "additional_permissions": {
+            "ld_proba": {
+                "label": "Proba – print file check",
+                "release": "Release to production, decide on file exchange",
+                "admin": "Text blocks, check profiles and settings"
+            }
+        }
+    }
+}

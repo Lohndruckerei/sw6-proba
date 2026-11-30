@@ -351,6 +351,15 @@ class ArtworkWorkflowService
 
     public function uploadUrl(OrderEntity $order, string $token, Context $context): ?string
     {
+        return $this->shopUrl($order, self::LINK_PATH . $token, $context);
+    }
+
+    /**
+     * Adresse im Shop der Bestellung (Domain des Verkaufskanals in der Sprache der Bestellung), z. B. für die
+     * Freigabeseite des Korrekturabzugs.
+     */
+    public function shopUrl(OrderEntity $order, string $path, Context $context): ?string
+    {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('salesChannelId', $order->getSalesChannelId()));
         $criteria->addSorting(new FieldSorting('createdAt'));
         $domains = $this->salesChannelDomainRepository->search($criteria, $context)->getEntities();
@@ -363,7 +372,7 @@ class ArtworkWorkflowService
         }
         $domain ??= $domains->first();
 
-        return $domain !== null ? rtrim($domain->getUrl(), '/') . self::LINK_PATH . $token : null;
+        return $domain !== null ? rtrim($domain->getUrl(), '/') . $path : null;
     }
 
     /**

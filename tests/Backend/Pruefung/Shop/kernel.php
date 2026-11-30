@@ -8,7 +8,9 @@ declare(strict_types=1);
  * Nur für die lokale Testumgebung, nie im Plugin geladen.
  */
 
+use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkVersionService;
@@ -35,12 +37,12 @@ $adminSource = new AdminApiSource($user->getId());
 $adminSource->setIsAdmin(true);
 $admin = new Context($adminSource);
 $events = [];
-foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted', 'status_changed'] as $name) {
+foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted', 'status_changed', 'approval_requested', 'approval_declined'] as $name) {
     $c->get('event_dispatcher')->addListener('proba.artwork.' . $name, static function ($e) use (&$events, $name): void {
         $v = $e->getValues()['artwork'];
         $events[] = ['name' => $name, 'orderId' => $e->getOrderId(), 'status' => $v['status'] ?? null, 'versionNumber' => $v['versionNumber'] ?? null,
             'previousStatus' => $v['previousStatus'] ?? null, 'actor' => $v['actor'] ?? null, 'artworkId' => $v['id'] ?? null,
-            'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
+            'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'approvalUrl' => $v['approvalUrl'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
     });
 }
 $artworks = static function (string $orderId) use ($c, $sys): array {
@@ -82,6 +84,17 @@ try {
         'messageBlocks' => $c->get(ArtworkQueryService::class)->messageBlocks($admin),
         'reminderRun' => $c->get(ArtworkReminderService::class)->run($sys, new DateTimeImmutable($cmd['at'], new DateTimeZone('Europe/Berlin'))),
         'reminderRestart' => $c->get(ArtworkReminderService::class)->restart($cmd['artworkId'], 'Test', $editor),
+        'approvalRequest' => $c->get(ApprovalService::class)->request($cmd['artworkId'], $cmd['versionId'], $cmd['text'] ?? null, $editor),
+        'deepCheck' => $c->get(DeepCheckService::class)->run($cmd['fileId'], $sys, $cmd['force'] ?? false),
+        'fileReport' => (function () use ($c, $cmd, $sys) {
+            $file = $c->get('ld_proba_artwork_file.repository')->search((new Criteria([$cmd['fileId']]))->addAssociation('checkItems'), $sys)->first();
+            $items = [];
+            foreach ($file?->getCheckItems() ?? [] as $i) {
+                $items[$i->getRuleKey()] = ['result' => $i->getResult(), 'origin' => $i->getOrigin(), 'done' => $i->getDone()];
+            }
+
+            return ['report' => $file?->getReport(), 'items' => $items];
+        })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };

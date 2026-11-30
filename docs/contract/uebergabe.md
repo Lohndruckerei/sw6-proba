@@ -1,0 +1,190 @@
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.4
+
+Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
+abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
+anderen Plugins setzen diese nach Freigabe in ihrer eigenen Sitzung um. Grundlage: KONZEPT 2.8, 3.7,
+K3/W4, L1–L8, Q3, Q7, Q14, Q15; INTEGRATION.md Abschnitte 4 (Opus), 5 (Ordo), 6 (LieferLotse).
+Nur erweitern, nie brechen; jedes Plugin bleibt allein lauffähig. Fehlt ein Partner, gilt der jeweils beschriebene Rückfall.
+
+## 1. Ablauf
+
+```
+ manual_review / in_work ──(Mitarbeiter: Freigeben)──┐
+ Kein Datencheck + alles ok (K3, schon umgesetzt) ────┴─► approved
+                                                            │  Ziel bestimmen (2.)
+                                                            ▼
+                         „An Produktion übergeben“ / „An Lieferant übergeben“ (Klick, Q7/Q15)
+                                                            │  Paket bilden (4.)
+                    ┌───────────────────────────────────────┴──────────────────────────┐
+                    ▼                                                                  ▼
+   Opus: proba.artwork.released (target opus)                 Lieferant: über den LieferLotse (5.)
+   Opus legt den Job an                                        Mail mit Download-Link / SFTP / Portal
+                    └───────────────────────────────────────┬──────────────────────────┘
+                                                            ▼
+                                     released · Protokoll in ld_proba_handover
+```
+
+Neue Daten nach `released` nimmt Proba nur als Anfrage zum Datentausch an (KONZEPT 3.4) – eigener Schritt nach diesem Entwurf.
+
+## 2. Ziel je Position (intern oder Lieferant)
+
+Entschieden (Q19): **Jedes Material hat mehrere mögliche Lieferanten, einer davon ist Standard.** Die interne
+Produktion ist dabei ein eigener Lieferant mit dem Namen **„INTERN“** (Opus ist nur das Plugin zur
+Produktionssteuerung, kein Lieferant). Weicht ein Auftrag vom Standard ab, wählt der Mitarbeiter **in Ordo** einen
+anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt selbst nicht, sondern übernimmt das Ziel.
+
+| Quelle | Regel |
+|---|---|
+| **LieferLotse** (Pflege, Vorschlag LieferLotse) | neue Tabelle `ld_supplier_material` (`supplier_id`, `material_id` = Mensura-ID ohne Fremdschlüssel, `is_default`, `priority`, `active`), höchstens ein Standard je Material, Reiter „Materialien“ am Lieferanten. Lesend `Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider::forMaterial($materialId, $ctx): {materialId, defaultSupplierId: ?string, suppliers[{id, supplierNumber, name, internal, isDefault, priority, code}]}` (immer ein Array, nie null; unbekanntes Material = leere `suppliers`) und `forMaterials()`; nur aktive, Standard zuerst; `defaultSupplierId` null = kein Standard gepflegt (kein stilles Ausweichen). Änderungen nur über DAL-Ereignisse `ld_supplier_material.written/.deleted`, kein eigenes Ereignis. Neues Feld `ld_supplier.internal`; fester Datensatz „INTERN“ (`LdLieferLotse::INTERNAL_SUPPLIER_ID`, nicht löschbar). **Entscheiden nur am Feld `internal`, nicht an der ID.** An interne Lieferanten sendet der LieferLotse nie (`TransportResult::failure`) |
+| **Ordo** (Auftragsverteilung, Umleitung, Vorschlag Ordo, sw6-ordo 92a3df8) | `Lohndruckerei\Ordo\Service\PositionTargetProvider::forLineItem($lineItemId, $ctx): ?{supplierId, supplierName, internal, redirected, source, locked}` und `forOrder()`. `null` = keine Akte oder Ziel noch offen → **Proba bietet keine Übergabe an**. `locked` = beim Lieferanten bestellt oder Produktion gestartet, Umleiten nur noch mit Storno. Ereignis `ordo.position.target_changed` (lineItemId, orderId, previousSupplierId, supplierId, internal, reason, actor) ist für Proba Anlass zum Neulesen; nach schon erfolgter Übergabe sperrt Proba den alten Link (L6) und bietet die Übergabe neu an |
+| **Proba** | fragt Ordo lose ab (Dienst vorhanden?), ohne Ordo den Standard-Lieferanten aus dem LieferLotse, ohne beides „intern“. `target` der Übergabe ist `opus`, wenn der Lieferant intern ist, sonst `supplier` |
+| Mitarbeiter in Proba | sieht das Ziel in der Akte; ändern nur über Ordo (Umleitung). Ohne Ordo darf er es in Proba wählen (protokolliert) |
+
+## 3. Admin-API (Erweiterung admin-api.yaml auf 0.2)
+
+| Route | Recht | Wirkung |
+|---|---|---|
+| `POST /_action/ld-proba/artwork/{id}/approve` `{versionId, note?}` | `ld_proba.editor` | `manual_review`/`in_work` → `approved`; prüft: keine offenen Fehler in der Checkliste (sonst 409 `PROBA__CHECKLIST_OPEN` mit den Punkten); Ereignis `proba.artwork.approved` (`automatic: false`) |
+| `POST /_action/ld-proba/artwork/{id}/release` `{versionId, interfaceId?}` (Ziel kommt aus 2.; `target`/`supplierId` nur ohne Ordo) | `ld_proba.release` | `approved` → `released`; 409, wenn kein Ziel feststeht; bildet das Paket, übergibt (4./5.), legt `ld_proba_handover` an; Ereignis `proba.artwork.released` |
+| `POST /_action/ld-proba/handover/{id}/resend` | `ld_proba.release` | erneut senden (z. B. nach SFTP-Fehler) |
+| Akte (`GET …/artwork/{id}`) | `ld_proba.viewer` | neu: `target` (Vorschlag aus 2.), `handovers[]` (Ziel, Lieferant, Weg, Version, Status, gesendet/abgerufen am, Download-Link, Fehler), `allowedActions` um `approve`, `release`, `resend` |
+| Liste `freigabe` | `ld_proba.viewer` | zusätzlich Ziel und Übergabe-Status; Fehler (z. B. SFTP nicht erreichbar) als `urgency`/`nextAction` (L8) |
+
+## 4. Paket (L1, L5)
+
+- **Dateien** der freigegebenen Version, einheitlich benannt: `{Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}`
+  (Vorlage je Lieferant später über LieferLotse, Q14). Mehrseitige PDF bleibt eine Datei; Aufteilung und Antworten
+  (z. B. Rückseite gleich) stehen im Auftragsblatt.
+- **Auftragsblatt** (Q23) als **eigener Shopware-Dokumenttyp** „Auftragsblatt Druckdaten“ (technisch z. B.
+  `ld_proba_job_sheet`) mit Twig-Vorlage, die sich anpassen lässt (Theme bzw. Dokument-Einstellungen in der
+  Administration). Ein PDF je Übergabe, erscheint auch bei den Dokumenten der Bestellung. Inhalt: Bestellung, Position,
+  Konfiguration, Stückzahl, Aufteilung je Seite, Antworten, Konturfarbe, Vorschau (wenn vorhanden),
+  Prüfergebnis/Checkliste, Kundenfreigaben.
+- **Ablage** im privaten Dateisystem `ld-proba/handover/{handoverId}/`, damit jederzeit erneut gesendet werden kann.
+  Das langfristige **Archiv** übernimmt Ordo („Ordo Archiv“, Q21); Proba meldet die Dateien dorthin.
+- **Download-Link** für Lieferanten: signiert, ohne Login, einzeln oder als ZIP. Die **Gültigkeit ist einstellbar**
+  (Plugin-Einstellung, getrennt für Lieferanten-Links und Kunden-Links; Vorgabe 14 Tage wie Q24); der Mitarbeiter kann
+  verlängern bzw. neu senden;
+  Storefront-Route `GET /ld-proba/supplier-download/{token}` (und `/{token}/{datei}`); jeder Abruf wird protokolliert
+  (`proba.artwork.handover_downloaded`). Neue Version oder Datentausch sperrt den alten Link (L6).
+
+## 5. Wege der Übergabe
+
+### Opus (interne Produktion, X2)
+Entschieden (Benutzer, 2026-11-30, Q28–Q31):
+- **Auslöser (Q28)**: das Ereignis `proba.artwork.released` mit `artwork.target = opus` (Lieferant mit `internal`),
+  `artwork.artworkId`, `artwork.versionId`, `artwork.versionNumber`,
+  `artwork.files[] = {name, archiveFileId (nullable), path (privates Dateisystem, Rückfall), sha256, pageCount,
+  distribution, answers, preview {path, archiveFileId?}}`, dazu Bestellung, Position und Auftragsblatt. Dieselben Felder
+  liefert `ArtworkFileProvider::releasedFiles($lineItemId)`. Opus hört darauf und ruft `JobService::createForLineItem()`
+  (idempotent je Position; hat Ordo den Job am Freigabe-Tor schon angelegt, wird nur die Version übernommen).
+- **Station „Datenprüfung“ in Opus (Q32)**: wird bei `released` mit `target = opus` **automatisch erledigt**
+  (Herkunft integration, Akteur Proba, protokolliert); sie bleibt in der Route sichtbar. Geprüft wird nur in Proba.
+- **Dateien (Q29)**: Opus speichert nur Verweise (archiveFileId, sha256, Name) und liest **aus dem Ordo Archiv**
+  (`ArchiveProvider::stream()`). Ohne Ordo oder solange das Einliefern noch aussteht, liest Opus über
+  `ArtworkFileProvider`/Proba-Pfad. Liefert `stream()` null (gelöscht), zeigt Opus „Datei gelöscht“.
+- **Auftragsblatt und Laufzettel (Q30)**: Für **interne** Aufträge druckt **Opus seinen eigenen Laufzettel** (PDF mit QR)
+  mit Station, Maschine und Route aus seiner Planung, Termin und Express aus Bestellung bzw. Position. Das
+  Proba-Auftragsblatt hängt als Anhang dran (Druckdaten, Aufteilung, Konturfarbe, Prüfergebnis, Kundenfreigaben). Für
+  **Lieferanten** enthält das Proba-Auftragsblatt zusätzlich **Liefertermin** und **Versandart** (lose aus Bestellung,
+  Mensura, Vectura). Nichts doppelt.
+  Station und Maschine stehen **nur auf dem Opus-Laufzettel**, nicht im Proba-Auftragsblatt (Benutzer, bestätigt in
+  Opus „Stand Proba gilt“, sw6-opus 256e7f5; die Ergänzung 1.1 mit `JobPlanProvider`/`opus.job.planned` ist
+  gestrichen). Bei neuer Version (`proba.artwork.superseded` bzw. neuer Übergabe) übernimmt Opus die Version am
+  bestehenden Job (idempotent, protokolliert).
+- **Datentausch (Q31)**: bis zum Produktionsstart ersetzt Proba die Datei (neue Version, `proba.artwork.superseded`,
+  neue Übergabe). Ab **`opus.job.started`** (neu in Opus: erster Schritt nach der Datenprüfung gestartet) nur noch über
+  die Klärung (Q3): `proba.artwork.exchange_requested` → Opus setzt den laufenden bzw. nächsten Schritt auf blocked
+  („Klärung Datentausch“); `proba.artwork.exchange_decided` `accepted` → Opus übernimmt die neue Version und gibt frei,
+  `declined` → nur Freigabe.
+- **Lesen in Proba**: `JobStatusProvider::forOrder($orderId)` und neu `forLineItem($lineItemId): ?{jobId, jobNumber,
+  status, started, currentStation, startedAt}` (Opus).
+
+### Lieferant über den LieferLotse (X5, Zweck `artwork_out`)
+| Fall | Vorschlag | Änderung im LieferLotse |
+|---|---|---|
+| Lieferantenbestellung **noch nicht** gesendet | Proba hört auf `SupplierOrderBuiltEvent` und hängt für freigegebene Positionen die Download-Links an (`addArtworkFile(name, url)`) | keine (besteht) |
+| Lieferantenbestellung **schon** gesendet (Daten kamen später) | Proba ruft `SupplierArtworkService::send($supplierId, $orderId, $files[{name, path?, url?, sha256?}], ?$interfaceId, $ctx, ?$reference = handoverId)` → `TransportResult {success, message, details{channel, interfaceId, remotePaths[]/messageId, reference, manualTask?}}`. `path` relativ zum privaten Dateisystem, `url` = Proba-Download-Link | **neu** (Vorschlag LieferLotse): eigenes `ArtworkTransportInterface` neben dem bestehenden; Mail-Typ `lieferlotse_artwork` (Links, keine Anhänge); Ereignisse `lieferlotse.artwork.sent` / `.failed` mit files, channel, reference |
+| ohne LieferLotse | Mitarbeiter lädt das Paket herunter oder kopiert den Download-Link | – |
+
+**Weg wählbar** (Benutzer, 2026-11-30): Wie die Daten zum Lieferanten kommen, ist vielfältig (Link per Mail, FTP/SFTP,
+direkter Upload ins Portal des Lieferanten …). Der Weg ist die **Schnittstelle** mit Zweck `artwork_out` im
+LieferLotse; je Lieferant können mehrere angelegt sein. Ohne Angabe nimmt der LieferLotse die erste aktive nach Name,
+der Mitarbeiter kann bei der Übergabe eine andere wählen (`interfaceId`; die Admin-API von Proba bietet dafür die
+Schnittstellen des Lieferanten an). Je Schnittstelle ist einstellbar, ob Dateien übertragen werden oder nur der Link
+(z. B. SFTP „nur Link“). Ohne Schnittstelle meldet der LieferLotse `failure`, Proba fällt auf „manuell“ zurück
+(Paket herunterladen, Link kopieren).
+
+Technisch (**umgesetzt** in sw6-lieferlotse 0.14.0, 7ffef2f):
+- Dienst `Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService` (public; in Proba lose einbinden,
+  `on-invalid="null"`).
+- Feld `ld_supplier_interface.artwork_mode` = `files` | `link` (Vorgabe: email → link, ftp/sftp → files,
+  portal_manual → link), nur für Zweck `artwork_out`, in der Schnittstellen-Maske wählbar.
+- Lesend `interfacesFor($supplierId, $ctx): list<{id, name, transport, artworkMode, active, isDefault}>` (nur
+  `artwork_out`, aktive zuerst, dann nach Name). Ohne `interfaceId` gilt die **erste aktive nach Name** (Schnittstellen
+  haben keine Position). Proba bietet diese Liste in der Admin-API bei `release` an.
+- `send($supplierId, $orderId, $files, ?$interfaceId, $ctx, ?$reference)`: `path` relativ zu
+  `shopware.filesystem.private` (kein `..`), `url` nur http(s). Modus `link` braucht `url`, Modus `files` braucht
+  `path`. `details` immer mit `channel`, `interfaceId`, `artworkMode`, `reference`; dazu E-Mail: `recipients`,
+  `subject`, `files`, bei Anhängen `bytes` (**höchstens 20 MB**, sonst `failure` mit Hinweis auf „nur Link“);
+  FTP/SFTP: `remotePaths` (Upload als `.part`); Portal: `manual`, `manualTask = upload_artwork`, `portalUrl`, `files`.
+- `failure` ohne Versand: interner oder inaktiver Lieferant, inaktive oder fremde Schnittstelle, keine Schnittstelle
+  `artwork_out`, Bestellung unbekannt. Proba zeigt den Text in der Akte und bietet „manuell“ an.
+- Flow-Ereignisse `lieferlotse.artwork.sent` / `.failed` mit `supplierOrder.artwork` (files, interfaceName, success,
+  message, details mit `reference` = handoverId). Fehlt die Bestellung, gibt es kein Ereignis, Proba wertet dann das
+  Ergebnis von `send()` aus.
+
+Proba sendet nie selbst an Lieferanten; Zugangsdaten bleiben im LieferLotse.
+
+### Archiv (Ordo Archiv, Q21, Vorschlag Ordo)
+- Proba **liefert bei `released` ein**: freigegebene Datei(en) und Auftragsblatt über
+  `Lohndruckerei\Ordo\Archive\ArchiveService::store($file{orderId, lineItemId, source: proba, kind: artwork|job_sheet|proof, version, name, sha256, mimeType}, $stream, $ctx): archiveFileId`.
+  Ordo kopiert den Inhalt, prüft sha256 und gibt bei gleicher Position, Art und sha256 dieselbe ID zurück. Bei einem
+  Fehler kommt eine Exception: Proba protokolliert, versucht es später erneut, die Übergabe läuft trotzdem. Die
+  `archiveFileId` steht in `ld_proba_handover.files`.
+- Lesen: `ArchiveProvider::forLineItem()/forOrder()` und `stream($archiveFileId)` (für Opus und erneutes Senden).
+  Download für Mitarbeiter in Ordo (`GET /api/_action/ld-ordo/archive/{id}/download`, Recht `ld_ordo.archive`); die
+  Proba-Akte verlinkt dorthin. Ohne Ordo bleiben die Dateien nur in Probas privatem Dateisystem.
+- Links für Lieferanten und Kunden bleiben bei Proba. Aufbewahrungsdauer und Ablageort stellt der Benutzer in Ordo ein.
+- **Löschregel** (Ordo, sw6-ordo be4ce13, KONZEPT 8a): Dauer je Art einstellbar, auch unbegrenzt, ab Abschluss des
+  Auftrags; einzelne Aufträge lassen sich ausnehmen. Gelöschte Einträge bleiben in `ArchiveProvider::forLineItem()` mit
+  `deletedAt`, `stream()` liefert dafür null. Auf `ordo.archive.deleted` (archiveFileId, lineItemId) entfernt Proba den
+  Verweis in `ld_proba_handover.files` bzw. zeigt ihn in der Akte als gelöscht. Probas eigenes Übergabe-Verzeichnis ist
+  davon nicht betroffen.
+
+## 6. Datenmodell `ld_proba_handover` (KONZEPT 4)
+
+`artwork_id`, `artwork_file_id` (Version), `target` (`opus`/`supplier`), `supplier_id` (lose), `channel`
+(`event`/`order_attachment`/`mail`/`sftp`/`portal`/`manual`), `files` (JSON: Name, Pfad, sha256), `link_token_hash`,
+`link_expires_at`, `status` (`prepared`, `sent`, `failed`, `downloaded`, `superseded`), `result` (JSON aus
+`TransportResult`), `sent_at`, `downloaded_at`, `superseded_by_id`, `user_id`, Zeitstempel. Jede Änderung zusätzlich im
+Protokoll `ld_proba_log`.
+
+## 7. Ereignisse (Flow Builder, lose für andere Plugins)
+
+`proba.artwork.released` (Ziel, Lieferant, Dateien, Download-Link) · `proba.artwork.handover_sent` ·
+`proba.artwork.handover_failed` (Fehlertext; Aufgabe im Arbeitsplatz, L8) · `proba.artwork.handover_downloaded`.
+
+## 8. Entscheidungen (Benutzer, 2026-11-30)
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q19 | Woher kommt das Ziel (intern/Lieferant)? | **Je Material mehrere Lieferanten mit einem Standard**, gepflegt im **LieferLotse**; interne Produktion ist der Lieferant **„INTERN“**. Umleitung auf einen anderen Lieferanten wählt der Mitarbeiter **in Ordo**; Proba übernimmt das Ziel (2.) |
+| Q20 | Wer darf freigeben, wer übergeben? | **zwei Rechte**: Freigeben `ld_proba.editor`, Übergeben `ld_proba.release` |
+| Q21 | Gültigkeit des Download-Links | **einstellbar** (Lieferant und Kunde getrennt, Vorgabe 14 Tage). Druckdaten-**Archiv** (Webserver, lokaler Server oder andere Ablage) als eigenes Modul **„Ordo Archiv“** in Ordo; Mitarbeiter von Ordo, Proba, Opus und die Leitung haben **immer** Zugriff und können herunterladen; das Archiv ist auch für Proba und Opus zugänglich |
+| Q22 | Automatische Übergabe | **erst per Klick**, später optional automatisch (je Lieferant bzw. Daten-Option) |
+| Q23 | Auftragsblatt | **Shopware-Dokument**, vom Benutzer anpassbar (4.) |
+| Q28 | Auslöser für die interne Produktion | Ereignis **`proba.artwork.released`** (5. Opus) |
+| Q29 | Woher liest Opus die Dateien? | aus dem **Ordo Archiv**, ohne Ordo aus Proba |
+| Q30 | Auftragsblatt zusätzlich | **intern: Opus-Laufzettel** (Station, Maschine, Route, Termin, Express) mit Proba-Auftragsblatt als Anhang; **Lieferant: Proba-Auftragsblatt mit Liefertermin und Versandart** |
+| Q31 | Datentausch nur über Klärung | **ab Produktionsstart** (`opus.job.started`), vorher ersetzt Proba die Datei |
+| Q32 | Station „Datenprüfung“ in Opus | bei Übergabe aus Proba **automatisch erledigt** (protokolliert), bleibt sichtbar |
+
+## 9. Offene Abstimmungen
+
+| Mit | Thema | Stand |
+|---|---|---|
+| LieferLotse | `ld_supplier_material`, `MaterialSupplierProvider`, Lieferant „INTERN“, `SupplierArtworkService`, Weg je Schnittstelle (Dateien oder nur Link) | Vorschlag des LieferLotse eingearbeitet (2., 5.); Umsetzung nach Freigabe durch den Benutzer im LieferLotse |
+| Ordo | `PositionTargetProvider`, `ordo.position.target_changed`, Ordo Archiv (`ArchiveService`/`ArchiveProvider`) | Vorschlag von Ordo eingearbeitet (sw6-ordo 92a3df8); offen beim Benutzer: Aufbewahrungsdauer und Ablageort des Archivs |
+| Ordo ↔ Mensura | Woher Ordo die Material-ID einer Position nimmt | Sache von Ordo und Mensura |
+| Opus | `released` als Auslöser, Lesen aus dem Archiv, eigener Laufzettel, `JobStatusProvider`/`opus.job.started` | **abgestimmt** (sw6-opus 256e7f5, INTEGRATION.md „Proba → Opus“, vom Benutzer freigegeben); Umsetzung in „Opus Produktion“ |

@@ -81,6 +81,25 @@ class ArtworkLinkService
             throw new UploadException(409, 'PROBA__LINK_NOT_POSSIBLE', 'link.not_possible');
         }
 
+        $this->attachUpload($artwork, $uploadId, $acknowledgements, $context, $ip, $distribution, $answers, 'Neue Daten über den Link');
+        $this->messageRepository->update([['id' => $message->getId(), 'linkUsedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $systemContext);
+
+        return $this->view($token, $context, $routePrefix);
+    }
+
+    /**
+     * Geprüften Upload des Kunden als neue Version anhängen (Quelle `link`): Kundenfreigaben (S9), Aufteilung und
+     * Antworten wie im Warenkorb. Gemeinsam für den Link „Neue Daten hochladen“ und „Ändern“ beim Korrekturabzug.
+     *
+     * @param list<array{key?: mixed}> $acknowledgements
+     * @param list<mixed>|null         $distribution
+     * @param list<mixed>|null         $answers
+     *
+     * @return string ID der neuen Version
+     */
+    public function attachUpload(ProbaArtworkEntity $artwork, string $uploadId, array $acknowledgements, SalesChannelContext $context, ?string $ip, ?array $distribution, ?array $answers, string $reason): string
+    {
+        $systemContext = $context->getContext();
         $upload = $this->uploads->load($uploadId, $context);
 
         // Hinweise mit Kundenfreigabe (S9) müssen bestätigt sein
@@ -127,10 +146,8 @@ class ArtworkLinkService
         }
 
         $customerId = $artwork->getOrder()?->getOrderCustomer()?->getCustomerId();
-        $this->versions->addVersion($artwork, $upload, ArtworkFileSource::LINK, 'Neue Daten über den Link', null, false, $customerId, $systemContext, $distributionRows, $answerRows);
-        $this->messageRepository->update([['id' => $message->getId(), 'linkUsedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $systemContext);
 
-        return $this->view($token, $context, $routePrefix);
+        return $this->versions->addVersion($artwork, $upload, ArtworkFileSource::LINK, $reason, null, false, $customerId, $systemContext, $distributionRows, $answerRows);
     }
 
     /**
