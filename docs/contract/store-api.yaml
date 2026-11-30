@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.5.2
+  version: 0.6.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -21,6 +21,8 @@ info:
     wie `artwork-link/{token}/attach` (derselbe Weg im Backend).
     0.5.2 (Entwurf, 2026-11-30): `approval` liefert `customerName` (Vor- und Nachname aus der Bestellung, nullable) zum
     Vorbelegen des Namens beim Freigeben (Q26); `message.author` ist der Vorname des Mitarbeiters (nie der Benutzername).
+    0.6 (Entwurf, Datentausch, uebergabe.md 5.1): `artwork-link.exchange` (true = Position schon übergeben, ein Upload wird
+    zur Anfrage zum Datentausch); ein gültiger Link bleibt dann `open` statt `expired`, `attach` legt die Anfrage an.
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -246,7 +248,9 @@ paths:
       description: |
         Neue Version (Quelle `link`), bisherige `superseded`, Status zurück in die Prüfung; Ereignisse
         `proba.artwork.superseded` und `proba.artwork.received`. Danach ist der Link `used`. Ist die Position schon in
-        der Produktion (`released`), wird daraus eine Anfrage zum Datentausch (Stufe 5).
+        der Produktion (`released`, Link-Stand `exchange: true`), wird daraus eine Anfrage zum Datentausch
+        (ab 0.6, uebergabe.md 5.1): neue Version `requested`, Position `exchange_requested`, ein Mitarbeiter entscheidet.
+        Bei interner Produktion vor dem Produktionsstart ersetzt Proba die Datei direkt wie sonst auch.
       operationId: probaArtworkLinkAttach
       parameters:
         - { name: token, in: path, required: true, schema: { type: string } }

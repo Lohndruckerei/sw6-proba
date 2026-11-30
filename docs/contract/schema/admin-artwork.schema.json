@@ -255,7 +255,8 @@
           "release",
           "resend",
           "approval_request",
-          "approval_reminders_restart"
+          "approval_reminders_restart",
+          "exchange_decide"
         ]
       }
     },
@@ -350,6 +351,68 @@
             "null"
           ],
           "format": "date-time"
+        }
+      }
+    },
+    "exchange": {
+      "description": "Offene Anfrage zum Datentausch nach der Übergabe (0.6, uebergabe.md 5.1); null, wenn keine",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "versionId",
+        "versionNumber",
+        "requestedAt",
+        "source"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "angefragte Version (status requested)"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "currentVersionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "bisher übergebene Version"
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "enum": [
+            "customer",
+            "link",
+            "staff"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "enum": [
+            "opus",
+            "supplier",
+            null
+          ],
+          "description": "Ziel der bisherigen Übergabe"
+        },
+        "supplierName": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     }
@@ -823,7 +886,8 @@
           "enum": [
             "current",
             "superseded",
-            "rejected"
+            "rejected",
+            "requested"
           ]
         },
         "source": {

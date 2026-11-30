@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.5 (Entwurf)
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.6 (Entwurf: Datentausch 5.1)
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -24,7 +24,7 @@ Nur erweitern, nie brechen; jedes Plugin bleibt allein lauffähig. Fehlt ein Par
                                      released · Protokoll in ld_proba_handover
 ```
 
-Neue Daten nach `released` nimmt Proba nur als Anfrage zum Datentausch an (KONZEPT 3.4) – eigener Schritt nach diesem Entwurf.
+Neue Daten nach `released`: Datentausch nach Abschnitt 5.1 (1.6).
 
 ## 2. Ziel je Position (intern oder Lieferant)
 
@@ -123,6 +123,30 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
   `declined` → nur Freigabe.
 - **Lesen in Proba**: `JobStatusProvider::forOrder($orderId)` und neu `forLineItem($lineItemId): ?{jobId, jobNumber,
   status, started, currentStation, startedAt}` (Opus).
+
+### 5.1 Datentausch nach der Übergabe (1.6, Entwurf 2026-11-30, Zuschnitt vom Benutzer entschieden; Q3, Q31, L6)
+
+| Fall | Weg |
+|---|---|
+| **Intern (Opus), Job noch nicht gestartet** (`JobStatusProvider::forLineItem()` → `started: false`) | **direkt ersetzen** (Q31): neue Version wird aktuell, bisherige `superseded`, Einordnung wie jede neue Version (K3), alle Übergaben der Position `superseded` (Links gesperrt); Ereignisse `proba.artwork.superseded`, `.status_changed`; danach freigeben und per Klick neu übergeben (`released` an denselben Job, Opus übernimmt die Version) |
+| **Intern ab Produktionsstart** (`started: true`), **ohne Opus** (Dienst fehlt, Stand unbekannt) und **bei Lieferanten immer** (Benutzer) | **Anfrage**: neue Version mit Status `requested` (die aktuelle bleibt bis zur Entscheidung), Position `released` → `exchange_requested`, Ereignis `proba.artwork.exchange_requested` {versionId, versionNumber, currentVersionId, source, note, target, supplierId, supplierName}. Opus hält den laufenden bzw. nächsten Schritt an („Klärung Datentausch“). Eine weitere Anfrage ersetzt eine noch offene (die ältere wird `rejected`) |
+
+- **Auslöser** (Benutzer): Upload des Mitarbeiters im Arbeitsplatz (bisherige Route Mitarbeiter-Upload) und ein noch
+  gültiger Link „Neue Daten hochladen“ (Store-API 0.6: `artwork-link.exchange = true`, der Upload wird zur Anfrage statt
+  `PROBA__LINK_NOT_POSSIBLE`). Kundenkonto und Partnerportal folgen mit Stufe 6.
+- **Entscheiden** (`ld_proba.release`, Admin-API 0.6 `POST /_action/ld-proba/artwork/{id}/exchange/decide`):
+  - `accept` (Benutzer: **neu prüfen, dann übergeben**): angefragte Version wird aktuell, bisherige `superseded`,
+    Einordnung wie jede neue Version (K3; bei Mit Datencheck `manual_review`), alle Übergaben der Position
+    `superseded` (alte Links gesperrt, L6). Danach freigeben und per Klick neu übergeben; bei Lieferanten sendet der
+    LieferLotse die neue Version (Mailvorlage mit Hinweis „neue Druckdaten, alte nicht verwenden“ ist Sache des LieferLotse).
+  - `decline`: angefragte Version `rejected`, zurück auf `released`, optional Nachricht an den Kunden.
+  - Ereignis `proba.artwork.exchange_decided` {decision: accepted | declined, versionId, versionNumber, previousVersionId,
+    target, supplierId}.
+- **Für Opus (abgestimmt, sw6-opus a396f04)**: Bei `accepted` bleibt der Job angehalten (Grund „Neue Daten in Prüfung“),
+  bis das nächste `proba.artwork.released` mit dieser `versionId` kommt; erst dann übernimmt Opus die Version und gibt
+  frei (ersetzt das sofortige Übernehmen aus 5.). `declined` → Job freigeben. Ereignisse mit `target` ≠ opus ignoriert
+  Opus. Kommt nach `accepted` kein `released`, bleibt der Job sichtbar angehalten; abgebrochen wird dann über Opus bzw. Ordo.
+- **Protokoll**: `exchange.requested`, `exchange.replaced` (direkt ersetzt), `exchange.accepted`, `exchange.declined`.
 
 ### Lieferant über den LieferLotse (X5, Zweck `artwork_out`)
 | Fall | Vorschlag | Änderung im LieferLotse |
