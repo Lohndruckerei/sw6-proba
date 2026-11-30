@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Backend-Tests ohne Shopware-Kernel (Aufruf: bash .github/scripts/phpunit.sh, im Container oder in der GitHub-Prüfung).
+     Je Bereich ein Ordner (docs/ENTWICKLUNG.md): Pruefung/, später Arbeitsplatz/. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
+         bootstrap="bootstrap.php"
+         colors="true"
+         failOnWarning="true"
+         failOnRisky="true"
+         cacheResult="false">
+    <testsuites>
+        <testsuite name="Proba Prüfung">
+            <directory>Pruefung</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <ini name="date.timezone" value="Europe/Berlin"/>
+    </php>
+</phpunit>

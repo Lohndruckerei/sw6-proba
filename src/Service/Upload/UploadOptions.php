@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Upload;
 
-use Lohndruckerei\Proba\Migration\Migration1795500100ProbaCheck;
+use Lohndruckerei\Proba\Service\QuickCheck\ContourNames;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -105,7 +105,7 @@ class UploadOptions
                 ),
                 'hint' => ProbaTexts::get('external.hint', $locale),
             ],
-            'contourNames' => Migration1795500100ProbaCheck::CONTOUR_NAMES,
+            'contourNames' => ContourNames::DEFAULT,
             'uploadInConfigurator' => true,
             'takeoverFormats' => $takeover,
         ];

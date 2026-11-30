@@ -6,6 +6,7 @@ namespace Lohndruckerei\Proba\Migration;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Migration\MigrationStep;
+use Lohndruckerei\Proba\Service\QuickCheck\ContourNames;
 use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
@@ -21,10 +22,7 @@ class Migration1795500100ProbaCheck extends MigrationStep
     /**
      * Bekannte Namen der Schneidkontur (PRUEFREGELN 2, „Konturfarbe erkennen“).
      */
-    public const CONTOUR_NAMES = [
-        'cutcontour', 'cutcontur', 'contour', 'kontur', 'konturschnitt', 'schnitt', 'schneidlinie', 'stanze',
-        'stanzkontur', 'cut', 'thru-cut', 'cutline', 'plotter', 'perfcut', 'kisscut',
-    ];
+    public const CONTOUR_NAMES = ContourNames::DEFAULT;
 
     public function getCreationTimestamp(): int
     {
