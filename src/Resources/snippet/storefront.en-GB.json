@@ -260,6 +260,8 @@
             "invalid": "This link is invalid.",
             "expired": "This link has expired.",
             "expiredAt": "It was valid until %date%.",
+            "expiredNewLink": "Please write to us at %mail% with your order number %number% – we will then send you a new approval link.",
+            "mailSubject": "New approval link for order %number%",
             "superseded": "There is a newer version of this proof or new print data. Please use the link from our latest email.",
             "approved": "Thank you, the proof has been approved.",
             "approvedBy": "Approved by %name%.",
