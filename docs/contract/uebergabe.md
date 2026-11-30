@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.3
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.4
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -109,19 +109,30 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
 
 **Weg wählbar** (Benutzer, 2026-11-30): Wie die Daten zum Lieferanten kommen, ist vielfältig (Link per Mail, FTP/SFTP,
 direkter Upload ins Portal des Lieferanten …). Der Weg ist die **Schnittstelle** mit Zweck `artwork_out` im
-LieferLotse; je Lieferant können mehrere angelegt sein. Ohne Angabe nimmt der LieferLotse die erste aktive nach Position,
+LieferLotse; je Lieferant können mehrere angelegt sein. Ohne Angabe nimmt der LieferLotse die erste aktive nach Name,
 der Mitarbeiter kann bei der Übergabe eine andere wählen (`interfaceId`; die Admin-API von Proba bietet dafür die
 Schnittstellen des Lieferanten an). Je Schnittstelle ist einstellbar, ob Dateien übertragen werden oder nur der Link
 (z. B. SFTP „nur Link“). Ohne Schnittstelle meldet der LieferLotse `failure`, Proba fällt auf „manuell“ zurück
 (Paket herunterladen, Link kopieren).
 
-Technisch (Vorschlag LieferLotse, 2026-11-30, Umsetzung nach Freigabe dort):
+Technisch (**umgesetzt** in sw6-lieferlotse 0.14.0, 7ffef2f):
+- Dienst `Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService` (public; in Proba lose einbinden,
+  `on-invalid="null"`).
 - Feld `ld_supplier_interface.artwork_mode` = `files` | `link` (Vorgabe: email → link, ftp/sftp → files,
   portal_manual → link), nur für Zweck `artwork_out`, in der Schnittstellen-Maske wählbar.
-- Lesend `SupplierArtworkService::interfacesFor($supplierId, $ctx): list<{id, name, transport, artworkMode, active, position}>`
-  (nur `artwork_out`, aktive zuerst, dann nach Name). Proba bietet diese Liste in der Admin-API bei `release` an.
-- `send()` wie oben; `artworkMode` link → nur der Link, files → Dateien aus `path`. `TransportResult.details` zusätzlich
-  mit `artworkMode`. Für Lieferanten mit `internal` liefert `send()` immer `failure` (Übergabe über Opus).
+- Lesend `interfacesFor($supplierId, $ctx): list<{id, name, transport, artworkMode, active, isDefault}>` (nur
+  `artwork_out`, aktive zuerst, dann nach Name). Ohne `interfaceId` gilt die **erste aktive nach Name** (Schnittstellen
+  haben keine Position). Proba bietet diese Liste in der Admin-API bei `release` an.
+- `send($supplierId, $orderId, $files, ?$interfaceId, $ctx, ?$reference)`: `path` relativ zu
+  `shopware.filesystem.private` (kein `..`), `url` nur http(s). Modus `link` braucht `url`, Modus `files` braucht
+  `path`. `details` immer mit `channel`, `interfaceId`, `artworkMode`, `reference`; dazu E-Mail: `recipients`,
+  `subject`, `files`, bei Anhängen `bytes` (**höchstens 20 MB**, sonst `failure` mit Hinweis auf „nur Link“);
+  FTP/SFTP: `remotePaths` (Upload als `.part`); Portal: `manual`, `manualTask = upload_artwork`, `portalUrl`, `files`.
+- `failure` ohne Versand: interner oder inaktiver Lieferant, inaktive oder fremde Schnittstelle, keine Schnittstelle
+  `artwork_out`, Bestellung unbekannt. Proba zeigt den Text in der Akte und bietet „manuell“ an.
+- Flow-Ereignisse `lieferlotse.artwork.sent` / `.failed` mit `supplierOrder.artwork` (files, interfaceName, success,
+  message, details mit `reference` = handoverId). Fehlt die Bestellung, gibt es kein Ereignis, Proba wertet dann das
+  Ergebnis von `send()` aus.
 
 Proba sendet nie selbst an Lieferanten; Zugangsdaten bleiben im LieferLotse.
 
