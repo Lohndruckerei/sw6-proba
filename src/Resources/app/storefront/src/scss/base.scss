@@ -155,7 +155,7 @@
 .lp-approval__ack { padding: .5rem .75rem; border-radius: var(--bs-border-radius); background: var(--bs-warning-bg-subtle); }
 .lp-approval__ack-message { margin: 0 0 .375rem; }
 .lp-approval__confirm .form-check-label { font-weight: 700; }
-.lp-approval__name .form-text, .lp-approval__comment-field .form-text { margin: .25rem 0 0; }
+.lp-approval__name .form-text, .lp-approval__comment-field .form-text { margin: .25rem 0 0; font-size: .875rem; color: var(--bs-secondary-color); }
 .lp-approval__submit { display: grid; gap: .375rem; justify-items: start; }
 .lp-approval__reason, .lp-approval__until { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }
 .lp-approval__comment { margin: .5rem 0 0; padding-left: .75rem; border-left: 3px solid var(--bs-border-color); }
