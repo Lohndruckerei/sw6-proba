@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.0
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.1
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -88,6 +88,13 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
   Proba-Auftragsblatt hängt als Anhang dran (Druckdaten, Aufteilung, Konturfarbe, Prüfergebnis, Kundenfreigaben). Für
   **Lieferanten** enthält das Proba-Auftragsblatt zusätzlich **Liefertermin** und **Versandart** (lose aus Bestellung,
   Mensura, Vectura). Nichts doppelt.
+  **Ergänzung 1.1** (Benutzer in Opus: „Beides“, sw6-opus ae798f4): Das Proba-Auftragsblatt zeigt bei internen
+  Aufträgen zusätzlich **Station und Maschine**, sobald Opus sie kennt. Proba liest sie lose über
+  `JobPlanProvider::forLineItem($lineItemId): ?{jobId, jobNumber, station, machine, plannedAt}` (station = aktueller
+  bzw. nächster Schritt, machine = Druckstation laut Route oder null, plannedAt null bis zur Kapazitätsplanung, null =
+  kein Job). Auf `opus.job.planned` (lineItemId, jobId, station, machine, plannedAt) erzeugt **Proba** das Auftragsblatt
+  neu; Opus erzeugt keine Proba-Dokumente. Der Opus-Laufzettel mit QR bleibt zusätzlich. Bei neuer Version
+  (`proba.artwork.superseded` bzw. neuer Übergabe) übernimmt Opus die Version am bestehenden Job (idempotent).
 - **Datentausch (Q31)**: bis zum Produktionsstart ersetzt Proba die Datei (neue Version, `proba.artwork.superseded`,
   neue Übergabe). Ab **`opus.job.started`** (neu in Opus: erster Schritt nach der Datenprüfung gestartet) nur noch über
   die Klärung (Q3): `proba.artwork.exchange_requested` → Opus setzt den laufenden bzw. nächsten Schritt auf blocked
@@ -164,4 +171,4 @@ Protokoll `ld_proba_log`.
 | LieferLotse | `ld_supplier_material`, `MaterialSupplierProvider`, Lieferant „INTERN“, `SupplierArtworkService`, Weg je Schnittstelle (Dateien oder nur Link) | Vorschlag des LieferLotse eingearbeitet (2., 5.); Umsetzung nach Freigabe durch den Benutzer im LieferLotse |
 | Ordo | `PositionTargetProvider`, `ordo.position.target_changed`, Ordo Archiv (`ArchiveService`/`ArchiveProvider`) | Vorschlag von Ordo eingearbeitet (sw6-ordo 92a3df8); offen beim Benutzer: Aufbewahrungsdauer und Ablageort des Archivs |
 | Ordo ↔ Mensura | Woher Ordo die Material-ID einer Position nimmt | Sache von Ordo und Mensura |
-| Opus | `released` als Auslöser, Lesen aus dem Archiv, Station/Maschine fürs Auftragsblatt, `JobStatusProvider`/`opus.job.started` | **abgestimmt** (sw6-opus 7d10a60, INTEGRATION.md „Proba → Opus“, vom Benutzer freigegeben); Umsetzung in „Opus Produktion“ |
+| Opus | `released` als Auslöser, Lesen aus dem Archiv, Station/Maschine fürs Auftragsblatt, `JobStatusProvider`/`opus.job.started` | **abgestimmt** (sw6-opus 7d10a60 und ae798f4, INTEGRATION.md „Proba → Opus“, vom Benutzer freigegeben; dazu `JobPlanProvider`, `opus.job.planned`); Umsetzung in „Opus Produktion“ |
