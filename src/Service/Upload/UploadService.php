@@ -56,6 +56,29 @@ class UploadService
      */
     public function start(array $payload, SalesChannelContext $context): array
     {
+        return $this->create($payload, $context->getSalesChannelId(), $context->getToken(), $context->getCustomer()?->getId(), $context->getContext(), UploadOptions::EXPIRES_DAYS);
+    }
+
+    /**
+     * Upload durch einen Mitarbeiter (Arbeitsplatz, Vertrag admin-api): gehört dem Benutzer, ohne Verkaufskanal,
+     * läuft nach 2 Tagen ab, wenn er keiner Position zugeordnet wird.
+     *
+     * @param array<string, mixed> $payload {fileName, size, sha256?}
+     *
+     * @return array{uploadId: string, chunkSize: int, chunks: int}
+     */
+    public function startStaff(array $payload, Context $context): array
+    {
+        return $this->create($payload, null, self::staffToken($context), null, $context, 2);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @return array{uploadId: string, chunkSize: int, chunks: int}
+     */
+    private function create(array $payload, ?string $salesChannelId, string $owner, ?string $customerId, Context $context, int $expiresDays): array
+    {
         $fileName = $payload['fileName'] ?? null;
         $size = $payload['size'] ?? null;
         if (!\is_string($fileName) || trim($fileName) === '' || mb_strlen($fileName) > 255) {
@@ -70,7 +93,6 @@ class UploadService
         }
         $mimeType = \is_string($payload['mimeType'] ?? null) ? mb_substr($payload['mimeType'], 0, 255) : null;
 
-        $salesChannelId = $context->getSalesChannelId();
         $maxSize = $this->options->maxSize($salesChannelId);
         if ($size > $maxSize) {
             throw new UploadException(413, 'PROBA__FILE_TOO_LARGE', 'error.file_too_large', [
@@ -93,8 +115,8 @@ class UploadService
         $this->uploadRepository->create([[
             'id' => $id,
             'salesChannelId' => $salesChannelId,
-            'contextToken' => $context->getToken(),
-            'customerId' => $context->getCustomer()?->getId(),
+            'contextToken' => $owner,
+            'customerId' => $customerId,
             'fileName' => self::cleanFileName($fileName),
             'size' => $size,
             'mimeType' => $mimeType,
@@ -103,8 +125,8 @@ class UploadService
             'chunkSize' => UploadOptions::CHUNK_SIZE,
             'chunkCount' => $chunks,
             'chunksReceived' => [],
-            'expiresAt' => (new \DateTimeImmutable('+' . UploadOptions::EXPIRES_DAYS . ' days'))->format(\DATE_ATOM),
-        ]], $context->getContext());
+            'expiresAt' => (new \DateTimeImmutable('+' . $expiresDays . ' days'))->format(\DATE_ATOM),
+        ]], $context);
 
         return ['uploadId' => $id, 'chunkSize' => UploadOptions::CHUNK_SIZE, 'chunks' => $chunks];
     }
@@ -116,7 +138,27 @@ class UploadService
      */
     public function chunk(string $uploadId, int $index, $body, SalesChannelContext $context): array
     {
-        $upload = $this->load($uploadId, $context);
+        return $this->writeChunk($this->load($uploadId, $context), $index, $body);
+    }
+
+    /**
+     * @param resource $body
+     *
+     * @return array{received: int, missing: list<int>}
+     */
+    public function chunkStaff(string $uploadId, int $index, $body, Context $context): array
+    {
+        return $this->writeChunk($this->loadStaff($uploadId, $context), $index, $body);
+    }
+
+    /**
+     * @param resource $body
+     *
+     * @return array{received: int, missing: list<int>}
+     */
+    private function writeChunk(ProbaUploadEntity $upload, int $index, $body): array
+    {
+        $uploadId = $upload->getId();
         if ($upload->getState() !== UploadState::UPLOADING) {
             throw new UploadException(409, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
         }
@@ -160,31 +202,83 @@ class UploadService
         if ($upload->getState() === UploadState::CHECKED) {
             return $upload; // wiederholter Aufruf: gleiches Ergebnis
         }
+        $this->assertComplete($upload);
+        $target = $this->targets->resolve($rawTarget, $context);
+        $profile = $this->profiles->resolve($target, $context->getContext());
+        $check = $this->finish($upload, $target, $profile, $context->getLanguageInfo()->localeCode, $context->getContext());
+        $this->log->customer($context, ['uploadId' => $uploadId], 'upload.checked', null, [
+            'fileName' => $upload->getFileName(), 'type' => $check['type'], 'quickCheck' => $check['quickCheck']['status'],
+        ]);
+
+        return $this->load($uploadId, $context);
+    }
+
+    /**
+     * Mitarbeiter-Upload abschließen und gegen die Sollwerte der Position prüfen (Sollwerte vom Aufrufer).
+     *
+     * @param array<string, mixed>|null $target
+     */
+    public function completeStaff(string $uploadId, ?array $target, string $locale, Context $context): ProbaUploadEntity
+    {
+        $upload = $this->loadStaff($uploadId, $context);
+        if ($upload->getState() !== UploadState::CHECKED) {
+            $this->assertComplete($upload);
+            $this->finish($upload, $target, $this->profiles->resolve($target, $context), $locale, $context);
+        }
+
+        return $this->loadStaff($uploadId, $context);
+    }
+
+    /**
+     * Upload eines Mitarbeiters; nur der Benutzer, der ihn angemeldet hat.
+     */
+    public function loadStaff(string $uploadId, Context $context): ProbaUploadEntity
+    {
+        if (!Uuid::isValid($uploadId)) {
+            throw UploadException::notFound();
+        }
+        $upload = $this->uploadRepository->search(new Criteria([$uploadId]), $context)->getEntities()->first();
+        if (!$upload instanceof ProbaUploadEntity || $upload->getContextToken() !== self::staffToken($context)) {
+            throw UploadException::notFound();
+        }
+
+        return $upload;
+    }
+
+    private function assertComplete(ProbaUploadEntity $upload): void
+    {
         if ($upload->getState() !== UploadState::UPLOADING) {
             throw new UploadException(409, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
         }
-
-        $received = $this->receivedChunks($upload);
-        $missing = $this->missing($upload, $received);
+        $missing = $this->missing($upload, $this->receivedChunks($upload));
         if ($missing !== []) {
             throw new UploadException(422, 'PROBA__CHUNKS_MISSING', 'error.chunks_missing', [], ['missing' => $missing]);
         }
+    }
 
-        $target = $this->targets->resolve($rawTarget, $context);
-        $profile = $this->profiles->resolve($target, $context->getContext());
-
+    /**
+     * Zusammensetzen, Prüfsumme, Schnellprüfung, ablegen.
+     *
+     * @param array<string, mixed>|null $target
+     * @param array<string, mixed>      $profile
+     *
+     * @return array<string, mixed> Ergebnis der Schnellprüfung (type, quickCheck, analysis …)
+     */
+    private function finish(ProbaUploadEntity $upload, ?array $target, array $profile, string $locale, Context $context): array
+    {
+        $uploadId = $upload->getId();
         $path = $this->assemble($upload);
         try {
             $sha256 = hash_file('sha256', $path);
             if ($upload->getSha256() !== null && $upload->getSha256() !== $sha256) {
                 $this->discardChunks($uploadId);
-                $this->update($upload, ['state' => UploadState::FAILED], $context);
+                $this->uploadRepository->update([['id' => $uploadId, 'state' => UploadState::FAILED]], $context);
                 throw new UploadException(422, 'PROBA__CHECKSUM_MISMATCH', 'error.checksum_mismatch');
             }
 
-            $this->update($upload, ['state' => UploadState::CHECKING], $context);
+            $this->uploadRepository->update([['id' => $uploadId, 'state' => UploadState::CHECKING]], $context);
             $read = $this->quickCheck->read($path, $upload->getFileName());
-            $check = $this->quickCheck->evaluate($read['type'], $read['raw'], $target, $profile, $context->getLanguageInfo()->localeCode, $uploadId);
+            $check = $this->quickCheck->evaluate($read['type'], $read['raw'], $target, $profile, $locale, $uploadId);
             $check['type'] = $read['type'];
 
             $storagePath = self::DIR . $uploadId . '/file';
@@ -204,8 +298,8 @@ class UploadService
         }
         $this->discardChunks($uploadId);
 
-        $status = $check['quickCheck']['status'];
-        $this->update($upload, [
+        $this->uploadRepository->update([[
+            'id' => $uploadId,
             'state' => UploadState::CHECKED,
             'type' => $check['type'],
             'sha256' => $sha256,
@@ -215,13 +309,17 @@ class UploadService
             'colorSpace' => $check['colorSpace'],
             'analysis' => $check['analysis'],
             'quickCheck' => $check['quickCheck'],
-            'quickCheckStatus' => $status,
-        ], $context);
-        $this->log->customer($context, ['uploadId' => $uploadId], 'upload.checked', null, [
-            'fileName' => $upload->getFileName(), 'type' => $check['type'], 'quickCheck' => $status,
-        ]);
+            'quickCheckStatus' => $check['quickCheck']['status'],
+        ]], $context);
 
-        return $this->load($uploadId, $context);
+        return $check;
+    }
+
+    private static function staffToken(Context $context): string
+    {
+        $source = $context->getSource();
+
+        return 'staff:' . ($source instanceof \Shopware\Core\Framework\Api\Context\AdminApiSource ? (string) $source->getUserId() : 'system');
     }
 
     /**

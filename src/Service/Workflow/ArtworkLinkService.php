@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\Workflow;
+
+use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
+use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
+use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
+use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
+use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Lohndruckerei\Proba\Service\Upload\UploadOptions;
+use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
+use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+
+/**
+ * Link „Neue Daten hochladen“ aus der Fehlermeldung (K1, Store-API 0.3 artwork-link): ohne Login, nur über den
+ * Token aus der Mail. Zeigt Fehlermeldung, abgelehnte Datei und Sollwerte; hängt einen geprüften Upload als neue
+ * Version an (Quelle `link`). Danach ist der Link benutzt.
+ */
+class ArtworkLinkService
+{
+    public const STATE_OPEN = 'open';
+    public const STATE_USED = 'used';
+    public const STATE_EXPIRED = 'expired';
+
+    public function __construct(
+        private readonly EntityRepository $messageRepository,
+        private readonly EntityRepository $acknowledgementRepository,
+        private readonly ArtworkWorkflowService $workflow,
+        private readonly ArtworkVersionService $versions,
+        private readonly UploadService $uploads,
+        private readonly UploadSerializer $serializer,
+        private readonly UploadOptions $options,
+        private readonly CheckProfileResolver $profiles,
+    ) {
+    }
+
+    /**
+     * @return array<string, mixed> Vertrag artwork-link.schema.json
+     */
+    public function view(string $token, SalesChannelContext $context, string $routePrefix): array
+    {
+        [$message, $artwork] = $this->find($token, $context->getContext());
+
+        return $this->toArray($message, $artwork, $context, $routePrefix);
+    }
+
+    /**
+     * @param list<array{key?: mixed}> $acknowledgements
+     *
+     * @return array<string, mixed> neuer Stand (state used)
+     */
+    public function attach(string $token, string $uploadId, array $acknowledgements, SalesChannelContext $context, string $routePrefix, ?string $ip): array
+    {
+        $systemContext = $context->getContext();
+        [$message, $artwork] = $this->find($token, $systemContext);
+        $state = $this->state($message, $artwork);
+        if ($state === self::STATE_USED) {
+            throw new UploadException(410, 'PROBA__LINK_USED', 'link.used');
+        }
+        if ($state === self::STATE_EXPIRED) {
+            throw new UploadException(410, 'PROBA__LINK_EXPIRED', 'link.expired', ['mail' => $this->options->mail($context->getSalesChannelId())]);
+        }
+        if (!\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
+            throw new UploadException(409, 'PROBA__LINK_NOT_POSSIBLE', 'link.not_possible');
+        }
+
+        $upload = $this->uploads->load($uploadId, $context);
+
+        // Hinweise mit Kundenfreigabe (S9) müssen bestätigt sein
+        $given = [];
+        foreach ($acknowledgements as $ack) {
+            if (\is_array($ack) && \is_string($ack['key'] ?? null)) {
+                $given[$ack['key']] = true;
+            }
+        }
+        $writes = [];
+        $missing = [];
+        foreach ($upload->getQuickCheck()['results'] ?? [] as $result) {
+            if (!($result['customerApproval'] ?? false)) {
+                continue;
+            }
+            if (!isset($given[$result['key']])) {
+                $missing[] = $result['key'];
+                continue;
+            }
+            $writes[] = [
+                'uploadId' => $upload->getId(), 'ruleKey' => $result['key'],
+                'wording' => $result['message'] . (isset($result['fix']) ? ' ' . $result['fix'] : ''),
+                'source' => AcknowledgementSource::LINK, 'customerId' => $artwork->getOrder()?->getOrderCustomer()?->getCustomerId(),
+                'ipAddress' => $ip, 'acknowledgedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
+            ];
+        }
+        if ($missing !== []) {
+            throw new UploadException(422, 'PROBA__APPROVAL_MISSING', 'link.approval_missing', [], ['keys' => $missing]);
+        }
+        if ($writes !== []) {
+            $this->acknowledgementRepository->create($writes, $systemContext);
+        }
+
+        $customerId = $artwork->getOrder()?->getOrderCustomer()?->getCustomerId();
+        $this->versions->addVersion($artwork, $upload, ArtworkFileSource::LINK, 'Neue Daten über den Link aus der Fehlermeldung', null, false, $customerId, $systemContext);
+        $this->messageRepository->update([['id' => $message->getId(), 'linkUsedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $systemContext);
+
+        return $this->view($token, $context, $routePrefix);
+    }
+
+    /**
+     * @return array{0: ProbaMessageEntity, 1: ProbaArtworkEntity}
+     */
+    private function find(string $token, Context $context): array
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{32,128}$/', $token) !== 1) {
+            throw new UploadException(404, 'PROBA__LINK_INVALID', 'link.invalid');
+        }
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('linkTokenHash', hash('sha256', $token)))
+            ->addFilter(new EqualsFilter('kind', MessageKind::REJECTION))
+            ->setLimit(1);
+        $message = $this->messageRepository->search($criteria, $context)->getEntities()->first();
+        if (!$message instanceof ProbaMessageEntity) {
+            throw new UploadException(404, 'PROBA__LINK_INVALID', 'link.invalid');
+        }
+
+        return [$message, $this->workflow->load($message->getArtworkId(), $context)];
+    }
+
+    private function state(ProbaMessageEntity $message, ProbaArtworkEntity $artwork): string
+    {
+        if ($message->getLinkUsedAt() !== null) {
+            return self::STATE_USED;
+        }
+        if ($message->getLinkExpiresAt() === null || $message->getLinkExpiresAt() < new \DateTimeImmutable()) {
+            return self::STATE_EXPIRED;
+        }
+
+        return $artwork->getStatus() === ArtworkStatus::RELEASED || $artwork->getStatus() === ArtworkStatus::EXCHANGE_REQUESTED
+            ? self::STATE_EXPIRED
+            : self::STATE_OPEN;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function toArray(ProbaMessageEntity $message, ProbaArtworkEntity $artwork, SalesChannelContext $context, string $routePrefix): array
+    {
+        $state = $this->state($message, $artwork);
+        $target = $artwork->getTarget() ?? [];
+        $profile = $this->profiles->resolve($target === [] ? null : $target, $context->getContext());
+
+        $rejected = null;
+        if ($message->getArtworkFileId() !== null) {
+            $files = $this->versions->files($artwork->getId(), $context->getContext());
+            $file = $files[$message->getArtworkFileId()] ?? null;
+            if ($file !== null) {
+                $rejected = ['fileName' => $file->getFileName(), 'quickCheck' => $file->getQuickCheck()];
+            }
+        }
+
+        $uploads = [];
+        if ($state === self::STATE_USED && $artwork->getCurrentFile()?->getUploadId() !== null) {
+            foreach ($this->uploads->loadMany([(string) $artwork->getCurrentFile()->getUploadId()], $context) as $upload) {
+                $uploads[] = $this->serializer->toArray($upload, $routePrefix);
+            }
+        }
+
+        return [
+            'state' => $state,
+            'orderNumber' => (string) $artwork->getOrder()?->getOrderNumber(),
+            'lineItem' => [
+                'label' => (string) $artwork->getOrderLineItem()?->getLabel(),
+                'quantity' => (int) $artwork->getOrderLineItem()?->getQuantity(),
+                'position' => (int) $artwork->getOrderLineItem()?->getPosition(),
+            ],
+            'message' => ['text' => $message->getText(), 'createdAt' => $message->getCreatedAt()?->format(\DATE_ATOM)],
+            'rejectedFile' => $rejected,
+            'target' => [
+                'widthMm' => $target['widthMm'] ?? null,
+                'heightMm' => $target['heightMm'] ?? null,
+                'bleedMm' => $profile['bleedMm'],
+                'quantity' => (int) ($target['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity()),
+                'sides' => (int) ($target['sides'] ?? 1),
+                'cutType' => $target['cutType'] ?? null,
+            ],
+            'expiresAt' => $message->getLinkExpiresAt()?->format(\DATE_ATOM),
+            'canUpload' => $state === self::STATE_OPEN,
+            'uploads' => $uploads,
+        ];
+    }
+
+}

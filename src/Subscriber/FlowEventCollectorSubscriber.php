@@ -8,6 +8,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkQuestionEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRejectedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Event\BusinessEventCollectorEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -22,6 +23,7 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArtworkReceivedEvent::class,
         ArtworkRejectedEvent::class,
         ArtworkQuestionEvent::class,
+        ArtworkSupersededEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)
