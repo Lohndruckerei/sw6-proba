@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Hilfe für die Shop-Tests: ruft Proba-Dienste über den Shopware-Kernel auf (wie es später die Admin-Controller tun).
+ * Aufruf im Container: php kernel.php '<json>'  mit {"action": "...", ...}; Ausgabe: JSON.
+ * Nur für die lokale Testumgebung, nie im Plugin geladen.
+ */
+
+use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkVersionService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
+use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\Plugin\KernelPluginLoader\DbalKernelPluginLoader;
+use Symfony\Component\Dotenv\Dotenv;
+
+$root = '/var/www/html';
+$classLoader = require $root . '/vendor/autoload.php';
+(new Dotenv())->usePutenv()->bootEnv($root . '/.env');
+$kernel = KernelFactory::create('prod', false, $classLoader, new DbalKernelPluginLoader($classLoader, null, \Shopware\Core\Kernel::getConnection()));
+$kernel->boot();
+$c = $kernel->getContainer();
+$cmd = json_decode($argv[1] ?? '{}', true, 512, \JSON_THROW_ON_ERROR);
+$sys = Context::createDefaultContext();
+$user = $c->get('user.repository')->search((new Criteria())->addFilter(new EqualsFilter('username', 'admin')), $sys)->first();
+$editor = new Context(new AdminApiSource($user->getId()));                 // ohne Admin-Rechte: Dienste müssen selbst gehen
+$adminSource = new AdminApiSource($user->getId());
+$adminSource->setIsAdmin(true);
+$admin = new Context($adminSource);
+$events = [];
+foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted'] as $name) {
+    $c->get('event_dispatcher')->addListener('proba.artwork.' . $name, static function ($e) use (&$events, $name): void {
+        $v = $e->getValues()['artwork'];
+        $events[] = ['name' => $name, 'orderId' => $e->getOrderId(), 'status' => $v['status'] ?? null, 'versionNumber' => $v['versionNumber'] ?? null,
+            'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
+    });
+}
+$artworks = static function (string $orderId) use ($c, $sys): array {
+    $list = [];
+    foreach ($c->get('ld_proba_artwork.repository')->search((new Criteria())->addFilter(new EqualsFilter('orderId', $orderId))->addAssociation('orderLineItem'), $sys) as $a) {
+        $list[] = ['id' => $a->getId(), 'status' => $a->getStatus(), 'versionId' => $a->getCurrentFileId(), 'lineItem' => $a->getOrderLineItem()?->getIdentifier()];
+    }
+
+    return $list;
+};
+$wf = $c->get(ArtworkWorkflowService::class);
+$out = null;
+try {
+    $out = match ($cmd['action']) {
+        'artworks' => $artworks($cmd['orderId']),
+        'reject' => $wf->reject($cmd['artworkId'], $cmd['versionId'], $cmd['blockKeys'] ?? [], $cmd['text'] ?? null, $cmd['notify'] ?? true, 14, $editor),
+        'question' => $wf->question($cmd['artworkId'], $cmd['versionId'], [], $cmd['text'], true, $editor),
+        'resume' => $wf->resume($cmd['artworkId'], $cmd['versionId'], $cmd['note'] ?? null, $editor),
+        'note' => $wf->note($cmd['artworkId'], $cmd['text'], $editor),
+        'checkItem' => (function () use ($wf, $cmd, $editor) {
+            $r = $wf->checkItem($cmd['artworkId'], $cmd['itemId'], $cmd['versionId'], $cmd['done'], $cmd['note'] ?? null, $editor);
+
+            return ['done' => $r['item']->getDone(), 'checklist' => $r['checklist']];
+        })(),
+        'staffUpload' => (function () use ($c, $cmd, $editor) {
+            $uploads = $c->get(UploadService::class);
+            $data = base64_decode($cmd['data']);
+            $s = $uploads->startStaff(['fileName' => $cmd['fileName'], 'size' => \strlen($data)], $editor);
+            $fh = fopen('php://memory', 'w+b');
+            fwrite($fh, $data);
+            rewind($fh);
+            $uploads->chunkStaff($s['uploadId'], 0, $fh, $editor);
+
+            return $c->get(ArtworkVersionService::class)->completeStaffUpload($s['uploadId'], $cmd['artworkId'], $cmd['versionId'], $cmd['reason'], $cmd['note'] ?? null, $cmd['keepManual'] ?? true, $editor);
+        })(),
+        'counts' => $c->get(ArtworkQueryService::class)->counts($admin),
+        'list' => $c->get(ArtworkQueryService::class)->list($cmd['area'], $cmd['request'] ?? [], $admin),
+        'artwork' => $c->get(ArtworkQueryService::class)->artwork($cmd['artworkId'], ($cmd['asViewer'] ?? false) ? $editor : $admin),
+        'messageBlocks' => $c->get(ArtworkQueryService::class)->messageBlocks($admin),
+        'reminderRun' => $c->get(ArtworkReminderService::class)->run($sys, new DateTimeImmutable($cmd['at'], new DateTimeZone('Europe/Berlin'))),
+        'reminderRestart' => $c->get(ArtworkReminderService::class)->restart($cmd['artworkId'], 'Test', $editor),
+        'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
+        default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
+    };
+    echo json_encode(['ok' => true, 'result' => $out, 'events' => $events], \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES), "\n";
+} catch (Throwable $e) {
+    echo json_encode(['ok' => false, 'error' => (new ReflectionClass($e))->getShortName(), 'code' => $e->errorCode ?? null, 'status' => $e->statusCode ?? null, 'message' => $e->getMessage(), 'events' => $events], \JSON_UNESCAPED_UNICODE), "\n";
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Message;
 
+use Lohndruckerei\Proba\Service\Upload\OrphanCleaner;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
@@ -18,6 +19,7 @@ class UploadCleanupTaskHandler extends ScheduledTaskHandler
         EntityRepository $scheduledTaskRepository,
         LoggerInterface $exceptionLogger,
         private readonly UploadService $uploads,
+        private readonly OrphanCleaner $orphans,
     ) {
         parent::__construct($scheduledTaskRepository, $exceptionLogger);
     }
@@ -28,5 +30,7 @@ class UploadCleanupTaskHandler extends ScheduledTaskHandler
         // in Paketen, damit auch viele abgelaufene Uploads nicht eine Nachricht blockieren
         for ($i = 0; $i < 20 && $this->uploads->deleteExpired($context) > 0; ++$i) {
         }
+        // Reste gelöschter Bestellungen (Uploads, Dateien)
+        $this->orphans->run();
     }
 }

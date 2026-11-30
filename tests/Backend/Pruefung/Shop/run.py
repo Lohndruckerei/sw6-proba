@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""Shop-Tests von Proba (Bereich Prüfung) gegen den lokalen Shop. Aufruf und Voraussetzungen: README.md.
+
+Abläufe: Upload in Teilstücken, Schnellprüfung mit Sollwerten, Warenkorb und Bestellsperre, Bestellabschluss mit
+Einordnung (K3) und Ereignissen, Aktionen des Arbeitsplatzes mit Link „Neue Daten hochladen“ und Mitarbeiter-Version,
+Abfragen (Akte, Listen, Zähler, gegen die Vertrags-Schemas), Erinnerungen mit Feiertagen. Räumt am Ende immer auf.
+"""
+import glob, hashlib, json, os, sys, uuid
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import ALU, FOLIE, Admin, Report, Store, access_key, b64, jpg, kernel, pdf, sh  # noqa: E402
+
+CONTRACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../docs/contract/schema')
+R = Report()
+KEY = access_key()
+ADMIN = Admin()
+ORDERS, CUSTOMERS, FLOWS, TAGS = [], [], [], []
+
+
+def section(name):
+    print('\n== ' + name)
+
+
+def order(store):
+    st, o = store('POST', '/checkout/order', {})
+    if R.check('Bestellung angelegt', st == 200 and isinstance(o, dict) and 'id' in o, o):
+        ORDERS.append(o['id'])
+        return o
+    return None
+
+
+def artworks(order_id):
+    return {a['lineItem']: a for a in kernel({'action': 'artworks', 'orderId': order_id})['result']}
+
+
+def schema_validator():
+    try:
+        from jsonschema import Draft202012Validator
+        from referencing import Registry, Resource
+    except ImportError:
+        return None
+    base = 'https://lohndruckerei.eu/proba/contract/schema/'
+    reg = Registry()
+    for p in glob.glob(os.path.join(CONTRACT, '*.json')):
+        reg = reg.with_resource(base + os.path.basename(p), Resource.from_contents(json.load(open(p))))
+
+    def valid(data, ref):
+        errs = list(Draft202012Validator({'$ref': base + ref}, registry=reg).iter_errors(data))
+        return '; '.join(f"{list(e.path)}: {e.message[:120]}" for e in errs[:3])
+    return valid
+
+
+# ---------------------------------------------------------------------------------------------------------------
+def test_upload():
+    section('Upload in Teilstücken')
+    s = Store(KEY)
+    st, o = s('GET', '/ld-proba/options')
+    R.check('Optionen: 2 GB, 5 MiB, ZIP in formats', st == 200 and o['maxSize'] == 2147483648 and o['chunkSize'] == 5242880 and any(f['type'] == 'zip' for f in o['formats']), o)
+    data = pdf(bleed=2) + b'%' + os.urandom(11 * 1024 * 1024) + b'\n%%EOF\n'
+    st, r = s('POST', '/ld-proba/upload', {'fileName': 'gross.pdf', 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+    R.check('anmelden: 3 Teilstücke', st == 201 and r['chunks'] == 3, r)
+    uid = r['uploadId']
+    for i in (0, 2):
+        s('PUT', f'/ld-proba/upload/{uid}/chunk/{i}', raw=data[i * 5242880:(i + 1) * 5242880], ctype='application/octet-stream')
+    st, res = s('POST', f'/ld-proba/upload/{uid}/complete', {})
+    R.check('abschließen ohne Teilstück 1: 422 mit meta.missing', st == 422 and res['errors'][0]['meta']['missing'] == [1], res)
+    st, res = s('PUT', f'/ld-proba/upload/{uid}/chunk/1', raw=b'x', ctype='application/octet-stream')
+    R.check('falsche Teilstückgröße: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__CHUNK_INVALID', res)
+    s('PUT', f'/ld-proba/upload/{uid}/chunk/1', raw=data[5242880:2 * 5242880], ctype='application/octet-stream')
+    st, res = s('POST', f'/ld-proba/upload/{uid}/complete', {})
+    R.check('abschließen: PDF geprüft', st == 200 and res['type'] == 'pdf' and res['state'] == 'checked', res)
+    st, body = s('GET', f'/ld-proba/upload/{uid}/file')
+    R.check('Datei byte-genau zurück', st == 200 and hashlib.sha256(body).hexdigest() == hashlib.sha256(data).hexdigest())
+    st, _ = s('GET', f'/ld-proba/upload/{uid}', token='fremder-token')
+    R.check('fremder Kontext: 404', st == 404)
+    st, res = s('POST', '/ld-proba/upload', {'fileName': 'riesig.pdf', 'size': 3 * 1024 ** 3})
+    R.check('3 GB: 413 mit Mailadresse', st == 413 and res['errors'][0]['meta']['mail'], res)
+    st, res = s('POST', '/ld-proba/upload', {'fileName': 'programm.exe', 'size': 10})
+    R.check('.exe: 415', st == 415, res)
+    small = pdf()
+    st, r = s('POST', '/ld-proba/upload', {'fileName': 'x.pdf', 'size': len(small), 'sha256': '0' * 64})
+    s('PUT', f"/ld-proba/upload/{r['uploadId']}/chunk/0", raw=small, ctype='application/octet-stream')
+    st, res = s('POST', f"/ld-proba/upload/{r['uploadId']}/complete", {})
+    R.check('falsche Prüfsumme: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__CHECKSUM_MISMATCH', res)
+    st, res = s.upload('daten.zip', b'PK\x03\x04' + bytes(300))
+    R.check('ZIP ohne Übernahme: Druckdaten, Prüfung später', st == 200 and res['quickCheck']['status'] == 'not_checked', res)
+    for u in (uid, r['uploadId'], res.get('id')):
+        if u:
+            s('DELETE', f'/ld-proba/upload/{u}')
+    st, _ = s('GET', f'/ld-proba/upload/{uid}')
+    R.check('gelöscht: 404', st == 404)
+
+
+def test_quick_check():
+    section('Schnellprüfung mit Sollwerten')
+    s = Store(KEY)
+    li = s.mensura(ALU, 1000, 700, per=5)
+    st, ok = s.upload('schild.pdf', pdf(bleed=5), {'lineItemId': li})
+    R.check('Sollwerte aus der Warenkorbposition: Format ok', st == 200 and any(x['key'] == 'format.size' and x['status'] == 'ok' for x in ok['quickCheck']['results']), ok)
+    st, rgb = s.upload('rgb.jpg', jpg(2400, 1200), {'lineItemId': li})
+    R.check('JPG: Auflösung und RGB mit Kundenfreigabe', st == 200 and {x['key'] for x in rgb['quickCheck']['results'] if x.get('customerApproval')} == {'image.resolution', 'color.space'}, rgb.get('quickCheck'))
+    cfg = {'schema': 1, 'productId': ALU['productId'], 'materialId': ALU['materialId'], 'format': {'width': 1200, 'height': 800}, 'motifs': 1, 'perMotif': 2, 'options': ALU['options']}
+    st, qc = s('POST', '/ld-proba/quick-check', {'uploadIds': [ok['id'], rgb['id']], 'target': {'productId': ALU['productId'], 'configuration': cfg}})
+    R.check('quick-check mit neuem Format: Formatfehler, Seiten über beide Dateien', st == 200 and qc['status'] == 'error' and qc['pages']['total'] == 2, qc)
+    st, res = s('POST', f"/ld-proba/upload/{ok['id']}/complete", {'lineItemId': 'gibt-es-nicht'})
+    R.check('erneut abschließen ist idempotent', st == 200, res)
+    s('DELETE', '/checkout/cart')
+
+
+def test_cart():
+    section('Warenkorb und Bestellsperre')
+    s = Store(KEY)
+    li = s.mensura(ALU, 1000, 700, per=5)
+    st, state = s('GET', '/ld-proba/cart/artwork')
+    R.check('ohne Lieferweg: choice_missing, canOrder false', state['canOrder'] is False and state['items'][0]['state'] == 'choice_missing', state)
+    st, cart = s('GET', '/checkout/cart')
+    errors = cart['errors'].values() if isinstance(cart['errors'], dict) else cart['errors']
+    R.check('Warenkorb-Fehler ld-proba-artwork-missing', any(e.get('messageKey') == 'ld-proba-artwork-missing' for e in errors), cart['errors'])
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'delivery': 'later'})
+    R.check('später: Liefertermin-Hinweis, canOrder', st == 200 and item['state'] == 'later' and item['deliveryNote'], item)
+    st, up = s.upload('rgb.jpg', jpg(2400, 1200), {'lineItemId': li})
+    st, up2 = s.upload('b.pdf', pdf(bleed=5), {'lineItemId': li})
+    st, res = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id'], up2['id']]})
+    R.check('zwei Dateien: 422 ONE_FILE_ONLY', st == 422 and res['errors'][0]['code'] == 'PROBA__ONE_FILE_ONLY', res)
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']]})
+    R.check('Datei mit Hinweisen: approval_missing', item['state'] == 'approval_missing' and len(item['openApprovals']) == 2, item)
+    st, res = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'distribution': [{'uploadId': up['id'], 'page': 1, 'quantity': 3}]})
+    R.check('Aufteilung ≠ Stückzahl: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__DISTRIBUTION_SUM', res)
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in item['openApprovals']]})
+    R.check('Hinweise bestätigt: keine Sperre', item['openApprovals'] == [] and item['state'] == 'upload_warning', item)
+    st, state = s('GET', '/ld-proba/cart/artwork')
+    R.check('canOrder true', state['canOrder'] is True, state)
+    li2 = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')
+    st, flyer = s.upload('flyer.pdf', pdf(148, 210, bleed=2), {'lineItemId': li2})
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li2}/artwork', {'uploadIds': [flyer['id']]})
+    st, state = s('GET', '/ld-proba/cart/artwork')
+    R.check('4/4 mit 1 Seite: Frage sperrt', state['canOrder'] is False and 'Frage' in (item['reminder'] or ''), item)
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li2}/artwork', {'answers': [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}]})
+    st, state = s('GET', '/ld-proba/cart/artwork')
+    R.check('Antwort gegeben: canOrder', state['canOrder'] is True, state)
+    s('DELETE', '/checkout/cart')
+
+
+def test_order_and_workflow():
+    section('Bestellabschluss, Einordnung (K3), Arbeitsplatz, Link, Mitarbeiter-Version')
+    tag, flow = uuid.uuid4().hex, uuid.uuid4().hex
+    ADMIN('POST', '/tag', {'id': tag, 'name': 'Proba-Shoptest freigegeben'}); TAGS.append(tag)
+    ADMIN('POST', '/flow', {'id': flow, 'name': 'Proba-Shoptest approved', 'eventName': 'proba.artwork.approved', 'active': True, 'priority': 1,
+        'sequences': [{'actionName': 'action.add.order.tag', 'config': {'entity': 'order', 'tagIds': {tag: 'x'}}, 'position': 1, 'displayGroup': 1, 'trueCase': False}]}); FLOWS.append(flow)
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    a = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')
+    b = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')
+    c = s.mensura(ALU, 1000, 700, per=5)
+    d = s.mensura(ALU, 1000, 700, per=5)
+    e = s.mensura(ALU, 1000, 700, per=5)
+    for li, data in ((a, pdf(1000, 1000, bleed=2)), (b, pdf(1000, 1000, bleed=2)), (c, pdf(trim=False))):
+        st, up = s.upload('datei.pdf', data, {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    s('PATCH', f'/ld-proba/cart/line-item/{d}/artwork', {'delivery': 'later'})
+    s('PATCH', f'/ld-proba/cart/line-item/{e}/artwork', {'delivery': 'external', 'external': {'channel': 'wetransfer', 'note': 'kommt morgen'}})
+    o = order(s)
+    if not o:
+        return None
+    arts = artworks(o['id'])
+    R.check('Kein Datencheck + ok: approved', arts[a]['status'] == 'approved', arts[a])
+    R.check('Mit Datencheck: manual_review', arts[b]['status'] == 'manual_review', arts[b])
+    R.check('ohne Daten-Option, Beschnitt fehlt: manual_review', arts[c]['status'] == 'manual_review', arts[c])
+    R.check('später: missing; anderer Weg: external_pending', arts[d]['status'] == 'missing' and arts[e]['status'] == 'external_pending', (arts[d], arts[e]))
+    st, ord_ = ADMIN('POST', '/search/order', {'ids': [o['id']], 'associations': {'tags': {}}})
+    R.check('Flow auf proba.artwork.approved ausgelöst', any(t['id'] == tag for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
+
+    art = arts[c]
+    akte = kernel({'action': 'artwork', 'artworkId': art['id']})['result']
+    item = next(i for i in akte['checklist'] if not i['done'])
+    r = kernel({'action': 'checkItem', 'artworkId': art['id'], 'itemId': item['id'], 'versionId': '0' * 32, 'done': True})
+    R.check('Abhaken mit veralteter Version: 409', r.get('code') == 'PROBA__VERSION_OUTDATED', r)
+    r = kernel({'action': 'checkItem', 'artworkId': art['id'], 'itemId': item['id'], 'versionId': art['versionId'], 'done': True, 'note': 'passt'})
+    R.check('Abhaken (Benutzer ohne Admin-Rechte)', r['ok'] and r['result']['done'] is True, r)
+    r = kernel({'action': 'question', 'artworkId': art['id'], 'versionId': art['versionId'], 'text': 'Logo am Rand gewollt?'})
+    R.check('Rückfrage: Ereignis question', r['ok'] and any(ev['name'] == 'question' for ev in r['events']), r)
+    r = kernel({'action': 'resume', 'artworkId': art['id'], 'versionId': art['versionId'], 'note': 'telefonisch geklärt'})
+    R.check('fortsetzen', r['ok'], r)
+    r = kernel({'action': 'reject', 'artworkId': art['id'], 'versionId': art['versionId'], 'blockKeys': ['bleed.missing'], 'text': 'Bitte 5 mm ergänzen.'})
+    rejected = next((ev for ev in r['events'] if ev['name'] == 'rejected'), None)
+    R.check('Fehlermeldung: Ereignis mit Link und Kunde als Empfänger', r['ok'] and rejected and rejected['uploadUrl'] and len(rejected['recipients']) == 1, r)
+    token = r['result']['token']
+    st, view = s('GET', f'/ld-proba/artwork-link/{token}')
+    R.check('Link: open mit abgelehnter Datei', st == 200 and view['state'] == 'open' and view['rejectedFile'], view)
+    st, page = s('GET', '/ld-proba/artwork-link/' + 'x' * 43)
+    R.check('unbekannter Token: 404', st == 404)
+    st, up = s.upload('neu-rgb.pdf', pdf(content='1 0 0 rg 0 0 100 100 re f', trim=False, bleed=5), {'linkToken': token})
+    st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id']})
+    R.check('attach ohne Kundenfreigabe: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__APPROVAL_MISSING', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id'], 'acknowledgements': [{'key': 'color.space'}]})
+    R.check('attach mit Freigabe: used', st == 200 and res['state'] == 'used', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id'], 'acknowledgements': [{'key': 'color.space'}]})
+    R.check('zweites attach: 410', st == 410, res)
+    art = artworks(o['id'])[c]
+    r = kernel({'action': 'staffUpload', 'artworkId': art['id'], 'versionId': art['versionId'], 'fileName': 'korrigiert.pdf', 'data': b64(pdf(bleed=5)), 'reason': 'staff_correction', 'note': 'PitStop: Beschnitt ergänzt'})
+    R.check('Mitarbeiter-Version: Ereignis superseded', r['ok'] and any(ev['name'] == 'superseded' and ev['versionNumber'] == 3 for ev in r['events']), r)
+    akte = kernel({'action': 'artwork', 'artworkId': art['id']})['result']
+    R.check('Versionen: 3 current (staff), 2 superseded (link), 1 rejected (customer)',
+            [(f['versionNumber'], f['status'], f['source']) for f in akte['files']] == [(3, 'current', 'staff'), (2, 'superseded', 'link'), (1, 'rejected', 'customer')], akte['files'])
+    return o
+
+
+def test_query(o):
+    section('Akte, Listen, Zähler (Vertrag admin-api)')
+    valid = schema_validator()
+    counts = kernel({'action': 'counts'})['result']
+    lists = {area: kernel({'action': 'list', 'area': area, 'request': {'limit': 100}})['result'] for area in ('eingang', 'pruefung', 'ausgang', 'freigabe')}
+    R.check('Zähler passen zu den Listen', all(counts['areas'][a]['total'] == lists[a]['total'] for a in lists), (counts, {a: lists[a]['total'] for a in lists}))
+    archiv = kernel({'action': 'list', 'area': 'archiv', 'request': {'term': o['orderNumber']}})['result']
+    R.check('Archiv: Suche nach Bestellnummer findet 5 Positionen', archiv['total'] == 5, archiv['total'])
+    one = next(i for i in archiv['items'] if i['status'] == 'manual_review')
+    akte = kernel({'action': 'artwork', 'artworkId': one['artworkId']})['result']
+    viewer = kernel({'action': 'artwork', 'artworkId': one['artworkId'], 'asViewer': True})['result']
+    R.check('erlaubte Aktionen: ohne Bearbeitungsrecht keine', viewer['allowedActions'] == [] and 'reject' in akte['allowedActions'], (viewer['allowedActions'], akte['allowedActions']))
+    blocks = kernel({'action': 'messageBlocks'})['result']['blocks']
+    R.check('7 Textbausteine', len(blocks) == 7, len(blocks))
+    if valid:
+        R.check('Schema counts', not valid(counts, 'admin-queue.schema.json#/$defs/counts'), valid(counts, 'admin-queue.schema.json#/$defs/counts'))
+        for area, data in {**lists, 'archiv': archiv}.items():
+            R.check('Schema list ' + area, not valid(data, 'admin-queue.schema.json#/$defs/listResponse'), valid(data, 'admin-queue.schema.json#/$defs/listResponse'))
+        R.check('Schema Akte', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+    else:
+        print('  (jsonschema nicht installiert – Schema-Prüfung übersprungen)')
+
+
+def test_reminders():
+    section('Erinnerungen (Werktage, Feiertage, nach drei an den Kundenservice)')
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    a = s.mensura(ALU, 1000, 700, per=5)
+    b = s.mensura(ALU, 1000, 700, per=5)
+    s('PATCH', f'/ld-proba/cart/line-item/{a}/artwork', {'delivery': 'later'})
+    s('PATCH', f'/ld-proba/cart/line-item/{b}/artwork', {'delivery': 'external', 'external': {'channel': 'mail'}})
+    o = order(s)
+    if not o:
+        return
+    mine = lambda r: [ev for ev in r['events'] if ev['orderId'] == o['id']]
+    # Tage in der Zukunft relativ zur Bestellung: nächster Montag als „Tag 1“
+    import datetime
+    today = datetime.date.today()
+    monday = today + datetime.timedelta(days=(7 - today.weekday()) % 7 or 7)
+    day = lambda n, h=9: (monday + datetime.timedelta(days=n)).strftime('%Y-%m-%d') + f' {h:02d}:00'
+    holiday = (monday + datetime.timedelta(days=2))
+    kernel({'action': 'setConfig', 'key': 'LdProba.config.holidays', 'value': holiday.strftime('%d.%m.%Y') + ' Testfeiertag'})
+    r = kernel({'action': 'reminderRun', 'at': day(0, 7)})
+    R.check('vor 8 Uhr: keine', r['result']['skipped'] is not None and mine(r) == [], r['result'])
+    r = kernel({'action': 'reminderRun', 'at': day(0)})
+    R.check('Tag 1: beide erinnert', sorted(ev['reminderNumber'] for ev in mine(r) if ev['name'] == 'reminded') == [1, 1], mine(r))
+    first = next(ev for ev in mine(r) if ev['name'] == 'reminded' and ev['status'] == 'missing')
+    r = kernel({'action': 'reminderRun', 'at': day(0, 15)})
+    R.check('Tag 1 nochmal: nicht zweimal am Tag', mine(r) == [], mine(r))
+    r = kernel({'action': 'reminderRun', 'at': day(1)})
+    R.check('Tag 2: zweite', sorted(ev['reminderNumber'] for ev in mine(r) if ev['name'] == 'reminded') == [2, 2], mine(r))
+    r = kernel({'action': 'reminderRun', 'at': day(2)})
+    R.check('Feiertag aus der Einstellung: übersprungen', r['result']['skipped'] == 'Feiertag' and mine(r) == [], r['result'])
+    r = kernel({'action': 'reminderRun', 'at': day(5)})
+    R.check('Samstag: übersprungen', r['result']['skipped'] == 'Wochenende', r['result'])
+    r = kernel({'action': 'reminderRun', 'at': day(3)})
+    R.check('Tag 3: dritte und reminders_exhausted', sum(1 for ev in mine(r) if ev['name'] == 'reminders_exhausted') == 2, mine(r))
+    r = kernel({'action': 'reminderRun', 'at': day(4)})
+    R.check('danach keine mehr', mine(r) == [], mine(r))
+    arts = artworks(o['id'])
+    kernel({'action': 'reminderRestart', 'artworkId': arts[a]['id']})
+    r = kernel({'action': 'reminderRun', 'at': day(7)})
+    R.check('Neustart: nur die neu gestartete Position', [(ev['status'], ev['reminderNumber']) for ev in mine(r) if ev['name'] == 'reminded'] == [('missing', 1)], mine(r))
+    token = first['uploadUrl'].rsplit('/', 1)[1]
+    st, view = s('GET', f'/ld-proba/artwork-link/{token}')
+    R.check('Link aus der Erinnerung: open, ohne abgelehnte Datei', st == 200 and view['state'] == 'open' and view['rejectedFile'] is None, view)
+    st, up = s.upload('nachgereicht.pdf', pdf(bleed=5), {'linkToken': token})
+    st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id']})
+    R.check('Daten über den Erinnerungslink: eingegangen', st == 200 and artworks(o['id'])[a]['status'] == 'manual_review', (st, res))
+    kernel({'action': 'setConfig', 'key': 'LdProba.config.holidays', 'value': ''})
+
+
+def cleanup():
+    section('Aufräumen')
+    st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
+    customers = [cu['id'] for cu in res.get('data', [])]
+    st, res = ADMIN('POST', '/search/order', {'filter': [{'type': 'equals', 'field': 'orderCustomer.lastName', 'value': 'Shoptest'}]})
+    for o in res.get('data', []):
+        ADMIN('DELETE', f"/order/{o['id']}")
+    # nur Uploads dieses Testlaufs: Testkunden, Test-Tokens, Mitarbeiter-Uploads – nie fremde
+    where = "u.context_token LIKE 'proba-shoptest-%' OR u.context_token LIKE 'staff:%'"
+    if customers:
+        where += ' OR u.customer_id IN (' + ','.join('0x' + c for c in customers) + ')'
+    sh('bash', '-c', f'cd /var/www/html && mysql -uroot -proot shopware -e "DELETE u FROM ld_proba_upload u WHERE u.artwork_file_id IS NULL AND ({where})" 2>/dev/null')
+    r = sh('bash', '-c', 'cd /var/www/html && bin/console proba:upload:cleanup')
+    print('  ' + ' '.join(r.stdout.split()))
+    for cu in customers:
+        ADMIN('DELETE', f'/customer/{cu}')
+    for f in FLOWS:
+        ADMIN('DELETE', f'/flow/{f}')
+    for t in TAGS:
+        ADMIN('DELETE', f'/tag/{t}')
+    sh('rm', '-f', '/tmp/proba-shoptest-kernel.php')
+    print('  Testbestellungen, Kunden, Uploads, Flows und Tags dieses Laufs entfernt')
+
+
+if __name__ == '__main__':
+    try:
+        test_upload()
+        test_quick_check()
+        test_cart()
+        o = test_order_and_workflow()
+        if o:
+            test_query(o)
+        test_reminders()
+    finally:
+        cleanup()
+    print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
+    sys.exit(1 if R.failed else 0)
