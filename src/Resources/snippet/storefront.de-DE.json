@@ -260,6 +260,8 @@
             "invalid": "Dieser Link ist ungültig.",
             "expired": "Dieser Link ist abgelaufen.",
             "expiredAt": "Er galt bis %date%.",
+            "expiredNewLink": "Bitte schreiben Sie uns an %mail% mit Ihrer Bestellnummer %number% – wir senden Ihnen dann einen neuen Link zur Freigabe.",
+            "mailSubject": "Neuer Freigabe-Link für Bestellung %number%",
             "superseded": "Zu diesem Korrekturabzug gibt es eine neuere Version oder neue Druckdaten. Bitte verwenden Sie den Link aus unserer neuesten E-Mail.",
             "approved": "Vielen Dank, der Korrekturabzug ist freigegeben.",
             "approvedBy": "Freigegeben von %name%.",

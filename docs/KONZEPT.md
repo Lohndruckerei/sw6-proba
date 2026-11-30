@@ -369,9 +369,10 @@ Ordo, LieferLotse und Opus):
 | Q31 | Datentausch nur über Klärung | **ab Produktionsstart** (`opus.job.started`) |
 | Q32 | Station „Datenprüfung“ in Opus | bei Übergabe aus Proba **automatisch erledigt** |
 | Q33 | Material ohne Lieferanten im LieferLotse | **keine Übergabe**, auch nicht an INTERN; Hinweis „Lieferanten am Material im LieferLotse pflegen“ (Admin-API 0.2 `destination.reason = no_supplier`) |
+| Q34 | Kundenservice-Fälle, solange Ordo keine Aufgabenliste hat | **Proba zeigt sie selbst**: nach drei Erinnerungen (fehlende Daten, Druckfreigabe) und bei abgelaufenem Freigabe-Link ganz oben in Eingang bzw. Ausgang (urgency `customer_service`) mit eigenem Zähler und Ampel; erledigt bei Dateneingang, Freigabe, Neustart der Erinnerungen oder neuem Link (Admin-API 0.5). Später nicht doppelt als Ordo-Aufgabe |
 
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q34.
+Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q35.
