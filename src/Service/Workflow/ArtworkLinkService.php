@@ -11,6 +11,7 @@ use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
 use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Service\Cart\ArtworkInput;
+use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -77,7 +78,8 @@ class ArtworkLinkService
         if ($state === self::STATE_EXPIRED) {
             throw new UploadException(410, 'PROBA__LINK_EXPIRED', 'link.expired', ['mail' => $this->options->mail($context->getSalesChannelId())]);
         }
-        if (!\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
+        // nach der Übergabe wird der Upload zum Datentausch (uebergabe.md 5.1, Store-API 0.6)
+        if (!\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true) && !\in_array($artwork->getStatus(), ExchangeRules::STATUSES, true)) {
             throw new UploadException(409, 'PROBA__LINK_NOT_POSSIBLE', 'link.not_possible');
         }
 
@@ -179,9 +181,8 @@ class ArtworkLinkService
             return self::STATE_EXPIRED;
         }
 
-        return $artwork->getStatus() === ArtworkStatus::RELEASED || $artwork->getStatus() === ArtworkStatus::EXCHANGE_REQUESTED
-            ? self::STATE_EXPIRED
-            : self::STATE_OPEN;
+        // nach der Übergabe bleibt ein gültiger Link offen; der Upload wird zur Anfrage zum Datentausch (Store-API 0.6)
+        return self::STATE_OPEN;
     }
 
     /**
@@ -230,6 +231,7 @@ class ArtworkLinkService
             ],
             'expiresAt' => $message->getLinkExpiresAt()?->format(\DATE_ATOM),
             'canUpload' => $state === self::STATE_OPEN,
+            'exchange' => \in_array($artwork->getStatus(), ExchangeRules::STATUSES, true),
             'uploads' => $uploads,
         ];
     }

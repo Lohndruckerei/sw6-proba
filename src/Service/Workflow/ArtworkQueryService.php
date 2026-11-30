@@ -9,6 +9,8 @@ use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileStatus;
+use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
@@ -334,6 +336,7 @@ class ArtworkQueryService
             'acknowledgements' => $acknowledgements,
             'messages' => $messages,
             'approval' => $this->approval($artwork),
+            'exchange' => $this->exchange($artwork, $files),
             'log' => $log,
             'allowedActions' => $this->allowedActions($artwork, $context),
         ] + $this->handoverInfo($artwork, $context);
@@ -435,6 +438,38 @@ class ArtworkQueryService
         $criteria->addAssociation('approvals');
 
         return $criteria;
+    }
+
+    /**
+     * Offene Anfrage zum Datentausch (Admin-API 0.6 `exchange`), null, wenn keine.
+     *
+     * @param array<int|string, ProbaArtworkFileEntity> $files
+     *
+     * @return array<string, mixed>|null
+     */
+    private function exchange(ProbaArtworkEntity $artwork, array $files): ?array
+    {
+        $requested = null;
+        foreach ($files as $file) {
+            if ($file->getStatus() === ArtworkFileStatus::REQUESTED && ($requested === null || $file->getVersionNumber() > $requested->getVersionNumber())) {
+                $requested = $file;
+            }
+        }
+        if ($requested === null) {
+            return null;
+        }
+        $info = $this->handovers->exchangeInfo($artwork->getId(), $artwork->getOrderLineItemId(), Context::createDefaultContext());
+
+        return [
+            'versionId' => $requested->getId(),
+            'versionNumber' => $requested->getVersionNumber(),
+            'currentVersionId' => $artwork->getCurrentFileId(),
+            'requestedAt' => $requested->getCreatedAt()?->format(\DATE_ATOM),
+            'source' => $requested->getSource(),
+            'note' => $requested->getNote(),
+            'target' => $info['target'],
+            'supplierName' => $info['supplierName'],
+        ];
     }
 
     /**
@@ -665,8 +700,17 @@ class ArtworkQueryService
         if ($approval !== null && $approval['state'] === ApprovalRules::STATE_OPEN && $approval['remindersStoppedAt'] !== null) {
             $actions[] = 'approval_reminders_restart';
         }
-        if (\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
+        // nach der Übergabe: Upload wird zum Datentausch (Admin-API 0.6)
+        if (\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true) || \in_array($artwork->getStatus(), ExchangeRules::STATUSES, true)) {
             $actions[] = 'upload';
+        }
+        if ($artwork->getStatus() === ArtworkStatus::EXCHANGE_REQUESTED) {
+            foreach ($artwork->getFiles() ?? [] as $file) {
+                if ($file->getStatus() === ArtworkFileStatus::REQUESTED) {
+                    $actions[] = 'exchange_decide';
+                    break;
+                }
+            }
         }
         if ($artwork->getCurrentFileId() === null) {
             $actions = array_values(array_diff($actions, ['check_item', 'question']));
@@ -682,7 +726,7 @@ class ArtworkQueryService
         }
         // Übergeben und erneut senden nur mit eigenem Recht (Q20)
         if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.release')) {
-            $actions = array_values(array_diff($actions, ['release', 'resend']));
+            $actions = array_values(array_diff($actions, ['release', 'resend', 'exchange_decide']));
         }
 
         return array_values(array_unique($actions));

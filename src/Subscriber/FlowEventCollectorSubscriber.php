@@ -11,6 +11,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalRemindersExhaustedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalRequestedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkExchangeDecidedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkExchangeRequestedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverDownloadedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverFailedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverSentEvent;
@@ -50,6 +52,8 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArtworkApprovalRemindedEvent::class,
         ArtworkApprovalRemindersExhaustedEvent::class,
         ArtworkApprovalExpiredEvent::class,
+        ArtworkExchangeRequestedEvent::class,
+        ArtworkExchangeDecidedEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)

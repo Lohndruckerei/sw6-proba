@@ -19,6 +19,10 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
 use Lohndruckerei\Proba\Service\Order\OrderArtworkService;
+use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkExchangeDecidedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkExchangeRequestedEvent;
+use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
@@ -100,7 +104,8 @@ class ArtworkVersionService
     public function guard(string $artworkId, ?string $versionId, Context $context): ProbaArtworkEntity
     {
         $artwork = $this->workflow->guard($artworkId, $versionId, 'version', $context);
-        if (!\in_array($artwork->getStatus(), self::ACCEPTS_VERSION, true)) {
+        // nach der Übergabe: Datentausch (uebergabe.md 5.1)
+        if (!\in_array($artwork->getStatus(), self::ACCEPTS_VERSION, true) && !\in_array($artwork->getStatus(), ExchangeRules::STATUSES, true)) {
             throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), 'version');
         }
 
@@ -132,6 +137,12 @@ class ArtworkVersionService
             throw new UploadException(409, 'PROBA__UPLOAD_LOCKED', 'error.upload_locked');
         }
 
+        // Datentausch nach der Übergabe (uebergabe.md 5.1): intern vor Produktionsstart direkt ersetzen, sonst Anfrage
+        $exchange = \in_array($artwork->getStatus(), ExchangeRules::STATUSES, true)
+            ? $this->handovers->exchangeInfo($artwork->getId(), $artwork->getOrderLineItemId(), $context)
+            : null;
+        $request = $exchange !== null && $exchange['mode'] === ExchangeRules::REQUEST;
+
         $previous = $artwork->getCurrentFileId() !== null
             ? $this->artworkFileRepository->search((new Criteria([$artwork->getCurrentFileId()]))->addAssociation('checkItems'), $context)->getEntities()->first()
             : null;
@@ -160,7 +171,7 @@ class ArtworkVersionService
             'id' => $fileId,
             'artworkId' => $artwork->getId(),
             'versionNumber' => $versionNumber,
-            'status' => ArtworkFileStatus::CURRENT,
+            'status' => $request ? ArtworkFileStatus::REQUESTED : ArtworkFileStatus::CURRENT,
             'source' => $source,
             'uploadId' => $upload->getId(),
             'customerId' => $customerId,
@@ -182,6 +193,9 @@ class ArtworkVersionService
             'checkItems' => $checkItems,
         ];
         $this->artworkFileRepository->create([$file], $context);
+        if ($request) {
+            return $this->requestExchange($artwork, $fileId, $versionNumber, $upload, $path, $source, $reason, $note, $userId, $customerId, $exchange, $context);
+        }
         if ($previous instanceof ProbaArtworkFileEntity && $previous->getStatus() !== ArtworkFileStatus::REJECTED) {
             $this->artworkFileRepository->update([['id' => $previous->getId(), 'status' => ArtworkFileStatus::SUPERSEDED, 'supersededAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $context);
         } elseif ($previous instanceof ProbaArtworkFileEntity) {
@@ -213,6 +227,14 @@ class ArtworkVersionService
             ]], $context);
         }
 
+        if ($exchange !== null) {
+            $this->logRepository->create([[
+                'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'exchange.replaced',
+                'newValue' => ['versionNumber' => $versionNumber, 'previousVersionNumber' => $previous?->getVersionNumber(), 'target' => $exchange['target'], 'started' => $exchange['started']],
+                'reason' => 'Datentausch vor dem Produktionsstart: Datei direkt ersetzt (Q31)', 'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
+            ]], $context);
+        }
+
         $artwork->setCurrentFileId($fileId);
         // Version vom Kunden (Link, Portal, Shop): Einordnung wie beim Bestellabschluss (K3); Mitarbeiter-Korrektur: Sichtung
         if ($source === ArtworkFileSource::STAFF) {
@@ -232,6 +254,149 @@ class ArtworkVersionService
         $this->handovers->supersedeForArtwork($artwork->getId(), $context);
 
         return $fileId;
+    }
+
+    /**
+     * Datentausch als Anfrage (uebergabe.md 5.1): die neue Version bleibt `requested`, die aktuelle gilt weiter, bis ein
+     * Mitarbeiter entscheidet. Eine noch offene ältere Anfrage wird abgelehnt.
+     *
+     * @param array{mode: string, target: string|null, supplierId: string|null, supplierName: string|null, started: bool|null} $exchange
+     */
+    private function requestExchange(ProbaArtworkEntity $artwork, string $fileId, int $versionNumber, ProbaUploadEntity $upload, string $path, string $source, string $reason, ?string $note, ?string $userId, ?string $customerId, array $exchange, Context $context): string
+    {
+        $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
+        $older = $this->artworkFileRepository->searchIds((new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artwork->getId()))
+            ->addFilter(new EqualsFilter('status', ArtworkFileStatus::REQUESTED)), $context)->getIds();
+        $older = array_values(array_filter($older, static fn ($id): bool => $id !== $fileId));
+        if ($older !== []) {
+            $this->artworkFileRepository->update(array_map(static fn ($id): array => ['id' => $id, 'status' => ArtworkFileStatus::REJECTED, 'supersededAt' => $now], $older), $context);
+        }
+        $this->adopt($upload, $path, $fileId, $artwork->getId(), $context);
+
+        $actor = $userId !== null ? LogActor::USER : ($customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM);
+        $this->logRepository->create([
+            [
+                'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'file.added',
+                'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $upload->getQuickCheckStatus(), 'status' => ArtworkFileStatus::REQUESTED],
+                'reason' => mb_substr($reason, 0, 1000), 'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
+            ],
+            [
+                'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'exchange.requested',
+                'newValue' => ['versionNumber' => $versionNumber, 'target' => $exchange['target'], 'started' => $exchange['started'], 'replacedRequests' => \count($older)],
+                'reason' => 'Datentausch nach der Übergabe angefragt' . ($note !== null && trim($note) !== '' ? ': ' . mb_substr(trim($note), 0, 500) : ''),
+                'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
+            ],
+        ], $context);
+
+        $this->workflow->setStatus($artwork, ArtworkStatus::EXCHANGE_REQUESTED, 'Datentausch angefragt (Version ' . $versionNumber . ')', $context, $userId === null ? $customerId : null);
+
+        $order = $artwork->getOrder();
+        if ($order !== null) {
+            $this->dispatchEvent(new ArtworkExchangeRequestedEvent($order, [
+                'id' => $artwork->getId(), 'status' => ArtworkStatus::EXCHANGE_REQUESTED, 'delivery' => $artwork->getDelivery(),
+                'lineItemId' => $artwork->getOrderLineItemId(), 'lineItemLabel' => $artwork->getOrderLineItem()?->getLabel(),
+                'versionId' => $fileId, 'versionNumber' => $versionNumber, 'currentVersionId' => $artwork->getCurrentFileId(),
+                'fileName' => $upload->getFileName(), 'source' => $source, 'note' => $note,
+                'target' => $exchange['target'], 'supplierId' => $exchange['supplierId'], 'supplierName' => $exchange['supplierName'],
+            ], $context));
+        }
+
+        return $fileId;
+    }
+
+    /**
+     * Datentausch entscheiden (Admin-API 0.6, Recht ld_proba.release prüft der Aufrufer): accept = angefragte Version
+     * wird aktuell und neu eingeordnet, Übergaben gesperrt (danach freigeben und neu übergeben); decline = Anfrage
+     * abgelehnt, zurück auf released.
+     */
+    public function decideExchange(string $artworkId, string $versionId, string $decision, ?string $note, ?string $text, Context $context): void
+    {
+        $userId = self::userId($context);
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId, $versionId, $decision, $note, $text, $userId): void {
+            if (!\in_array($decision, [ExchangeRules::DECISION_ACCEPT, ExchangeRules::DECISION_DECLINE], true)) {
+                throw new WorkflowException(422, 'PROBA__DECISION_INVALID', 'approval.decision_invalid');
+            }
+            $artwork = $this->workflow->load($artworkId, $c);
+            if ($artwork->getStatus() !== ArtworkStatus::EXCHANGE_REQUESTED) {
+                throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), 'exchange_decide');
+            }
+            $files = $this->files($artworkId, $c);
+            $requested = $files[$versionId] ?? null;
+            if ($requested === null || $requested->getStatus() !== ArtworkFileStatus::REQUESTED) {
+                $open = array_values(array_filter($files, static fn (ProbaArtworkFileEntity $f): bool => $f->getStatus() === ArtworkFileStatus::REQUESTED));
+                throw WorkflowException::versionOutdated($artworkId, $versionId, ($open[0] ?? null)?->getId());
+            }
+            $previous = $artwork->getCurrentFileId() !== null ? ($files[$artwork->getCurrentFileId()] ?? null) : null;
+            $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
+            $actor = $userId !== null ? LogActor::USER : LogActor::SYSTEM;
+            $order = $artwork->getOrder();
+            $handover = $this->handovers->exchangeInfo($artworkId, $artwork->getOrderLineItemId(), $c);
+
+            if ($decision === ExchangeRules::DECISION_DECLINE) {
+                $this->artworkFileRepository->update([['id' => $requested->getId(), 'status' => ArtworkFileStatus::REJECTED, 'supersededAt' => $now]], $c);
+                $this->logRepository->create([[
+                    'artworkId' => $artworkId, 'artworkFileId' => $requested->getId(), 'action' => 'exchange.declined',
+                    'newValue' => ['versionNumber' => $requested->getVersionNumber(), 'text' => $text !== null ? mb_substr($text, 0, 1000) : null],
+                    'reason' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 1000) : 'Datentausch abgelehnt', 'actorType' => $actor, 'userId' => $userId,
+                ]], $c);
+                $this->workflow->setStatus($artwork, ArtworkStatus::RELEASED, 'Datentausch abgelehnt (Version ' . $requested->getVersionNumber() . ')', $c);
+                $decided = 'declined';
+            } else {
+                $this->artworkFileRepository->update(array_values(array_filter([
+                    ['id' => $requested->getId(), 'status' => ArtworkFileStatus::CURRENT],
+                    $previous !== null ? ['id' => $previous->getId(), 'status' => ArtworkFileStatus::SUPERSEDED, 'supersededAt' => $now] : null,
+                ])), $c);
+                $this->artworkRepository->update([['id' => $artworkId, 'currentFileId' => $requested->getId()]], $c);
+                $this->logRepository->create([[
+                    'artworkId' => $artworkId, 'artworkFileId' => $requested->getId(), 'action' => 'exchange.accepted',
+                    'oldValue' => ['versionNumber' => $previous?->getVersionNumber()],
+                    'newValue' => ['versionNumber' => $requested->getVersionNumber(), 'target' => $handover['target']],
+                    'reason' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 1000) : 'Datentausch angenommen: neu prüfen, dann neu übergeben',
+                    'actorType' => $actor, 'userId' => $userId,
+                ]], $c);
+                // Übergaben der alten Version gesperrt (L6), danach neu prüfen und per Klick übergeben (Benutzer)
+                $this->handovers->supersedeForArtwork($artworkId, $c);
+                $artwork->setCurrentFileId($requested->getId());
+                if ($requested->getSource() === ArtworkFileSource::STAFF) {
+                    $status = $artwork->getCheckOption() === CheckOption::TAKEOVER ? ArtworkStatus::IN_WORK : ArtworkStatus::MANUAL_REVIEW;
+                    $reason = 'Datentausch angenommen, Version ' . $requested->getVersionNumber() . ' (Mitarbeiter)';
+                } else {
+                    $triage = ArtworkTriage::decide($artwork->getCheckOption(), $requested->getQuickCheck());
+                    $status = $triage['status'];
+                    $reason = 'Datentausch angenommen, Version ' . $requested->getVersionNumber() . ': ' . $triage['reason'];
+                }
+                $this->workflow->setStatus($artwork, $status, $reason, $c);
+                $this->deepCheck->scheduleFile($requested->getId(), $c);
+                if ($order !== null && $previous !== null) {
+                    $this->dispatchEvent(new ArtworkSupersededEvent($order, [
+                        'id' => $artworkId, 'status' => $status, 'delivery' => $artwork->getDelivery(), 'lineItemId' => $artwork->getOrderLineItemId(),
+                        'lineItemLabel' => $artwork->getOrderLineItem()?->getLabel(), 'versionNumber' => $requested->getVersionNumber(),
+                        'fileName' => $requested->getFileName(), 'previousVersionNumber' => $previous->getVersionNumber(),
+                    ], $c));
+                }
+                $decided = 'accepted';
+            }
+
+            if ($order !== null) {
+                $this->dispatchEvent(new ArtworkExchangeDecidedEvent($order, [
+                    'id' => $artworkId, 'status' => $artwork->getStatus(), 'delivery' => $artwork->getDelivery(),
+                    'lineItemId' => $artwork->getOrderLineItemId(), 'lineItemLabel' => $artwork->getOrderLineItem()?->getLabel(),
+                    'decision' => $decided, 'versionId' => $requested->getId(), 'versionNumber' => $requested->getVersionNumber(),
+                    'previousVersionId' => $previous?->getId(), 'target' => $handover['target'], 'supplierId' => $handover['supplierId'],
+                    'message' => $text !== null && trim($text) !== '' ? mb_substr(trim($text), 0, 5000) : null,
+                ], $c));
+            }
+        });
+    }
+
+    private function dispatchEvent(AbstractArtworkFlowEvent $event): void
+    {
+        try {
+            $this->dispatcher->dispatch($event, $event->getName());
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Ereignis zum Datentausch fehlgeschlagen', ['event' => $event->getName(), 'error' => $e->getMessage()]);
+        }
     }
 
     private function events(ProbaArtworkEntity $artwork, ?ProbaArtworkFileEntity $previous, string $previousStatus, string $newStatus, int $versionNumber, ProbaUploadEntity $upload, Context $context): void

@@ -13,7 +13,9 @@ final class ArtworkFileStatus
     public const SUPERSEDED = 'superseded';
     public const REJECTED = 'rejected';
 
-    public const ALL = [self::CURRENT, self::SUPERSEDED, self::REJECTED];
+    /** angefragter Datentausch nach der Übergabe (uebergabe.md 5.1); wird bei Annahme current, bei Ablehnung rejected */
+    public const REQUESTED = 'requested';
+    public const ALL = [self::CURRENT, self::SUPERSEDED, self::REJECTED, self::REQUESTED];
 
     private function __construct()
     {
