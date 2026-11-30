@@ -221,7 +221,7 @@ class ArtworkVersionService
             $newStatus = $triage['status'];
             $statusReason = 'Neue Version ' . $versionNumber . ': ' . $triage['reason'];
         }
-        $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context);
+        $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context, $userId === null ? $customerId : null);
 
         $this->events($artwork, $previous, $previousStatus, $newStatus, $versionNumber, $upload, $context);
         // Tiefenprüfung bei „Mit Datencheck“ bzw. für das Druck-PDF des Mitarbeiters bei „Übernahme“ (asynchron)

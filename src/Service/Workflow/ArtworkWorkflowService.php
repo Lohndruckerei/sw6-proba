@@ -16,6 +16,7 @@ use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkQuestionEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRejectedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Defaults;
@@ -222,16 +223,40 @@ class ArtworkWorkflowService
     }
 
     /**
-     * Statuswechsel mit Protokoll. Öffentlich für andere Dienste der Prüfung (neue Version, Freigabe).
+     * Statuswechsel mit Protokoll und Ereignis `proba.artwork.status_changed` (nach dem Speichern). Einziger Weg,
+     * einen Status zu ändern; öffentlich für andere Dienste der Prüfung (neue Version, Freigabe).
+     *
+     * @param string|null $customerId Kunde, wenn er den Wechsel ausgelöst hat (z. B. neue Daten über den Link)
      */
-    public function setStatus(ProbaArtworkEntity $artwork, string $status, ?string $reason, Context $context): void
+    public function setStatus(ProbaArtworkEntity $artwork, string $status, ?string $reason, Context $context, ?string $customerId = null): void
     {
-        if ($artwork->getStatus() === $status) {
+        $previous = $artwork->getStatus();
+        if (!StatusChange::isChange($previous, $status)) {
             return;
         }
         $this->artworkRepository->update([['id' => $artwork->getId(), 'status' => $status]], $context);
-        $this->log($artwork, 'status', ['status' => $artwork->getStatus()], ['status' => $status], $reason, $context);
+        $this->log($artwork, 'status', ['status' => $previous], ['status' => $status], $reason, $context);
         $artwork->setStatus($status);
+
+        $order = $artwork->getOrder() ?? $this->artworkRepository->search((new Criteria([$artwork->getId()]))->addAssociation('order.orderCustomer'), $context)->getEntities()->first()?->getOrder();
+        if ($order === null) {
+            return;
+        }
+        $this->dispatch(new ArtworkStatusChangedEvent($order, StatusChange::values(
+            $artwork->getId(), $artwork->getOrderLineItemId(), $artwork->getOrderId(), $status, $previous, $reason,
+            self::userId($context), $customerId, $artwork->getOrderLineItem()?->getLabel(),
+        ), $context));
+    }
+
+    /**
+     * Erster Status nach dem Anlegen (Bestellabschluss): dasselbe Ereignis wie setStatus(), previousStatus null.
+     * Aufrufen, nachdem die Position gespeichert ist.
+     */
+    public function announceInitialStatus(OrderEntity $order, string $artworkId, string $lineItemId, ?string $lineItemLabel, string $status, ?string $reason, ?string $customerId, Context $context): void
+    {
+        $this->dispatch(new ArtworkStatusChangedEvent($order, StatusChange::values(
+            $artworkId, $lineItemId, $order->getId(), $status, null, $reason, self::userId($context), $customerId, $lineItemLabel,
+        ), $context));
     }
 
     public function load(string $artworkId, Context $context): ProbaArtworkEntity

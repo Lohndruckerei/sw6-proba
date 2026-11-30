@@ -36,10 +36,11 @@ $adminSource = new AdminApiSource($user->getId());
 $adminSource->setIsAdmin(true);
 $admin = new Context($adminSource);
 $events = [];
-foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted'] as $name) {
+foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted', 'status_changed'] as $name) {
     $c->get('event_dispatcher')->addListener('proba.artwork.' . $name, static function ($e) use (&$events, $name): void {
         $v = $e->getValues()['artwork'];
         $events[] = ['name' => $name, 'orderId' => $e->getOrderId(), 'status' => $v['status'] ?? null, 'versionNumber' => $v['versionNumber'] ?? null,
+            'previousStatus' => $v['previousStatus'] ?? null, 'actor' => $v['actor'] ?? null, 'artworkId' => $v['id'] ?? null,
             'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
     });
 }

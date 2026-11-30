@@ -150,6 +150,11 @@ def test_order_and_workflow():
     ADMIN('POST', '/tag', {'id': tag, 'name': 'Proba-Shoptest freigegeben'}); TAGS.append(tag)
     ADMIN('POST', '/flow', {'id': flow, 'name': 'Proba-Shoptest approved', 'eventName': 'proba.artwork.approved', 'active': True, 'priority': 1,
         'sequences': [{'actionName': 'action.add.order.tag', 'config': {'entity': 'order', 'tagIds': {tag: 'x'}}, 'position': 1, 'displayGroup': 1, 'trueCase': False}]}); FLOWS.append(flow)
+    # erster Status nach dem Anlegen (Bestellabschluss über die Store-API): proba.artwork.status_changed als Flow
+    tag_sc, flow_sc = uuid.uuid4().hex, uuid.uuid4().hex
+    ADMIN('POST', '/tag', {'id': tag_sc, 'name': 'Proba-Shoptest status_changed'}); TAGS.append(tag_sc)
+    ADMIN('POST', '/flow', {'id': flow_sc, 'name': 'Proba-Shoptest status_changed', 'eventName': 'proba.artwork.status_changed', 'active': True, 'priority': 1,
+        'sequences': [{'actionName': 'action.add.order.tag', 'config': {'entity': 'order', 'tagIds': {tag_sc: 'x'}}, 'position': 1, 'displayGroup': 1, 'trueCase': False}]}); FLOWS.append(flow_sc)
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     a = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')
@@ -218,6 +223,7 @@ def test_order_and_workflow():
     st, res = s('POST', f'/ld-proba/artwork-link/{tok_k}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 5}, {'page': 3, 'quantity': 5}]})
     R.check('Aufteilung über die Vorderseiten: used', st == 200 and res['state'] == 'used', (st, res))
     R.check('Flow auf proba.artwork.approved ausgelöst', any(t['id'] == tag for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
+    R.check('Flow auf proba.artwork.status_changed beim Bestellabschluss ausgelöst (erster Status)', any(t['id'] == tag_sc for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
 
     art = arts[c]
     akte = kernel({'action': 'artwork', 'artworkId': art['id']})['result']
@@ -226,11 +232,18 @@ def test_order_and_workflow():
     R.check('Abhaken mit veralteter Version: 409', r.get('code') == 'PROBA__VERSION_OUTDATED', r)
     r = kernel({'action': 'checkItem', 'artworkId': art['id'], 'itemId': item['id'], 'versionId': art['versionId'], 'done': True, 'note': 'passt'})
     R.check('Abhaken (Benutzer ohne Admin-Rechte)', r['ok'] and r['result']['done'] is True, r)
+    changes = lambda r: [(ev['previousStatus'], ev['status'], ev['artworkId']) for ev in r['events'] if ev['name'] == 'status_changed']
     r = kernel({'action': 'question', 'artworkId': art['id'], 'versionId': art['versionId'], 'text': 'Logo am Rand gewollt?'})
     R.check('Rückfrage: Ereignis question', r['ok'] and any(ev['name'] == 'question' for ev in r['events']), r)
+    R.check('status_changed genau einmal: manual_review → question, actor Benutzer',
+            changes(r) == [('manual_review', 'question', art['id'])] and next(ev['actor'] for ev in r['events'] if ev['name'] == 'status_changed') not in (None, 'system'), r['events'])
     r = kernel({'action': 'resume', 'artworkId': art['id'], 'versionId': art['versionId'], 'note': 'telefonisch geklärt'})
     R.check('fortsetzen', r['ok'], r)
+    R.check('status_changed genau einmal: question → manual_review', changes(r) == [('question', 'manual_review', art['id'])], r['events'])
+    r = kernel({'action': 'note', 'artworkId': art['id'], 'text': 'nur eine Notiz'})
+    R.check('Notiz ohne Statuswechsel: kein status_changed', r['ok'] and changes(r) == [], r['events'])
     r = kernel({'action': 'reject', 'artworkId': art['id'], 'versionId': art['versionId'], 'blockKeys': ['bleed.missing'], 'text': 'Bitte 5 mm ergänzen.'})
+    R.check('status_changed genau einmal: manual_review → customer_action', changes(r) == [('manual_review', 'customer_action', art['id'])], r['events'])
     rejected = next((ev for ev in r['events'] if ev['name'] == 'rejected'), None)
     R.check('Fehlermeldung: Ereignis mit Link und Kunde als Empfänger', r['ok'] and rejected and rejected['uploadUrl'] and len(rejected['recipients']) == 1, r)
     token = r['result']['token']
