@@ -30,6 +30,40 @@
               "$ref": "#/$defs/countsArea"
             }
           }
+        },
+        "customerService": {
+          "type": "object",
+          "description": "Kundenservice-Fälle (0.5), bis Ordo eine Aufgabenliste hat; Ampel red, sobald einer offen ist",
+          "required": [
+            "total",
+            "missingData",
+            "approval",
+            "approvalExpired",
+            "light"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer"
+            },
+            "missingData": {
+              "type": "integer",
+              "description": "fehlende Daten nach drei Erinnerungen (proba.artwork.reminders_exhausted)"
+            },
+            "approval": {
+              "type": "integer",
+              "description": "offene Druckfreigabe nach drei Erinnerungen (proba.artwork.approval_reminders_exhausted)"
+            },
+            "approvalExpired": {
+              "type": "integer",
+              "description": "Freigabe-Link abgelaufen (proba.artwork.approval_expired)"
+            },
+            "light": {
+              "enum": [
+                "green",
+                "red"
+              ]
+            }
+          }
         }
       },
       "description": "Zähler je Bereich; overdue = Termin überschritten, dueToday = heute fällig (Termin aus ldDeliveryDate der Position, sonst ohne Ampel)"
@@ -50,6 +84,10 @@
         },
         "dueToday": {
           "type": "integer"
+        },
+        "customerService": {
+          "type": "integer",
+          "description": "davon Fälle für den Kundenservice (0.5): nach drei Erinnerungen bzw. Freigabe-Link abgelaufen"
         }
       }
     },
@@ -110,6 +148,7 @@
               "type": "array",
               "items": {
                 "enum": [
+                  "customer_service",
                   "overdue",
                   "today",
                   "normal"
@@ -276,11 +315,12 @@
         },
         "urgency": {
           "enum": [
+            "customer_service",
             "overdue",
             "today",
             "normal"
           ],
-          "description": "Ampel, nie nur Farbe: Text in der Oberfläche"
+          "description": "Ampel, nie nur Farbe: Text in der Oberfläche. customer_service (0.5) steht in der Sortierung ganz oben"
         },
         "nextAction": {
           "type": [
@@ -288,6 +328,34 @@
             "null"
           ],
           "description": "Kurztext der Hauptaktion, z. B. „Daten sichten“, „Erinnern“"
+        },
+        "customerService": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Fall für den Kundenservice (0.5); null, wenn keiner",
+          "required": [
+            "reason",
+            "since"
+          ],
+          "properties": {
+            "reason": {
+              "enum": [
+                "reminders_exhausted",
+                "approval_reminders_exhausted",
+                "approval_expired"
+              ]
+            },
+            "since": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "seit wann (dritte Erinnerung bzw. Ablauf des Links)"
+            }
+          }
         }
       }
     },
