@@ -33,12 +33,4 @@ class Migration1795500300ProbaSafety extends MigrationStep
     public function updateDestructive(Connection $connection): void
     {
     }
-
-    private function columnExists(Connection $connection, string $table, string $column): bool
-    {
-        return $connection->fetchOne(
-            'SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
-            [$table, $column]
-        ) !== false;
-    }
 }
