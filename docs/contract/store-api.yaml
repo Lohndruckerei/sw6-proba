@@ -13,6 +13,7 @@ info:
     0.4.1 (Klarstellung, 2026-11-30): Bei beidseitigem Druck (Farbigkeit z. B. 4/4) bilden Seite 1 (Vorderseite) und
     Seite 2 (Rückseite) ein Motiv, ebenso 3+4 usw. Aufteilung und Vorschlag nennen dann nur die Vorderseiten
     (1, 3, …); Summe = Stückzahl. Aufteilung auf eine Rückseite → 422 PROBA__DISTRIBUTION_INVALID.
+    Außerdem `spotColors[].alternate` (Ersatzfarbe der Volltonfarbe, z. B. für ein Farbmuster; null, wenn nicht bestimmbar).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
