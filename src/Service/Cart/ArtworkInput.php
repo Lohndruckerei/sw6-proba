@@ -8,7 +8,7 @@ use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 
 /**
- * Prüfung von Aufteilung (Stück je Seite) und Antworten auf Fragen zu den Seiten – gleich im Warenkorb
+ * Prüfung von Aufteilung (Stück je Motiv; bei 4/4 über die Vorderseiten) und Antworten auf Fragen zu den Seiten – gleich im Warenkorb
  * (PATCH line-item) und auf der Link-Seite (attach, Store-API 0.4).
  */
 final class ArtworkInput
@@ -34,7 +34,8 @@ final class ArtworkInput
             $page = \is_array($row) ? ($row['page'] ?? null) : null;
             $qty = \is_array($row) ? ($row['quantity'] ?? null) : null;
             if (!\is_string($id) || !isset($uploads[$id]) || !\is_int($page) || $page < 1 || !\is_int($qty) || $qty < 0
-                || $page > max(1, (int) ($uploads[$id]->getPageCount() ?? 1))) {
+                || $page > max(1, (int) ($uploads[$id]->getPageCount() ?? 1))
+                || (self::duplex($uploads[$id]) && $page % 2 === 0)) {
                 throw new UploadException(422, 'PROBA__DISTRIBUTION_INVALID', 'error.distribution_invalid');
             }
             $result[] = ['uploadId' => $id, 'page' => $page, 'quantity' => $qty];
@@ -69,6 +70,17 @@ final class ArtworkInput
         }
 
         return $result;
+    }
+
+    /**
+     * Beidseitiger Druck mit Vorder- und Rückseiten in der Datei (Seite 1+2, 3+4 …): Aufteilung nur über die
+     * Vorderseiten (Store-API 0.4.1). Einseitige Dateien mit Antwort „Rückseite gleich/leer“ zählen nicht dazu.
+     */
+    public static function duplex(ProbaUploadEntity $upload): bool
+    {
+        $pages = (int) ($upload->getPageCount() ?? 1);
+
+        return (int) ($upload->getAnalysis()['pages']['sides'] ?? 1) === 2 && $pages >= 2 && $pages % 2 === 0;
     }
 
     /**

@@ -102,6 +102,9 @@ def test_quick_check():
     cfg = {'schema': 1, 'productId': ALU['productId'], 'materialId': ALU['materialId'], 'format': {'width': 1200, 'height': 800}, 'motifs': 1, 'perMotif': 2, 'options': ALU['options']}
     st, qc = s('POST', '/ld-proba/quick-check', {'uploadIds': [ok['id'], rgb['id']], 'target': {'productId': ALU['productId'], 'configuration': cfg}})
     R.check('quick-check mit neuem Format: Formatfehler, Seiten über beide Dateien', st == 200 and qc['status'] == 'error' and qc['pages']['total'] == 2, qc)
+    li_k = s.mensura(ALU, 1000, 700, per=5, schnitt='kontur')
+    st, spot = s.upload('kontur.pdf', pdf(bleed=2, spots=('PANTONE 485 C', 'Linie')), {'lineItemId': li_k})
+    R.check('Volltonfarben mit Ersatzfarbe (CMYK aus dem PDF)', st == 200 and [x.get('alternate') for x in spot['spotColors']] == [{'space': 'cmyk', 'values': [0.0, 1.0, 0.0, 0.0]}] * 2, spot.get('spotColors'))
     st, res = s('POST', f"/ld-proba/upload/{ok['id']}/complete", {'lineItemId': 'gibt-es-nicht'})
     R.check('erneut abschließen ist idempotent', st == 200, res)
     s('DELETE', '/checkout/cart')
@@ -157,10 +160,12 @@ def test_order_and_workflow():
     f = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')   # Antwort im Warenkorb, bleibt nach der Bestellung
     g = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')   # später; Link mit Frage zur Rückseite
     h = s.mensura(ALU, 100, 100, per=5)                      # später; Link mit dreiseitiger Datei und Aufteilung
+    k = s.mensura(ALU, 600, 400, per=10, farbigkeit='4-4')   # später; Link mit vierseitiger Datei (2 Motive VS+RS)
     st, flyer = s.upload('flyer.pdf', pdf(148, 210, bleed=2), {'lineItemId': f})
     s('PATCH', f'/ld-proba/cart/line-item/{f}/artwork', {'uploadIds': [flyer['id']], 'answers': [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}]})
     s('PATCH', f'/ld-proba/cart/line-item/{g}/artwork', {'delivery': 'later'})
     s('PATCH', f'/ld-proba/cart/line-item/{h}/artwork', {'delivery': 'later'})
+    s('PATCH', f'/ld-proba/cart/line-item/{k}/artwork', {'delivery': 'later'})
     for li, data in ((a, pdf(1000, 1000, bleed=2)), (b, pdf(1000, 1000, bleed=2)), (c, pdf(trim=False))):
         st, up = s.upload('datei.pdf', data, {'lineItemId': li})
         s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
@@ -202,6 +207,15 @@ def test_order_and_workflow():
     st, res = s('POST', f'/ld-proba/artwork-link/{tok_h}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 2}, {'page': 2, 'quantity': 2}, {'page': 3, 'quantity': 1}]})
     akte_h = kernel({'action': 'artwork', 'artworkId': arts[h]['id']})['result']
     R.check('attach mit Aufteilung: used, Aufteilung an der Version', st == 200 and [d['quantity'] for d in akte_h['files'][0]['distribution']] == [2, 2, 1], (st, res, akte_h['files'][0].get('distribution')))
+    # 4/4 mit vierseitiger Datei: Seite 1+2 und 3+4 sind je ein Motiv, Aufteilung über die Vorderseiten (0.4.1)
+    r = kernel({'action': 'reject', 'artworkId': arts[k]['id'], 'versionId': None, 'text': 'Bitte Druckdaten senden.'})
+    tok_k = r['result']['token']
+    st, up = s.upload('zwei-motive-vs-rs.pdf', pdf(600, 400, bleed=2, pages=4), {'linkToken': tok_k})
+    R.check('4/4, 4 Seiten: Vorschlag nur Vorderseiten 1 und 3 (je 5)', st == 200 and [(x['page'], x['quantity']) for x in up['pages']['suggestion']] == [(1, 5), (3, 5)], up.get('pages'))
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_k}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 5}, {'page': 2, 'quantity': 5}]})
+    R.check('Aufteilung auf eine Rückseite: 422 DISTRIBUTION_INVALID', st == 422 and res['errors'][0]['code'] == 'PROBA__DISTRIBUTION_INVALID', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_k}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 5}, {'page': 3, 'quantity': 5}]})
+    R.check('Aufteilung über die Vorderseiten: used', st == 200 and res['state'] == 'used', (st, res))
     R.check('Flow auf proba.artwork.approved ausgelöst', any(t['id'] == tag for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
 
     art = arts[c]
@@ -246,7 +260,7 @@ def test_query(o):
     lists = {area: kernel({'action': 'list', 'area': area, 'request': {'limit': 100}})['result'] for area in ('eingang', 'pruefung', 'ausgang', 'freigabe')}
     R.check('Zähler passen zu den Listen', all(counts['areas'][a]['total'] == lists[a]['total'] for a in lists), (counts, {a: lists[a]['total'] for a in lists}))
     archiv = kernel({'action': 'list', 'area': 'archiv', 'request': {'term': o['orderNumber']}})['result']
-    R.check('Archiv: Suche nach Bestellnummer findet 8 Positionen', archiv['total'] == 8, archiv['total'])
+    R.check('Archiv: Suche nach Bestellnummer findet 9 Positionen', archiv['total'] == 9, archiv['total'])
     one = next(i for i in archiv['items'] if i['status'] == 'manual_review')
     akte = kernel({'action': 'artwork', 'artworkId': one['artworkId']})['result']
     viewer = kernel({'action': 'artwork', 'artworkId': one['artworkId'], 'asViewer': True})['result']

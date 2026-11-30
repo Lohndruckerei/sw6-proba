@@ -11,6 +11,9 @@ use Lohndruckerei\Proba\Service\Text\ProbaTexts;
  * Seiten gegen Motive, Seiten je Motiv (Farbigkeit) und Stückzahl (KONZEPT 2.3, Regeln pages.count und
  * pages.sides) mit Vorschlag zur Aufteilung. Zählt die Seiten über alle Dateien einer Position.
  *
+ * Beidseitiger Druck (Seiten je Motiv = 2): Seite 1 ist die Vorderseite, Seite 2 die Rückseite desselben Motivs,
+ * ebenso 3+4 usw. Der Vorschlag zur Aufteilung nennt dann nur die Vorderseiten (Store-API 0.4.1).
+ *
  * Modi (Vertrag pages.mode): match = Seiten passen, even = gleichmäßig teilbar (Vorschlag bestätigen),
  * manual = Kunde verteilt selbst, single = eine Seite für alle, ask = Frage an den Kunden (z. B. Rückseite fehlt).
  */
@@ -60,8 +63,11 @@ class PagesCheck
             return [$pages, QuickCheckService::result('pages.sides', CheckResult::WARNING, $t('pages.sides', ['pages' => $pagesText]), $t('pages.sides.fix'), $total, $expected)];
         }
 
+        // je Motiv eine Zeile: bei beidseitig nur die Vorderseiten (1, 3, …), die folgende Seite ist die Rückseite
+        $front = $sides === 2 ? array_values(array_filter($units, static fn (array $u): bool => $u['page'] % 2 === 1)) : $units;
+
         if ($total === $expected) {
-            $pages['suggestion'] = array_map(static fn (array $u): array => $u + ['quantity' => $perMotif], $units);
+            $pages['suggestion'] = array_map(static fn (array $u): array => $u + ['quantity' => $perMotif], $front);
 
             return [$pages, QuickCheckService::result('pages.count', CheckResult::OK,
                 $t($sides === 2 ? 'pages.match_sides' : 'pages.match', ['pages' => $pagesText, 'motifs' => $motifsText]))];
@@ -80,7 +86,7 @@ class PagesCheck
         if ($motifCount > 0 && $quantity % $motifCount === 0) {
             $each = intdiv($quantity, $motifCount);
             $pages['mode'] = 'even';
-            $pages['suggestion'] = array_map(static fn (array $u): array => $u + ['quantity' => $each], $units);
+            $pages['suggestion'] = array_map(static fn (array $u): array => $u + ['quantity' => $each], $front);
 
             return [$pages, QuickCheckService::result('pages.count', CheckResult::WARNING,
                 $t('pages.even', ['pages' => $pagesText, 'q' => $quantity, 'e' => $each]), $t('pages.even.fix'), $total, $expected)];

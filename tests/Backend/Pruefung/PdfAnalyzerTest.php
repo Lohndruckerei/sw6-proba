@@ -52,7 +52,9 @@ final class PdfAnalyzerTest extends TestCase
     public function testSpotColorsPerPage(): void
     {
         $r = (new PdfAnalyzer())->analyze(TestFiles::pdf(['pages' => 2, 'spots' => ['CutContour', 'PANTONE 485 C']]));
-        self::assertSame([['name' => 'CutContour', 'pages' => [1, 2]], ['name' => 'PANTONE 485 C', 'pages' => [1, 2]]], $r['spotColors']);
+        self::assertSame(['CutContour', 'PANTONE 485 C'], array_column($r['spotColors'], 'name'));
+        self::assertSame([[1, 2], [1, 2]], array_column($r['spotColors'], 'pages'));
+        self::assertSame(['space' => 'cmyk', 'values' => [0.0, 1.0, 0.0, 0.0]], $r['spotColors'][0]['alternate'], 'Ersatzfarbe aus der Tint-Funktion (Typ 2, C1)');
     }
 
     public function testObjectStreamsLikeModernPdfs(): void

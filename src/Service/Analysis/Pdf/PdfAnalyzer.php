@@ -24,6 +24,9 @@ final class PdfAnalyzer
     /** @var array<string, array<int, true>> Volltonfarbe → Seiten */
     private array $spots = [];
 
+    /** @var array<string, array{space: string, values: list<float>}|null> Volltonfarbe → Ersatzfarbe */
+    private array $alternates = [];
+
     private int $page = 0;
 
     /** mindestens ein Inhaltsstrom gelesen (ohne Farboperatoren gilt dann die Standardfarbe Schwarz in DeviceGray) */
@@ -40,6 +43,7 @@ final class PdfAnalyzer
         $this->doc = new PdfDocument($path);
         $this->spaces = [];
         $this->spots = [];
+        $this->alternates = [];
         $this->decoded = false;
         $pageList = [];
         $boxes = [];
@@ -58,7 +62,7 @@ final class PdfAnalyzer
 
         $spotColors = [];
         foreach ($this->spots as $name => $pages) {
-            $spotColors[] = ['name' => (string) $name, 'pages' => array_map('intval', array_keys($pages))];
+            $spotColors[] = ['name' => (string) $name, 'pages' => array_map('intval', array_keys($pages)), 'alternate' => $this->alternates[$name] ?? null];
         }
 
         return [
@@ -268,7 +272,11 @@ final class PdfAnalyzer
                 $this->colorSpace($value[1] ?? null, $depth + 1);
                 break;
             case 'Separation':
-                $this->spot($this->doc->name($value[1] ?? null));
+                $name = $this->doc->name($value[1] ?? null);
+                $this->spot($name);
+                if ($name !== null && !\array_key_exists($name, $this->alternates)) {
+                    $this->alternates[$name] = $this->alternate($value[2] ?? null, $value[3] ?? null);
+                }
                 break;
             case 'DeviceN':
                 foreach ((array) ($this->doc->resolve($value[1] ?? null) ?? []) as $colorant) {
@@ -281,6 +289,37 @@ final class PdfAnalyzer
                 }
                 break;
         }
+    }
+
+    /**
+     * Ersatzfarbe einer Volltonfarbe bei voller Deckung (Tint 1): Ersatz-Farbraum und Tint-Funktion.
+     * Sicher bestimmbar nur bei Exponential-Funktionen (Typ 2, C1); bei Typ 0/3/4 null statt einer Schätzung.
+     *
+     * @return array{space: string, values: list<float>}|null
+     */
+    private function alternate(mixed $space, mixed $function): ?array
+    {
+        $space = $this->doc->resolve($space);
+        $family = $space instanceof PdfName ? $space->name : (\is_array($space) && array_is_list($space) ? $this->doc->name($space[0] ?? null) : null);
+        $count = null;
+        $kind = match ($family) {
+            'DeviceCMYK' => 'cmyk', 'DeviceRGB', 'CalRGB' => 'rgb', 'DeviceGray', 'CalGray' => 'gray', 'Lab' => 'lab',
+            'ICCBased' => (function () use ($space, &$count): ?string {
+                $count = (int) ($this->doc->resolve(($this->doc->dict($space[1] ?? null) ?? [])['N'] ?? null) ?? 0);
+
+                return [1 => 'gray', 3 => 'rgb', 4 => 'cmyk'][$count] ?? null;
+            })(),
+            default => null,
+        };
+        $dict = $this->doc->dict($function);
+        if ($kind === null || $dict === null || (int) $this->doc->resolve($dict['FunctionType'] ?? -1) !== 2) {
+            return null;
+        }
+        $c1 = $this->doc->resolve($dict['C1'] ?? null);
+        $values = \is_array($c1) ? array_map(fn ($v): float => round((float) $this->doc->resolve($v), 4), array_values($c1)) : [1.0];
+        $expected = ['cmyk' => 4, 'rgb' => 3, 'gray' => 1, 'lab' => 3][$kind];
+
+        return \count($values) === $expected ? ['space' => $kind, 'values' => $values] : null;
     }
 
     private function spot(?string $name): void
