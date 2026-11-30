@@ -1,0 +1,15 @@
+<?xml version="1.0" ?>
+<!-- Bereich Arbeitsplatz (docs/ENTWICKLUNG.md): Admin-API und Vollbild-Oberfläche der Datenprüfung. -->
+<container xmlns="http://symfony.com/schema/dic/services"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://symfony.com/schema/dic/services http://symfony.com/schema/dic/services/services-1.0.xsd">
+    <services>
+        <defaults autowire="true" autoconfigure="true"/>
+
+        <!-- Admin-API des Arbeitsplatzes (Vertrag docs/contract/admin-api.yaml 0.1) -->
+        <service id="Lohndruckerei\Proba\Controller\Admin\ProbaWorkspaceController" public="true">
+            <argument key="$languageRepository" type="service" id="language.repository"/>
+            <tag name="controller.service_arguments"/>
+        </service>
+    </services>
+</container>

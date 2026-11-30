@@ -10,3 +10,5 @@ src/Resources/app/storefront/node_modules/
 .DS_Store
 /.cache/
 /build/
+__pycache__/
+*.pyc
