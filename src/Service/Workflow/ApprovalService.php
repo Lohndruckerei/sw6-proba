@@ -305,11 +305,10 @@ class ApprovalService
         if ($approval->getMessageId() !== null) {
             $entity = $this->messageRepository->search(new Criteria([$approval->getMessageId()]), $system)->getEntities()->first();
             if ($entity instanceof ProbaMessageEntity) {
-                $author = $entity->getAuthorName();
                 $message = [
                     'text' => $entity->getText(),
                     'createdAt' => $entity->getCreatedAt()?->format(\DATE_ATOM),
-                    'author' => $author !== null && $author !== '' ? explode(' ', $author)[0] : null,
+                    'author' => $this->firstName($entity->getUserId(), $system), // nur der Vorname, nie der Benutzername
                 ];
             }
         }
@@ -382,7 +381,30 @@ class ApprovalService
                 'newVersion' => $approval->getNewFileId() !== null,
             ],
             'contactEmail' => $this->options->mail($context->getSalesChannelId()),
+            'customerName' => self::customerName($artwork),
         ];
+    }
+
+    /**
+     * Vor- und Nachname aus der Bestellung zum Vorbelegen (Q26, Store-API 0.5.2).
+     */
+    private static function customerName(ProbaArtworkEntity $artwork): ?string
+    {
+        $customer = $artwork->getOrder()?->getOrderCustomer();
+        $name = $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : '';
+
+        return $name !== '' ? $name : null;
+    }
+
+    private function firstName(?string $userId, Context $context): ?string
+    {
+        if ($userId === null) {
+            return null;
+        }
+        $user = $this->userRepository->search(new Criteria([$userId]), $context)->getEntities()->first();
+        $name = $user !== null ? trim((string) $user->getFirstName()) : '';
+
+        return $name !== '' ? $name : null;
     }
 
     private function file(ProbaApprovalEntity $approval, Context $context): ?ProbaArtworkFileEntity

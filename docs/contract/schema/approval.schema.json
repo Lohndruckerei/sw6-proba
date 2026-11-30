@@ -327,6 +327,13 @@
     "contactEmail": {
       "type": "string",
       "description": "für abgelaufene Links und Rückfragen (options.externalEmail)"
+    },
+    "customerName": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Vor- und Nachname aus der Bestellung (orderCustomer) zum Vorbelegen des Namens beim Freigeben (Q26, ab 0.5.2); null, wenn nicht bekannt"
     }
   }
 }

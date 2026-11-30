@@ -6,8 +6,10 @@ Vertrag erfüllen, können sie unabhängig entwickelt werden. Vertragsänderunge
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
 Stand: 2026-11-30 · Store-API **0.4.1** (Aufteilung bei 4/4 je Motiv über die Vorderseiten; Ersatzfarbe der Volltonfarben): 0.2 für Stufe 1–2 und 0.3 (Link „Neue Daten hochladen“, eine Datei je Position,
-ZIP in `formats`) sind umgesetzt; 0.4 ergänzt `distribution`/`answers` beim `attach` und den Sicherheitsabstand `safetyMm`. · Admin-API **0.1 (Entwurf)** für
-Stufe 3 (Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung, Datei zuordnen).
+ZIP in `formats`) sind umgesetzt; 0.4 ergänzt `distribution`/`answers` beim `attach` und den Sicherheitsabstand `safetyMm`. · Admin-API **0.1** für
+Stufe 3 (Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung, Datei zuordnen) ist umgesetzt;
+**0.2** (Stufe 5, Übergabe): approve, release, resend, Akte mit `destination` und `handovers` (Umsetzung Prüfung auf
+`pruefung/uebergabe`, Arbeitsplatz offen).
 Store-API **0.5.1 (freigegeben 2026-11-30, noch nicht umgesetzt; 0.5.1 klärt `acknowledgements` beim Ablehnen mit neuer Datei)**: Korrekturabzug zur Druckfreigabe über einen Link ohne Login
 (K2, Stufe 5), siehe Abschnitt „Druckfreigabe“ unten. Routen für Kundenkonto und Datentausch kommen mit Stufe 5/6.
 
@@ -40,7 +42,7 @@ und der aktuellen Akte (W5).
 | `schema/line-item-artwork.schema.json` | Payload `ldProba` einer Position (Lieferweg, Uploads, externer Weg, Aufteilung, Konturfarbe) |
 | `schema/cart-artwork.schema.json` | Stand aller Warenkorbpositionen, `canOrder` |
 | `schema/artwork-link.schema.json` | Link „Neue Daten hochladen“ aus der Fehlermeldung (0.3) |
-| `schema/approval.schema.json` | Korrekturabzug zur Druckfreigabe: Version, Vorschau, was gedruckt wird, Hinweise, Wortlaut, Entscheidung (0.5 Entwurf) |
+| `schema/approval.schema.json` | Korrekturabzug zur Druckfreigabe: Version, Vorschau, was gedruckt wird, Hinweise, Wortlaut, Entscheidung (0.5); `customerName` zum Vorbelegen des Namens (0.5.2 Entwurf) |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Das Backend muss sie liefern, das Frontend nutzt sie als Testdaten, solange das Backend fehlt |
 
 ## Storefront-Routen (Aufruf aus dem Shop)

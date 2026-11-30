@@ -252,12 +252,350 @@
           "note",
           "upload",
           "approve",
-          "release"
+          "release",
+          "resend"
         ]
+      }
+    },
+    "destination": {
+      "description": "Ziel der Übergabe (0.2, uebergabe.md 2.). Nicht zu verwechseln mit target (Sollwerte). null nur, wenn Ordo das Ziel noch nicht bestimmt hat (ordo_open): dann keine Übergabe. Ohne Ordo und ohne Standard-Lieferant kommt destination mit target null, reason und suppliers zur Wahl",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/destination"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "handovers": {
+      "type": "array",
+      "description": "Übergaben dieser Position, neueste zuerst (0.2)",
+      "items": {
+        "$ref": "#/$defs/handover"
       }
     }
   },
   "$defs": {
+    "destination": {
+      "type": "object",
+      "required": [
+        "target",
+        "supplierId",
+        "supplierName",
+        "internal",
+        "source",
+        "chooseable",
+        "interfaces"
+      ],
+      "properties": {
+        "target": {
+          "enum": [
+            "opus",
+            "supplier",
+            null
+          ],
+          "description": "null = Ziel offen (siehe reason), Wahl über suppliers nötig"
+        },
+        "reason": {
+          "enum": [
+            "no_default",
+            "no_supplier",
+            null
+          ],
+          "description": "nur bei target null: no_default = Material hat Lieferanten, aber keinen Standard (Wahl aus suppliers); no_supplier = Material hat im LieferLotse keine Lieferanten, keine Übergabe möglich, Hinweis „Lieferanten am Material im LieferLotse pflegen“ (Benutzer 2026-11-30: INTERN wird dann nicht angeboten)"
+        },
+        "supplierId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "supplierName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "internal": {
+          "type": "boolean",
+          "description": "Lieferant mit internal (z. B. INTERN) → target opus; false bei target null"
+        },
+        "source": {
+          "enum": [
+            "ordo",
+            "lieferlotse",
+            "manual",
+            "fallback"
+          ],
+          "description": "ordo = PositionTargetProvider, lieferlotse = Standard des Materials, manual = Wahl des Mitarbeiters ohne Ordo, fallback = intern ohne beides"
+        },
+        "redirected": {
+          "type": "boolean",
+          "description": "in Ordo vom Standard umgeleitet"
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "beim Lieferanten bestellt oder Produktion gestartet (Ordo)"
+        },
+        "chooseable": {
+          "type": "boolean",
+          "description": "true nur ohne Ordo: der Mitarbeiter darf den Lieferanten bei release wählen"
+        },
+        "suppliers": {
+          "type": "array",
+          "description": "nur wenn chooseable: mögliche Lieferanten des Materials (MaterialSupplierProvider)",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "internal",
+              "isDefault"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "internal": {
+                "type": "boolean"
+              },
+              "isDefault": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "interfaces": {
+          "type": "array",
+          "description": "Schnittstellen artwork_out des Lieferanten (SupplierArtworkService::interfacesFor); leer bei intern oder ohne LieferLotse",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "transport",
+              "artworkMode",
+              "active"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "transport": {
+                "type": "string",
+                "examples": [
+                  "email",
+                  "ftp",
+                  "sftp",
+                  "portal_manual"
+                ]
+              },
+              "artworkMode": {
+                "enum": [
+                  "files",
+                  "link"
+                ]
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "isDefault": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "handover": {
+      "type": "object",
+      "required": [
+        "id",
+        "versionId",
+        "target",
+        "channel",
+        "status",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "target": {
+          "enum": [
+            "opus",
+            "supplier"
+          ]
+        },
+        "supplierId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "supplierName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "channel": {
+          "enum": [
+            "event",
+            "order_attachment",
+            "mail",
+            "sftp",
+            "ftp",
+            "portal",
+            "manual"
+          ]
+        },
+        "source": {
+          "enum": [
+            "ordo",
+            "lieferlotse",
+            "manual",
+            "fallback"
+          ],
+          "description": "woher das Ziel bei dieser Übergabe kam (wie destination.source)"
+        },
+        "interfaceId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "interfaceName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "aus details.interfaceName des LieferLotse, sonst null"
+        },
+        "status": {
+          "enum": [
+            "prepared",
+            "sent",
+            "failed",
+            "downloaded",
+            "superseded"
+          ]
+        },
+        "success": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Ergebnis des Versands (TransportResult.success); null bei intern bzw. manual"
+        },
+        "linkActive": {
+          "type": "boolean",
+          "description": "Download-Link gültig und nicht gesperrt"
+        },
+        "downloadCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "supersededAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Ergebnistext bzw. Fehler (z. B. aus TransportResult)"
+        },
+        "downloadUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Download-Link für den Lieferanten (nur solange gültig und nicht gesperrt)"
+        },
+        "linkExpiresAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "sha256"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "archiveFileId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archiveDeleted": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "user": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Vorname des Mitarbeiters, null wenn keiner gepflegt ist"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sentAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "downloadedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
     "checkItem": {
       "type": "object",
       "required": [
