@@ -63,7 +63,15 @@ final class HandoverRulesTest extends TestCase
         self::assertSame(['opus', [], false], [$ordo['target'], $ordo['interfaces'], $ordo['chooseable']]);
         self::assertArrayNotHasKey('suppliers', $ordo);
 
-        self::assertNull(HandoverRules::destination(HandoverRules::target(true, null, true, self::SUPPLIERS), false, []), 'offen = null');
+        self::assertNull(HandoverRules::destination(HandoverRules::target(true, null, true, self::SUPPLIERS), false, []), 'Ordo offen = null');
+
+        $noDefault = HandoverRules::destination(HandoverRules::target(false, null, true, ['defaultSupplierId' => null] + self::SUPPLIERS), true, $iface);
+        self::assertSame([null, 'no_default', false, 'lieferlotse', [], true], [$noDefault['target'], $noDefault['reason'], $noDefault['internal'], $noDefault['source'], $noDefault['interfaces'], $noDefault['chooseable']]);
+        self::assertCount(2, $noDefault['suppliers'], 'Wahl aus den Lieferanten des Materials');
+
+        $noSupplier = HandoverRules::destination(HandoverRules::target(false, null, true, ['materialId' => 'x', 'defaultSupplierId' => null, 'suppliers' => []]), true, []);
+        self::assertSame([null, 'no_supplier', []], [$noSupplier['target'], $noSupplier['reason'], $noSupplier['suppliers']], 'Q33: auch INTERN nicht');
+        self::assertNull($d['reason']);
     }
 
     public function testChannelNames(): void

@@ -525,7 +525,9 @@ def test_handover():
     R.check('Akte: approved, release erlaubt, destination (Sollwerte target bleiben), leere Übergaben', akte['status'] == 'approved' and 'release' in akte['allowedActions']
             and 'destination' in akte and 'widthMm' in (akte.get('target') or {}) and akte.get('handovers') == [], (akte['status'], akte['allowedActions'], akte.get('destination')))
     d = akte.get('destination')
-    R.check('destination ohne Ordo: chooseable mit Lieferanten bzw. null, wenn offen', d is None or (d['chooseable'] is True and isinstance(d.get('suppliers'), list) and d['source'] in ('lieferlotse', 'fallback')), d)
+    R.check('destination ohne Ordo: chooseable mit Lieferanten, Standard INTERN (reason null)',
+            isinstance(d, dict) and d['chooseable'] is True and isinstance(d.get('suppliers'), list) and d['source'] in ('lieferlotse', 'fallback')
+            and (d['target'] is not None or d['reason'] in ('no_default', 'no_supplier')), d)
     viewer = kernel({'action': 'artwork', 'artworkId': pa['id'], 'asViewer': True})['result']
     R.check('ohne Recht ld_proba.release kein release', 'release' not in viewer['allowedActions'], viewer['allowedActions'])
 

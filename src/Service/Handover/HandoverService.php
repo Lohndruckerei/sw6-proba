@@ -120,7 +120,7 @@ class HandoverService
             }
             $target = $this->resolveTarget($artwork, $c, $manual);
             if (!$target['available']) {
-                throw new WorkflowException(409, 'PROBA__TARGET_OPEN', 'handover.target_missing', [], ['artworkId' => $artworkId, 'reason' => $target['reason'], 'suppliers' => $target['choices']]);
+                throw new WorkflowException(409, 'PROBA__TARGET_OPEN', $target['reason'] === 'no_supplier' ? 'handover.no_supplier' : 'handover.target_missing', [], ['artworkId' => $artworkId, 'reason' => $target['reason'], 'suppliers' => $target['choices']]);
             }
             if ($note !== null && trim($note) !== '') {
                 $this->workflow->note($artworkId, $note, $context);

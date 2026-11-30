@@ -134,6 +134,7 @@ final class ProbaTexts
             // Übergabe (uebergabe.md 1.4)
             'handover.target_missing' => 'Für diese Position steht noch nicht fest, wer sie fertigt (Ordo bzw. Lieferant je Material).',
             'handover.target_ordo' => 'Das Ziel legt Ordo fest. Bitte dort umleiten.',
+            'handover.no_supplier' => 'Für dieses Material sind im LieferLotse keine Lieferanten gepflegt, deshalb ist keine Übergabe möglich. Bitte Lieferanten am Material im LieferLotse pflegen.',
             'handover.not_found' => 'Diese Übergabe gibt es nicht.',
             'handover.not_resendable' => 'Diese Übergabe lässt sich nicht erneut senden (ersetzt oder an die interne Produktion).',
             'handover.file_missing' => 'Die Datei der freigegebenen Version fehlt.',
@@ -312,6 +313,7 @@ final class ProbaTexts
             'workflow.checklist_open' => 'There are still %count% open errors in the checklist. Please resolve or tick them first.',
             'handover.target_missing' => 'It is not yet decided who produces this position (Ordo or supplier per material).',
             'handover.target_ordo' => 'The target is set by Ordo. Please redirect there.',
+            'handover.no_supplier' => 'No suppliers are maintained for this material in LieferLotse, so a handover is not possible. Please maintain suppliers for the material in LieferLotse.',
             'handover.not_found' => 'This handover does not exist.',
             'handover.not_resendable' => 'This handover cannot be sent again (superseded or internal production).',
             'handover.file_missing' => 'The file of the approved version is missing.',

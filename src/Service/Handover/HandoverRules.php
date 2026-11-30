@@ -157,7 +157,9 @@ final class HandoverRules
     }
 
     /**
-     * Ziel für die Akte (Admin-API 0.2 `destination`): null, solange offen.
+     * Ziel für die Akte (Admin-API 0.2 `destination`): null nur, solange Ordo das Ziel noch nicht festgelegt hat.
+     * Ohne Ordo und ohne Standard ist `target` null mit `reason` (no_default: Wahl aus `suppliers`; no_supplier: keine
+     * Übergabe möglich, auch nicht an INTERN, Q33 – Lieferanten am Material im LieferLotse pflegen).
      *
      * @param array<string, mixed>       $target     self::target()
      * @param list<array<string, mixed>> $interfaces SupplierArtworkService::interfacesFor()
@@ -166,19 +168,21 @@ final class HandoverRules
      */
     public static function destination(array $target, bool $chooseable, array $interfaces): ?array
     {
-        if (!($target['available'] ?? false)) {
+        $available = (bool) ($target['available'] ?? false);
+        if (!$available && ($target['reason'] ?? null) === 'ordo_open') {
             return null;
         }
         $destination = [
-            'target' => $target['target'],
-            'supplierId' => $target['supplierId'],
-            'supplierName' => $target['supplierName'],
-            'internal' => (bool) $target['internal'],
-            'source' => $target['source'],
-            'redirected' => (bool) $target['redirected'],
-            'locked' => (bool) $target['locked'],
+            'target' => $available ? $target['target'] : null,
+            'supplierId' => $available ? $target['supplierId'] : null,
+            'supplierName' => $available ? $target['supplierName'] : null,
+            'internal' => $available && (bool) $target['internal'],
+            'source' => $available ? $target['source'] : self::SOURCE_LIEFERLOTSE,
+            'reason' => $available ? null : (\in_array($target['reason'] ?? null, ['no_default', 'no_supplier'], true) ? $target['reason'] : 'no_default'),
+            'redirected' => (bool) ($target['redirected'] ?? false),
+            'locked' => (bool) ($target['locked'] ?? false),
             'chooseable' => $chooseable,
-            'interfaces' => $target['target'] === self::TARGET_SUPPLIER ? array_values($interfaces) : [],
+            'interfaces' => $available && $target['target'] === self::TARGET_SUPPLIER ? array_values($interfaces) : [],
         ];
         if ($chooseable) {
             $destination['suppliers'] = $target['choices'];
