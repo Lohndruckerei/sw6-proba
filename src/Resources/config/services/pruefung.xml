@@ -138,9 +138,13 @@
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
             <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
             <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
             <argument key="$materialSupplierProvider" type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider" on-invalid="null"/>
             <argument key="$supplierArtworkService" type="service" id="Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService" on-invalid="null"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Service\Handover\TokenVault">
+            <argument>%env(default::APP_SECRET)%</argument>
         </service>
         <!-- öffentlich für Opus und LieferLotse (INTEGRATION.md 1) -->
         <service id="Lohndruckerei\Proba\Service\ArtworkFileProvider" public="true"/>

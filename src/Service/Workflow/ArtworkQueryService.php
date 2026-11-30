@@ -290,20 +290,21 @@ class ArtworkQueryService
     }
 
     /**
-     * Ziel und Übergaben für die Akte (uebergabe.md 3., Admin-API 0.2). Fehler der Partner brechen die Akte nie.
+     * Ziel (`destination`, nicht `target` = Sollwerte) und Übergaben für die Akte (Admin-API 0.2). Fehler der Partner
+     * brechen die Akte nie.
      *
-     * @return array{target?: array<string, mixed>|null, handovers?: list<array<string, mixed>>}
+     * @return array{destination: array<string, mixed>|null, handovers: list<array<string, mixed>>}
      */
     private function handoverInfo(ProbaArtworkEntity $artwork, Context $context): array
     {
         try {
             return $context->scope(Context::SYSTEM_SCOPE, fn (Context $c): array => [
-                'target' => \in_array($artwork->getStatus(), [ArtworkStatus::APPROVED, ArtworkStatus::RELEASED, ArtworkStatus::EXCHANGE_REQUESTED, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK, ArtworkStatus::AWAITING_APPROVAL], true)
-                    ? $this->handovers->target($artwork->getId(), $c) : null,
+                'destination' => \in_array($artwork->getStatus(), [ArtworkStatus::APPROVED, ArtworkStatus::RELEASED, ArtworkStatus::EXCHANGE_REQUESTED, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK, ArtworkStatus::AWAITING_APPROVAL, ArtworkStatus::CHECKING], true)
+                    ? $this->handovers->destination($artwork->getId(), $c) : null,
                 'handovers' => $this->handovers->forArtwork($artwork->getId(), $c),
             ]);
         } catch (\Throwable) {
-            return ['target' => null, 'handovers' => []];
+            return ['destination' => null, 'handovers' => []];
         }
     }
 
@@ -584,9 +585,13 @@ class ArtworkQueryService
         if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.editor')) {
             $actions = array_values(array_diff($actions, self::EDITOR_ACTIONS));
         }
-        // Übergeben nur mit eigenem Recht (Q20)
+        if (\in_array($artwork->getStatus(), [ArtworkStatus::RELEASED, ArtworkStatus::EXCHANGE_REQUESTED], true)
+            && $context->scope(Context::SYSTEM_SCOPE, fn (Context $c): bool => $this->handovers->resendable($artwork->getId(), $c))) {
+            $actions[] = 'resend';
+        }
+        // Übergeben und erneut senden nur mit eigenem Recht (Q20)
         if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.release')) {
-            $actions = array_values(array_diff($actions, ['release']));
+            $actions = array_values(array_diff($actions, ['release', 'resend']));
         }
 
         return array_values(array_unique($actions));

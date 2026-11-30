@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS `ld_proba_handover` (
     `channel` VARCHAR(32) NOT NULL,
     `files` JSON NULL,
     `link_token_hash` VARCHAR(64) NULL,
+    `link_token` VARCHAR(255) NULL,
     `link_expires_at` DATETIME(3) NULL,
     `status` VARCHAR(16) NOT NULL,
     `result` JSON NULL,

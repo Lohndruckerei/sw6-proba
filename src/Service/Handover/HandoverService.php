@@ -62,6 +62,8 @@ class HandoverService
         private readonly SystemConfigService $config,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly EntityRepository $userRepository,
+        private readonly TokenVault $vault,
         private readonly ?object $positionTargetProvider = null,
         private readonly ?object $materialSupplierProvider = null,
         private readonly ?object $supplierArtworkService = null,
@@ -88,24 +90,40 @@ class HandoverService
     }
 
     /**
+     * Ziel für die Akte (Admin-API 0.2 `destination`), null solange offen.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function destination(string $artworkId, Context $context): ?array
+    {
+        $target = $this->target($artworkId, $context);
+
+        return HandoverRules::destination($target, $target['canChoose'], $target['interfaces']);
+    }
+
+    /**
      * Übergeben (Klick, Q22): `approved` → `released`, Paket bilden, an Opus bzw. Lieferant.
      *
-     * @param array<string, mixed>|null $manual nur ohne Ordo
+     * @param string|null $supplierId Wahl des Mitarbeiters, nur ohne Ordo (destination.chooseable)
      *
      * @return array<string, mixed> Übergabe (wie in der Akte)
      */
-    public function release(string $artworkId, ?string $versionId, ?string $interfaceId, ?array $manual, Context $context): array
+    public function release(string $artworkId, ?string $versionId, ?string $supplierId, ?string $interfaceId, ?string $note, Context $context): array
     {
         $userId = self::userId($context);
+        $manual = $supplierId !== null && $supplierId !== '' ? ['supplierId' => $supplierId] : null;
 
-        return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId, $versionId, $interfaceId, $manual, $userId): array {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId, $versionId, $interfaceId, $manual, $note, $userId, $context): array {
             $artwork = $this->workflow->guard($artworkId, $versionId, 'release', $c);
             if ($manual !== null && $this->positionTargetProvider !== null) {
                 throw new WorkflowException(409, 'PROBA__TARGET_FROM_ORDO', 'handover.target_ordo', [], ['artworkId' => $artworkId]);
             }
             $target = $this->resolveTarget($artwork, $c, $manual);
             if (!$target['available']) {
-                throw new WorkflowException(409, 'PROBA__TARGET_MISSING', 'handover.target_missing', [], ['artworkId' => $artworkId, 'reason' => $target['reason'], 'choices' => $target['choices']]);
+                throw new WorkflowException(409, 'PROBA__TARGET_OPEN', 'handover.target_missing', [], ['artworkId' => $artworkId, 'reason' => $target['reason'], 'suppliers' => $target['choices']]);
+            }
+            if ($note !== null && trim($note) !== '') {
+                $this->workflow->note($artworkId, $note, $context);
             }
             $file = $artwork->getCurrentFile();
             $order = $artwork->getOrder();
@@ -126,6 +144,7 @@ class HandoverService
                 'targetSource' => $target['source'], 'interfaceId' => $interfaceId,
                 'channel' => $supplier ? HandoverRules::CHANNEL_MANUAL : HandoverRules::CHANNEL_EVENT,
                 'files' => $files, 'linkTokenHash' => $token !== null ? hash('sha256', $token) : null,
+                'linkToken' => $token !== null ? $this->vault->encrypt($token) : null,
                 'linkExpiresAt' => $expires?->format(\DATE_ATOM),
                 'status' => $supplier ? HandoverRules::STATUS_PREPARED : HandoverRules::STATUS_SENT,
                 'sentAt' => $supplier ? null : (new \DateTimeImmutable())->format(\DATE_ATOM),
@@ -155,20 +174,21 @@ class HandoverService
                 $this->send($handoverId, $artwork, $target['supplierId'], $files, $downloadUrl, $interfaceId, $userId, $c);
             }
 
-            return $this->toArray($this->loadHandover($handoverId, $c), $downloadUrl);
+            return $this->toArray($this->loadHandover($handoverId, $c), $artwork, $c, $downloadUrl);
         });
     }
 
     /**
-     * Erneut senden (z. B. nach SFTP-Fehler); erzeugt einen neuen Download-Link, der alte gilt nicht mehr.
+     * Erneut senden (z. B. nach SFTP-Fehler) bzw. Link verlängern; erzeugt einen neuen Download-Link, der alte gilt
+     * nicht mehr.
      *
      * @return array<string, mixed>
      */
-    public function resend(string $handoverId, ?string $interfaceId, Context $context): array
+    public function resend(string $handoverId, ?string $interfaceId, ?int $extendLinkDays, Context $context): array
     {
         $userId = self::userId($context);
 
-        return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($handoverId, $interfaceId, $userId): array {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($handoverId, $interfaceId, $extendLinkDays, $userId): array {
             $handover = Uuid::isValid($handoverId) ? $this->loadHandover($handoverId, $c) : null;
             if ($handover === null) {
                 throw new WorkflowException(404, 'PROBA__HANDOVER_NOT_FOUND', 'handover.not_found');
@@ -182,14 +202,15 @@ class HandoverService
                 throw WorkflowException::notFound();
             }
             $token = ArtworkWorkflowService::newToken();
+            $days = $extendLinkDays !== null && $extendLinkDays > 0 ? min($extendLinkDays, 365) : $this->linkDays();
             $this->handoverRepository->update([[
-                'id' => $handoverId, 'linkTokenHash' => hash('sha256', $token),
-                'linkExpiresAt' => (new \DateTimeImmutable())->modify('+' . $this->linkDays() . ' days')->format(\DATE_ATOM),
+                'id' => $handoverId, 'linkTokenHash' => hash('sha256', $token), 'linkToken' => $this->vault->encrypt($token),
+                'linkExpiresAt' => (new \DateTimeImmutable())->modify('+' . $days . ' days')->format(\DATE_ATOM),
             ]], $c);
             $downloadUrl = $this->workflow->shopUrl($order, self::DOWNLOAD_PATH . $token, $c);
             $this->send($handoverId, $artwork, $handover->getSupplierId(), $handover->getFiles() ?? [], $downloadUrl, $interfaceId ?? $handover->getInterfaceId(), $userId, $c);
 
-            return $this->toArray($this->loadHandover($handoverId, $c), $downloadUrl);
+            return $this->toArray($this->loadHandover($handoverId, $c), $artwork, $c, $downloadUrl);
         });
     }
 
@@ -254,9 +275,14 @@ class HandoverService
     public function forArtwork(string $artworkId, Context $context): array
     {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('artworkId', $artworkId))->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING));
+        $handovers = $this->handoverRepository->search($criteria, $context)->getEntities();
+        if ($handovers->count() === 0) {
+            return [];
+        }
+        $artwork = $this->artworkRepository->search((new Criteria([$artworkId]))->addAssociation('files')->addAssociation('order'), $context)->getEntities()->first();
         $list = [];
-        foreach ($this->handoverRepository->search($criteria, $context)->getEntities() as $handover) {
-            $list[] = $this->toArray($handover, null);
+        foreach ($handovers as $handover) {
+            $list[] = $this->toArray($handover, $artwork instanceof ProbaArtworkEntity ? $artwork : null, $context, null);
         }
 
         return $list;
@@ -336,7 +362,7 @@ class HandoverService
         }
 
         $status = HandoverRules::statusAfterSend($result);
-        $channel = \is_string($result['details']['channel'] ?? null) ? $result['details']['channel'] : HandoverRules::CHANNEL_MANUAL;
+        $channel = HandoverRules::channel(\is_string($result['details']['channel'] ?? null) ? $result['details']['channel'] : null);
         $usedInterface = \is_string($result['details']['interfaceId'] ?? null) && Uuid::isValid($result['details']['interfaceId']) ? $result['details']['interfaceId'] : $interfaceId;
         $this->handoverRepository->update([[
             'id' => $handoverId, 'status' => $status, 'channel' => mb_substr($channel, 0, 32), 'interfaceId' => $usedInterface,
@@ -474,7 +500,7 @@ class HandoverService
         }
         $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
         $this->handoverRepository->update(array_map(static fn ($id): array => [
-            'id' => $id, 'status' => HandoverRules::STATUS_SUPERSEDED, 'supersededAt' => $now, 'supersededById' => $byId, 'linkTokenHash' => null,
+            'id' => $id, 'status' => HandoverRules::STATUS_SUPERSEDED, 'supersededAt' => $now, 'supersededById' => $byId, 'linkTokenHash' => null, 'linkToken' => null,
         ], array_values($ids)), $context);
 
         return \count($ids);
@@ -490,34 +516,84 @@ class HandoverService
     /**
      * @return array<string, mixed>
      */
-    private function toArray(?ProbaHandoverEntity $handover, ?string $downloadUrl): array
+    /**
+     * Übergabe in der Form der Admin-API 0.2 (`handovers[]` der Akte).
+     *
+     * @return array<string, mixed>
+     */
+    private function toArray(?ProbaHandoverEntity $handover, ?ProbaArtworkEntity $artwork, Context $context, ?string $downloadUrl): array
     {
         if ($handover === null) {
             return [];
         }
+        $linkActive = HandoverRules::linkUsable($handover->getStatus(), $handover->getLinkExpiresAt());
+        if ($downloadUrl === null && $linkActive && $artwork?->getOrder() !== null) {
+            $token = $this->vault->decrypt($handover->getLinkToken());
+            $downloadUrl = $token !== null ? $this->workflow->shopUrl($artwork->getOrder(), self::DOWNLOAD_PATH . $token, $context) : null;
+        }
+        $result = $handover->getResult() ?? [];
+        $details = \is_array($result['details'] ?? null) ? $result['details'] : [];
 
         return [
             'id' => $handover->getId(),
+            'versionId' => $handover->getArtworkFileId(),
+            'versionNumber' => $artwork?->getFiles()?->get($handover->getArtworkFileId())?->getVersionNumber()
+                ?? ($artwork?->getCurrentFile()?->getId() === $handover->getArtworkFileId() ? $artwork?->getCurrentFile()?->getVersionNumber() : null),
             'target' => $handover->getTarget(),
             'supplierId' => $handover->getSupplierId(),
             'supplierName' => $handover->getSupplierName(),
-            'targetSource' => $handover->getTargetSource(),
-            'channel' => $handover->getChannel(),
+            'source' => $handover->getTargetSource(),
+            'channel' => HandoverRules::channel($handover->getChannel()),
             'interfaceId' => $handover->getInterfaceId(),
-            'versionId' => $handover->getArtworkFileId(),
+            'interfaceName' => \is_string($details['interfaceName'] ?? null) ? $details['interfaceName'] : null,
             'status' => $handover->getStatus(),
-            'files' => array_map(static fn (array $f): array => array_intersect_key($f, array_flip(['name', 'sha256', 'size', 'mimeType', 'kind', 'archiveFileId'])), $handover->getFiles() ?? []),
+            'message' => \is_string($result['message'] ?? null) && $result['message'] !== '' ? $result['message'] : null,
+            'success' => isset($result['success']) ? (bool) $result['success'] : null,
+            'downloadUrl' => $linkActive ? $downloadUrl : null,
+            'linkExpiresAt' => $handover->getLinkExpiresAt()?->format(\DATE_ATOM),
+            'linkActive' => $linkActive,
+            'downloadCount' => $handover->getDownloadCount(),
+            'files' => array_map(static fn (array $f): array => [
+                'name' => (string) ($f['name'] ?? ''), 'sha256' => (string) ($f['sha256'] ?? ''),
+                'archiveFileId' => $f['archiveFileId'] ?? null, 'archiveDeleted' => (bool) ($f['archiveDeleted'] ?? false),
+            ], $handover->getFiles() ?? []),
+            'user' => $this->firstName($handover->getUserId(), $context),
+            'createdAt' => $handover->getCreatedAt()?->format(\DATE_ATOM),
             'sentAt' => $handover->getSentAt()?->format(\DATE_ATOM),
             'downloadedAt' => $handover->getDownloadedAt()?->format(\DATE_ATOM),
-            'downloadCount' => $handover->getDownloadCount(),
-            'linkExpiresAt' => $handover->getLinkExpiresAt()?->format(\DATE_ATOM),
-            'linkActive' => HandoverRules::linkUsable($handover->getStatus(), $handover->getLinkExpiresAt()),
-            'downloadUrl' => $downloadUrl, // nur direkt nach Übergabe bzw. erneutem Senden (der Token wird nicht gespeichert)
-            'message' => \is_string($handover->getResult()['message'] ?? null) ? $handover->getResult()['message'] : null,
-            'success' => isset($handover->getResult()['success']) ? (bool) $handover->getResult()['success'] : null,
             'supersededAt' => $handover->getSupersededAt()?->format(\DATE_ATOM),
-            'createdAt' => $handover->getCreatedAt()?->format(\DATE_ATOM),
         ];
+    }
+
+    /**
+     * Ist für die Position eine Übergabe offen, die sich erneut senden lässt (allowedActions resend)?
+     */
+    public function resendable(string $artworkId, Context $context): bool
+    {
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artworkId))
+            ->addFilter(new EqualsFilter('target', HandoverRules::TARGET_SUPPLIER))
+            ->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('status', HandoverRules::STATUS_SUPERSEDED)]))
+            ->setLimit(1);
+
+        return $this->handoverRepository->searchIds($criteria, $context)->getTotal() > 0;
+    }
+
+    /** @var array<string, string|null> */
+    private array $firstNames = [];
+
+    private function firstName(?string $userId, Context $context): ?string
+    {
+        if ($userId === null) {
+            return null;
+        }
+        if (!\array_key_exists($userId, $this->firstNames)) {
+            $user = $this->userRepository->search(new Criteria([$userId]), $context)->getEntities()->first();
+            $name = $user !== null ? trim((string) $user->getFirstName()) : '';
+            $this->firstNames[$userId] = $name !== '' ? $name : null;
+        }
+
+        return $this->firstNames[$userId];
     }
 
     private function linkDays(): int

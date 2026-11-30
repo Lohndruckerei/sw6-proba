@@ -24,7 +24,7 @@ final class HandoverRules
 
     public const SOURCE_ORDO = 'ordo';
     public const SOURCE_LIEFERLOTSE = 'lieferlotse';
-    public const SOURCE_STAFF = 'staff';
+    public const SOURCE_STAFF = 'manual'; // Wahl des Mitarbeiters ohne Ordo (Admin-API 0.2: source manual)
     public const SOURCE_FALLBACK = 'fallback';
 
     public const LINK_DAYS = 14; // Q21, Vorgabe
@@ -137,6 +137,54 @@ final class HandoverRules
     public static function statusAfterSend(array $result): string
     {
         return $result['success'] ? self::STATUS_SENT : self::STATUS_FAILED;
+    }
+
+    /**
+     * Weg der Übergabe in den Begriffen der Admin-API 0.2 (event, order_attachment, mail, sftp, ftp, portal, manual)
+     * aus dem Übertragungsweg des LieferLotse (email, ftp, sftp, portal_manual …).
+     */
+    public static function channel(?string $transport): string
+    {
+        return match (strtolower((string) $transport)) {
+            'email', 'mail' => 'mail',
+            'sftp' => 'sftp',
+            'ftp' => 'ftp',
+            'portal', 'portal_manual' => 'portal',
+            'event' => self::CHANNEL_EVENT,
+            'order_attachment' => 'order_attachment',
+            default => self::CHANNEL_MANUAL,
+        };
+    }
+
+    /**
+     * Ziel für die Akte (Admin-API 0.2 `destination`): null, solange offen.
+     *
+     * @param array<string, mixed>       $target     self::target()
+     * @param list<array<string, mixed>> $interfaces SupplierArtworkService::interfacesFor()
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function destination(array $target, bool $chooseable, array $interfaces): ?array
+    {
+        if (!($target['available'] ?? false)) {
+            return null;
+        }
+        $destination = [
+            'target' => $target['target'],
+            'supplierId' => $target['supplierId'],
+            'supplierName' => $target['supplierName'],
+            'internal' => (bool) $target['internal'],
+            'source' => $target['source'],
+            'redirected' => (bool) $target['redirected'],
+            'locked' => (bool) $target['locked'],
+            'chooseable' => $chooseable,
+            'interfaces' => $target['target'] === self::TARGET_SUPPLIER ? array_values($interfaces) : [],
+        ];
+        if ($chooseable) {
+            $destination['suppliers'] = $target['choices'];
+        }
+
+        return $destination;
     }
 
     private static function safe(string $value): string

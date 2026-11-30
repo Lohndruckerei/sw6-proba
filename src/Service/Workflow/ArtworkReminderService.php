@@ -144,7 +144,7 @@ class ArtworkReminderService
         ]);
 
         $token = ArtworkWorkflowService::newToken();
-        $expires = $now->modify('+' . self::LINK_VALID_DAYS . ' days');
+        $expires = $now->modify('+' . $this->workflow->customerLinkDays() . ' days');
         $nowUtc = $now->setTimezone(new \DateTimeZone('UTC'))->format(\DATE_ATOM);
         $this->messageRepository->create([[
             'id' => Uuid::randomHex(), 'artworkId' => $artwork->getId(), 'direction' => MessageKind::DIRECTION_OUT,

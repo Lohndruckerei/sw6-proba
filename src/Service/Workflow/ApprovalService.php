@@ -105,7 +105,7 @@ class ApprovalService
 
             $token = ArtworkWorkflowService::newToken();
             $approvalId = Uuid::randomHex();
-            $expires = $now->modify('+' . ApprovalRules::VALID_DAYS . ' days');
+            $expires = $now->modify('+' . $this->workflow->customerLinkDays() . ' days');
             $this->approvalRepository->create([[
                 'id' => $approvalId, 'artworkId' => $artworkId, 'artworkFileId' => $artwork->getCurrentFileId(),
                 'messageId' => $messageId, 'tokenHash' => hash('sha256', $token), 'expiresAt' => $expires->format(\DATE_ATOM),

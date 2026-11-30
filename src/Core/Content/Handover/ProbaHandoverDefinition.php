@@ -59,6 +59,7 @@ class ProbaHandoverDefinition extends EntityDefinition
             (new StringField('channel', 'channel', 32))->addFlags(new Required()), // event, mail, sftp, ftp, portal, manual
             new JsonField('files', 'files'), // [{name, path, sha256, size, mimeType, archiveFileId}]
             new StringField('link_token_hash', 'linkTokenHash', 64),
+            new StringField('link_token', 'linkToken', 255), // verschlüsselt (TokenVault), für den Link in der Akte
             new DateTimeField('link_expires_at', 'linkExpiresAt'),
             (new StringField('status', 'status', 16))->addFlags(new Required()), // HandoverRules::STATUS_*
             new JsonField('result', 'result'), // TransportResult des LieferLotse bzw. Hinweis

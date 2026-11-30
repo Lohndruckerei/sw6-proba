@@ -47,9 +47,42 @@ final class HandoverRulesTest extends TestCase
     public function testStaffChoiceWithoutOrdo(): void
     {
         $t = HandoverRules::target(false, null, true, self::SUPPLIERS, ['supplierId' => 'S-DRUCK']);
-        self::assertSame(['supplier', 's-druck', 'staff'], [$t['target'], $t['supplierId'], $t['source']]);
+        self::assertSame(['supplier', 's-druck', 'manual'], [$t['target'], $t['supplierId'], $t['source']]);
         self::assertSame('supplier_unknown', HandoverRules::target(false, null, true, self::SUPPLIERS, ['supplierId' => 'fremd'])['reason']);
-        self::assertSame(['opus', 'staff'], [HandoverRules::target(false, null, false, null, ['target' => 'opus'])['target'], HandoverRules::target(false, null, false, null, ['target' => 'opus'])['source']]);
+        self::assertSame(['opus', 'manual'], [HandoverRules::target(false, null, false, null, ['target' => 'opus'])['target'], HandoverRules::target(false, null, false, null, ['target' => 'opus'])['source']]);
+    }
+
+    public function testDestinationForTheFile(): void
+    {
+        $iface = [['id' => 'i1', 'name' => 'Mail', 'transport' => 'email', 'artworkMode' => 'link', 'active' => true, 'isDefault' => true]];
+        $d = HandoverRules::destination(HandoverRules::target(false, null, true, self::SUPPLIERS, ['supplierId' => 's-druck']), true, $iface);
+        self::assertSame(['supplier', 's-druck', 'manual', true, $iface], [$d['target'], $d['supplierId'], $d['source'], $d['chooseable'], $d['interfaces']]);
+        self::assertCount(2, $d['suppliers']);
+
+        $ordo = HandoverRules::destination(HandoverRules::target(true, ['supplierId' => 's-intern', 'internal' => true], true, self::SUPPLIERS), false, $iface);
+        self::assertSame(['opus', [], false], [$ordo['target'], $ordo['interfaces'], $ordo['chooseable']]);
+        self::assertArrayNotHasKey('suppliers', $ordo);
+
+        self::assertNull(HandoverRules::destination(HandoverRules::target(true, null, true, self::SUPPLIERS), false, []), 'offen = null');
+    }
+
+    public function testChannelNames(): void
+    {
+        self::assertSame(['mail', 'sftp', 'ftp', 'portal', 'event', 'manual', 'manual'], array_map(
+            HandoverRules::channel(...), ['email', 'sftp', 'ftp', 'portal_manual', 'event', 'webhook', null],
+        ));
+    }
+
+    public function testTokenVault(): void
+    {
+        $vault = new \Lohndruckerei\Proba\Service\Handover\TokenVault('geheim');
+        $stored = $vault->encrypt('abc_DEF-123');
+        self::assertNotNull($stored);
+        self::assertStringNotContainsString('abc_DEF', (string) $stored);
+        self::assertSame('abc_DEF-123', $vault->decrypt($stored));
+        self::assertNull((new \Lohndruckerei\Proba\Service\Handover\TokenVault('anderes'))->decrypt($stored), 'anderer Schlüssel');
+        self::assertNull($vault->decrypt('kaputt'));
+        self::assertNull((new \Lohndruckerei\Proba\Service\Handover\TokenVault(''))->encrypt('x'), 'ohne Schlüssel nichts speichern');
     }
 
     public function testFallbackInternalWithoutLieferLotseOrMaterial(): void

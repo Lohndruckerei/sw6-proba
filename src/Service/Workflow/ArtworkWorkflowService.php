@@ -30,6 +30,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -70,6 +71,7 @@ class ArtworkWorkflowService
         private readonly EntityRepository $salesChannelDomainRepository,
         private readonly EntityRepository $userRepository,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly ?SystemConfigService $config = null,
     ) {
     }
 
@@ -116,9 +118,20 @@ class ArtworkWorkflowService
      *
      * @return array{messageId: string, uploadUrl: string|null, linkExpiresAt: string, token: string}
      */
-    public function reject(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, int $validDays, Context $context): array
+    public function reject(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, ?int $validDays, Context $context): array
     {
-        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->rejectScoped($artworkId, $versionId, $blockKeys, $text, $notifyCustomer, $validDays, $scoped));
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->rejectScoped($artworkId, $versionId, $blockKeys, $text, $notifyCustomer, $validDays ?? $this->customerLinkDays(), $scoped));
+    }
+
+    /**
+     * Gültigkeit der Links für Kunden in Tagen (Einstellung customerLinkDays, Q21/Q24; Vorgabe 14): Link „Neue Daten
+     * hochladen“ (Fehlermeldung, Erinnerung) und Freigabe-Link des Korrekturabzugs.
+     */
+    public function customerLinkDays(): int
+    {
+        $days = $this->config?->getInt('LdProba.config.customerLinkDays') ?? 0;
+
+        return $days > 0 ? min($days, 365) : self::LINK_VALID_DAYS;
     }
 
     private function rejectScoped(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, int $validDays, Context $context): array
@@ -128,7 +141,7 @@ class ArtworkWorkflowService
         $message = $this->compose($blockKeys, $text, $order, $context);
 
         $token = self::newToken();
-        $expires = (new \DateTimeImmutable())->modify('+' . max(1, min(60, $validDays)) . ' days');
+        $expires = (new \DateTimeImmutable())->modify('+' . max(1, min(365, $validDays)) . ' days');
         $messageId = Uuid::randomHex();
         $this->messageRepository->create([[
             'id' => $messageId,
