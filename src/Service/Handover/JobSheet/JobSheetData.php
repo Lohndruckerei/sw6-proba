@@ -54,7 +54,8 @@ final class JobSheetData
         $add($t('sheet.cut'), isset(self::CUT[$target['cutType'] ?? '']) ? $t(self::CUT[$target['cutType']]) : ($target['cutType'] ?? null));
         $add($t('sheet.check_option'), isset(self::CHECK[$target['checkOption'] ?? '']) ? $t(self::CHECK[$target['checkOption']]) : null);
         foreach ((array) ($lineItem['options'] ?? []) as $key => $value) {
-            if (\is_scalar($value)) {
+            // Das Blatt geht an Lieferanten: nie Preise, Einkauf, Marge oder Kosten (EK/Marge nur mit ld_mensura.purchase)
+            if (\is_scalar($value) && !self::confidential((string) $key)) {
                 $add((string) $key, \is_bool($value) ? ($value ? '✓' : '–') : $value);
             }
         }
@@ -168,6 +169,14 @@ final class JobSheetData
         }
 
         return $labels;
+    }
+
+    /**
+     * Vertrauliche Angaben (Preise, Einkauf, Marge, Kosten), die nie auf das Auftragsblatt dürfen.
+     */
+    public static function confidential(string $key): bool
+    {
+        return preg_match('/price|preis|purchase|einkauf|\bek\b|^ek|ek$|marg|cost|kosten|netto|brutto|total|surcharge|aufschlag|rabatt|discount/i', $key) === 1;
     }
 
     private static function number(mixed $value): string

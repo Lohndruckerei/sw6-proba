@@ -144,7 +144,7 @@
             <argument key="$supplierArtworkService" type="service" id="Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService" on-invalid="null"/>
         </service>
         <!-- Auftragsblatt als Shopware-Dokumenttyp ld_proba_job_sheet (uebergabe.md 4.1) -->
-        <service id="Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetRenderer">
+        <service id="Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetRenderer" public="true">
             <argument key="$orderRepository" type="service" id="order.repository"/>
             <argument key="$handoverRepository" type="service" id="ld_proba_handover.repository"/>
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>

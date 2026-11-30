@@ -50,6 +50,22 @@ final class JobSheetDataTest extends TestCase
         self::assertSame('double-sided', $d['configuration'][3]['value']);
     }
 
+    public function testNoPricesOrPurchaseDataOnTheSheet(): void
+    {
+        $d = JobSheetData::build([], ['options' => [
+            'farbigkeit' => '4-4', 'purchasePrice' => 12.5, 'ekTotal' => 99, 'margin' => '30', 'unitPrice' => 3, 'Einkaufspreis' => 1,
+            'materialCost' => 7, 'ek' => 2, 'surcharge' => 1, 'schnitt' => 'kontur',
+        ]], [], [], [], [], ['target' => 'supplier'], 'de-DE');
+
+        self::assertSame(['farbigkeit', 'schnitt'], array_column($d['configuration'], 'label'));
+        $json = (string) json_encode($d);
+        foreach (['purchase', 'Einkauf', 'margin', 'Price', 'Cost', '12.5', '99'] as $needle) {
+            self::assertStringNotContainsStringIgnoringCase($needle, $json);
+        }
+        self::assertFalse(JobSheetData::confidential('werkstoff'));
+        self::assertFalse(JobSheetData::confidential('ecken'));
+    }
+
     public function testEmptyValuesAndFileName(): void
     {
         $d = JobSheetData::build([], [], [], [], [], [], ['target' => 'supplier'], 'de-DE');

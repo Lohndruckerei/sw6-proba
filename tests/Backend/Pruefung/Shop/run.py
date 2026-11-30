@@ -552,6 +552,15 @@ def test_handover():
         if js.get('documentId'):
             st, pdfdata, _ = _http(SHOP + f"/api/_action/document/{js['documentId']}/{js['deepLinkCode']}", headers=ADMIN.h)
             R.check('Auftragsblatt ist ein PDF', st == 200 and isinstance(pdfdata, bytes) and pdfdata.startswith(b'%PDF'), st)
+        # Das Blatt geht an Lieferanten: keine Einkaufspreise, Margen oder Kosten (ld_mensura.purchase)
+        sd = kernel({'action': 'jobSheetData', 'orderId': o['id'], 'handoverId': h['id']})
+        text = json.dumps(sd.get('result'), ensure_ascii=False).lower()
+        ek = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e',
+                f"SELECT CONCAT_WS(' ', m.purchase_total, m.sale_total) FROM ld_mensura_order_line_item m WHERE m.order_line_item_id = UNHEX('{pa['lineItemId']}')").stdout.split()
+        values = [v for v in ek if v not in ('', 'NULL') and len(v.replace('.', '').strip('0')) >= 3]
+        R.check('Auftragsblatt ohne EK, Marge, Preise (Wörter und Mensura-Werte)',
+                sd.get('ok') and not any(w in text for w in ('purchase', 'einkauf', 'marge', 'margin', 'price', 'preis')) and not any(v in text for v in values),
+                (sd.get('error') or sd.get('message'), values))
         files = kernel({'action': 'releasedFiles', 'lineItemId': pa['lineItemId']})['result']
         R.check('ArtworkFileProvider::releasedFiles liefert Druckdatei (kind artwork) und Auftragsblatt (kind job_sheet)',
                 [f['kind'] for f in files] == ['artwork', 'job_sheet'] and files[0]['target'] == 'opus' and files[0]['sha256'] and files[0]['pageCount'] and files[1]['documentId'], files)

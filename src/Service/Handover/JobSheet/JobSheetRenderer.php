@@ -108,6 +108,21 @@ class JobSheetRenderer extends AbstractDocumentRenderer
     }
 
     /**
+     * Inhalt des Blatts ohne PDF (Prüfung in den Shop-Tests, später Vorschau im Arbeitsplatz).
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(string $orderId, string $handoverId, Context $context): array
+    {
+        $order = $this->orderRepository->search(OrderDocumentCriteriaFactory::create([$orderId]), $context)->getEntities()->first();
+        if (!$order instanceof OrderEntity) {
+            throw new \RuntimeException('Bestellung fehlt: ' . $orderId);
+        }
+
+        return $this->data($order, $handoverId, $order->getLanguage()?->getLocale()?->getCode() ?? 'de-DE', $context);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function data(OrderEntity $order, string $handoverId, string $locale, Context $context): array
