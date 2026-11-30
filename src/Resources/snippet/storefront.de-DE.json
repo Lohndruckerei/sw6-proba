@@ -162,6 +162,22 @@
                 "none": "Für dieses Format zeigen wir keine Vorschau, nur die Maße.",
                 "pdfLoading": "Die Vorschau der PDF wird erstellt …",
                 "pdfError": "Die Vorschau der PDF konnte nicht erstellt werden; hier sehen Sie die Maße."
+            },
+            "pages": {
+                "title": "Aufteilung auf die Stückzahl",
+                "introEven": "Ihre Datei hat %total% Seiten. Wir drucken jede Seite %each%-mal (zusammen %quantity% Stück). Sie können die Aufteilung ändern.",
+                "introManual": "Ihre Datei hat %total% Seiten. Bitte verteilen Sie die %quantity% Stück auf die Seiten.",
+                "page": "Seite %page%",
+                "pieces": "Stück",
+                "sumEmpty": "Bitte für jede Seite eine Stückzahl eintragen (zusammen %quantity%).",
+                "sumOk": "Summe %sum% von %quantity% Stück – passt.",
+                "sumMissing": "Summe %sum% von %quantity% Stück – es fehlen noch %diff%.",
+                "sumOver": "Summe %sum% von %quantity% Stück – %diff% zu viel.",
+                "save": "Aufteilung speichern",
+                "saved": "Aufteilung gespeichert.",
+                "saveError": "Ihre Angabe konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+                "questionOpen": "Bitte wählen Sie eine Antwort – vorher können Sie nicht bestellen.",
+                "uploadMore": "Bitte laden Sie über „Andere Datei wählen“ eine Datei mit Vorder- und Rückseite hoch."
             }
         }
     },

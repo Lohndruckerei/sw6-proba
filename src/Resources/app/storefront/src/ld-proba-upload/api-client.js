@@ -260,6 +260,15 @@ export class FakeClient {
     /** Merkt sich den Payload je Position (mit `storage` auch über Neuladen) und gibt den Stand wie das Backend zurück. */
     async updateLineItemArtwork(lineItemId, payload) {
         await this.wait(this.delayMs);
+        if (payload.distribution?.length) {
+            // wie das Backend: Summe je Position = Stückzahl (hier aus dem Beispielfall der Datei)
+            this.load();
+            const sum = payload.distribution.reduce((n, r) => n + r.quantity, 0);
+            const quantity = this.fakeUpload(payload.distribution[0].uploadId)?.pages?.quantity;
+            if (quantity && sum !== quantity) {
+                throw new ProbaApiError(422, [{ code: 'PROBA__DISTRIBUTION_SUM', detail: `Die Aufteilung ergibt ${sum} Stück, bestellt sind ${quantity}.`, meta: { sum, quantity } }]);
+            }
+        }
         const items = this.loadLineItems();
         const next = { ...(items[lineItemId] || {}), ...payload };
         items[lineItemId] = next;

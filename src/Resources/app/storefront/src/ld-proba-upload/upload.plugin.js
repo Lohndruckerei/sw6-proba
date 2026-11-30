@@ -32,7 +32,9 @@ import { renderPdfPage } from './pdf-render.js';
 import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
-import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
+import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
+import { distributionPayload, distributionStatus, parseQuantity } from './distribution.js';
+import { sumText } from './render-pages.js';
 import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
 import { checkSummary } from './render-check.js';
 import { createResumeStore, targetKey } from './resume-store.js';
@@ -170,7 +172,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (seq !== this.recheckSeq || !this.entries.some((e) => e.id === entry.id)) return;
             const next = applyQuickCheck(entry.upload, entry.acks, res);
             if (!next) return;
-            this.setEntry(entry.id, { upload: next.upload, acks: next.acks }, true);
+            this.setEntry(entry.id, { upload: next.upload, acks: next.acks, ...pagesState(next.upload, entry.distSaved ? distributionPayload(next.upload.id, entry.distSaved) : [], answersPayload([entry])) }, true);
             const current = this.entries.find((e) => e.id === entry.id);
             this.announce(`${this.t('configurator.rechecked')} ${checkSummary(current, this.ctx())}`);
             this.changed();
@@ -192,6 +194,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         try {
             await this.client.updateLineItemArtwork(lineItemId, {
                 delivery: 'upload', external: null, uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries),
+                ...this.pagesPayload(),
             });
             this.resumeStore.clear(this.resumeKey);
             this.entries = [];
@@ -259,7 +262,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const uploaded = this.delivery.delivery === 'upload' ? (this.cartItem?.uploads || [])[0] : null;
         if (uploaded) {
             this.resumeStore.clear(this.resumeKey);
-            this.entries = [uploadedEntry(uploaded, this.cartItem.artwork?.acknowledgements || [])];
+            const a = this.cartItem.artwork || {};
+            this.entries = [uploadedEntry(uploaded, a.acknowledgements || [], { distribution: a.distribution, answers: a.answers })];
             this.renderList();
             this.changed();
             return;
@@ -285,6 +289,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             formats: this.formats, options: this.settings, t: this.t, locale: this.options.locale,
             storefrontUrl: this.options.storefrontUrl, safetyMm: this.options.safetyMm,
             previewOpen: this.options.context === 'configurator' || this.options.context === 'link',
+            // Link-Seite: Aufteilung/Antworten sind im Vertrag (attach) nicht vorgesehen
+            pagesDisabled: this.options.context === 'link',
         };
     }
 
@@ -306,7 +312,17 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.dom.list.addEventListener('toggle', (e) => {
             if (e.target.matches?.('.lp-preview-toggle') && e.target.open) this.hydratePdfPreviews();
         }, true);
+        this.el.addEventListener('input', (e) => {
+            const qty = e.target.closest?.('[data-lp-dist-qty]');
+            if (qty) this.distInput(qty.getAttribute('data-lp-dist-qty'), Number(qty.getAttribute('data-lp-dist-page')), qty.value);
+        });
+        this.el.addEventListener('click', (e) => {
+            const save = e.target.closest?.('[data-lp-dist-save]');
+            if (save) this.distSave(save.getAttribute('data-lp-dist-save'));
+        });
         this.el.addEventListener('change', (e) => {
+            const answer = e.target.closest?.('[data-lp-answer]');
+            if (answer) { this.answer(answer.getAttribute('data-lp-answer'), answer.value, answer.id); return; }
             const box = e.target.closest?.('[data-lp-ack]');
             if (box) { this.acknowledge(box.getAttribute('data-lp-ack'), box.getAttribute('data-lp-ack-key'), box.checked, box); return; }
             const choice = e.target.closest?.('[data-lp-delivery-choice]');
@@ -415,6 +431,79 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (entry.status === 'done') this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
     }
 
+    /** Aufteilung und Antworten der fertigen Datei(en) für PATCH (F7); leer, solange nichts gespeichert ist. */
+    pagesPayload() {
+        const distribution = this.entries.filter((e) => e.status === 'done' && e.distSaved)
+            .flatMap((e) => distributionPayload(e.upload.id, e.distSaved));
+        const answers = answersPayload(this.entries);
+        return { ...(distribution.length ? { distribution } : {}), ...(answers.length ? { answers } : {}) };
+    }
+
+    /** Eingabe in der Aufteilung: Summe live prüfen, ohne die Liste neu zu bauen (Fokus bleibt im Feld). */
+    distInput(id, page, value) {
+        const entry = this.entries.find((e) => e.id === id);
+        if (!entry) return;
+        const rows = entry.distRows.map((r) => (r.page === page ? { ...r, quantity: parseQuantity(value) } : r));
+        this.setEntry(id, { distRows: rows, distDirty: true });
+        this.updateDistUi(id);
+    }
+
+    updateDistUi(id) {
+        const entry = this.entries.find((e) => e.id === id);
+        const box = this.dom.list.querySelector(`[data-lp-dist="${CSS.escape(id)}"]`);
+        if (!entry || !box) return;
+        const status = distributionStatus(entry.distRows, entry.upload.pages.quantity);
+        const sum = sumText(status, this.ctx());
+        const line = box.querySelector('[data-lp-dist-sum]');
+        line.className = `lp-pages__sum ${sum.cls}`;
+        line.innerHTML = `<span aria-hidden="true">${sum.icon}</span> ${esc(sum.text)}`;
+        const saved = entry.distSaved && !entry.distDirty;
+        box.querySelector('[data-lp-dist-save]').disabled = !status.valid || saved;
+        box.querySelector('[data-lp-dist-saved]').hidden = !saved;
+    }
+
+    /** Aufteilung speichern: im Warenkorb per PATCH, im Konfigurator mit „In den Warenkorb“. */
+    async distSave(id) {
+        const entry = this.entries.find((e) => e.id === id);
+        if (!entry || !distributionStatus(entry.distRows, entry.upload.pages.quantity).valid) return;
+        const lineItemId = this.options.target?.lineItemId;
+        if (lineItemId) {
+            try {
+                const item = await this.client.updateLineItemArtwork(lineItemId, { distribution: distributionPayload(entry.upload.id, entry.distRows) });
+                document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
+            } catch (err) {
+                this.notice(err?.errors?.[0]?.detail || this.t('pages.saveError'));
+                return;
+            }
+        }
+        this.setEntry(id, { distSaved: entry.distRows, distDirty: false });
+        this.updateDistUi(id);
+        this.announce(this.t('pages.saved'));
+        this.changed();
+    }
+
+    /** Antwort auf die Frage zu den Seiten speichern (im Konfigurator mit „In den Warenkorb“). */
+    async answer(id, value, focusId) {
+        const entry = this.entries.find((e) => e.id === id);
+        if (!entry) return;
+        const before = entry.answer;
+        this.setEntry(id, { answer: value }, true);
+        document.getElementById(focusId)?.focus();
+        if (value === 'upload_more') this.announce(this.t('pages.uploadMore'));
+        const lineItemId = this.options.target?.lineItemId;
+        if (lineItemId) {
+            try {
+                const item = await this.client.updateLineItemArtwork(lineItemId, { answers: answersPayload(this.entries) });
+                document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
+            } catch (err) {
+                this.setEntry(id, { answer: before }, true);
+                this.notice(err?.errors?.[0]?.detail || this.t('pages.saveError'));
+                return;
+            }
+        }
+        this.changed();
+    }
+
     /** Hinweis bestätigen bzw. Bestätigung zurücknehmen (S9) und an der Position speichern. */
     async acknowledge(id, key, checked, box) {
         const entry = this.entries.find((e) => e.id === id);
@@ -499,7 +588,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 },
             });
             this.resumeStore.clear(this.resumeKey);
-            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null }, true);
+            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null, ...pagesState(upload) }, true);
             const doneEntry = this.entries.find((e) => e.id === entry.id);
             this.announce(`${this.t('live.done', { name: entry.name })} ${this.t('check.title')}: ${checkSummary(doneEntry, this.ctx())}`);
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });

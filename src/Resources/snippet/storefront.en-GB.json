@@ -162,6 +162,22 @@
                 "none": "We show no preview for this format, only the dimensions.",
                 "pdfLoading": "Creating the PDF preview …",
                 "pdfError": "The PDF preview could not be created; here you see the dimensions."
+            },
+            "pages": {
+                "title": "Splitting the quantity",
+                "introEven": "Your file has %total% pages. We print each page %each% times (%quantity% pieces in total). You can change the split.",
+                "introManual": "Your file has %total% pages. Please split the %quantity% pieces across the pages.",
+                "page": "Page %page%",
+                "pieces": "pcs",
+                "sumEmpty": "Please enter a quantity for every page (%quantity% in total).",
+                "sumOk": "Total %sum% of %quantity% pieces – fine.",
+                "sumMissing": "Total %sum% of %quantity% pieces – %diff% missing.",
+                "sumOver": "Total %sum% of %quantity% pieces – %diff% too many.",
+                "save": "Save split",
+                "saved": "Split saved.",
+                "saveError": "Your entry could not be saved. Please try again.",
+                "questionOpen": "Please choose an answer – you cannot order before that.",
+                "uploadMore": "Please use “Choose another file” to upload a file with front and back."
             }
         }
     },

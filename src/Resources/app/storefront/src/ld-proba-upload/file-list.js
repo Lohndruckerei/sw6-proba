@@ -11,6 +11,7 @@
  *   file   = File-Objekt für den Upload, loaded = übertragene Bytes, upload = Antwort von complete (upload.schema.json)
  *   resume = { uploadId, chunkSize, chunks, done, name, size, lastModified } zum Wiederaufnehmen (F1c)
  */
+import { distributionRows, savedAnswer } from './distribution.js';
 import { sameFile } from './resume-store.js';
 import { validateFile } from './validate.js';
 
@@ -40,12 +41,26 @@ export function setFile(entries, file, options, { dataOption = null, idFn = next
  * Eintrag für eine schon an der Position hängende Datei (nach Neuladen aus /cart/artwork → uploads), mit den
  * gespeicherten Bestätigungen (artwork.acknowledgements) dieser Datei.
  */
-export function uploadedEntry(upload, acknowledgements = [], { idFn = nextId } = {}) {
+export function uploadedEntry(upload, acknowledgements = [], { idFn = nextId, distribution = [], answers = [] } = {}) {
+    const savedRows = (distribution || []).filter((r) => r.uploadId === upload.id);
     return {
         id: idFn(), name: upload.fileName, size: upload.size, file: null,
         status: 'done', code: null, meta: { type: upload.type }, uploadId: upload.id, loaded: upload.size, upload,
         resume: null, acks: acknowledgements.filter((a) => a.uploadId === upload.id).map((a) => a.key),
+        ...pagesState(upload, savedRows, answers),
     };
+}
+
+/** Aufteilung und Antwort einer fertigen Datei (F7): Zeilen, gespeicherter Stand, Antwort. */
+export function pagesState(upload, savedRows = [], answers = []) {
+    const distRows = distributionRows(upload, savedRows);
+    return { distRows, distSaved: savedRows.length ? distRows : null, distDirty: false, answer: savedAnswer(upload, answers) };
+}
+
+/** Antworten aller fertigen Dateien für den Payload (answers). */
+export function answersPayload(entries) {
+    return entries.filter((e) => e.status === 'done' && e.upload?.id && e.answer && e.upload.pages?.question)
+        .map((e) => ({ uploadId: e.upload.id, key: e.upload.pages.question.key, answer: e.answer }));
 }
 
 /** Eintrag für einen gemerkten, unterbrochenen Upload (nach Neuladen, ohne Datei). */
