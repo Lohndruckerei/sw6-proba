@@ -3,7 +3,8 @@
  * Beschnitt und Sicherheitsabstand. Rein funktional (Geometrie + SVG), ohne DOM.
  *
  * Bildquelle (in dieser Reihenfolge): Vorschaubild des Servers (preview.server → /preview/{page}), bei JPG/PNG die
- * Originaldatei (preview.fileUrl), sonst Platzhalter mit Maßen. PDFs im Browser (pdf.js) folgen in F6b.
+ * Originaldatei (preview.fileUrl), bei PDF die Originaldatei über pdf.js (F6b, pdf-render.js: der Platzhalter trägt
+ * data-lp-preview-pdf und wird beim Aufklappen ersetzt), sonst Platzhalter mit Maßen.
  *
  * Ereignis an Mensura (Teilungsvorschau F17): `ldProba:preview` auf document,
  * detail { uploadId, productId, lineItemId, page, pages, imageUrl, trimMm, bleedMm, mediaMm }.
@@ -42,6 +43,14 @@ export function imageUrl(upload, { storefrontUrl = '', page = 1 } = {}) {
     return null;
 }
 
+/** URL der Originaldatei (für pdf.js) oder null. */
+export function fileUrl(upload, { storefrontUrl = '' } = {}) {
+    const u = upload?.preview?.fileUrl;
+    if (!u) return null;
+    const base = String(storefrontUrl || '').replace(/\/$/, '');
+    return /^https?:\/\//.test(u) ? u : `${base}${u.startsWith('/') ? '' : '/'}${u}`;
+}
+
 /** Braucht die Datei pdf.js (PDF im Browser, kein Server-Bild)? */
 export function needsPdfJs(upload) {
     return !!upload?.preview?.browser && !upload.preview.server && upload.type === 'pdf';
@@ -70,14 +79,16 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
     const bx = boxes(info, safetyMm);
     const { width: W, height: H } = info.mediaMm;
     const url = imageUrl(upload, { storefrontUrl, page });
-    const pdf = !url && needsPdfJs(upload);
+    const pdf = !url && needsPdfJs(upload) ? fileUrl(upload, { storefrontUrl }) : null;
     const size = `${fmt(info.trimMm.width, locale)} × ${fmt(info.trimMm.height, locale)} mm`;
     const alt = t('preview.alt', { name: upload.fileName, page: info.page, size });
     // Bild als <image> im SVG, damit Linien und Bild exakt im selben Maßstab liegen
-    const image = url
-        ? `<image href="${esc(url)}" x="0" y="0" width="${n(W)}" height="${n(H)}" preserveAspectRatio="none"/>`
-        : `<rect class="lp-preview__placeholder" x="0" y="0" width="${n(W)}" height="${n(H)}"/>
+    const placeholder = `<rect class="lp-preview__placeholder" x="0" y="0" width="${n(W)}" height="${n(H)}"/>
            <text class="lp-preview__placeholder-text" x="${n(W / 2)}" y="${n(H / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${n(Math.min(W, H) / 12)}">${esc(size)}</text>`;
+    let image = placeholder;
+    if (url) image = `<image href="${esc(url)}" x="0" y="0" width="${n(W)}" height="${n(H)}" preserveAspectRatio="none"/>`;
+    // PDF: Platzhalter, den das Plugin beim Aufklappen durch die mit pdf.js gezeichnete Seite ersetzt
+    if (pdf) image = `<g data-lp-preview-pdf="${esc(pdf)}" data-lp-preview-page="${info.page}" data-lp-preview-w="${n(W)}" data-lp-preview-h="${n(H)}">${placeholder}</g>`;
     const stroke = n(Math.max(W, H) / 300);
     const bleedMask = bx.hasBleed
         ? `<path class="lp-preview__bleed" fill-rule="evenodd" d="M0 0H${n(W)}V${n(H)}H0Z M${n(bx.trim.x)} ${n(bx.trim.y)}h${n(bx.trim.width)}v${n(bx.trim.height)}h-${n(bx.trim.width)}Z"/>` : '';
@@ -88,7 +99,7 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
         bx.hasBleed ? `<li><span class="lp-preview__key lp-preview__key--bleed" aria-hidden="true"></span>${esc(t('preview.bleed'))}</li>` : '',
         bx.safety ? `<li><span class="lp-preview__key lp-preview__key--safety" aria-hidden="true"></span>${esc(t('preview.safety', { mm: fmt(safetyMm, locale) }))}</li>` : '',
     ].join('');
-    const note = url ? '' : `<p class="lp-preview__note">${esc(t(pdf ? 'preview.pdfLater' : 'preview.none'))}</p>`;
+    const note = url ? '' : `<p class="lp-preview__note" data-lp-preview-note>${esc(t(pdf ? 'preview.pdfLoading' : 'preview.none'))}</p>`;
     return `
         <figure class="lp-preview" data-lp-preview>
             <svg class="lp-preview__svg" viewBox="0 0 ${n(W)} ${n(H)}" role="img" aria-label="${esc(alt)}" preserveAspectRatio="xMidYMid meet">

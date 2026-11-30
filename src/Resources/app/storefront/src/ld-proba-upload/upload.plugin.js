@@ -28,6 +28,7 @@
 import { FakeClient, StorefrontClient } from './api-client.js';
 import { PROBA_LINK_ARTWORK } from './link.js';
 import { DEFAULT_SAFETY_MM, previewDetail, PROBA_PREVIEW } from './preview.js';
+import { renderPdfPage } from './pdf-render.js';
 import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
@@ -69,6 +70,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.onLinkPage = this.options.context === 'link';
         this.configuration = null;
         this.recheckSeq = 0;
+        this.pdfImages = new Map(); // URL#Seite → Bild (data:) bzw. Promise
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
         this.resumeKey = targetKey(this.options.target);
         this.t = translator(this.options.texts);
@@ -300,6 +302,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.add(input.files);
             input.value = '';
         });
+        // PDF-Vorschau erst zeichnen, wenn sie aufgeklappt wird (toggle steigt nicht auf → capture)
+        this.dom.list.addEventListener('toggle', (e) => {
+            if (e.target.matches?.('.lp-preview-toggle') && e.target.open) this.hydratePdfPreviews();
+        }, true);
         this.el.addEventListener('change', (e) => {
             const box = e.target.closest?.('[data-lp-ack]');
             if (box) { this.acknowledge(box.getAttribute('data-lp-ack'), box.getAttribute('data-lp-ack-key'), box.checked, box); return; }
@@ -534,6 +540,42 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (text) text.textContent = progressText(entry, this.ctx());
     }
 
+    /** Platzhalter offener PDF-Vorschauen durch die mit pdf.js gezeichnete Seite ersetzen (einmal je Datei/Seite). */
+    hydratePdfPreviews() {
+        for (const g of this.dom.list.querySelectorAll('[data-lp-preview-pdf]')) {
+            if (!g.closest('details')?.open) continue;
+            const url = g.getAttribute('data-lp-preview-pdf');
+            const page = Number(g.getAttribute('data-lp-preview-page')) || 1;
+            const key = `${url}#${page}`;
+            if (!this.pdfImages.has(key)) this.pdfImages.set(key, renderPdfPage(url, { page }));
+            const note = g.closest('[data-lp-preview]')?.querySelector('[data-lp-preview-note]');
+            Promise.resolve(this.pdfImages.get(key)).then((src) => {
+                this.pdfImages.set(key, src);
+                if (!g.isConnected) return;
+                const w = g.getAttribute('data-lp-preview-w');
+                const h = g.getAttribute('data-lp-preview-h');
+                g.innerHTML = `<image href="${esc(src)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`;
+                g.removeAttribute('data-lp-preview-pdf');
+                if (note) note.remove();
+                this.emitPdfPreview(src);
+            }).catch((err) => {
+                this.pdfImages.delete(key);
+                console.warn('[LdProbaUpload] PDF-Vorschau', err);
+                if (note) note.textContent = this.t('preview.pdfError');
+            });
+        }
+    }
+
+    /** Mensura bekommt nach dem Zeichnen das Bild der PDF-Seite nach (ldProba:preview mit imageUrl). */
+    emitPdfPreview(src) {
+        const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
+        if (!done) return;
+        const detail = previewDetail(done.upload, {
+            storefrontUrl: this.options.storefrontUrl, productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null,
+        });
+        if (detail) document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail: { ...detail, imageUrl: src, imageSource: 'pdf' } }));
+    }
+
     renderList() {
         const ctx = this.ctx();
         const focusedAction = document.activeElement?.closest?.('[data-lp-item]') ? document.activeElement : null;
@@ -541,6 +583,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const focusId = focusKey && focusedAction.getAttribute(focusKey);
         this.dom.list.innerHTML = this.entries.map((e) => renderItem(e, ctx)).join('');
         this.dom.list.hidden = this.entries.length === 0;
+        this.hydratePdfPreviews();
         // Ist schon eine Datei da, ersetzt die nächste Auswahl sie
         this.dom.choose.textContent = this.t(this.entries.length ? 'chooseOther' : 'choose');
         // Fokus nach dem Neuaufbau zurück auf denselben Knopf, sonst auf „Entfernen“ derselben Zeile

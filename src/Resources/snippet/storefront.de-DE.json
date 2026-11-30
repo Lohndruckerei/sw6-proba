@@ -160,7 +160,8 @@
                 "bleed": "Beschnitt (wird abgeschnitten)",
                 "safety": "Sicherheitsabstand %mm% mm – wichtige Inhalte bitte innerhalb",
                 "none": "Für dieses Format zeigen wir keine Vorschau, nur die Maße.",
-                "pdfLater": "Die Vorschau der PDF folgt; hier sehen Sie die Maße."
+                "pdfLoading": "Die Vorschau der PDF wird erstellt …",
+                "pdfError": "Die Vorschau der PDF konnte nicht erstellt werden; hier sehen Sie die Maße."
             }
         }
     },

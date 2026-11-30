@@ -160,7 +160,8 @@
                 "bleed": "Bleed (trimmed off)",
                 "safety": "Safety margin %mm% mm – keep important content inside",
                 "none": "We show no preview for this format, only the dimensions.",
-                "pdfLater": "The PDF preview will follow; here you see the dimensions."
+                "pdfLoading": "Creating the PDF preview …",
+                "pdfError": "The PDF preview could not be created; here you see the dimensions."
             }
         }
     },

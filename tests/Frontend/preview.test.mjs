@@ -54,7 +54,10 @@ test('Anzeige: SVG mit Bild, Beschnitt-Fläche, Endformat- und Sicherheitslinie,
     assert.match(pdf, /class="lp-preview__bleed"/);
     assert.match(pdf, /Beschnitt \(wird abgeschnitten\)/);
     assert.match(pdf, /lp-preview__placeholder/);
-    assert.match(pdf, /Die Vorschau der PDF folgt/);
+    assert.match(pdf, /Die Vorschau der PDF wird erstellt/);
+    // pdf.js ersetzt den Platzhalter: Gruppe mit Datei-URL, Seite und Maßen im SVG-Maßstab
+    assert.match(pdf, new RegExp(`<g data-lp-preview-pdf="http://shop\\.test/de/ld-proba/upload/${fx.uploads.pdfOk.id}/file" data-lp-preview-page="1" data-lp-preview-w="1010" data-lp-preview-h="710">`));
+    assert.match(pdf, /data-lp-preview-note/);
     assert.match(P.renderPreview(fx.uploads.epsOhneVorschau, ctx), /keine Vorschau, nur die Maße/);
     assert.equal(P.renderPreview({ pageList: [] }, ctx), '');
 });
@@ -75,3 +78,20 @@ test('Ereignis für Mensura: Bild, Maße, Seiten, Bezug', () => {
     assert.equal(d.imageUrl, null);
     assert.equal(P.PROBA_PREVIEW, 'ldProba:preview');
 });
+
+test('Datei-URL für pdf.js: relativ zur Storefront-URL, absolute bleibt; ohne fileUrl null', () => {
+    assert.equal(P.fileUrl({ preview: { fileUrl: '/ld-proba/upload/a/file' } }, { storefrontUrl: 'http://shop.test/en/' }), 'http://shop.test/en/ld-proba/upload/a/file');
+    assert.equal(P.fileUrl({ preview: { fileUrl: 'https://cdn.test/x.pdf' } }, { storefrontUrl: 'http://shop.test' }), 'https://cdn.test/x.pdf');
+    assert.equal(P.fileUrl({ preview: { fileUrl: null } }), null);
+});
+
+test('pdf.js steht als Abhängigkeit im Storefront und wird nur bei Bedarf geladen', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { ROOT } = await import('./helpers.mjs');
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'src/Resources/app/storefront/package.json'), 'utf8'));
+    assert.match(pkg.dependencies['pdfjs-dist'], /^4\./);
+    const src = readFileSync(join(SRC, 'pdf-render.js'), 'utf8');
+    assert.match(src, /import\(\/\* webpackChunkName: "pdfjs" \*\/ 'pdfjs-dist\/legacy\/build\/pdf\.min\.mjs'\)/);
+    assert.match(src, /globalThis\.pdfjsWorker = worker/);
+});
+

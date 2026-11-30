@@ -1,0 +1,8 @@
+{
+  "name": "ld-proba-storefront",
+  "private": true,
+  "description": "Abhängigkeiten des Proba-Storefronts. Shopware installiert sie beim Storefront-Build (bin/build-storefront.sh).",
+  "dependencies": {
+    "pdfjs-dist": "4.10.38"
+  }
+}
