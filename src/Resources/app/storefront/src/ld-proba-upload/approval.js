@@ -148,7 +148,13 @@ export function renderStatus(state, approval, { t, locale }, mail) {
         case 'invalid': return alert('warning', `${esc(t('approval.invalid'))} ${contact}`);
         case 'expired': {
             const until = approval?.expiresAt ? ` ${esc(t('approval.expiredAt', { date: fmtDate(approval.expiresAt, locale) }))}` : '';
-            return alert('warning', `${esc(t('approval.expired'))}${until} ${contact}`);
+            // Wie bekommt der Kunde einen neuen Link? Mailadresse anklickbar, Bestellnummer im Betreff
+            const address = approval?.contactEmail || mail;
+            const number = approval?.orderNumber || '';
+            const subject = encodeURIComponent(t('approval.mailSubject', { number }));
+            const link = `<a href="mailto:${esc(address)}?subject=${esc(subject)}">${esc(address)}</a>`;
+            const newLink = esc(t('approval.expiredNewLink', { mail: '%LP_MAIL%', number })).replace('%LP_MAIL%', link);
+            return alert('warning', `${esc(t('approval.expired'))}${until} ${newLink}`);
         }
         case 'superseded': return alert('info', esc(t('approval.superseded')), 'status');
         case 'approved': {

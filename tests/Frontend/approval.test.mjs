@@ -141,6 +141,17 @@ test('Formular: Wahl als Radiogruppe, Hinweise und Wortlaut als Häkchen, Knopf 
     assert.match(reject, /Änderungswunsch senden/);
 });
 
+test('Abgelaufener Link: neuer Link per Mail, Adresse anklickbar mit Bestellnummer im Betreff', () => {
+    const expired = loadFixture('approval/abgelaufen');
+    const html = A.renderStatus('expired', expired, ctx, 'x@y.de');
+    assert.match(html, /Bitte schreiben Sie uns an <a href="mailto:daten@lohndruckerei\.eu\?subject=Neuer%20Freigabe-Link%20f%C3%BCr%20Bestellung%2010063">daten@lohndruckerei\.eu<\/a> mit Ihrer Bestellnummer 10063 – wir senden Ihnen dann einen neuen Link zur Freigabe\./);
+    assert.doesNotMatch(html, /Bei Fragen/, 'kein allgemeiner Kontakt mehr bei abgelaufenem Link');
+    assert.match(A.renderStatus('expired', { ...expired, contactEmail: undefined }, ctx, 'x@y.de'), /mailto:x@y\.de\?/);
+    const evil = A.renderStatus('expired', { ...expired, contactEmail: '"><script>x</script>', orderNumber: '<b>1</b>' }, ctx);
+    assert.doesNotMatch(evil, /<script>|<b>1<\/b>/);
+    assert.match(A.renderStatus('invalid', null, ctx, 'x@y.de'), /Bei Fragen schreiben Sie uns an x@y\.de/, 'ungültiger Link: allgemeiner Kontakt');
+});
+
 test('Vertrag 0.5.2: Name mit customerName vorbelegt, änderbar und leerbar; ohne Namen leer', () => {
     assert.equal(A.emptyForm(open).name, 'Anna Beispiel');
     assert.equal(A.emptyForm({ ...open, customerName: null }).name, '');
