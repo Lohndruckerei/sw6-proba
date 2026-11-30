@@ -51,7 +51,7 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 
 | Thema | Vorschlag |
 |---|---|
-| Übergabe | Proba-Mitarbeiter klickt „An Produktion freigeben“ → Status `released`, Event `proba.artwork.released` mit Position, Version, Dateien. Opus legt den Job an bzw. gibt die Station „Datenprüfung“ frei |
+| Übergabe | Proba-Mitarbeiter klickt „An Produktion übergeben“ → Status `released`, Event `proba.artwork.released` (Ziel intern, Version, Dateien mit Archiv-ID und Vorschau). Opus legt den Job an, die Station „Datenprüfung“ ist damit erledigt; Laufzettel aus Opus (`uebergabe.md` 5., abgestimmt mit sw6-opus 7d10a60) |
 | Datentausch (Q3) | `proba.artwork.exchange_requested` → Opus hält den Job an („Klärung Datentausch“). `proba.artwork.exchange_decided` (`accepted`/`declined`) → Opus übernimmt die neue Version oder läuft weiter |
 | Rückmeldung | Opus meldet `opus.job.started` (ab dann kein direkter Tausch mehr), Proba liest `JobStatusProvider` |
 
@@ -62,8 +62,10 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
   `proba.artwork.status_changed` (1.). Die Druckdaten-Hälfte des Tors öffnet bei `approved`. Rückfall ist der Abgleich
   `ordo:order:sync`.
 - **Ziel und Umleitung (Übergabe, Q19)**: Ordo bestimmt den Lieferanten je Position (Standard aus dem LieferLotse oder
-  umgeleitet) und bietet ihn lesend an (Vorschlag `PositionTargetProvider`, `contract/uebergabe` 2.). In Abstimmung.
-- **Archiv (Q21)**: Druckdaten-Archiv als Modul „Ordo Archiv“ in Ordo, auch für Proba und Opus zugänglich. In Abstimmung.
+  umgeleitet) und bietet ihn lesend an (`PositionTargetProvider`, Ereignis `ordo.position.target_changed`;
+  `docs/contract/uebergabe.md` 2.). Abgestimmt, noch nicht umgesetzt.
+- **Archiv (Q21)**: Druckdaten-Archiv als Modul „Ordo Archiv“ in Ordo (`ArchiveService::store`, `ArchiveProvider`,
+  Löschregel mit `ordo.archive.deleted`; `uebergabe.md` 5.), auch für Proba und Opus zugänglich. Abgestimmt, noch nicht umgesetzt.
 - **Neuer Ordo-Status „Warten auf Druckdaten“** (Q1): bei `proba.artwork.awaiting`; verlassen bei `proba.artwork.received`.
   Der Liefertermin der Position wird dann aus dem Dateneingang neu berechnet (Mensura) und in Ordo aktualisiert.
 - **Kundenservice-Aufgabe** bei `proba.artwork.reminders_exhausted` (nach drei täglichen Erinnerungen): „Kunden wegen
@@ -92,4 +94,4 @@ Vorhanden im LieferLotse:
 | Ergebnis | Proba hört auf ein Ereignis (`lieferlotse.artwork.sent` / `.failed`) und protokolliert in `ld_proba_handover` | Ereignisse ergänzen |
 | Vorgaben je Lieferant (Q14) | Benennung, PDF/X, Beschnitt, Kontur separat, Aufteilung in Dateien | Felder am Lieferanten bzw. an der Schnittstelle `artwork_out` (`config`) |
 | Bestellung mit Druckdaten | Ist die Position bei Bestellversand schon freigegeben, hängt Proba die Links über `SupplierOrderBuiltEvent` gleich an die Bestellung (`addArtworkFile`) | nichts, besteht |
-| Lieferanten je Material (Q19) | Je Material (Mensura-ID, lose) mehrere mögliche Lieferanten mit einem Standard; interne Produktion als Lieferant „INTERN“ (Kennzeichen intern) | Zuordnung und lesender Dienst (Vorschlag `MaterialSupplierProvider`), in Abstimmung |
+| Lieferanten je Material (Q19) | Je Material (Mensura-ID, lose) mehrere mögliche Lieferanten mit einem Standard; interne Produktion als Lieferant „INTERN“ (Kennzeichen intern) | **umgesetzt** in sw6-lieferlotse 0.13.0 (52fce29): `ld_supplier_material`, `MaterialSupplierProvider`, Feld `ld_supplier.internal`, fester Lieferant „INTERN“. **Umgesetzt** in 0.14.0 (7ffef2f): `artwork_mode`, `SupplierArtworkService::interfacesFor()` und `send()` mit `lieferlotse.artwork.sent/.failed` (`uebergabe.md` 2. und 5.) |

@@ -115,5 +115,6 @@
     "comment": null,
     "newVersion": false
   },
-  "contactEmail": "daten@lohndruckerei.eu"
+  "contactEmail": "daten@lohndruckerei.eu",
+  "customerName": "Anna Beispiel"
 }

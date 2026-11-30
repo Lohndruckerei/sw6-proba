@@ -105,5 +105,6 @@
     "safetyMm": 3
   },
   "decision": null,
-  "contactEmail": "daten@lohndruckerei.eu"
+  "contactEmail": "daten@lohndruckerei.eu",
+  "customerName": "Anna Beispiel"
 }

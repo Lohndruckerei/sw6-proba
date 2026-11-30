@@ -30,11 +30,17 @@ export const UPLOAD_FIXTURES = {
     jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite',
     zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau',
 };
+/** Beispielfälle der Druckfreigabe (Vertrag 0.5) unter den Namen aus fake-fixtures.js. */
+export const APPROVAL_FIXTURES = {
+    offen: 'offen', offenMitHinweis: 'offen-mit-hinweis', freigegeben: 'freigegeben',
+    abgelehntMitNeuenDaten: 'abgelehnt-mit-neuen-daten', abgelaufen: 'abgelaufen', ueberholt: 'ueberholt',
+};
 export function loadFakeFixtures() {
     return {
         options: loadFixture('options'),
         uploads: Object.fromEntries(Object.entries(UPLOAD_FIXTURES).map(([k, f]) => [k, loadFixture(`upload/${f}`)])),
         quickCheck: { formatGeaendert: loadFixture('quick-check/format-geaendert') },
         link: { fehlermeldungOffen: loadFixture('link/fehlermeldung-offen') },
+        approval: Object.fromEntries(Object.entries(APPROVAL_FIXTURES).map(([k, f]) => [k, loadFixture(`approval/${f}`)])),
     };
 }

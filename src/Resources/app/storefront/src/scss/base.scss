@@ -126,6 +126,41 @@
 .lp-link__attach { display: grid; gap: .375rem; justify-items: start; }
 .lp-link__attach-reason, .lp-link__attach-hint, .lp-link__until { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }
 
+/* Druckfreigabe (K2, Vertrag 0.5): Aufbau wie die Link-Seite */
+.lp-approval { max-width: 52rem; margin: 2rem auto; display: grid; gap: 1.25rem; }
+.lp-approval__title { margin: 0; }
+.lp-approval > div:empty { display: none; }
+.lp-approval__order { margin: 0; color: var(--bs-secondary-color); }
+.lp-approval__message { padding: .75rem 1rem; border-left: 4px solid var(--bs-info); background: var(--bs-info-bg-subtle); }
+.lp-approval__message p { margin: 0 0 .5rem; }
+.lp-approval__date { font-size: .8125rem; color: var(--bs-secondary-color); margin: 0 !important; }
+.lp-approval__proof, .lp-approval__summary, .lp-approval__decision { display: grid; gap: .75rem; padding: 1rem 1.25rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.lp-approval__proof h2, .lp-approval__summary h2 { margin: 0; }
+.lp-approval__file, .lp-approval__page, .lp-approval__none, .lp-approval__open { margin: 0; }
+.lp-approval__page { font-weight: 700; }
+.lp-approval__figures { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.lp-approval__summary dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; margin: 0; }
+.lp-approval__summary dt { font-weight: 400; color: var(--bs-secondary-color); }
+.lp-approval__summary dd { margin: 0; }
+.lp-check__item.is-info { padding: .375rem .5rem; border-radius: var(--bs-border-radius); background: var(--bs-info-bg-subtle); }
+.lp-approval__choice { display: grid; gap: .5rem; margin: 0; }
+.lp-approval__choice legend { margin-bottom: .25rem; }
+.lp-approval__option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; align-items: start; padding: .625rem .75rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); cursor: pointer; }
+.lp-approval__option:has(input:checked) { border-color: var(--bs-primary); box-shadow: 0 0 0 1px var(--bs-primary); }
+.lp-approval__option input { margin-top: .25rem; }
+.lp-approval__hint { font-size: .875rem; color: var(--bs-secondary-color); }
+.lp-approval__panel { display: grid; gap: .75rem; }
+.lp-approval__label { margin: 0 0 .25rem; font-weight: 700; }
+.lp-approval__acks { display: grid; gap: .5rem; }
+.lp-approval__ack { padding: .5rem .75rem; border-radius: var(--bs-border-radius); background: var(--bs-warning-bg-subtle); }
+.lp-approval__ack-message { margin: 0 0 .375rem; }
+.lp-approval__confirm .form-check-label { font-weight: 700; }
+.lp-approval__name .form-text, .lp-approval__comment-field .form-text { margin: .25rem 0 0; font-size: .875rem; color: var(--bs-secondary-color); }
+.lp-approval__submit { display: grid; gap: .375rem; justify-items: start; }
+.lp-approval__reason, .lp-approval__until { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }
+.lp-approval__comment { margin: .5rem 0 0; padding-left: .75rem; border-left: 3px solid var(--bs-border-color); }
+.lp-approval__comment p { margin: 0; }
+
 /* Vorschau (F6): Linien über dem Bild, Legende mit Linienart (nie nur Farbe) */
 .lp-preview-toggle { margin-top: .5rem; }
 .lp-preview-toggle > summary { font-size: .875rem; cursor: pointer; color: var(--bs-link-color); }

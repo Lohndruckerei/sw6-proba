@@ -9,11 +9,13 @@ use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileStatus;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkQuestionEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRejectedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent;
@@ -28,6 +30,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -50,6 +53,9 @@ class ArtworkWorkflowService
         'reject' => [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK, ArtworkStatus::QUESTION],
         'question' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
         'resume' => [ArtworkStatus::QUESTION, ArtworkStatus::CUSTOMER_ACTION],
+        // Übergabe 1.4: Freigeben (ld_proba.editor) und Übergeben (ld_proba.release, HandoverService)
+        'approve' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
+        'release' => [ArtworkStatus::APPROVED],
     ];
 
     /**
@@ -65,6 +71,7 @@ class ArtworkWorkflowService
         private readonly EntityRepository $salesChannelDomainRepository,
         private readonly EntityRepository $userRepository,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly ?SystemConfigService $config = null,
     ) {
     }
 
@@ -111,9 +118,20 @@ class ArtworkWorkflowService
      *
      * @return array{messageId: string, uploadUrl: string|null, linkExpiresAt: string, token: string}
      */
-    public function reject(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, int $validDays, Context $context): array
+    public function reject(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, ?int $validDays, Context $context): array
     {
-        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->rejectScoped($artworkId, $versionId, $blockKeys, $text, $notifyCustomer, $validDays, $scoped));
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->rejectScoped($artworkId, $versionId, $blockKeys, $text, $notifyCustomer, $validDays ?? $this->customerLinkDays(), $scoped));
+    }
+
+    /**
+     * Gültigkeit der Links für Kunden in Tagen (Einstellung customerLinkDays, Q21/Q24; Vorgabe 14): Link „Neue Daten
+     * hochladen“ (Fehlermeldung, Erinnerung) und Freigabe-Link des Korrekturabzugs.
+     */
+    public function customerLinkDays(): int
+    {
+        $days = $this->config?->getInt('LdProba.config.customerLinkDays') ?? 0;
+
+        return $days > 0 ? min($days, 365) : self::LINK_VALID_DAYS;
     }
 
     private function rejectScoped(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, int $validDays, Context $context): array
@@ -123,7 +141,7 @@ class ArtworkWorkflowService
         $message = $this->compose($blockKeys, $text, $order, $context);
 
         $token = self::newToken();
-        $expires = (new \DateTimeImmutable())->modify('+' . max(1, min(60, $validDays)) . ' days');
+        $expires = (new \DateTimeImmutable())->modify('+' . max(1, min(365, $validDays)) . ' days');
         $messageId = Uuid::randomHex();
         $this->messageRepository->create([[
             'id' => $messageId,
@@ -203,6 +221,34 @@ class ArtworkWorkflowService
         }
         $target = $artwork->getCheckOption() === CheckOption::TAKEOVER ? ArtworkStatus::IN_WORK : ArtworkStatus::MANUAL_REVIEW;
         $this->setStatus($artwork, $target, $note !== null && trim($note) !== '' ? trim($note) : 'Bearbeitung fortgesetzt', $context);
+    }
+
+    /**
+     * Druckfreigabe durch den Mitarbeiter (uebergabe.md 3.): `manual_review`/`in_work` → `approved`. Offene Fehler in
+     * der Checkliste der aktuellen Version verhindern die Freigabe (409 PROBA__CHECKLIST_OPEN mit den Punkten).
+     */
+    public function approve(string $artworkId, ?string $versionId, ?string $note, Context $context): void
+    {
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $scoped) use ($artworkId, $versionId, $note): void {
+            $artwork = $this->guard($artworkId, $versionId, 'approve', $scoped);
+            $open = [];
+            foreach ($artwork->getCurrentFile()?->getCheckItems() ?? [] as $item) {
+                /** @var ProbaCheckItemEntity $item */
+                if ($item->getResult() === CheckResult::ERROR && !$item->getDone()) {
+                    $open[] = ['id' => $item->getId(), 'ruleKey' => $item->getRuleKey(), 'message' => $item->getMessage()];
+                }
+            }
+            if ($open !== []) {
+                throw new WorkflowException(409, 'PROBA__CHECKLIST_OPEN', 'workflow.checklist_open', ['count' => \count($open)], ['artworkId' => $artworkId, 'items' => $open]);
+            }
+            if ($note !== null && trim($note) !== '') {
+                $this->addNote($artwork, $note, $scoped);
+            }
+            $this->setStatus($artwork, ArtworkStatus::APPROVED, $note !== null && trim($note) !== '' ? 'Freigegeben: ' . trim($note) : 'Freigegeben durch Mitarbeiter', $scoped);
+            if ($artwork->getOrder() !== null) {
+                $this->dispatch(new ArtworkApprovedEvent($artwork->getOrder(), $this->values($artwork, ArtworkStatus::APPROVED) + ['automatic' => false, 'source' => 'staff'], $scoped));
+            }
+        });
     }
 
     /**
@@ -351,6 +397,15 @@ class ArtworkWorkflowService
 
     public function uploadUrl(OrderEntity $order, string $token, Context $context): ?string
     {
+        return $this->shopUrl($order, self::LINK_PATH . $token, $context);
+    }
+
+    /**
+     * Adresse im Shop der Bestellung (Domain des Verkaufskanals in der Sprache der Bestellung), z. B. für die
+     * Freigabeseite des Korrekturabzugs.
+     */
+    public function shopUrl(OrderEntity $order, string $path, Context $context): ?string
+    {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('salesChannelId', $order->getSalesChannelId()));
         $criteria->addSorting(new FieldSorting('createdAt'));
         $domains = $this->salesChannelDomainRepository->search($criteria, $context)->getEntities();
@@ -363,7 +418,7 @@ class ArtworkWorkflowService
         }
         $domain ??= $domains->first();
 
-        return $domain !== null ? rtrim($domain->getUrl(), '/') . self::LINK_PATH . $token : null;
+        return $domain !== null ? rtrim($domain->getUrl(), '/') . $path : null;
     }
 
     /**

@@ -10,7 +10,9 @@ use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkLinkService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -40,7 +42,58 @@ class ProbaStoreApiController
         private readonly UploadOptions $options,
         private readonly CartArtworkService $cartArtwork,
         private readonly ArtworkLinkService $artworkLink,
+        private readonly ApprovalService $approvals,
+        private readonly ArtworkQueryService $query,
     ) {
+    }
+
+    #[Route(path: '/store-api/ld-proba/approval/{token}', name: 'store-api.ld-proba.approval', methods: ['GET'])]
+    public function approval(string $token, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->approvals->view($token, $context, $prefix)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/approval/{token}/decide', name: 'store-api.ld-proba.approval.decide', methods: ['POST'])]
+    public function approvalDecide(string $token, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->approvals->decide($token, $this->body($request), $context, $prefix, $request->getClientIp())));
+    }
+
+    #[Route(path: '/store-api/ld-proba/approval/{token}/file', name: 'store-api.ld-proba.approval.file', methods: ['GET'])]
+    public function approvalFile(string $token, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, function () use ($token, $context) {
+            $fileId = $this->approvals->proofFileId($token, $context);
+            ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($fileId, $context->getContext());
+            $response = new StreamedResponse(static function () use ($stream): void {
+                $out = fopen('php://output', 'wb');
+                if ($out !== false) {
+                    stream_copy_to_stream($stream, $out);
+                    fclose($out);
+                }
+                fclose($stream);
+            });
+            $response->headers->set('Content-Type', self::MIME[$file->getType() ?? ''] ?? 'application/octet-stream');
+            $response->headers->set('Content-Length', (string) $file->getSize());
+            $response->headers->set('X-Content-Type-Options', 'nosniff');
+            $response->headers->set('Content-Disposition', $response->headers->makeDisposition(ResponseHeaderBag::DISPOSITION_INLINE, $name, self::asciiFallback($name)));
+            $response->setPrivate();
+
+            return $response;
+        });
+    }
+
+    /**
+     * Vorschaubilder vom Server gibt es erst mit den freien Werkzeugen; bis dahin 404 (proof.preview.server = false).
+     */
+    #[Route(path: '/store-api/ld-proba/approval/{token}/preview/{page}', name: 'store-api.ld-proba.approval.preview', requirements: ['page' => '\d+'], methods: ['GET'])]
+    public function approvalPreview(string $token, int $page, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, function () use ($token, $context) {
+            $this->approvals->proofFileId($token, $context);
+
+            return new JsonResponse(['errors' => [['code' => 'PROBA__NO_PREVIEW', 'detail' => 'no preview']]], 404);
+        });
     }
 
     #[Route(path: '/store-api/ld-proba/options', name: 'store-api.ld-proba.options', methods: ['GET'])]

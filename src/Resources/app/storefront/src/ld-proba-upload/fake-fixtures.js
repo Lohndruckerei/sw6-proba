@@ -15,10 +15,17 @@ import zipTakeover from '../../../../../../docs/contract/fixtures/upload/zip-ueb
 import epsOhneVorschau from '../../../../../../docs/contract/fixtures/upload/eps-ohne-vorschau.json';
 import formatGeaendert from '../../../../../../docs/contract/fixtures/quick-check/format-geaendert.json';
 import fehlermeldungOffen from '../../../../../../docs/contract/fixtures/link/fehlermeldung-offen.json';
+import offen from '../../../../../../docs/contract/fixtures/approval/offen.json';
+import offenMitHinweis from '../../../../../../docs/contract/fixtures/approval/offen-mit-hinweis.json';
+import freigegeben from '../../../../../../docs/contract/fixtures/approval/freigegeben.json';
+import abgelehntMitNeuenDaten from '../../../../../../docs/contract/fixtures/approval/abgelehnt-mit-neuen-daten.json';
+import abgelaufen from '../../../../../../docs/contract/fixtures/approval/abgelaufen.json';
+import ueberholt from '../../../../../../docs/contract/fixtures/approval/ueberholt.json';
 
 export default {
     options,
     uploads: { pdfOk, ohneBeschnittRgb, dreiSeiten, konturUnklar, freiformOhneKontur, jpgAufloesung, beidseitigEineSeite, zipTakeover, epsOhneVorschau },
     quickCheck: { formatGeaendert },
     link: { fehlermeldungOffen },
+    approval: { offen, offenMitHinweis, freigegeben, abgelehntMitNeuenDaten, abgelaufen, ueberholt },
 };

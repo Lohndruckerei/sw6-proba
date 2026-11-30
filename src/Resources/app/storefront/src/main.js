@@ -19,3 +19,10 @@ window.PluginManager.register(
     () => import('./ld-proba-upload/link.plugin.js'),
     '[data-ld-proba-artwork-link]',
 );
+
+// Seite „Druckfreigabe“ aus dem Link der Druckfreigabe-Mail (K2, Vertrag 0.5)
+window.PluginManager.register(
+    'LdProbaApproval',
+    () => import('./ld-proba-upload/approval.plugin.js'),
+    '[data-ld-proba-approval]',
+);
