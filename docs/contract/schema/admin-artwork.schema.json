@@ -258,7 +258,7 @@
       }
     },
     "destination": {
-      "description": "Ziel der Übergabe (0.2, uebergabe.md 2.). Nicht zu verwechseln mit target (Sollwerte). null = Ziel offen, dann keine Übergabe",
+      "description": "Ziel der Übergabe (0.2, uebergabe.md 2.). Nicht zu verwechseln mit target (Sollwerte). null nur, wenn Ordo das Ziel noch nicht bestimmt hat (ordo_open): dann keine Übergabe. Ohne Ordo und ohne Standard-Lieferant kommt destination mit target null, reason und suppliers zur Wahl",
       "oneOf": [
         {
           "$ref": "#/$defs/destination"
@@ -292,8 +292,18 @@
         "target": {
           "enum": [
             "opus",
-            "supplier"
-          ]
+            "supplier",
+            null
+          ],
+          "description": "null = Ziel offen (siehe reason), Wahl über suppliers nötig"
+        },
+        "reason": {
+          "enum": [
+            "no_default",
+            "no_supplier",
+            null
+          ],
+          "description": "nur bei target null: no_default = Material hat Lieferanten, aber keinen Standard (Wahl aus suppliers); no_supplier = Material hat im LieferLotse keine Lieferanten, keine Übergabe möglich, Hinweis „Lieferanten am Material im LieferLotse pflegen“ (Benutzer 2026-11-30: INTERN wird dann nicht angeboten)"
         },
         "supplierId": {
           "type": [
@@ -310,7 +320,7 @@
         },
         "internal": {
           "type": "boolean",
-          "description": "Lieferant mit internal (z. B. INTERN) → target opus"
+          "description": "Lieferant mit internal (z. B. INTERN) → target opus; false bei target null"
         },
         "source": {
           "enum": [
@@ -458,11 +468,27 @@
             "manual"
           ]
         },
-        "interfaceName": {
+        "source": {
+          "enum": [
+            "ordo",
+            "lieferlotse",
+            "manual",
+            "fallback"
+          ],
+          "description": "woher das Ziel bei dieser Übergabe kam (wie destination.source)"
+        },
+        "interfaceId": {
           "type": [
             "string",
             "null"
           ]
+        },
+        "interfaceName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "aus details.interfaceName des LieferLotse, sonst null"
         },
         "status": {
           "enum": [
@@ -472,6 +498,28 @@
             "downloaded",
             "superseded"
           ]
+        },
+        "success": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Ergebnis des Versands (TransportResult.success); null bei intern bzw. manual"
+        },
+        "linkActive": {
+          "type": "boolean",
+          "description": "Download-Link gültig und nicht gesperrt"
+        },
+        "downloadCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "supersededAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
         },
         "message": {
           "type": [
@@ -526,7 +574,7 @@
             "string",
             "null"
           ],
-          "description": "Vorname des Mitarbeiters"
+          "description": "Vorname des Mitarbeiters, null wenn keiner gepflegt ist"
         },
         "createdAt": {
           "type": "string",
