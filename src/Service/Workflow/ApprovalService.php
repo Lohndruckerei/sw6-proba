@@ -26,7 +26,6 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\IsNullFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -276,8 +275,8 @@ class ApprovalService
     {
         $criteria = (new Criteria())
             ->addFilter(new EqualsFilter('artworkId', $artworkId))
-            ->addFilter(new IsNullFilter('result'))
-            ->addFilter(new IsNullFilter('supersededAt'));
+            ->addFilter(new EqualsFilter('result', null))
+            ->addFilter(new EqualsFilter('supersededAt', null));
         $ids = $this->approvalRepository->searchIds($criteria, $context)->getIds();
         if ($ids === []) {
             return 0;

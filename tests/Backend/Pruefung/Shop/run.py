@@ -386,7 +386,7 @@ def test_approval():
         return
     arts = artworks(o['id'])
     p1, p2, p3, p4 = (arts[li] for li in items)
-    token_of = lambda r: next(ev['approvalUrl'] for ev in r['events'] if ev['name'] == 'approval_requested').rsplit('/', 1)[1]
+    token_of = lambda r: next((ev['approvalUrl'] for ev in r['events'] if ev['name'] == 'approval_requested' and ev['approvalUrl']), '/' + 'x' * 43).rsplit('/', 1)[1]
     changes = lambda r: [(ev['previousStatus'], ev['status']) for ev in r['events'] if ev['name'] == 'status_changed']
 
     # 1. senden, ansehen, freigeben
@@ -499,6 +499,16 @@ def cleanup():
 
 
 if __name__ == '__main__':
+    # einzelne Abläufe: python3 -B run.py approval
+    only = sys.argv[1:]
+    if only:
+        try:
+            for name in only:
+                globals()['test_' + name]()
+        finally:
+            cleanup()
+        print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
+        sys.exit(1 if R.failed else 0)
     try:
         test_upload()
         test_quick_check()
