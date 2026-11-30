@@ -12,7 +12,7 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 | Was | Form | Für |
 |---|---|---|
 | Status je Position | Service `ArtworkStatusProvider::forOrder($orderId)` / `forLineItem($id)` → Status (KONZEPT 3.3), aktuelle Version, Checkliste kurz, offene Aktion für den Kunden | Ordo, Partnerportal, Opus |
-| Ereignisse | Flow/Events `proba.artwork.uploaded`, `.quick_checked`, `.checked`, `.rejected`, `.question`, `.approval_requested`, `.awaiting`, `.received`, `.reminded`, `.reminders_exhausted`, `.approved`, `.approval_declined` (Kunde will beim Korrekturabzug Änderungen, Q25), `.released`, `.handover_sent`, `.handover_failed`, `.handover_downloaded`, `.exchange_requested`, `.exchange_decided`, `.superseded` | alle, Mails |
+| Ereignisse | Flow/Events `proba.artwork.uploaded`, `.quick_checked`, `.checked`, `.rejected`, `.question`, `.approval_requested`, `.awaiting`, `.received`, `.reminded`, `.reminders_exhausted`, `.approved`, `.approval_declined` (Kunde will beim Korrekturabzug Änderungen, Q25), `.approval_reminded`, `.approval_reminders_exhausted`, `.approval_expired` (offene Druckfreigabe, Q24), `.released`, `.handover_sent`, `.handover_failed`, `.handover_downloaded`, `.exchange_requested`, `.exchange_decided`, `.superseded` | alle, Mails |
 | Statuswechsel (allgemein) | Flow-Ereignis `proba.artwork.status_changed` bei **jedem** echten Statuswechsel, auch ohne Kundenmail (`checking`, `manual_review`, manuelles `approved`, `released` …) und beim ersten Status nach dem Anlegen. Erst nach dem Speichern ausgelöst, zusätzlich zu den Ereignissen oben (Reihenfolge nicht garantiert). `getArtwork()`: `id`, `lineItemId`, `lineItemLabel`, `orderId`, `status`, `previousStatus` (null beim Anlegen), `reason`, `actor` (Benutzer-ID oder `system`), `actorType` (`user`/`customer`/`system`). Klasse `Core\Event\Flow\ArtworkStatusChangedEvent`, seit e26727a | Ordo (Freigabe-Tor), alle |
 | Store-API | `docs/contract/store-api.yaml` (Upload, Schnellprüfung, Lieferweg, Aufteilung, Konturfarbe, Status) | Storefront, Partnerportal |
 | Datei der freigegebenen Version | Service `ArtworkFileProvider::releasedFiles($lineItemId)` (Pfad im privaten Dateisystem, Prüfsumme, Aufteilung) | Opus, LieferLotse |
@@ -70,6 +70,12 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
   Der Liefertermin der Position wird dann aus dem Dateneingang neu berechnet (Mensura) und in Ordo aktualisiert.
 - **Kundenservice-Aufgabe** bei `proba.artwork.reminders_exhausted` (nach drei täglichen Erinnerungen): „Kunden wegen
   Druckdaten kontaktieren“, mit Sprung in die Proba-Akte. Ordo kann die Erinnerungen in Proba neu starten.
+- **Offene Druckfreigabe (Q24)**: ebenso bei `proba.artwork.approval_reminders_exhausted` die Aufgabe „Kunden wegen
+  Druckfreigabe kontaktieren“; Neustart über `ApprovalReminderService::restart($artworkId)` (public, lose).
+  `proba.artwork.approval_expired` (Link abgelaufen, einmalig) ist für Ordo nur Anlass zum Neulesen; der Status bleibt
+  `awaiting_approval`. Vertrag: `docs/contract/README.md` „Erinnerung an offene Druckfreigaben“.
+- **Stand Ordo (sw6-ordo 6135a25)**: Ordo hat noch keine Aufgabenliste. Beide Kundenservice-Aufgaben (fehlende Daten,
+  Druckfreigabe) kommen erst mit ihr; bis dahin sieht der Kundenservice die Positionen nur über ihren Status.
 - **Übernahme offener Daten**: Auch Ordo-Mitarbeiter (Kundenservice) dürfen den Korrekturabzug an den Kunden senden
   (Proba-Service `ApprovalService::request()`, Recht `ld_proba.editor` oder `ld_ordo.service`).
 - Arbeitsplatz Datenprüfung: **eigener Proba-Vollbild-Arbeitsplatz** `#/proba/<bereich>` (KONZEPT 3.6). Der
