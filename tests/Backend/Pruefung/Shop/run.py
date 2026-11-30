@@ -477,6 +477,70 @@ def test_approval():
     R.check('Entscheidung nach Ablauf: 410 EXPIRED', st == 410 and res['errors'][0]['code'] == 'PROBA__APPROVAL_EXPIRED', res)
 
 
+def test_approval_reminders():
+    section('Erinnerung an offene Druckfreigaben (Q24)')
+    import datetime
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    items = [s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check') for _ in range(2)]
+    for li in items:
+        st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    p1, p2 = arts[items[0]], arts[items[1]]
+    links = {}
+    for p in (p1, p2):
+        r = kernel({'action': 'approvalRequest', 'artworkId': p['id'], 'versionId': p['versionId']})
+        links[p['id']] = next(ev['approvalUrl'] for ev in r['events'] if ev['name'] == 'approval_requested')
+    mine = lambda r: [ev for ev in r['events'] if ev['orderId'] == o['id'] and ev['name'].startswith('approval_')]
+    today = datetime.date.today()
+    monday = today + datetime.timedelta(days=(7 - today.weekday()) % 7 or 7)
+    day = lambda n, h=9: (monday + datetime.timedelta(days=n)).strftime('%Y-%m-%d') + f' {h:02d}:00'
+
+    r = kernel({'action': 'approvalReminderRun', 'at': day(0, 7)})
+    R.check('vor 8 Uhr: keine', r['result']['skipped'] is not None and mine(r) == [], r['result'])
+    r = kernel({'action': 'approvalReminderRun', 'at': day(0)})
+    rem = [ev for ev in mine(r) if ev['name'] == 'approval_reminded']
+    R.check('Tag 1: beide erinnert (Nr. 1), mit demselben Link', sorted(ev['reminderNumber'] for ev in rem) == [1, 1]
+            and {ev['artworkId']: ev['approvalUrl'] for ev in rem} == links, (rem, links))
+    r = kernel({'action': 'approvalReminderRun', 'at': day(0, 15)})
+    R.check('Tag 1 nochmal: nicht zweimal am Tag', mine(r) == [], mine(r))
+    r = kernel({'action': 'approvalReminderRun', 'at': day(5)})
+    R.check('Samstag: übersprungen', r['result']['skipped'] == 'Wochenende' and mine(r) == [], r['result'])
+    r = kernel({'action': 'approvalReminderRun', 'at': day(1)})
+    R.check('Tag 2: zweite', sorted(ev['reminderNumber'] for ev in mine(r) if ev['name'] == 'approval_reminded') == [2, 2], mine(r))
+    r = kernel({'action': 'approvalReminderRun', 'at': day(2)})
+    R.check('Tag 3: dritte und approval_reminders_exhausted', sum(1 for ev in mine(r) if ev['name'] == 'approval_reminders_exhausted') == 2, mine(r))
+    r = kernel({'action': 'approvalReminderRun', 'at': day(3)})
+    R.check('danach keine mehr', mine(r) == [], mine(r))
+    akte = kernel({'action': 'artwork', 'artworkId': p1['id']})['result']
+    ap = akte.get('approval') or {}
+    R.check('Akte approval: open, 3 Erinnerungen, an den Kundenservice; Neustart erlaubt',
+            ap.get('state') == 'open' and ap.get('reminderCount') == 3 and ap.get('remindersStoppedAt') and 'approval_reminders_restart' in akte['allowedActions'], (ap, akte['allowedActions']))
+    kernel({'action': 'approvalReminderRestart', 'artworkId': p1['id']})
+    r = kernel({'action': 'approvalReminderRun', 'at': day(7)})
+    R.check('Neustart: nur die neu gestartete Position, Nr. 1', [(ev['artworkId'], ev['reminderNumber']) for ev in mine(r) if ev['name'] == 'approval_reminded'] == [(p1['id'], 1)], mine(r))
+
+    later = (today + datetime.timedelta(days=40)).strftime('%Y-%m-%d') + ' 10:00'
+    r = kernel({'action': 'approvalReminderRun', 'at': later})
+    R.check('Link abgelaufen: approval_expired für beide, einmalig', sorted(ev['artworkId'] for ev in mine(r) if ev['name'] == 'approval_expired') == sorted([p1['id'], p2['id']])
+            and not any(ev['name'] == 'approval_reminded' for ev in mine(r)), mine(r))
+    r = kernel({'action': 'approvalReminderRun', 'at': later})
+    R.check('zweiter Lauf: kein zweites approval_expired', mine(r) == [], mine(r))
+    st = artworks(o['id'])[items[0]]['status']
+    R.check('Status bleibt awaiting_approval', st == 'awaiting_approval', st)
+    sh('mysql', '-uroot', '-proot', 'shopware', '-e', "UPDATE ld_proba_approval SET expires_at = NOW() - INTERVAL 1 DAY WHERE artwork_id IN (UNHEX('" + p1['id'] + "'), UNHEX('" + p2['id'] + "'))")
+    lst = kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 200}})['result']
+    item = next((i for i in lst['items'] if i['artworkId'] == p1['id']), None)
+    R.check('Arbeitsplatz: dringend mit „Korrekturabzug neu senden“', item and item['urgency'] == 'overdue' and item['nextAction'] in ('Korrekturabzug neu senden', 'Send proof again'), item)
+    r = kernel({'action': 'approvalRequest', 'artworkId': p1['id'], 'versionId': p1['versionId']})
+    akte = kernel({'action': 'artwork', 'artworkId': p1['id']})['result']
+    R.check('neu senden: neuer Abzug offen, Zählung neu', r['ok'] and akte['approval']['state'] == 'open' and akte['approval']['reminderCount'] == 0, akte.get('approval'))
+
+
 SM_IDS = ['5052' + 'f' * 28, '5052' + 'e' * 28]   # Test-Zeilen in ld_supplier_material
 
 
@@ -683,6 +747,7 @@ if __name__ == '__main__':
             test_query(o)
         test_reminders()
         test_approval()
+        test_approval_reminders()
         test_handover()
     finally:
         cleanup()

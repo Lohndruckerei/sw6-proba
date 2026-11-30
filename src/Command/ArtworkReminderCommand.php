@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Command;
 
+use Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService;
 use Shopware\Core\Framework\Context;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -19,8 +20,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'proba:reminder:run', description: 'Fällige Erinnerungen bei fehlenden Druckdaten senden')]
 class ArtworkReminderCommand extends Command
 {
-    public function __construct(private readonly ArtworkReminderService $reminders)
-    {
+    public function __construct(
+        private readonly ArtworkReminderService $reminders,
+        private readonly ?ApprovalReminderService $approvalReminders = null,
+    ) {
         parent::__construct();
     }
 
@@ -37,6 +40,12 @@ class ArtworkReminderCommand extends Command
         $output->writeln($result['skipped'] !== null
             ? 'Keine Erinnerungen: ' . $result['skipped'] . '.'
             : \sprintf('%d Erinnerungen gesendet, %d an den Kundenservice übergeben.', $result['sent'], $result['exhausted']));
+        if ($this->approvalReminders !== null) {
+            $approval = $this->approvalReminders->run(Context::createCLIContext(), $now);
+            $output->writeln(\sprintf('Druckfreigaben: %d abgelaufene gemeldet. ', $approval['expired']) . ($approval['skipped'] !== null
+                ? 'Keine Erinnerungen: ' . $approval['skipped'] . '.'
+                : \sprintf('%d Erinnerungen gesendet, %d an den Kundenservice übergeben.', $approval['sent'], $approval['exhausted'])));
+        }
 
         return self::SUCCESS;
     }

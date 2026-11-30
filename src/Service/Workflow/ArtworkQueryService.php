@@ -51,7 +51,7 @@ class ArtworkQueryService
     private const LOG_LIMIT = 100;
 
     /** Aktionen, die ld_proba.editor brauchen (sonst reicht ld_proba.viewer für nichts davon) */
-    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve'];
+    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve', 'approval_request', 'approval_reminders_restart'];
 
     /**
      * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
@@ -284,6 +284,7 @@ class ArtworkQueryService
             'checklistSummary' => ArtworkStatusProvider::toArray($artwork->assign(['currentFile' => $current]))['checklist'],
             'acknowledgements' => $acknowledgements,
             'messages' => $messages,
+            'approval' => $this->approval($artwork),
             'log' => $log,
             'allowedActions' => $this->allowedActions($artwork, $context),
         ] + $this->handoverInfo($artwork, $context);
@@ -382,8 +383,50 @@ class ArtworkQueryService
         $criteria->addAssociation('currentFile.checkItems');
         $criteria->addAssociation('messages');
         $criteria->addAssociation('logs');
+        $criteria->addAssociation('approvals');
 
         return $criteria;
+    }
+
+    /**
+     * Freigabe-Link abgelaufen, ohne Entscheidung (Aufgabe im Arbeitsplatz: Korrekturabzug neu senden).
+     */
+    private function approvalExpired(ProbaArtworkEntity $artwork): bool
+    {
+        return $artwork->getStatus() === ArtworkStatus::AWAITING_APPROVAL && ($this->approval($artwork)['state'] ?? null) === ApprovalRules::STATE_EXPIRED;
+    }
+
+    /**
+     * Aktueller bzw. letzter Korrekturabzug (Admin-API 0.4 `approval`), null, wenn nie gesendet.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function approval(ProbaArtworkEntity $artwork): ?array
+    {
+        $latest = null;
+        foreach ($artwork->getApprovals() ?? [] as $approval) {
+            if ($latest === null || $approval->getCreatedAt() > $latest->getCreatedAt()) {
+                $latest = $approval;
+            }
+        }
+        if ($latest === null) {
+            return null;
+        }
+        $version = $artwork->getFiles()?->get($latest->getArtworkFileId());
+
+        return [
+            'id' => $latest->getId(),
+            'state' => ApprovalRules::state($latest->getResult(), $latest->getSupersededAt(), $latest->getExpiresAt(),
+                $artwork->getStatus(), $artwork->getCurrentFileId(), $latest->getArtworkFileId()),
+            'versionId' => $latest->getArtworkFileId(),
+            'versionNumber' => $version?->getVersionNumber() ?? ($artwork->getCurrentFile()?->getId() === $latest->getArtworkFileId() ? $artwork->getCurrentFile()?->getVersionNumber() : null),
+            'sentAt' => $latest->getCreatedAt()?->format(\DATE_ATOM),
+            'expiresAt' => $latest->getExpiresAt()->format(\DATE_ATOM),
+            'reminderCount' => $latest->getReminderCount(),
+            'lastReminderAt' => $latest->getLastReminderAt()?->format(\DATE_ATOM),
+            'remindersStoppedAt' => $latest->getRemindersStoppedAt()?->format(\DATE_ATOM),
+            'decidedAt' => $latest->getDecidedAt()?->format(\DATE_ATOM),
+        ];
     }
 
     /**
@@ -423,8 +466,10 @@ class ArtworkQueryService
             'dueDate' => $due,
             'waitingSince' => $this->waitingSince($artwork),
             'reminderCount' => $artwork->getReminderCount(),
-            'urgency' => self::urgency($due),
-            'nextAction' => ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale),
+            'urgency' => $this->approvalExpired($artwork) ? 'overdue' : self::urgency($due),
+            'nextAction' => $this->approvalExpired($artwork)
+                ? ProbaTexts::get('next.approval_expired', $locale)
+                : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale)),
         ];
     }
 
@@ -574,6 +619,14 @@ class ArtworkQueryService
             }
         }
         $actions[] = 'note';
+        // Korrekturabzug senden bzw. neu senden; Erinnerungen neu starten nach der dritten (Admin-API 0.4)
+        if ($artwork->getCurrentFileId() !== null && \in_array($artwork->getStatus(), ApprovalRules::REQUEST_ALLOWED, true)) {
+            $actions[] = 'approval_request';
+        }
+        $approval = $this->approval($artwork);
+        if ($approval !== null && $approval['state'] === ApprovalRules::STATE_OPEN && $approval['remindersStoppedAt'] !== null) {
+            $actions[] = 'approval_reminders_restart';
+        }
         if (\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
             $actions[] = 'upload';
         }
