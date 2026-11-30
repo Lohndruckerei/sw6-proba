@@ -20,6 +20,33 @@
     </card>
 
     <card>
+        <title>Links without login</title>
+        <title lang="de-DE">Links ohne Anmeldung</title>
+
+        <input-field type="int">
+            <name>supplierLinkDays</name>
+            <label>Supplier download link valid for (days)</label>
+            <label lang="de-DE">Download-Link für Lieferanten gültig (Tage)</label>
+            <helpText>How long a supplier can download the released print files via the link from the handover. Staff can extend the link or send it again at any time; a new version or a redirect blocks the old link. Example: 14 = the link from 1 December works until 15 December. Staff always have access through the archive.</helpText>
+            <helpText lang="de-DE">So lange kann ein Lieferant die freigegebenen Druckdaten über den Link aus der Übergabe herunterladen. Mitarbeiter können den Link jederzeit verlängern oder neu senden; eine neue Version oder eine Umleitung sperrt den alten Link. Beispiel: 14 = der Link vom 1. Dezember gilt bis zum 15. Dezember. Mitarbeiter haben über das Archiv immer Zugriff.</helpText>
+            <defaultValue>14</defaultValue>
+            <min>1</min>
+            <max>365</max>
+        </input-field>
+
+        <input-field type="int">
+            <name>customerLinkDays</name>
+            <label>Customer links valid for (days)</label>
+            <label lang="de-DE">Links für Kunden gültig (Tage)</label>
+            <helpText>Applies to the links in customer emails: approval of the proof and „Upload new print files“. Reminders follow the working-day rule from „Reminders“. Example: 14 = a proof sent on 1 December can be approved until 15 December; afterwards staff send a new link.</helpText>
+            <helpText lang="de-DE">Gilt für die Links in Mails an Kunden: Freigabe des Korrekturabzugs und „Neue Daten hochladen“. Erinnerungen folgen der Werktagsregel unter „Erinnerungen“. Beispiel: 14 = ein am 1. Dezember gesendeter Korrekturabzug kann bis zum 15. Dezember freigegeben werden; danach sendet ein Mitarbeiter einen neuen Link.</helpText>
+            <defaultValue>14</defaultValue>
+            <min>1</min>
+            <max>365</max>
+        </input-field>
+    </card>
+
+    <card>
         <title>Administration</title>
         <title lang="de-DE">Administration</title>
 
