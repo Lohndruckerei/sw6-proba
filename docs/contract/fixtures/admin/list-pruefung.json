@@ -1,0 +1,99 @@
+{
+  "total": 2,
+  "page": 1,
+  "limit": 25,
+  "items": [
+    {
+      "artworkId": "0190b1c2d3e4f5061728394a5b6c7d01",
+      "status": "manual_review",
+      "area": "pruefung",
+      "order": {
+        "id": "0190b1c2d3e4f5061728394a5b6c7f01",
+        "orderNumber": "10057",
+        "orderDate": "2026-11-30T09:12:00+01:00"
+      },
+      "customer": {
+        "name": "Anna Beispiel",
+        "company": "Beispiel GmbH",
+        "email": "anna@example.com",
+        "customerNumber": "10023"
+      },
+      "lineItem": {
+        "id": "0190b1c2d3e4f5061728394a5b6c8001",
+        "label": "Aluverbund 1000 × 700 mm, 5 Stück",
+        "quantity": 5,
+        "position": 1
+      },
+      "checkOption": "check",
+      "delivery": "upload",
+      "externalChannel": null,
+      "currentFile": {
+        "id": "0190b1c2d3e4f5061728394a5b6c7e01",
+        "versionNumber": 1,
+        "fileName": "schild-ohne-beschnitt.pdf",
+        "type": "pdf",
+        "quickCheckStatus": "error",
+        "createdAt": "2026-11-30T09:05:00+01:00"
+      },
+      "checklist": {
+        "total": 5,
+        "done": 3,
+        "open": 2,
+        "errors": 1,
+        "warnings": 0,
+        "notChecked": 1
+      },
+      "dueDate": "2026-12-03",
+      "waitingSince": "2026-11-30T09:12:00+01:00",
+      "reminderCount": 0,
+      "urgency": "today",
+      "nextAction": "Daten sichten"
+    },
+    {
+      "artworkId": "0190b1c2d3e4f5061728394a5b6c7d02",
+      "status": "checking",
+      "area": "pruefung",
+      "order": {
+        "id": "0190b1c2d3e4f5061728394a5b6c7f02",
+        "orderNumber": "10058",
+        "orderDate": "2026-11-30T10:40:00+01:00"
+      },
+      "customer": {
+        "name": "Ben Muster",
+        "company": null,
+        "email": "ben@example.com",
+        "customerNumber": "10031"
+      },
+      "lineItem": {
+        "id": "0190b1c2d3e4f5061728394a5b6c8002",
+        "label": "Klebefolie Freiform 500 × 500 mm, 20 Stück",
+        "quantity": 20,
+        "position": 2
+      },
+      "checkOption": "none",
+      "delivery": "upload",
+      "externalChannel": null,
+      "currentFile": {
+        "id": "0190b1c2d3e4f5061728394a5b6c7e03",
+        "versionNumber": 1,
+        "fileName": "folie.pdf",
+        "type": "pdf",
+        "quickCheckStatus": "warning",
+        "createdAt": "2026-11-30T10:38:00+01:00"
+      },
+      "checklist": {
+        "total": 6,
+        "done": 5,
+        "open": 1,
+        "errors": 0,
+        "warnings": 1,
+        "notChecked": 0
+      },
+      "dueDate": "2026-12-07",
+      "waitingSince": "2026-11-30T10:40:00+01:00",
+      "reminderCount": 0,
+      "urgency": "normal",
+      "nextAction": "Konturfarbe bestätigen"
+    }
+  ]
+}

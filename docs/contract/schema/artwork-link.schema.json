@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Link „Neue Daten hochladen“ aus der Fehlermeldung (K1)",
+  "type": "object",
+  "required": [
+    "state",
+    "orderNumber",
+    "lineItem",
+    "message",
+    "expiresAt",
+    "canUpload"
+  ],
+  "properties": {
+    "state": {
+      "enum": [
+        "open",
+        "used",
+        "expired"
+      ],
+      "description": "open = Upload möglich; used = neue Daten schon angekommen; expired = abgelaufen (Seite zeigt Kontakt/anderen Weg)"
+    },
+    "orderNumber": {
+      "type": "string"
+    },
+    "lineItem": {
+      "type": "object",
+      "required": [
+        "label",
+        "quantity"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "position": {
+          "type": "integer"
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "text",
+        "createdAt"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Fehlermeldung (Textbausteine + Freitext) in Kundensprache"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "rejectedFile": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "die abgelehnte Version zur Erinnerung",
+      "properties": {
+        "fileName": {
+          "type": "string"
+        },
+        "quickCheck": {
+          "description": "wie upload.schema.json quickCheck"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "description": "Sollwerte zur Anzeige",
+      "properties": {
+        "widthMm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "heightMm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bleedMm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "sides": {
+          "type": "integer"
+        },
+        "cutType": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "canUpload": {
+      "type": "boolean"
+    },
+    "uploads": {
+      "type": "array",
+      "description": "nach attach: die neue Version als Upload (upload.schema.json)",
+      "items": {
+        "$ref": "upload.schema.json"
+      }
+    }
+  }
+}

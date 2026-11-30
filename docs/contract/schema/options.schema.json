@@ -27,7 +27,8 @@
             "type": "boolean"
           }
         }
-      }
+      },
+      "description": "Druckdaten; ZIP ist enthalten (kann druckfertige Daten enthalten, Inhalt wird nach der Bestellung geprüft)"
     },
     "maxSize": {
       "type": "integer",

@@ -1,0 +1,397 @@
+{
+  "errors": [
+    {
+      "code": "PROBA__VERSION_OUTDATED",
+      "detail": "Inzwischen gibt es eine neuere Version der Druckdaten. Bitte prüfen Sie die aktuelle Version.",
+      "meta": {
+        "versionId": "0190b1c2d3e4f5061728394a5b6c7e01",
+        "currentVersionId": "0190b1c2d3e4f5061728394a5b6c7e02",
+        "artwork": {
+          "artworkId": "0190b1c2d3e4f5061728394a5b6c7d01",
+          "status": "manual_review",
+          "area": "pruefung",
+          "order": {
+            "id": "0190b1c2d3e4f5061728394a5b6c7f01",
+            "orderNumber": "10057",
+            "orderDate": "2026-11-30T09:12:00+01:00",
+            "adminUrl": "#/sw/order/detail/0190b1c2d3e4f5061728394a5b6c7f01"
+          },
+          "customer": {
+            "name": "Anna Beispiel",
+            "company": "Beispiel GmbH",
+            "email": "anna@example.com",
+            "customerNumber": "10023"
+          },
+          "lineItem": {
+            "id": "0190b1c2d3e4f5061728394a5b6c8001",
+            "label": "Aluverbund 1000 × 700 mm, 5 Stück",
+            "quantity": 5,
+            "position": 1,
+            "options": [
+              {
+                "group": "Farbigkeit",
+                "value": "4/0"
+              },
+              {
+                "group": "Schnitt",
+                "value": "rechteckig"
+              },
+              {
+                "group": "Daten",
+                "value": "Mit Datencheck"
+              }
+            ]
+          },
+          "target": {
+            "widthMm": 1000,
+            "heightMm": 700,
+            "motifs": 1,
+            "perMotif": 5,
+            "quantity": 5,
+            "sides": 1,
+            "cutType": "rectangular",
+            "checkOption": "check",
+            "materialId": "0194e1a0000070008000000000000b01"
+          },
+          "checkOption": "check",
+          "delivery": "upload",
+          "external": null,
+          "cutContourColor": null,
+          "dueDate": "2026-12-03",
+          "receivedAt": "2026-11-30T09:12:00+01:00",
+          "reminders": {
+            "count": 0,
+            "lastAt": null,
+            "stoppedAt": null
+          },
+          "currentVersionId": "0190b1c2d3e4f5061728394a5b6c7e02",
+          "files": [
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c7e02",
+              "versionNumber": 2,
+              "status": "current",
+              "source": "staff",
+              "uploadedBy": "Mia Prüfer",
+              "fileName": "schild-ohne-beschnitt_korrigiert.pdf",
+              "size": 2611830,
+              "type": "pdf",
+              "sha256": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+              "pageCount": 1,
+              "colorSpace": "cmyk",
+              "pageList": [
+                {
+                  "page": 1,
+                  "trimMm": {
+                    "width": 1000,
+                    "height": 700
+                  },
+                  "bleedMm": {
+                    "top": 5,
+                    "right": 5,
+                    "bottom": 5,
+                    "left": 5
+                  },
+                  "effectiveDpi": null
+                }
+              ],
+              "spotColors": [],
+              "cutContour": null,
+              "quickCheck": {
+                "status": "ok",
+                "results": [
+                  {
+                    "key": "file.type",
+                    "status": "ok",
+                    "message": "PDF erkannt."
+                  },
+                  {
+                    "key": "format.size",
+                    "status": "ok",
+                    "message": "Format passt: 1000 × 700 mm.",
+                    "value": {
+                      "widthMm": 1000,
+                      "heightMm": 700
+                    },
+                    "expected": {
+                      "widthMm": 1000,
+                      "heightMm": 700
+                    }
+                  },
+                  {
+                    "key": "bleed.present",
+                    "status": "ok",
+                    "message": "Beschnitt 5 mm vorhanden.",
+                    "value": 5,
+                    "expected": 5
+                  },
+                  {
+                    "key": "color.space",
+                    "status": "ok",
+                    "message": "Farbraum CMYK."
+                  },
+                  {
+                    "key": "pages.count",
+                    "status": "ok",
+                    "message": "1 Seite für 1 Motiv."
+                  }
+                ]
+              },
+              "distribution": [
+                {
+                  "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7f",
+                  "page": 1,
+                  "quantity": 5
+                }
+              ],
+              "note": "korrigiert in PitStop: Beschnitt ergänzt",
+              "createdAt": "2026-11-30T11:02:00+01:00",
+              "supersededAt": null,
+              "fileUrl": "/api/_action/ld-proba/artwork-file/0190b1c2d3e4f5061728394a5b6c7e02/file",
+              "preview": {
+                "browser": true,
+                "server": false
+              }
+            },
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c7e01",
+              "versionNumber": 1,
+              "status": "superseded",
+              "source": "customer",
+              "uploadedBy": "Anna Beispiel",
+              "fileName": "schild-ohne-beschnitt.pdf",
+              "size": 2483112,
+              "type": "pdf",
+              "sha256": "4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f",
+              "pageCount": 1,
+              "colorSpace": "cmyk",
+              "pageList": [
+                {
+                  "page": 1,
+                  "trimMm": {
+                    "width": 1000,
+                    "height": 700
+                  },
+                  "bleedMm": {
+                    "top": 0,
+                    "right": 0,
+                    "bottom": 0,
+                    "left": 0
+                  },
+                  "effectiveDpi": null
+                }
+              ],
+              "spotColors": [],
+              "cutContour": null,
+              "quickCheck": {
+                "status": "error",
+                "results": [
+                  {
+                    "key": "file.type",
+                    "status": "ok",
+                    "message": "PDF erkannt."
+                  },
+                  {
+                    "key": "format.size",
+                    "status": "ok",
+                    "message": "Format passt: 1000 × 700 mm.",
+                    "value": {
+                      "widthMm": 1000,
+                      "heightMm": 700
+                    },
+                    "expected": {
+                      "widthMm": 1000,
+                      "heightMm": 700
+                    }
+                  },
+                  {
+                    "key": "bleed.present",
+                    "status": "error",
+                    "message": "Es fehlt der Beschnitt.",
+                    "fix": "Bitte legen Sie 5 mm Beschnitt an jeder Seite an (Datei 1010 × 710 mm, Endformat 1000 × 700 mm).",
+                    "value": 0,
+                    "expected": 5
+                  },
+                  {
+                    "key": "color.space",
+                    "status": "ok",
+                    "message": "Farbraum CMYK."
+                  },
+                  {
+                    "key": "pages.count",
+                    "status": "ok",
+                    "message": "1 Seite für 1 Motiv."
+                  }
+                ]
+              },
+              "distribution": [
+                {
+                  "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d7f",
+                  "page": 1,
+                  "quantity": 5
+                }
+              ],
+              "note": null,
+              "createdAt": "2026-11-30T09:05:00+01:00",
+              "supersededAt": "2026-11-30T11:02:00+01:00",
+              "fileUrl": "/api/_action/ld-proba/artwork-file/0190b1c2d3e4f5061728394a5b6c7e01/file",
+              "preview": {
+                "browser": true,
+                "server": false
+              }
+            }
+          ],
+          "checklist": [
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c9100",
+              "ruleKey": "bleed.present",
+              "label": "Beschnitt",
+              "result": "ok",
+              "origin": "quick_check",
+              "manual": false,
+              "message": "Beschnitt 5 mm vorhanden.",
+              "value": {
+                "value": 5
+              },
+              "expected": {
+                "value": 5
+              },
+              "done": true,
+              "doneBy": "Automatik",
+              "doneAt": "2026-11-30T11:02:00+01:00",
+              "note": null
+            },
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c9002",
+              "ruleKey": "motif.matches",
+              "label": "Motiv entspricht der Bestellung",
+              "result": "not_checked",
+              "origin": "user",
+              "manual": true,
+              "message": null,
+              "done": false,
+              "doneBy": null,
+              "doneAt": null,
+              "note": null
+            },
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c9102",
+              "ruleKey": "file.type",
+              "label": "Dateityp",
+              "result": "ok",
+              "origin": "quick_check",
+              "manual": false,
+              "message": "PDF erkannt.",
+              "done": true,
+              "doneBy": "Automatik",
+              "doneAt": "2026-11-30T09:12:00+01:00",
+              "note": null
+            },
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c9103",
+              "ruleKey": "format.size",
+              "label": "Endformat",
+              "result": "ok",
+              "origin": "quick_check",
+              "manual": false,
+              "message": "Format passt: 1000 × 700 mm.",
+              "value": {
+                "widthMm": 1000,
+                "heightMm": 700
+              },
+              "expected": {
+                "widthMm": 1000,
+                "heightMm": 700
+              },
+              "done": true,
+              "doneBy": "Automatik",
+              "doneAt": "2026-11-30T09:12:00+01:00",
+              "note": null
+            },
+            {
+              "id": "0190b1c2d3e4f5061728394a5b6c9104",
+              "ruleKey": "color.space",
+              "label": "Farbraum",
+              "result": "ok",
+              "origin": "quick_check",
+              "manual": false,
+              "message": "Farbraum CMYK.",
+              "done": true,
+              "doneBy": "Automatik",
+              "doneAt": "2026-11-30T09:12:00+01:00",
+              "note": null
+            }
+          ],
+          "checklistSummary": {
+            "total": 5,
+            "done": 4,
+            "open": 1,
+            "errors": 0,
+            "warnings": 0,
+            "notChecked": 1
+          },
+          "acknowledgements": [],
+          "messages": [],
+          "log": [
+            {
+              "action": "file.added",
+              "actor": "Mia Prüfer",
+              "actorType": "user",
+              "newValue": {
+                "versionNumber": 2,
+                "reason": "staff_correction"
+              },
+              "reason": "korrigiert in PitStop: Beschnitt ergänzt",
+              "createdAt": "2026-11-30T11:02:00+01:00"
+            },
+            {
+              "action": "file.superseded",
+              "actor": "Mia Prüfer",
+              "actorType": "user",
+              "oldValue": {
+                "versionNumber": 1
+              },
+              "newValue": {
+                "status": "superseded"
+              },
+              "reason": null,
+              "createdAt": "2026-11-30T11:02:00+01:00"
+            },
+            {
+              "action": "status",
+              "actor": "Automatik",
+              "actorType": "system",
+              "oldValue": {
+                "status": "checking"
+              },
+              "newValue": {
+                "status": "manual_review"
+              },
+              "reason": "Mit Datencheck: Mitarbeiter sichtet immer",
+              "createdAt": "2026-11-30T09:12:05+01:00"
+            },
+            {
+              "action": "artwork.created",
+              "actor": "Anna Beispiel",
+              "actorType": "customer",
+              "newValue": {
+                "status": "checking",
+                "delivery": "upload",
+                "files": 1,
+                "orderNumber": "10057"
+              },
+              "reason": "Bestellung 10057",
+              "createdAt": "2026-11-30T09:12:00+01:00"
+            }
+          ],
+          "allowedActions": [
+            "check_item",
+            "reject",
+            "question",
+            "note",
+            "upload"
+          ]
+        }
+      }
+    }
+  ]
+}

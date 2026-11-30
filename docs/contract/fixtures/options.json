@@ -44,6 +44,12 @@
       "extensions": [
         "psd"
       ]
+    },
+    {
+      "type": "zip",
+      "extensions": [
+        "zip"
+      ]
     }
   ],
   "maxSize": 2147483648,
@@ -72,6 +78,7 @@
   },
   "contourNames": [
     "cutcontour",
+    "cutcontur",
     "contour",
     "kontur",
     "konturschnitt",

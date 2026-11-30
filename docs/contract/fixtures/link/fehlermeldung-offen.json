@@ -1,0 +1,40 @@
+{
+  "state": "open",
+  "orderNumber": "10057",
+  "lineItem": {
+    "label": "Aluverbund 1000 × 700 mm, 5 Stück",
+    "quantity": 5,
+    "position": 1
+  },
+  "message": {
+    "text": "In Ihrer Datei fehlt der Beschnitt. Bitte legen Sie an jeder Seite die angegebene Beschnittzugabe an und ziehen Sie randabfallende Bilder und Flächen bis in den Beschnitt.\n\nDas Motiv reicht bis an den Rand – bitte das Hintergrundbild um 5 mm je Seite verlängern.",
+    "createdAt": "2026-11-30T10:15:00+01:00"
+  },
+  "rejectedFile": {
+    "fileName": "schild-ohne-beschnitt.pdf",
+    "quickCheck": {
+      "status": "error",
+      "results": [
+        {
+          "key": "bleed.present",
+          "status": "error",
+          "message": "Es fehlt der Beschnitt.",
+          "fix": "Bitte legen Sie 5 mm Beschnitt an jeder Seite an (Datei 1010 × 710 mm, Endformat 1000 × 700 mm).",
+          "value": 0,
+          "expected": 5
+        }
+      ]
+    }
+  },
+  "target": {
+    "widthMm": 1000,
+    "heightMm": 700,
+    "bleedMm": 5,
+    "quantity": 5,
+    "sides": 1,
+    "cutType": "rectangular"
+  },
+  "expiresAt": "2026-12-14T10:15:00+01:00",
+  "canUpload": true,
+  "uploads": []
+}

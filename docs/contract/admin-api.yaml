@@ -1,0 +1,333 @@
+openapi: 3.1.0
+info:
+  title: Proba Admin-API (Arbeitsplatz)
+  version: 0.1.0
+  description: |
+    Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
+    Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **Entwurf 0.1 für Stufe 3**
+    (KONZEPT 5: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung mit Link, Datei zuordnen).
+
+    Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
+    signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
+    halten sich an diese Bodies und Antworten.
+
+    Aufruf wie jede Shopware-Admin-API: `Authorization: Bearer …`, Präfix `/api`. Fehler im Format `Errors`
+    (wie Store-API), Texte in der Sprache des Benutzers.
+
+    **Nie mit veralteten Daten arbeiten (W5):** Jede Aktion an einer Position schickt `versionId` (aktuelle Version,
+    die der Mitarbeiter sieht) mit. Ist sie nicht mehr aktuell oder passt der Status nicht, antwortet der Server
+    409 mit der neuen Akte in `meta.artwork` – die Oberfläche zeigt sie an, statt die Aktion auszuführen.
+
+    Rechte (KONZEPT 3.6): `ld_proba.viewer` lesen · `ld_proba.editor` abhaken, Fehlermeldung, Rückfrage, Notiz,
+    Datei zuordnen · `ld_proba.release` freigeben/übergeben (Stufe 5) · `ld_proba.admin` Textbausteine, Prüfprofile.
+servers:
+  - url: /api
+paths:
+  /_action/ld-proba/workspace/counts:
+    get:
+      summary: Zähler je Bereich für die Kopfzeile (mit Ampel)
+      operationId: probaWorkspaceCounts
+      x-acl: ld_proba.viewer
+      responses:
+        '200':
+          description: Zähler
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-queue.schema.json#/$defs/counts' }
+              examples:
+                standard: { externalValue: 'fixtures/admin/counts.json' }
+
+  /_action/ld-proba/workspace/{area}:
+    post:
+      summary: Liste eines Bereichs (dringendste zuerst)
+      description: |
+        Bereiche und Status (KONZEPT 3.3, 3.6):
+        - `eingang`: `missing`, `external_pending` (Daten erwartet, angekündigte externe Lieferungen)
+        - `pruefung`: `checking`, `manual_review`, `in_work`
+        - `ausgang`: `customer_action`, `question`, `awaiting_approval` (wartet auf den Kunden)
+        - `freigabe`: `approved`, `exchange_requested` sowie `released` der letzten 14 Tage
+        - `archiv`: alle Positionen, nur mit Suchbegriff oder Filter sinnvoll
+        Standard-Sortierung `urgency`: überfällig, heute fällig, dann ältester Stand zuerst.
+      operationId: probaWorkspaceList
+      x-acl: ld_proba.viewer
+      parameters:
+        - { name: area, in: path, required: true, schema: { enum: [eingang, pruefung, ausgang, freigabe, archiv] } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-queue.schema.json#/$defs/listRequest' }
+      responses:
+        '200':
+          description: Seite der Liste
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-queue.schema.json#/$defs/listResponse' }
+              examples:
+                pruefung: { externalValue: 'fixtures/admin/list-pruefung.json' }
+
+  /_action/ld-proba/artwork/{artworkId}:
+    get:
+      summary: Akte einer Position (W2)
+      operationId: probaArtworkGet
+      x-acl: ld_proba.viewer
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-artwork.schema.json' }
+              examples:
+                manuelleSichtung: { externalValue: 'fixtures/admin/artwork-manual-review.json' }
+        '404': { description: unbekannt }
+
+  /_action/ld-proba/artwork-file/{fileId}/file:
+    get:
+      summary: Datei einer Version (Vorschau im Browser bzw. Download für PitStop)
+      description: '`?download=1` liefert die Datei als Anhang mit einheitlichem Namen ({Bestellnummer}_{Position}_v{Version}.{Endung}).'
+      operationId: probaArtworkFile
+      x-acl: ld_proba.viewer
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: download, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200': { description: Datei }
+        '404': { description: unbekannt }
+
+  /_action/ld-proba/artwork/{artworkId}/check-item/{itemId}:
+    post:
+      summary: Punkt der Checkliste abhaken oder wieder öffnen (T5)
+      operationId: probaCheckItem
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: itemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/checkItem' }
+      responses:
+        '200':
+          description: Punkt und Zusammenfassung der Checkliste
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, checklist]
+                properties:
+                  item: { $ref: 'schema/admin-artwork.schema.json#/$defs/checkItem' }
+                  checklist: { $ref: 'schema/admin-queue.schema.json#/$defs/checklistSummary' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/artwork/{artworkId}/reject:
+    post:
+      summary: Fehlermeldung an den Kunden – neue Daten nötig (W3, K1)
+      description: |
+        Status → `customer_action`, Nachricht (Richtung `out`, Art `rejection`) mit Textbausteinen und Freitext,
+        signierter Link „Neue Daten hochladen“ (ohne Login, Standard 14 Tage gültig), Ereignis
+        `proba.artwork.rejected` (Mailvorlage über den Flow Builder, Variable `artwork.uploadUrl`). Die Version
+        bekommt den Status `rejected`. Offene Kundenfreigaben dieser Version verfallen nicht, gelten aber nur für sie.
+      operationId: probaArtworkReject
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/reject' }
+            examples:
+              beschnitt: { externalValue: 'fixtures/admin/reject-request.json' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-artwork.schema.json' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'kein Text und keine Textbausteine', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+
+  /_action/ld-proba/artwork/{artworkId}/question:
+    post:
+      summary: Rückfrage an den Kunden ohne neue Daten (Status `question`)
+      description: Nachricht (Art `question`), Ereignis `proba.artwork.question`. Antwort des Kunden über den Link oder vom Mitarbeiter als Notiz erfasst; danach `answer` (unten).
+      operationId: probaArtworkQuestion
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/message' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/artwork/{artworkId}/resume:
+    post:
+      summary: Rückfrage erledigt bzw. Bearbeitung fortsetzen – zurück in die Prüfung (`manual_review`)
+      operationId: probaArtworkResume
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/resume' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/artwork/{artworkId}/note:
+    post:
+      summary: Interne Notiz zur Position (ändert keinen Status)
+      operationId: probaArtworkNote
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+
+  /_action/ld-proba/artwork/{artworkId}/upload:
+    post:
+      summary: Datei vom Mitarbeiter anmelden (Eingang per Mail/WeTransfer zuordnen oder Korrektur in PitStop, W3)
+      description: |
+        Gleicher Ablauf wie die Store-API: anmelden → Teilstücke → abschließen. Formate wie options.formats, bei
+        `in_work` zusätzlich takeoverFormats. Die Schnellprüfung läuft gegen die gespeicherten Sollwerte der Position.
+      operationId: probaStaffUploadStart
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/uploadStart' }
+      responses:
+        '201':
+          description: Upload angelegt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uploadId, chunkSize, chunks]
+                properties:
+                  uploadId: { $ref: '#/components/schemas/Id' }
+                  chunkSize: { type: integer }
+                  chunks: { type: integer }
+        '413': { description: zu groß }
+        '415': { description: Format nicht erlaubt }
+
+  /_action/ld-proba/upload/{uploadId}/chunk/{index}:
+    put:
+      summary: Teilstück (wie Store-API)
+      operationId: probaStaffUploadChunk
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: angenommen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, missing]
+                properties:
+                  received: { type: integer }
+                  missing: { type: array, items: { type: integer } }
+
+  /_action/ld-proba/upload/{uploadId}/complete:
+    post:
+      summary: Abschließen – neue Version der Position (U8)
+      description: |
+        Die neue Version wird `current`, die bisherige `superseded`; offene Punkte der alten Checkliste werden
+        geschlossen, die neue Checkliste kommt aus der Schnellprüfung. Stand vorher `missing`/`external_pending`
+        → Ereignis `proba.artwork.received` (Liefertermin ab jetzt). Danach Status `manual_review`
+        (bzw. bleibt `in_work` bei Übernahme offener Daten). Ereignis `proba.artwork.superseded`, wenn eine Version ersetzt wurde.
+        `versionId` = bisher aktuelle Version (null, wenn es noch keine gab).
+      operationId: probaStaffUploadComplete
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/uploadComplete' }
+      responses:
+        '200':
+          description: neue Akte
+          content:
+            application/json:
+              schema: { $ref: 'schema/admin-artwork.schema.json' }
+              examples:
+                zugeordnet: { externalValue: 'fixtures/admin/artwork-after-staff-upload.json' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Teilstücke fehlen', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+
+  /_action/ld-proba/message-blocks:
+    get:
+      summary: Aktive Textbausteine für Fehlermeldungen und Rückfragen (Sprache des Benutzers)
+      description: Pflege über die Standard-Entity-API `/api/ld-proba-message-block` (Recht ld_proba.admin).
+      operationId: probaMessageBlocks
+      x-acl: ld_proba.viewer
+      responses:
+        '200':
+          description: Textbausteine
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [blocks]
+                properties:
+                  blocks: { type: array, items: { $ref: 'schema/admin-artwork.schema.json#/$defs/messageBlock' } }
+              examples:
+                standard: { externalValue: 'fixtures/admin/message-blocks.json' }
+
+components:
+  schemas:
+    Id: { type: string, pattern: '^[0-9a-f]{32}$' }
+    Errors:
+      type: object
+      required: [errors]
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            required: [code, detail]
+            properties:
+              code: { type: string, examples: ['PROBA__VERSION_OUTDATED', 'PROBA__STATUS_NOT_ALLOWED', 'PROBA__MESSAGE_EMPTY'] }
+              detail: { type: string }
+              meta: { type: object }
+  responses:
+    Conflict:
+      description: |
+        Veraltete Version (`PROBA__VERSION_OUTDATED`) oder Status erlaubt die Aktion nicht (`PROBA__STATUS_NOT_ALLOWED`).
+        `meta.artwork` enthält die aktuelle Akte.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Errors' }
+          examples:
+            veraltet: { externalValue: 'fixtures/admin/conflict-version-outdated.json' }

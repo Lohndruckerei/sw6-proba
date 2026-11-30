@@ -1,0 +1,661 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Arbeitsplatz: Akte einer Position",
+  "type": "object",
+  "required": [
+    "artworkId",
+    "status",
+    "area",
+    "order",
+    "customer",
+    "lineItem",
+    "currentVersionId",
+    "files",
+    "checklist",
+    "checklistSummary",
+    "messages",
+    "log",
+    "allowedActions"
+  ],
+  "properties": {
+    "artworkId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "status": {
+      "enum": [
+        "missing",
+        "external_pending",
+        "in_work",
+        "checking",
+        "manual_review",
+        "customer_action",
+        "question",
+        "awaiting_approval",
+        "approved",
+        "released",
+        "exchange_requested"
+      ],
+      "description": "KONZEPT 3.3"
+    },
+    "area": {
+      "enum": [
+        "eingang",
+        "pruefung",
+        "ausgang",
+        "freigabe",
+        "archiv"
+      ]
+    },
+    "order": {
+      "type": "object",
+      "required": [
+        "id",
+        "orderNumber",
+        "orderDate"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "orderNumber": {
+          "type": "string"
+        },
+        "orderDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "adminUrl": {
+          "type": "string",
+          "description": "#/sw/order/detail/{id}"
+        }
+      }
+    },
+    "customer": {
+      "$ref": "admin-queue.schema.json#/$defs/customer"
+    },
+    "lineItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "quantity"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "options": {
+          "type": "array",
+          "description": "Konfiguration lesbar (Mensura): Gruppe und Wert",
+          "items": {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target": {
+      "description": "Sollwerte zum Bestellzeitpunkt (widthMm, heightMm, motifs, perMotif, quantity, sides, cutType, checkOption, materialId)"
+    },
+    "checkOption": {
+      "enum": [
+        "none",
+        "check",
+        "takeover",
+        null
+      ]
+    },
+    "delivery": {
+      "enum": [
+        "upload",
+        "later",
+        "external",
+        null
+      ]
+    },
+    "external": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string"
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cutContourColor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dueDate": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "receivedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "reminders": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "lastAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "stoppedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "currentVersionId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "mit jeder Aktion als versionId zurückschicken (W5)"
+    },
+    "files": {
+      "type": "array",
+      "description": "alle Versionen, neueste zuerst",
+      "items": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "checklist": {
+      "type": "array",
+      "description": "Checkliste der aktuellen Version: offene Punkte zuerst",
+      "items": {
+        "$ref": "#/$defs/checkItem"
+      }
+    },
+    "checklistSummary": {
+      "$ref": "admin-queue.schema.json#/$defs/checklistSummary"
+    },
+    "acknowledgements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/acknowledgement"
+      }
+    },
+    "messages": {
+      "type": "array",
+      "description": "Kommunikation, neueste zuerst",
+      "items": {
+        "$ref": "#/$defs/message"
+      }
+    },
+    "log": {
+      "type": "array",
+      "description": "Protokoll, neueste zuerst (höchstens 100)",
+      "items": {
+        "$ref": "#/$defs/logEntry"
+      }
+    },
+    "allowedActions": {
+      "type": "array",
+      "description": "nach Status und Rechten des Benutzers; die Oberfläche zeigt nur diese",
+      "items": {
+        "enum": [
+          "check_item",
+          "reject",
+          "question",
+          "resume",
+          "note",
+          "upload",
+          "approve",
+          "release"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "checkItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "ruleKey",
+        "result",
+        "origin",
+        "manual",
+        "done"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "ruleKey": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "Name der Regel für den Mitarbeiter"
+        },
+        "result": {
+          "enum": [
+            "ok",
+            "warning",
+            "error",
+            "not_checked",
+            "skipped"
+          ]
+        },
+        "origin": {
+          "enum": [
+            "quick_check",
+            "deep_check",
+            "user"
+          ]
+        },
+        "manual": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {},
+        "expected": {},
+        "done": {
+          "type": "boolean"
+        },
+        "doneBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Name des Mitarbeiters"
+        },
+        "doneAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "id",
+        "versionNumber",
+        "status",
+        "source",
+        "fileName",
+        "size",
+        "type",
+        "createdAt",
+        "fileUrl",
+        "quickCheck"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "current",
+            "superseded",
+            "rejected"
+          ]
+        },
+        "source": {
+          "enum": [
+            "customer",
+            "link",
+            "portal",
+            "staff"
+          ]
+        },
+        "uploadedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "type": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pageCount": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "colorSpace": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pageList": {
+          "type": "array",
+          "description": "wie upload.schema.json pageList"
+        },
+        "spotColors": {
+          "type": "array"
+        },
+        "cutContour": {},
+        "quickCheck": {
+          "description": "wie upload.schema.json quickCheck"
+        },
+        "distribution": {
+          "type": "array"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supersededAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "fileUrl": {
+          "type": "string",
+          "description": "/api/_action/ld-proba/artwork-file/{id}/file"
+        },
+        "preview": {
+          "type": "object",
+          "required": [
+            "browser",
+            "server"
+          ],
+          "properties": {
+            "browser": {
+              "type": "boolean"
+            },
+            "server": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "id",
+        "direction",
+        "kind",
+        "text",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "direction": {
+          "enum": [
+            "out",
+            "in",
+            "internal"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "rejection",
+            "question",
+            "answer",
+            "note",
+            "approval_request",
+            "reminder"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "blockKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "author": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Mitarbeiter, Kunde oder „Automatik“"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "link": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "expiresAt"
+              ],
+              "properties": {
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "usedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "signierter Link „Neue Daten hochladen“ (nur bei rejection); die URL selbst steht nur in der Mail"
+        }
+      }
+    },
+    "messageBlock": {
+      "type": "object",
+      "required": [
+        "id",
+        "key",
+        "name",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "key": {
+          "type": "string",
+          "examples": [
+            "bleed.missing"
+          ]
+        },
+        "ruleKey": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "passende Regel; die Oberfläche schlägt den Baustein bei diesem Fehler vor"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer"
+        }
+      }
+    },
+    "logEntry": {
+      "type": "object",
+      "required": [
+        "action",
+        "actor",
+        "createdAt"
+      ],
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "actor": {
+          "type": "string",
+          "description": "Name bzw. „Automatik“"
+        },
+        "actorType": {
+          "enum": [
+            "system",
+            "customer",
+            "user",
+            "integration"
+          ]
+        },
+        "oldValue": {},
+        "newValue": {},
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "acknowledgement": {
+      "type": "object",
+      "required": [
+        "versionId",
+        "ruleKey",
+        "wording",
+        "acknowledgedAt",
+        "source"
+      ],
+      "properties": {
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "ruleKey": {
+          "type": "string"
+        },
+        "wording": {
+          "type": "string"
+        },
+        "acknowledgedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "enum": [
+            "shop",
+            "link",
+            "portal"
+          ]
+        },
+        "ipAddress": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

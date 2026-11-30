@@ -1,0 +1,435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Arbeitsplatz: Zähler und Listen",
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "required": [
+        "areas"
+      ],
+      "properties": {
+        "areas": {
+          "type": "object",
+          "required": [
+            "eingang",
+            "pruefung",
+            "ausgang",
+            "freigabe"
+          ],
+          "properties": {
+            "eingang": {
+              "$ref": "#/$defs/countsArea"
+            },
+            "pruefung": {
+              "$ref": "#/$defs/countsArea"
+            },
+            "ausgang": {
+              "$ref": "#/$defs/countsArea"
+            },
+            "freigabe": {
+              "$ref": "#/$defs/countsArea"
+            }
+          }
+        }
+      },
+      "description": "Zähler je Bereich; overdue = Termin überschritten, dueToday = heute fällig (Termin aus ldDeliveryDate der Position, sonst ohne Ampel)"
+    },
+    "countsArea": {
+      "type": "object",
+      "required": [
+        "total",
+        "overdue",
+        "dueToday"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "overdue": {
+          "type": "integer"
+        },
+        "dueToday": {
+          "type": "integer"
+        }
+      }
+    },
+    "listRequest": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        },
+        "term": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Bestellnummer, Kunde, Dateiname"
+        },
+        "filter": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "status": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "missing",
+                  "external_pending",
+                  "in_work",
+                  "checking",
+                  "manual_review",
+                  "customer_action",
+                  "question",
+                  "awaiting_approval",
+                  "approved",
+                  "released",
+                  "exchange_requested"
+                ],
+                "description": "KONZEPT 3.3"
+              }
+            },
+            "checkOption": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "none",
+                  "check",
+                  "takeover"
+                ]
+              }
+            },
+            "urgency": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "overdue",
+                  "today",
+                  "normal"
+                ]
+              }
+            }
+          }
+        },
+        "sort": {
+          "enum": [
+            "urgency",
+            "orderDate",
+            "waitingSince"
+          ],
+          "default": "urgency"
+        }
+      }
+    },
+    "listResponse": {
+      "type": "object",
+      "required": [
+        "total",
+        "page",
+        "limit",
+        "items"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/queueItem"
+          }
+        }
+      }
+    },
+    "queueItem": {
+      "type": "object",
+      "required": [
+        "artworkId",
+        "status",
+        "area",
+        "order",
+        "customer",
+        "lineItem",
+        "checklist",
+        "urgency"
+      ],
+      "properties": {
+        "artworkId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "status": {
+          "enum": [
+            "missing",
+            "external_pending",
+            "in_work",
+            "checking",
+            "manual_review",
+            "customer_action",
+            "question",
+            "awaiting_approval",
+            "approved",
+            "released",
+            "exchange_requested"
+          ],
+          "description": "KONZEPT 3.3"
+        },
+        "area": {
+          "enum": [
+            "eingang",
+            "pruefung",
+            "ausgang",
+            "freigabe",
+            "archiv"
+          ]
+        },
+        "order": {
+          "type": "object",
+          "required": [
+            "id",
+            "orderNumber",
+            "orderDate"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "orderNumber": {
+              "type": "string"
+            },
+            "orderDate": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "customer": {
+          "$ref": "#/$defs/customer"
+        },
+        "lineItem": {
+          "$ref": "#/$defs/lineItem"
+        },
+        "checkOption": {
+          "enum": [
+            "none",
+            "check",
+            "takeover",
+            null
+          ]
+        },
+        "delivery": {
+          "enum": [
+            "upload",
+            "later",
+            "external",
+            null
+          ]
+        },
+        "externalChannel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currentFile": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/fileBrief"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checklist": {
+          "$ref": "#/$defs/checklistSummary"
+        },
+        "dueDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "Liefertermin der Position (Mensura ldDeliveryDate)"
+        },
+        "waitingSince": {
+          "type": "string",
+          "format": "date-time",
+          "description": "seit wann im aktuellen Status"
+        },
+        "reminderCount": {
+          "type": "integer"
+        },
+        "urgency": {
+          "enum": [
+            "overdue",
+            "today",
+            "normal"
+          ],
+          "description": "Ampel, nie nur Farbe: Text in der Oberfläche"
+        },
+        "nextAction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Kurztext der Hauptaktion, z. B. „Daten sichten“, „Erinnern“"
+        }
+      }
+    },
+    "customer": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "company": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "customerNumber": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "lineItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "quantity"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "position": {
+          "type": "integer",
+          "description": "Positionsnummer in der Bestellung (1 …)"
+        }
+      }
+    },
+    "fileBrief": {
+      "type": "object",
+      "required": [
+        "id",
+        "versionNumber",
+        "fileName",
+        "type",
+        "quickCheckStatus",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "pdf",
+            "ai",
+            "eps",
+            "jpg",
+            "png",
+            "tiff",
+            "psd",
+            "other"
+          ]
+        },
+        "quickCheckStatus": {
+          "oneOf": [
+            {
+              "enum": [
+                "ok",
+                "warning",
+                "error",
+                "not_checked",
+                "skipped"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "checklistSummary": {
+      "type": "object",
+      "required": [
+        "total",
+        "done",
+        "open",
+        "errors",
+        "warnings",
+        "notChecked"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "done": {
+          "type": "integer"
+        },
+        "open": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "warnings": {
+          "type": "integer"
+        },
+        "notChecked": {
+          "type": "integer"
+        }
+      },
+      "description": "Checkliste der aktuellen Version ohne skipped (wie ArtworkStatusProvider)"
+    }
+  }
+}
