@@ -6,6 +6,7 @@ namespace Lohndruckerei\Proba\Service\Handover\JobSheet;
 
 use Shopware\Core\Checkout\Document\Service\DocumentGenerator;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
+use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -27,6 +28,11 @@ class JobSheetService
      */
     public function generate(string $handoverId, string $orderId, Context $context): array
     {
+        // Als Automatik erzeugen: Shopware legt dafür eine Version der Bestellung an und kopiert dabei auch geschützte
+        // Felder anderer Plugins (z. B. Mensura-Einkaufspreise, Recht ld_mensura.purchase). Der Mitarbeiter braucht diese
+        // Rechte für das Auftragsblatt nicht; wer übergeben hat, steht im Protokoll der Übergabe.
+        $context = new Context(new SystemSource(), [], $context->getCurrencyId(), $context->getLanguageIdChain(), $context->getVersionId());
+
         $operation = new DocumentGenerateOperation($orderId, 'pdf', ['custom' => ['ldProbaHandoverId' => $handoverId]]);
         $result = $this->documentGenerator->generate(JobSheetRenderer::TYPE, [$orderId => $operation], $context);
         $errors = $result->getErrors();
