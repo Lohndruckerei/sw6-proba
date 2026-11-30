@@ -706,6 +706,97 @@ def test_handover():
             json.dump(akte, fh, ensure_ascii=False, indent=2)
 
 
+def test_exchange():
+    section('Datentausch nach der Übergabe (uebergabe.md 5.1)')
+    valid = schema_validator()
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    external = mysql("SELECT HEX(id) FROM ld_supplier WHERE internal = 0 AND active = 1 ORDER BY name LIMIT 1").stdout.strip()
+    if mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}')").stdout.strip() == '0':
+        rows = [(SM_IDS[0], 'FB8D3CD2C98A7E4DBDBD07537038621A', 1, 0)] + ([(SM_IDS[1], external, 0, 1)] if external else [])
+        mysql('INSERT IGNORE INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
+              + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    items = [s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check') for _ in range(3)]
+    for li in items:
+        st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    pi, ps, pl = (arts[li] for li in items)     # intern, Lieferant, Lieferant mit Link
+    names = lambda r, n: [ev for ev in r['events'] if ev['name'] == n]
+    t = kernel({'action': 'target', 'artworkId': ps['id']})['result']
+    supplier = next((x['id'] for x in t.get('choices', []) if not x['internal']), None)
+    intern = next((x['id'] for x in t.get('choices', []) if x['internal']), None)
+    if supplier is None:
+        print('  (kein externer Lieferant am Testmaterial – Datentausch übersprungen)')
+        return
+    # Link „Neue Daten hochladen“ vor der Übergabe (Fehlermeldung, dann geklärt)
+    r = kernel({'action': 'reject', 'artworkId': pl['id'], 'versionId': pl['versionId'], 'text': 'Bitte prüfen.'})
+    token = r['result']['token']
+    kernel({'action': 'resume', 'artworkId': pl['id'], 'versionId': pl['versionId'], 'note': 'telefonisch geklärt'})
+    for p, sup in ((pi, intern), (ps, supplier), (pl, supplier)):
+        kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
+        r = kernel({'action': 'release', 'artworkId': p['id'], 'versionId': p['versionId'], 'supplierId': sup})
+        R.check('übergeben (' + ('intern' if sup == intern else 'Lieferant') + ')', r['ok'], r)
+    new_pdf = b64(pdf(1000, 1000, bleed=2, content='0 0 0 1 k 10 10 50 50 re f'))
+
+    # intern: vor dem Produktionsstart direkt ersetzen (Q31), sonst Anfrage
+    info = kernel({'action': 'exchangeInfo', 'artworkId': pi['id'], 'lineItemId': pi['lineItemId']})['result']
+    r = kernel({'action': 'staffUpload', 'artworkId': pi['id'], 'versionId': pi['versionId'], 'fileName': 'neu.pdf', 'data': new_pdf, 'reason': 'customer_by_mail'})
+    akte = kernel({'action': 'artwork', 'artworkId': pi['id']})['result']
+    if info['mode'] == 'replace':
+        R.check('intern vor Produktionsstart: direkt ersetzt, neu einordnen, Übergabe gesperrt',
+                r['ok'] and akte['status'] == 'manual_review' and akte['currentVersionId'] == r['result'] and akte['exchange'] is None
+                and all(h['status'] == 'superseded' for h in akte['handovers']), (info, akte['status'], [h['status'] for h in akte['handovers']]))
+    else:
+        R.check('intern ohne Opus-Job bzw. gestartet: Anfrage', r['ok'] and akte['status'] == 'exchange_requested', (info, akte['status']))
+
+    # Lieferant: immer Anfrage
+    r = kernel({'action': 'staffUpload', 'artworkId': ps['id'], 'versionId': ps['versionId'], 'fileName': 'neu.pdf', 'data': new_pdf, 'reason': 'customer_by_mail', 'note': 'Kunde hat Tippfehler gefunden'})
+    v1 = r['result']
+    akte = kernel({'action': 'artwork', 'artworkId': ps['id']})['result']
+    R.check('Lieferant: Anfrage (requested), aktuelle Version bleibt, Ereignis exchange_requested, Status exchange_requested',
+            r['ok'] and akte['status'] == 'exchange_requested' and akte['currentVersionId'] == ps['versionId']
+            and akte['exchange'] and akte['exchange']['versionId'] == v1 and akte['exchange']['target'] == 'supplier'
+            and any(f['id'] == v1 and f['status'] == 'requested' for f in akte['files']) and len(names(r, 'exchange_requested')) == 1, (akte['status'], akte.get('exchange')))
+    R.check('Akte: exchange_decide erlaubt, ohne ld_proba.release nicht', 'exchange_decide' in akte['allowedActions']
+            and 'exchange_decide' not in kernel({'action': 'artwork', 'artworkId': ps['id'], 'asViewer': True})['result']['allowedActions'], akte['allowedActions'])
+    if valid:
+        R.check('Schema Akte mit Datentausch', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+    r = kernel({'action': 'staffUpload', 'artworkId': ps['id'], 'versionId': ps['versionId'], 'fileName': 'neu2.pdf', 'data': new_pdf, 'reason': 'customer_by_mail'})
+    v2 = r['result']
+    akte = kernel({'action': 'artwork', 'artworkId': ps['id']})['result']
+    R.check('zweite Anfrage ersetzt die erste (rejected)', akte['exchange']['versionId'] == v2 and next(f['status'] for f in akte['files'] if f['id'] == v1) == 'rejected', akte['exchange'])
+    r = kernel({'action': 'exchangeDecide', 'artworkId': ps['id'], 'versionId': v1, 'decision': 'accept'})
+    R.check('Entscheidung über die alte Anfrage: 409 VERSION_OUTDATED', r.get('code') == 'PROBA__VERSION_OUTDATED', r)
+    r = kernel({'action': 'exchangeDecide', 'artworkId': ps['id'], 'versionId': v2, 'decision': 'decline', 'text': 'Die Produktion läuft schon.'})
+    akte = kernel({'action': 'artwork', 'artworkId': ps['id']})['result']
+    dec = names(r, 'exchange_decided')
+    R.check('ablehnen: zurück auf released, Anfrage rejected, exchange_decided declined',
+            r['ok'] and akte['status'] == 'released' and akte['exchange'] is None and next(f['status'] for f in akte['files'] if f['id'] == v2) == 'rejected'
+            and dec and dec[0]['decision'] == 'declined' and akte['handovers'][0]['status'] != 'superseded', (akte['status'], dec))
+    r = kernel({'action': 'staffUpload', 'artworkId': ps['id'], 'versionId': ps['versionId'], 'fileName': 'neu3.pdf', 'data': new_pdf, 'reason': 'customer_by_mail'})
+    v3 = r['result']
+    r = kernel({'action': 'exchangeDecide', 'artworkId': ps['id'], 'versionId': v3, 'decision': 'accept', 'note': 'mit Lieferant geklärt'})
+    akte = kernel({'action': 'artwork', 'artworkId': ps['id']})['result']
+    dec = names(r, 'exchange_decided')
+    R.check('annehmen: neue Version aktuell, neu einordnen (manual_review), Übergaben gesperrt, exchange_decided accepted',
+            r['ok'] and akte['currentVersionId'] == v3 and akte['status'] == 'manual_review' and all(h['status'] == 'superseded' and not h['linkActive'] for h in akte['handovers'])
+            and dec and dec[0]['decision'] == 'accepted' and any(ev['name'] == 'superseded' for ev in r['events']), (akte['status'], [h['status'] for h in akte['handovers']], dec))
+
+    # Link nach der Übergabe: wird zur Anfrage
+    st, view = s('GET', f'/ld-proba/artwork-link/{token}')
+    R.check('Link nach der Übergabe: open mit exchange true', st == 200 and view['state'] == 'open' and view.get('exchange') is True, view.get('state'))
+    st, up = s.upload('vom-kunden.pdf', pdf(1000, 1000, bleed=2), {'linkToken': token})
+    st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id']})
+    akte = kernel({'action': 'artwork', 'artworkId': pl['id']})['result']
+    R.check('attach nach der Übergabe: Anfrage zum Datentausch (Quelle link)', st == 200 and res['state'] == 'used'
+            and akte['status'] == 'exchange_requested' and akte['exchange'] and akte['exchange']['source'] == 'link', (st, akte['status'], akte.get('exchange')))
+
+
 def cleanup():
     section('Aufräumen')
     st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
@@ -775,6 +866,7 @@ if __name__ == '__main__':
         test_approval()
         test_approval_reminders()
         test_handover()
+        test_exchange()
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')

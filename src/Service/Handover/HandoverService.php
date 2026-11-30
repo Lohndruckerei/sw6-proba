@@ -70,7 +70,44 @@ class HandoverService
         private readonly ?object $materialSupplierProvider = null,
         private readonly ?object $supplierArtworkService = null,
         private readonly ?JobSheetService $jobSheets = null,
+        private readonly ?object $jobStatusProvider = null,
     ) {
+    }
+
+    /**
+     * Datentausch nach der Übergabe (uebergabe.md 5.1): Ziel der letzten gültigen Übergabe und ob direkt ersetzt
+     * (intern vor Produktionsstart) oder angefragt wird. Opus lose über JobStatusProvider::forLineItem().
+     *
+     * @return array{mode: string, target: string|null, supplierId: string|null, supplierName: string|null, started: bool|null}
+     */
+    public function exchangeInfo(string $artworkId, string $lineItemId, Context $context): array
+    {
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artworkId))
+            ->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('status', HandoverRules::STATUS_SUPERSEDED)]))
+            ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING))
+            ->setLimit(1);
+        $handover = $this->handoverRepository->search($criteria, $context)->getEntities()->first();
+        $target = $handover instanceof ProbaHandoverEntity ? $handover->getTarget() : null;
+
+        $started = null;
+        $hasOpus = $this->jobStatusProvider !== null && method_exists($this->jobStatusProvider, 'forLineItem');
+        if ($hasOpus && $target === HandoverRules::TARGET_OPUS) {
+            try {
+                $job = $this->jobStatusProvider->forLineItem($lineItemId, $context);
+                $started = \is_array($job) ? (bool) ($job['started'] ?? false) : null;
+            } catch (\Throwable $e) {
+                $this->logger->warning('Proba: Stand der Produktion nicht lesbar', ['lineItemId' => $lineItemId, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return [
+            'mode' => ExchangeRules::mode($target, $hasOpus, $started),
+            'target' => $target,
+            'supplierId' => $handover instanceof ProbaHandoverEntity ? $handover->getSupplierId() : null,
+            'supplierName' => $handover instanceof ProbaHandoverEntity ? $handover->getSupplierName() : null,
+            'started' => $started,
+        ];
     }
 
     /**
