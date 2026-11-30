@@ -70,6 +70,14 @@
         <service id="Lohndruckerei\Proba\Service\Cart\CartArtworkService">
             <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
         </service>
+        <!-- Bestellabschluss: Druckdaten je Position übernehmen -->
+        <service id="Lohndruckerei\Proba\Service\Order\OrderArtworkService">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$uploadRepository" type="service" id="ld_proba_upload.repository"/>
+            <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
         <service id="Lohndruckerei\Proba\Service\Cart\ArtworkCartValidator">
             <tag name="shopware.cart.validator"/>
         </service>
