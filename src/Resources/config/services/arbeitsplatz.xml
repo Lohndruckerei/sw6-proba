@@ -9,6 +9,7 @@
         <!-- Admin-API des Arbeitsplatzes (Vertrag docs/contract/admin-api.yaml 0.1) -->
         <service id="Lohndruckerei\Proba\Controller\Admin\ProbaWorkspaceController" public="true">
             <argument key="$languageRepository" type="service" id="language.repository"/>
+            <argument key="$handoverRepository" type="service" id="ld_proba_handover.repository"/>
             <tag name="controller.service_arguments"/>
         </service>
     </services>

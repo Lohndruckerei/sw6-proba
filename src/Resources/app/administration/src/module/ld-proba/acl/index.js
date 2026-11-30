@@ -13,6 +13,8 @@ const READ = [
     'ld_proba_message:read',
     'ld_proba_message_block:read',
     'ld_proba_log:read',
+    'ld_proba_approval:read',
+    'ld_proba_handover:read',
     'order:read',
     'order_customer:read',
     'order_line_item:read',
@@ -35,6 +37,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'ld_proba_message:create',
                 'ld_proba_log:create',
                 'ld_proba_upload:create',
+                'ld_proba_approval:create',
+                'ld_proba_approval:update',
             ],
             dependencies: ['ld_proba.viewer'],
         },
@@ -47,7 +51,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     key: 'ld_proba',
     roles: {
         // An die Produktion freigeben, Datentausch entscheiden (Stufe 5)
-        release: { privileges: [], dependencies: ['ld_proba.viewer', 'ld_proba.editor'] },
+        release: { privileges: ['ld_proba_handover:create', 'ld_proba_handover:update'], dependencies: ['ld_proba.viewer', 'ld_proba.editor'] },
         // Textbausteine, Prüfprofile, Einstellungen
         admin: {
             privileges: [

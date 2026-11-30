@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Lohndruckerei\Proba\Controller\Admin;
 
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverEntity;
+use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService;
+use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkVersionService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
@@ -24,9 +28,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Admin-API des Arbeitsplatzes laut docs/contract/admin-api.yaml 0.1 (Stufe 3).
+ * Admin-API des Arbeitsplatzes laut docs/contract/admin-api.yaml (0.1 Stufe 3; 0.2 Freigeben/Übergeben;
+ * 0.4 Korrekturabzug).
  *
- * Die Rechte prüft Shopware über `_acl` je Route (`ld_proba.viewer` lesen, `ld_proba.editor` handeln); die Dienste
+ * Die Rechte prüft Shopware über `_acl` je Route (`ld_proba.viewer` lesen, `ld_proba.editor` handeln,
+ * `ld_proba.release` an Produktion bzw. Lieferant übergeben); die Dienste
  * der Prüfung laufen im System-Scope und kennen den Benutzer aus der Quelle des Context. Fehler kommen im Format
  * `Errors`; bei 409 (veraltete Version, Status passt nicht) hängt der Controller die aktuelle Akte an `meta.artwork` (W5).
  * Aktionen antworten mit der neuen Akte, damit die Oberfläche sofort den echten Stand zeigt.
@@ -36,6 +42,7 @@ class ProbaWorkspaceController
 {
     public const VIEWER = 'ld_proba.viewer';
     public const EDITOR = 'ld_proba.editor';
+    public const RELEASE = 'ld_proba.release';
 
     private const PREFIX = '/api/_action/ld-proba';
 
@@ -53,6 +60,10 @@ class ProbaWorkspaceController
         private readonly ArtworkVersionService $versions,
         private readonly UploadService $uploads,
         private readonly EntityRepository $languageRepository,
+        private readonly HandoverService $handovers,
+        private readonly ApprovalService $approvals,
+        private readonly ApprovalReminderService $approvalReminders,
+        private readonly EntityRepository $handoverRepository,
     ) {
     }
 
@@ -234,6 +245,93 @@ class ProbaWorkspaceController
         });
     }
 
+    /**
+     * Freigeben (0.2): manual_review/in_work → approved; offene Fehler der Checkliste → 409 PROBA__CHECKLIST_OPEN.
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/approve', name: 'api.action.ld-proba.artwork.approve', defaults: ['_acl' => [self::EDITOR]], methods: ['POST'])]
+    public function approve(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $body = $this->body($request);
+            $this->workflow->approve($artworkId, self::requiredVersionId($body), self::optionalString($body, 'note', 1000), $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        });
+    }
+
+    /**
+     * Übergeben (0.2): approved → released, Ziel aus destination der Akte (supplierId nur bei destination.chooseable).
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/release', name: 'api.action.ld-proba.artwork.release', defaults: ['_acl' => [self::RELEASE]], methods: ['POST'])]
+    public function release(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $body = $this->body($request);
+            $this->handovers->release(
+                $artworkId,
+                self::requiredVersionId($body),
+                self::optionalId($body, 'supplierId'),
+                self::optionalId($body, 'interfaceId'),
+                self::optionalString($body, 'note', 1000),
+                $context
+            );
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        });
+    }
+
+    /**
+     * Übergabe erneut senden bzw. Link verlängern (0.2). Antwort und Konflikte mit der Akte der Position.
+     */
+    #[Route(path: self::PREFIX . '/handover/{handoverId}/resend', name: 'api.action.ld-proba.handover.resend', defaults: ['_acl' => [self::RELEASE]], methods: ['POST'])]
+    public function resend(string $handoverId, Request $request, Context $context): JsonResponse
+    {
+        $artworkId = $this->handoverArtworkId($handoverId, $context);
+
+        return $this->handle($context, function () use ($handoverId, $artworkId, $request, $context): JsonResponse {
+            if ($artworkId === null) {
+                throw new WorkflowException(404, 'PROBA__HANDOVER_NOT_FOUND', 'handover.not_found');
+            }
+            $body = $this->body($request, false);
+            $days = $body['extendLinkDays'] ?? null;
+            if ($days !== null && (!\is_int($days) || $days < 1 || $days > 365)) {
+                throw UploadException::invalid('extendLinkDays');
+            }
+            $this->handovers->resend($handoverId, self::optionalId($body, 'interfaceId'), $days, $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        }, $artworkId);
+    }
+
+    /**
+     * Korrekturabzug senden bzw. neu senden (0.4): Status → awaiting_approval.
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/approval', name: 'api.action.ld-proba.artwork.approval', defaults: ['_acl' => [self::EDITOR]], methods: ['POST'])]
+    public function approvalRequest(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $body = $this->body($request);
+            $this->approvals->request($artworkId, self::requiredVersionId($body), self::optionalString($body, 'text', 5000), $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        });
+    }
+
+    /**
+     * Erinnerungen an den offenen Korrekturabzug neu starten (0.4). Unbekannte Position: 404 (vor dem Dienst geprüft).
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/approval/reminders/restart', name: 'api.action.ld-proba.artwork.approval.reminders.restart', defaults: ['_acl' => [self::EDITOR]], methods: ['POST'])]
+    public function approvalRemindersRestart(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->workflow->load($artworkId, $c));
+            $body = $this->body($request, false);
+            $this->approvalReminders->restart($artworkId, self::optionalString($body, 'reason', 1000), $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        });
+    }
+
     #[Route(path: self::PREFIX . '/message-blocks', name: 'api.action.ld-proba.message-blocks', defaults: ['_acl' => [self::VIEWER]], methods: ['GET'])]
     public function messageBlocks(Context $context): JsonResponse
     {
@@ -242,16 +340,18 @@ class ProbaWorkspaceController
 
     /**
      * @param callable(): Response $action
+     * @param string|null          $artworkId Position für meta.artwork, wenn der Fehler sie nicht nennt (z. B. Übergabe)
      */
-    private function handle(Context $context, callable $action): Response
+    private function handle(Context $context, callable $action, ?string $artworkId = null): Response
     {
         try {
             return $action();
         } catch (WorkflowException $e) {
             $error = $e->toError($this->locale($context));
-            if ($e->statusCode === 409 && \is_string($e->meta['artworkId'] ?? null)) {
+            $conflictArtwork = \is_string($e->meta['artworkId'] ?? null) ? $e->meta['artworkId'] : $artworkId;
+            if ($e->statusCode === 409 && $conflictArtwork !== null) {
                 try {
-                    $error['meta']['artwork'] = $this->query->artwork($e->meta['artworkId'], $context);
+                    $error['meta']['artwork'] = $this->query->artwork($conflictArtwork, $context);
                 } catch (WorkflowException) {
                     // Position inzwischen weg: ohne Akte antworten
                 }
@@ -304,6 +404,45 @@ class ProbaWorkspaceController
         }
 
         return $body['versionId'];
+    }
+
+    /**
+     * `versionId` als Pflicht-Text (0.2/0.4: freigeben, übergeben, Korrekturabzug brauchen eine Version).
+     *
+     * @param array<string, mixed> $body
+     */
+    private static function requiredVersionId(array $body): string
+    {
+        if (!\is_string($body['versionId'] ?? null)) {
+            throw UploadException::invalid('versionId');
+        }
+
+        return $body['versionId'];
+    }
+
+    /**
+     * Optionale ID (32 Hex-Zeichen) oder null.
+     *
+     * @param array<string, mixed> $body
+     */
+    private static function optionalId(array $body, string $field): ?string
+    {
+        $value = $body[$field] ?? null;
+        if ($value !== null && (!\is_string($value) || preg_match('/^[0-9a-f]{32}$/', $value) !== 1)) {
+            throw UploadException::invalid($field);
+        }
+
+        return $value;
+    }
+
+    private function handoverArtworkId(string $handoverId, Context $context): ?string
+    {
+        if (preg_match('/^[0-9a-f]{32}$/', $handoverId) !== 1) {
+            return null;
+        }
+        $handover = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->handoverRepository->search(new Criteria([$handoverId]), $c)->getEntities()->first());
+
+        return $handover instanceof ProbaHandoverEntity ? $handover->getArtworkId() : null;
     }
 
     /**
