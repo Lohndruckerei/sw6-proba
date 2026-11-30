@@ -34,6 +34,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * Die neue Datei wird `current`, die bisherige `superseded`; die neue Checkliste kommt aus der Schnellprüfung,
  * erledigte manuelle Punkte werden auf Wunsch übernommen (PRUEFREGELN 4). Status zurück in die Prüfung.
  * Ereignisse: proba.artwork.superseded (es gab eine Version), proba.artwork.received (Daten fehlten bis jetzt).
+ * Läuft im System-Scope (Rechte prüft der Aufrufer), der Benutzer kommt aus der Quelle des Context.
  */
 class ArtworkVersionService
 {
@@ -74,6 +75,11 @@ class ArtworkVersionService
      */
     public function completeStaffUpload(string $uploadId, string $artworkId, ?string $versionId, string $reason, ?string $note, bool $keepDoneManualItems, Context $context): string
     {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->completeStaffUploadScoped($uploadId, $artworkId, $versionId, $reason, $note, $keepDoneManualItems, $scoped));
+    }
+
+    private function completeStaffUploadScoped(string $uploadId, string $artworkId, ?string $versionId, string $reason, ?string $note, bool $keepDoneManualItems, Context $context): string
+    {
         if (!isset(self::STAFF_REASONS[$reason])) {
             throw new WorkflowException(422, 'PROBA__REASON_INVALID', 'workflow.reason_invalid');
         }
@@ -100,6 +106,11 @@ class ArtworkVersionService
      * @return string ID der neuen Version
      */
     public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context): string
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->addVersionScoped($artwork, $upload, $source, $reason, $note, $keepDoneManualItems, $customerId, $scoped));
+    }
+
+    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context): string
     {
         if ($upload->getState() !== UploadState::CHECKED || $upload->getStoragePath() === null) {
             throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);

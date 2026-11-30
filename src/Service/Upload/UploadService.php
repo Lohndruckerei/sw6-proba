@@ -27,7 +27,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * anmelden → Teilstücke (beliebige Reihenfolge, wiederholbar) → abschließen (zusammensetzen + Schnellprüfung).
  *
  * Ablage im privaten Dateisystem unter `ld-proba/upload/{id}/`: Teilstücke als `chunk-{index}`, danach die
- * Datei als `file`. Ein Upload gehört dem Kontext-Token bzw. dem angemeldeten Kunden, in dem er angelegt wurde;
+ * Datei als `file`. Mitarbeiter-Uploads laufen im System-Scope (Rechte prüft der Aufrufer). Ein Upload gehört dem Kontext-Token bzw. dem angemeldeten Kunden, in dem er angelegt wurde;
  * fremde Uploads verhalten sich wie nicht vorhanden (404).
  */
 class UploadService
@@ -68,6 +68,11 @@ class UploadService
      * @return array{uploadId: string, chunkSize: int, chunks: int}
      */
     public function startStaff(array $payload, Context $context): array
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->startStaffScoped($payload, $scoped));
+    }
+
+    private function startStaffScoped(array $payload, Context $context): array
     {
         return $this->create($payload, null, self::staffToken($context), null, $context, 2);
     }
@@ -148,6 +153,11 @@ class UploadService
      */
     public function chunkStaff(string $uploadId, int $index, $body, Context $context): array
     {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->chunkStaffScoped($uploadId, $index, $body, $scoped));
+    }
+
+    private function chunkStaffScoped(string $uploadId, int $index, $body, Context $context): array
+    {
         return $this->writeChunk($this->loadStaff($uploadId, $context), $index, $body);
     }
 
@@ -220,6 +230,11 @@ class UploadService
      */
     public function completeStaff(string $uploadId, ?array $target, string $locale, Context $context): ProbaUploadEntity
     {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): ProbaUploadEntity => $this->completeStaffScoped($uploadId, $target, $locale, $scoped));
+    }
+
+    private function completeStaffScoped(string $uploadId, ?array $target, string $locale, Context $context): ProbaUploadEntity
+    {
         $upload = $this->loadStaff($uploadId, $context);
         if ($upload->getState() !== UploadState::CHECKED) {
             $this->assertComplete($upload);
@@ -233,6 +248,11 @@ class UploadService
      * Upload eines Mitarbeiters; nur der Benutzer, der ihn angemeldet hat.
      */
     public function loadStaff(string $uploadId, Context $context): ProbaUploadEntity
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): ProbaUploadEntity => $this->loadStaffScoped($uploadId, $scoped));
+    }
+
+    private function loadStaffScoped(string $uploadId, Context $context): ProbaUploadEntity
     {
         if (!Uuid::isValid($uploadId)) {
             throw UploadException::notFound();

@@ -34,7 +34,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * Link „Neue Daten hochladen“, Rückfrage, fortsetzen, Notiz. Jede Aktion prüft Version (W5) und Status, wechselt den
  * Status mit Protokoll (wer, wann, Grund) und sendet die passenden Ereignisse `proba.artwork.*`.
  *
- * Rechte prüft der Aufrufer (Controller des Arbeitsplatzes). Der Dienst nimmt den Benutzer aus dem Context.
+ * Rechte prüft der Aufrufer (Controller des Arbeitsplatzes, ld_proba.editor). Die Aktionen laufen danach im System-Scope,
+ * damit die Rolle keine rohen Schreibrechte auf ld_proba_* braucht (sonst ließe sich der Workflow über die Entity-API
+ * umgehen). Den Benutzer für Protokoll und Autor nimmt der Dienst weiter aus der Quelle des Context.
  */
 class ArtworkWorkflowService
 {
@@ -70,6 +72,11 @@ class ArtworkWorkflowService
      */
     public function checkItem(string $artworkId, string $itemId, ?string $versionId, bool $done, ?string $note, Context $context): array
     {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->checkItemScoped($artworkId, $itemId, $versionId, $done, $note, $scoped));
+    }
+
+    private function checkItemScoped(string $artworkId, string $itemId, ?string $versionId, bool $done, ?string $note, Context $context): array
+    {
         $artwork = $this->guard($artworkId, $versionId, 'check_item', $context);
         $items = $artwork->getCurrentFile()?->getCheckItems();
         $item = $items?->get($itemId);
@@ -104,6 +111,11 @@ class ArtworkWorkflowService
      * @return array{messageId: string, uploadUrl: string|null, linkExpiresAt: string, token: string}
      */
     public function reject(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, int $validDays, Context $context): array
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): array => $this->rejectScoped($artworkId, $versionId, $blockKeys, $text, $notifyCustomer, $validDays, $scoped));
+    }
+
+    private function rejectScoped(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, int $validDays, Context $context): array
     {
         $artwork = $this->guard($artworkId, $versionId, 'reject', $context);
         $order = $artwork->getOrder();
@@ -149,6 +161,11 @@ class ArtworkWorkflowService
      */
     public function question(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, Context $context): string
     {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->questionScoped($artworkId, $versionId, $blockKeys, $text, $notifyCustomer, $scoped));
+    }
+
+    private function questionScoped(string $artworkId, ?string $versionId, array $blockKeys, ?string $text, bool $notifyCustomer, Context $context): string
+    {
         $artwork = $this->guard($artworkId, $versionId, 'question', $context);
         $order = $artwork->getOrder();
         $message = $this->compose($blockKeys, $text, $order, $context);
@@ -172,6 +189,13 @@ class ArtworkWorkflowService
      */
     public function resume(string $artworkId, ?string $versionId, ?string $note, Context $context): void
     {
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $scoped) use ($artworkId, $versionId, $note): void {
+            $this->resumeScoped($artworkId, $versionId, $note, $scoped);
+        });
+    }
+
+    private function resumeScoped(string $artworkId, ?string $versionId, ?string $note, Context $context): void
+    {
         $artwork = $this->guard($artworkId, $versionId, 'resume', $context);
         if ($note !== null && trim($note) !== '') {
             $this->addNote($artwork, $note, $context);
@@ -184,6 +208,11 @@ class ArtworkWorkflowService
      * Interne Notiz, ändert keinen Status.
      */
     public function note(string $artworkId, string $text, Context $context): string
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->noteScoped($artworkId, $text, $scoped));
+    }
+
+    private function noteScoped(string $artworkId, string $text, Context $context): string
     {
         if (trim($text) === '') {
             throw new WorkflowException(422, 'PROBA__MESSAGE_EMPTY', 'workflow.message_empty');
