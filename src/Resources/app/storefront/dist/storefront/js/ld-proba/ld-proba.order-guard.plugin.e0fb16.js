@@ -6,7 +6,7 @@
                 <input class="form-check-input" type="radio" name="${(0,i.UQ)(n)}" id="${(0,i.UQ)(n)}-${a}" value="${(0,i.UQ)(t.key)}" data-lp-answer="${(0,i.UQ)(e.id)}"${e.answer===t.key?" checked":""}>
                 <label class="form-check-label" for="${(0,i.UQ)(n)}-${a}">${(0,i.UQ)(t.label)}</label>
             </div>`).join("")}
-            ${e.answer?"":`<p class="lp-pages__open">${(0,i.UQ)(a("pages.questionOpen"))}</p>`}
+            ${e.answer?"":`<p class="lp-pages__open">${(0,i.UQ)(a(t.linkPage?"pages.questionOpenLink":"pages.questionOpen"))}</p>`}
             ${"upload_more"===e.answer?`<p class="lp-pages__hint">${(0,i.UQ)(a("pages.uploadMore"))}</p>`:""}
         </fieldset>`}(e,t)),(0,r.M$)(e.upload.pages)&&a.push(function(e,t){let{t:a}=t,n=e.upload.pages,l=e.distRows||[],o=(0,r.lI)(l,n.quantity),u=s(o,t),d=`lp-dist-${e.id}`,p=e.distSaved&&!e.distDirty,c="even"===n.mode?a("pages.introEven",{total:n.total,quantity:n.quantity,each:Math.round(n.quantity/n.total)}):a("pages.introManual",{total:n.total,quantity:n.quantity});return`
         <fieldset class="lp-pages" data-lp-dist="${(0,i.UQ)(e.id)}">
