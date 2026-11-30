@@ -141,10 +141,14 @@ class CartArtworkService
         }
         if (\array_key_exists('uploadIds', $patch)) {
             $ids = $patch['uploadIds'];
-            if (!\is_array($ids) || \count($ids) > 50) {
+            if (!\is_array($ids)) {
                 throw UploadException::invalid('uploadIds');
             }
             $ids = array_values(array_unique(array_map('strval', $ids)));
+            if (\count($ids) > 1) {
+                // genau eine Datei je Position, mehrseitige PDFs sind erlaubt (Entscheidung Benutzer 2026-11-30)
+                throw new UploadException(422, 'PROBA__ONE_FILE_ONLY', 'error.one_file_only');
+            }
             foreach ($ids as $id) {
                 $upload = $this->uploads->load($id, $context); // 404 bei fremden Uploads
                 if ($upload->getState() !== \Lohndruckerei\Proba\Core\Content\Upload\UploadState::CHECKED) {

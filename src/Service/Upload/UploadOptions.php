@@ -20,7 +20,10 @@ class UploadOptions
     public const DEFAULT_MAIL = 'daten@lohndruckerei.eu'; // Q8
     public const EXPIRES_DAYS = 30; // nicht bestellte Uploads (KONZEPT 3.1)
 
-    /** Druckfertige Formate: Typ => Endungen. Erkennung später am Inhalt (U2). */
+    /**
+     * Formate für Druckdaten: Typ => Endungen. Erkennung später am Inhalt (U2). ZIP kann auch druckfertige Daten
+     * enthalten und ist deshalb immer erlaubt; ihr Inhalt wird erst nach der Bestellung geprüft.
+     */
     public const FORMATS = [
         'pdf' => ['pdf'],
         'ai' => ['ai'],
@@ -29,6 +32,7 @@ class UploadOptions
         'tiff' => ['tif', 'tiff'],
         'png' => ['png'],
         'psd' => ['psd'],
+        'zip' => ['zip'],
     ];
 
     /** Nur bei „Übernahme offener Daten“ (KONZEPT 3.8). */

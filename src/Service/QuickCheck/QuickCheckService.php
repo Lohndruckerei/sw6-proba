@@ -91,6 +91,12 @@ class QuickCheckService
 
             return $this->finish($view, $results, $count, $raw['colorSpace'] ?? 'unknown', true);
         }
+        if ($type === 'other' && ($detected['takeoverName'] ?? null) === 'ZIP') {
+            // ZIP mit Druckdaten: Inhalt prüfen wir nach der Bestellung (offene Daten hängen nur an der Daten-Option)
+            $results[] = self::result('file.type', CheckResult::NOT_CHECKED, $t('file.type.zip'));
+
+            return $this->finish($view, $results, null, null);
+        }
         if ($type === 'other') {
             $name = $detected['takeoverName'] ?? '?';
             $results[] = self::result('file.type', CheckResult::ERROR, $t('file.type.takeover_only', ['name' => $name]), $t('file.type.takeover_only.fix', ['name' => $name]));
