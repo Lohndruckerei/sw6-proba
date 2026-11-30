@@ -280,7 +280,10 @@ def test_deep_check(none_art, check_art):
     R.check('zweiter Lauf legt keine Punkte doppelt an', len(again) == len(items), (len(again), len(items)))
     akte = kernel({'action': 'artwork', 'artworkId': check_art['id']})['result']
     labels = {i['ruleKey']: i.get('label') for i in akte['checklist']}
-    R.check('Akte: Punkte der Tiefenprüfung mit Namen', labels.get('fonts.embedded') == 'Schriften eingebettet' and labels.get('spot.unexpected') == 'Unerwartete Volltonfarben', labels)
+    # Sprache des Admin-Benutzers (de-DE oder en-GB)
+    R.check('Akte: Punkte der Tiefenprüfung mit Namen',
+            labels.get('fonts.embedded') in ('Schriften eingebettet', 'Fonts embedded') and labels.get('spot.unexpected') in ('Unerwartete Volltonfarben', 'Unexpected spot colours')
+            and labels.get('transparency') in ('Transparenzen', 'Transparency'), labels)
     R.check('Status der Position bleibt manual_review', akte['status'] == 'manual_review', akte['status'])
 
 
