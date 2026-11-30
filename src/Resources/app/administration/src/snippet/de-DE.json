@@ -1,1 +1,21 @@
-{ "ld-proba": { "general": { "name": "Proba" } } }
+{
+    "ld-proba": {
+        "general": {
+            "name": "Proba"
+        }
+    },
+    "sw-privileges": {
+        "permissions": {
+            "ld_proba": {
+                "label": "Proba (Druckdaten-Prüfung)"
+            }
+        },
+        "additional_permissions": {
+            "ld_proba": {
+                "label": "Proba – Datenprüfung",
+                "release": "An die Produktion freigeben, Datentausch entscheiden",
+                "admin": "Textbausteine, Prüfprofile und Einstellungen"
+            }
+        }
+    }
+}
