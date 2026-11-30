@@ -360,7 +360,17 @@ def test_reminders():
     r = kernel({'action': 'reminderRun', 'at': day(4)})
     R.check('danach keine mehr', mine(r) == [], mine(r))
     arts = artworks(o['id'])
+    cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'eingang', 'request': {'limit': 100, 'filter': {'urgency': ['customer_service']}}})['result']['items']}
+    R.check('Kundenservice: fehlende Daten nach drei Erinnerungen, „Kunden kontaktieren (Druckdaten)“',
+            all(cs.get(arts[x]['id'], {}).get('customerService', {}).get('reason') == 'reminders_exhausted'
+                and cs[arts[x]['id']]['nextAction'] in ('Kunden kontaktieren (Druckdaten)', 'Contact customer (print files)') for x in (a, b)), list(cs)[:5])
+    counts = kernel({'action': 'counts'})['result']
+    R.check('Zähler Kundenservice: fehlende Daten, Ampel rot', counts['customerService']['missingData'] >= 2 and counts['customerService']['light'] == 'red'
+            and counts['areas']['eingang']['customerService'] >= 2, counts.get('customerService'))
     kernel({'action': 'reminderRestart', 'artworkId': arts[a]['id']})
+    cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'eingang', 'request': {'limit': 100}})['result']['items']}
+    R.check('nach Neustart kein Fall mehr', cs[arts[a]['id']]['customerService'] is None and cs[arts[b]['id']]['customerService'] is not None,
+            (cs[arts[a]['id']]['customerService'], cs[arts[b]['id']]['customerService']))
     r = kernel({'action': 'reminderRun', 'at': day(7)})
     R.check('Neustart: nur die neu gestartete Position', [(ev['status'], ev['reminderNumber']) for ev in mine(r) if ev['name'] == 'reminded'] == [('missing', 1)], mine(r))
     token = first['uploadUrl'].rsplit('/', 1)[1]
@@ -520,9 +530,17 @@ def test_approval_reminders():
     ap = akte.get('approval') or {}
     R.check('Akte approval: open, 3 Erinnerungen, an den Kundenservice; Neustart erlaubt',
             ap.get('state') == 'open' and ap.get('reminderCount') == 3 and ap.get('remindersStoppedAt') and 'approval_reminders_restart' in akte['allowedActions'], (ap, akte['allowedActions']))
+    cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 100}})['result']['items']}
+    R.check('Kundenservice: Druckfreigabe nach drei Erinnerungen ganz oben, „Kunden kontaktieren (Druckfreigabe)“',
+            all(cs.get(p['id'], {}).get('customerService', {}) and cs[p['id']]['customerService']['reason'] == 'approval_reminders_exhausted'
+                and cs[p['id']]['nextAction'] in ('Kunden kontaktieren (Druckfreigabe)', 'Contact customer (approval)') for p in (p1, p2))
+            and list(cs.values())[0]['urgency'] == 'customer_service', [(i['artworkId'], i['urgency']) for i in cs.values()][:5])
     kernel({'action': 'approvalReminderRestart', 'artworkId': p1['id']})
     r = kernel({'action': 'approvalReminderRun', 'at': day(7)})
     R.check('Neustart: nur die neu gestartete Position, Nr. 1', [(ev['artworkId'], ev['reminderNumber']) for ev in mine(r) if ev['name'] == 'approval_reminded'] == [(p1['id'], 1)], mine(r))
+    cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 100}})['result']['items']}
+    R.check('nach Neustart kein Fall mehr, die andere Position bleibt', cs[p1['id']]['customerService'] is None and cs[p2['id']]['customerService'] is not None,
+            (cs[p1['id']]['customerService'], cs[p2['id']]['customerService']))
 
     later = (today + datetime.timedelta(days=40)).strftime('%Y-%m-%d') + ' 10:00'
     r = kernel({'action': 'approvalReminderRun', 'at': later})
@@ -533,12 +551,20 @@ def test_approval_reminders():
     st = artworks(o['id'])[items[0]]['status']
     R.check('Status bleibt awaiting_approval', st == 'awaiting_approval', st)
     sh('mysql', '-uroot', '-proot', 'shopware', '-e', "UPDATE ld_proba_approval SET expires_at = NOW() - INTERVAL 1 DAY WHERE artwork_id IN (UNHEX('" + p1['id'] + "'), UNHEX('" + p2['id'] + "'))")
-    lst = kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 200}})['result']
+    lst = kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 100, 'filter': {'urgency': ['customer_service']}}})['result']
     item = next((i for i in lst['items'] if i['artworkId'] == p1['id']), None)
-    R.check('Arbeitsplatz: dringend mit „Korrekturabzug neu senden“', item and item['urgency'] == 'overdue' and item['nextAction'] in ('Korrekturabzug neu senden', 'Send proof again'), item)
+    R.check('Kundenservice: abgelaufen ganz oben mit „Neuen Freigabe-Link senden“',
+            item and item['urgency'] == 'customer_service' and item['customerService']['reason'] == 'approval_expired'
+            and item['nextAction'] in ('Neuen Freigabe-Link senden', 'Send new approval link'), item)
+    counts = kernel({'action': 'counts'})['result']
+    R.check('Zähler Kundenservice: abgelaufen gezählt, Ampel rot', counts['customerService']['approvalExpired'] >= 2 and counts['customerService']['light'] == 'red'
+            and counts['areas']['ausgang']['customerService'] >= 2, counts.get('customerService'))
     r = kernel({'action': 'approvalRequest', 'artworkId': p1['id'], 'versionId': p1['versionId']})
     akte = kernel({'action': 'artwork', 'artworkId': p1['id']})['result']
     R.check('neu senden: neuer Abzug offen, Zählung neu', r['ok'] and akte['approval']['state'] == 'open' and akte['approval']['reminderCount'] == 0, akte.get('approval'))
+    lst = kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 100}})['result']
+    item = next((i for i in lst['items'] if i['artworkId'] == p1['id']), None)
+    R.check('neuer Link: kein Kundenservice-Fall mehr', item and item['urgency'] != 'customer_service' and item['customerService'] is None, item)
 
 
 SM_IDS = ['5052' + 'f' * 28, '5052' + 'e' * 28]   # Test-Zeilen in ld_supplier_material
