@@ -18,6 +18,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
+use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkTriage;
@@ -55,6 +56,7 @@ class OrderArtworkService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly LoggerInterface $logger,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly DeepCheckService $deepCheck,
     ) {
     }
 
@@ -90,6 +92,10 @@ class OrderArtworkService
                 $this->logger->error('Proba: Ereignis zur Position fehlgeschlagen', [
                     'artworkId' => $artwork['id'], 'status' => $artwork['status'], 'error' => $e->getMessage(),
                 ]);
+            }
+            if ($artwork['receivedAt'] !== null) {
+                // Tiefenprüfung bei „Mit Datencheck“ (asynchron, wirft nie)
+                $this->deepCheck->scheduleArtwork($artwork['id'], $context->getContext());
             }
         }
 

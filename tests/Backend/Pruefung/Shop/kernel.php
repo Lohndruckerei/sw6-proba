@@ -8,6 +8,7 @@ declare(strict_types=1);
  * Nur für die lokale Testumgebung, nie im Plugin geladen.
  */
 
+use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService;
@@ -81,6 +82,16 @@ try {
         'messageBlocks' => $c->get(ArtworkQueryService::class)->messageBlocks($admin),
         'reminderRun' => $c->get(ArtworkReminderService::class)->run($sys, new DateTimeImmutable($cmd['at'], new DateTimeZone('Europe/Berlin'))),
         'reminderRestart' => $c->get(ArtworkReminderService::class)->restart($cmd['artworkId'], 'Test', $editor),
+        'deepCheck' => $c->get(DeepCheckService::class)->run($cmd['fileId'], $sys, $cmd['force'] ?? false),
+        'fileReport' => (function () use ($c, $cmd, $sys) {
+            $file = $c->get('ld_proba_artwork_file.repository')->search((new Criteria([$cmd['fileId']]))->addAssociation('checkItems'), $sys)->first();
+            $items = [];
+            foreach ($file?->getCheckItems() ?? [] as $i) {
+                $items[$i->getRuleKey()] = ['result' => $i->getResult(), 'origin' => $i->getOrigin(), 'done' => $i->getDone()];
+            }
+
+            return ['report' => $file?->getReport(), 'items' => $items];
+        })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };
