@@ -21,6 +21,7 @@ use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkTriage;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -55,6 +56,7 @@ class OrderArtworkService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly LoggerInterface $logger,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly ArtworkWorkflowService $workflow,
     ) {
     }
 
@@ -208,6 +210,9 @@ class OrderArtworkService
             'externalChannel' => \is_array($artwork['external']) ? ($artwork['external']['channel'] ?? null) : null,
             'externalNote' => \is_array($artwork['external']) ? ($artwork['external']['note'] ?? null) : null,
             'receivedAt' => $uploads !== [] ? $now : null,
+            // nur für proba.artwork.status_changed, nicht in den übrigen Ereignissen
+            '_reason' => 'Bestellung ' . $order->getOrderNumber() . ($triage !== null ? ' – ' . $triage['reason'] : ''),
+            '_customerId' => $customerId,
         ];
     }
 
@@ -219,7 +224,13 @@ class OrderArtworkService
      */
     private function dispatch(OrderEntity $order, array $artwork, SalesChannelContext $context): void
     {
-        $events = \in_array($artwork['status'], [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)
+        // erster Status (previousStatus null) für Ordo; zuerst, damit Ordo den Stand vor den fachlichen Ereignissen kennt
+        $this->workflow->announceInitialStatus(
+            $order, $artwork['id'], $artwork['lineItemId'], $artwork['lineItemLabel'], $artwork['status'],
+            $artwork['_reason'] ?? null, $artwork['_customerId'] ?? null, $context->getContext(),
+        );
+        $artwork = array_diff_key($artwork, ['_reason' => true, '_customerId' => true]);
+        $events =\in_array($artwork['status'], [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)
             ? [new ArtworkAwaitingEvent($order, $artwork, $context->getContext())]
             : [new ArtworkReceivedEvent($order, $artwork, $context->getContext())];
         if ($artwork['status'] === ArtworkStatus::APPROVED) {

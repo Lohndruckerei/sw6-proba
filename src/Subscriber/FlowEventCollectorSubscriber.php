@@ -11,6 +11,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRejectedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRemindedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRemindersExhaustedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\Framework\Event\BusinessEventCollectorEvent;
@@ -30,6 +31,7 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArtworkApprovedEvent::class,
         ArtworkRemindedEvent::class,
         ArtworkRemindersExhaustedEvent::class,
+        ArtworkStatusChangedEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)
