@@ -72,17 +72,28 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
 ### Opus (interne Produktion, X2)
 Entschieden (Benutzer, 2026-11-30, Q28–Q31):
 - **Auslöser (Q28)**: das Ereignis `proba.artwork.released` mit `artwork.target = opus` (Lieferant mit `internal`),
-  `artwork.files[] = {name, archiveFileId?, path (privates Dateisystem), sha256, pageCount, distribution, answers}`,
-  dazu Bestellung, Position und Auftragsblatt. Opus legt daraufhin den Job an bzw. gibt die Station „Datenprüfung“ frei.
-- **Dateien (Q29)**: Opus liest **aus dem Ordo Archiv** (`ArchiveProvider`, `stream($archiveFileId)`). Ohne Ordo liest
-  Opus über `ArtworkFileProvider::releasedFiles($lineItemId)` (INTEGRATION.md 1) aus Probas Ablage.
-- **Auftragsblatt (Q30)** zusätzlich mit **Liefertermin**, **Versandart** und **Station/Maschine**. Liefertermin und
-  Versandart liest Proba aus der Bestellung bzw. Position (Mensura, Vectura, lose). Station/Maschine plant Opus. Proba
-  fragt sie lose bei Opus ab (Vorschlag `opus`-Dienst, mit Opus abzustimmen); steht sie bei der Übergabe noch nicht fest,
-  bleibt das Feld leer, und Opus druckt das Blatt nach der Planung neu bzw. ergänzt es.
-- **Datentausch (Q31)**: bis zum Produktionsstart ersetzt Proba die Datei (neue Version, Ereignis `proba.artwork.superseded`,
-  neue Übergabe). Ab `opus.job.started` nur noch über die Klärung (Q3): `proba.artwork.exchange_requested` → Opus hält
-  den Job an, `proba.artwork.exchange_decided` → Opus übernimmt die neue Version oder läuft weiter.
+  `artwork.artworkId`, `artwork.versionId`, `artwork.versionNumber`,
+  `artwork.files[] = {name, archiveFileId (nullable), path (privates Dateisystem, Rückfall), sha256, pageCount,
+  distribution, answers, preview {path, archiveFileId?}}`, dazu Bestellung, Position und Auftragsblatt. Dieselben Felder
+  liefert `ArtworkFileProvider::releasedFiles($lineItemId)`. Opus hört darauf und ruft `JobService::createForLineItem()`
+  (idempotent je Position; hat Ordo den Job am Freigabe-Tor schon angelegt, wird nur die Version übernommen).
+- **Station „Datenprüfung“ in Opus (Q32)**: wird bei `released` mit `target = opus` **automatisch erledigt**
+  (Herkunft integration, Akteur Proba, protokolliert); sie bleibt in der Route sichtbar. Geprüft wird nur in Proba.
+- **Dateien (Q29)**: Opus speichert nur Verweise (archiveFileId, sha256, Name) und liest **aus dem Ordo Archiv**
+  (`ArchiveProvider::stream()`). Ohne Ordo oder solange das Einliefern noch aussteht, liest Opus über
+  `ArtworkFileProvider`/Proba-Pfad. Liefert `stream()` null (gelöscht), zeigt Opus „Datei gelöscht“.
+- **Auftragsblatt und Laufzettel (Q30)**: Für **interne** Aufträge druckt **Opus seinen eigenen Laufzettel** (PDF mit QR)
+  mit Station, Maschine und Route aus seiner Planung, Termin und Express aus Bestellung bzw. Position. Das
+  Proba-Auftragsblatt hängt als Anhang dran (Druckdaten, Aufteilung, Konturfarbe, Prüfergebnis, Kundenfreigaben). Für
+  **Lieferanten** enthält das Proba-Auftragsblatt zusätzlich **Liefertermin** und **Versandart** (lose aus Bestellung,
+  Mensura, Vectura). Nichts doppelt.
+- **Datentausch (Q31)**: bis zum Produktionsstart ersetzt Proba die Datei (neue Version, `proba.artwork.superseded`,
+  neue Übergabe). Ab **`opus.job.started`** (neu in Opus: erster Schritt nach der Datenprüfung gestartet) nur noch über
+  die Klärung (Q3): `proba.artwork.exchange_requested` → Opus setzt den laufenden bzw. nächsten Schritt auf blocked
+  („Klärung Datentausch“); `proba.artwork.exchange_decided` `accepted` → Opus übernimmt die neue Version und gibt frei,
+  `declined` → nur Freigabe.
+- **Lesen in Proba**: `JobStatusProvider::forOrder($orderId)` und neu `forLineItem($lineItemId): ?{jobId, jobNumber,
+  status, started, currentStation, startedAt}` (Opus).
 
 ### Lieferant über den LieferLotse (X5, Zweck `artwork_out`)
 | Fall | Vorschlag | Änderung im LieferLotse |
@@ -141,8 +152,9 @@ Protokoll `ld_proba_log`.
 | Q23 | Auftragsblatt | **Shopware-Dokument**, vom Benutzer anpassbar (4.) |
 | Q28 | Auslöser für die interne Produktion | Ereignis **`proba.artwork.released`** (5. Opus) |
 | Q29 | Woher liest Opus die Dateien? | aus dem **Ordo Archiv**, ohne Ordo aus Proba |
-| Q30 | Auftragsblatt zusätzlich | **Liefertermin, Versandart, Station/Maschine** |
+| Q30 | Auftragsblatt zusätzlich | **intern: Opus-Laufzettel** (Station, Maschine, Route, Termin, Express) mit Proba-Auftragsblatt als Anhang; **Lieferant: Proba-Auftragsblatt mit Liefertermin und Versandart** |
 | Q31 | Datentausch nur über Klärung | **ab Produktionsstart** (`opus.job.started`), vorher ersetzt Proba die Datei |
+| Q32 | Station „Datenprüfung“ in Opus | bei Übergabe aus Proba **automatisch erledigt** (protokolliert), bleibt sichtbar |
 
 ## 9. Offene Abstimmungen
 
@@ -151,4 +163,4 @@ Protokoll `ld_proba_log`.
 | LieferLotse | `ld_supplier_material`, `MaterialSupplierProvider`, Lieferant „INTERN“, `SupplierArtworkService`, Weg je Schnittstelle (Dateien oder nur Link) | Vorschlag des LieferLotse eingearbeitet (2., 5.); Umsetzung nach Freigabe durch den Benutzer im LieferLotse |
 | Ordo | `PositionTargetProvider`, `ordo.position.target_changed`, Ordo Archiv (`ArchiveService`/`ArchiveProvider`) | Vorschlag von Ordo eingearbeitet (sw6-ordo 92a3df8); offen beim Benutzer: Aufbewahrungsdauer und Ablageort des Archivs |
 | Ordo ↔ Mensura | Woher Ordo die Material-ID einer Position nimmt | Sache von Ordo und Mensura |
-| Opus | `released` als Auslöser, Lesen aus dem Archiv, Station/Maschine fürs Auftragsblatt, `JobStatusProvider`/`opus.job.started` | Q28–Q31 entschieden (5.); Opus angefragt |
+| Opus | `released` als Auslöser, Lesen aus dem Archiv, Station/Maschine fürs Auftragsblatt, `JobStatusProvider`/`opus.job.started` | Vorschlag von Opus eingearbeitet, Q28–Q32 entschieden (5.); Umsetzung in „Opus Produktion“ nach Freigabe durch den Benutzer |
