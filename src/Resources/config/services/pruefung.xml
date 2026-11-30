@@ -125,6 +125,23 @@
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
         </service>
 
+        <!-- Erinnerungen bei fehlenden Druckdaten: stündlich und per Befehl proba:reminder:run; restart() öffentlich für Ordo -->
+        <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
+            <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
+            <argument key="$languageRepository" type="service" id="language.repository"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Message\ArtworkReminderTask">
+            <tag name="shopware.scheduled.task"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Message\ArtworkReminderTaskHandler">
+            <argument type="service" id="scheduled_task.repository"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Command\ArtworkReminderCommand"/>
+
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
 
