@@ -133,8 +133,9 @@ class ProbaWorkspaceController
     {
         return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
             $body = $this->body($request);
-            $validDays = $body['linkValidDays'] ?? ArtworkWorkflowService::LINK_VALID_DAYS;
-            if (!\is_int($validDays) || $validDays < 1 || $validDays > 60) {
+            // admin-api 0.2: ohne Angabe bzw. null gilt die Einstellung customerLinkDays (entscheidet der Dienst)
+            $validDays = $body['linkValidDays'] ?? null;
+            if ($validDays !== null && (!\is_int($validDays) || $validDays < 1 || $validDays > 365)) {
                 throw UploadException::invalid('linkValidDays');
             }
             $this->workflow->reject($artworkId, self::versionId($body), self::blockKeys($body), self::optionalString($body, 'text', 5000), self::flag($body, 'notifyCustomer', true), $validDays, $context);

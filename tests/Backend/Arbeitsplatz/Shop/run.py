@@ -164,8 +164,10 @@ def test_actions(ed, art, later, akte):
     R.check('leere Notiz: 422', st == 422 and code(res) == 'PROBA__MESSAGE_EMPTY', (st, res))
     st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': version})
     R.check('Fehlermeldung ohne Text und Baustein: 422', st == 422 and code(res) == 'PROBA__MESSAGE_EMPTY', (st, res))
-    st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': version, 'text': 'x', 'linkValidDays': 99})
-    R.check('Link-Gültigkeit über 60 Tage: 400', st == 400, (st, res))
+    st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': version, 'text': 'x', 'linkValidDays': 366})
+    R.check('Link-Gültigkeit über 365 Tage: 400', st == 400 and code(res) == 'PROBA__REQUEST_INVALID', (st, res))
+    st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': version, 'text': 'x', 'linkValidDays': 0})
+    R.check('Link-Gültigkeit 0 Tage: 400', st == 400, (st, res))
     st, res = ed('POST', f"/artwork/{later['id']}/reject", {'versionId': None, 'text': 'Bitte Druckdaten senden.', 'notifyCustomer': False, 'linkValidDays': 7})
     R.check('Fehlermeldung ohne Version (fehlende Daten): customer_action, Link in der Nachricht', st == 200 and res['status'] == 'customer_action'
             and any(m['kind'] == 'rejection' and m['link'] for m in res['messages']) and not VALID(res, 'admin-artwork.schema.json'), (st, res))
@@ -191,6 +193,28 @@ def test_staff_upload(ed, art):
                                                                   'note': 'PitStop: Beschnitt ergänzt', 'keepDoneManualItems': True})
     R.check('neue Version 2 (staff) aktuell, Version 1 ersetzt, Schema', st == 200 and [(f['versionNumber'], f['status'], f['source']) for f in res['files']][:2] == [(2, 'current', 'staff'), (1, 'superseded', 'customer')]
             and not VALID(res, 'admin-artwork.schema.json'), (st, res.get('files') if isinstance(res, dict) else res))
+
+
+def link_days(akte):
+    """Gültigkeit des neuesten Links aus der Fehlermeldung in Tagen (ab heute; ±1 wegen Zeitzone um Mitternacht)."""
+    import datetime
+    link = next(m['link'] for m in akte['messages'] if m['kind'] == 'rejection' and m['link'])
+    return (datetime.date.fromisoformat(link['expiresAt'][:10]) - datetime.date.today()).days
+
+
+def test_link_days(ed, art):
+    section('Gültigkeit des Links (admin-api 0.2: null = Einstellung customerLinkDays, bis 365)')
+    st, cfg = ADMIN('GET', '/_action/system-config?domain=LdProba.config')
+    default = (cfg or {}).get('LdProba.config.customerLinkDays') or 14
+    st, akte = ed('GET', f"/artwork/{art['id']}")
+    st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': akte['currentVersionId'], 'text': 'Bitte neu senden.', 'notifyCustomer': False, 'linkValidDays': None})
+    R.check(f'linkValidDays null: Einstellung ({default} Tage)', st == 200 and abs(link_days(res) - default) <= 1, (st, link_days(res) if st == 200 else res))
+    st, res = ed('POST', f"/artwork/{art['id']}/resume", {'versionId': akte['currentVersionId']})
+    st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': akte['currentVersionId'], 'text': 'Bitte neu senden.', 'notifyCustomer': False, 'linkValidDays': 120})
+    R.check('linkValidDays 120: über die alte Grenze von 60 hinaus', st == 200 and abs(link_days(res) - 120) <= 1, (st, link_days(res) if st == 200 else res))
+    st, res = ed('POST', f"/artwork/{art['id']}/resume", {'versionId': akte['currentVersionId']})
+    st, res = ed('POST', f"/artwork/{art['id']}/reject", {'versionId': akte['currentVersionId'], 'text': 'Bitte neu senden.', 'notifyCustomer': False})
+    R.check(f'ohne linkValidDays: Einstellung ({default} Tage)', st == 200 and abs(link_days(res) - default) <= 1, (st, link_days(res) if st == 200 else res))
 
 
 def test_rights(viewer, nobody, art):
@@ -239,6 +263,7 @@ if __name__ == '__main__':
             test_actions(editor, art, later, akte)
             test_staff_upload(editor, art)
             test_rights(viewer, nobody, art)
+            test_link_days(editor, art)
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
