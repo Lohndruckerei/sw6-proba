@@ -252,6 +252,8 @@ export class FakeClient {
 
     async cartArtwork() {
         await this.wait(this.delayMs);
+        // Andere Bausteine der Seite haben eigene Fake-Clients: gemeinsamen Speicher neu lesen
+        this.load();
         const items = Object.entries(this.loadLineItems()).map(([id, a]) => this.cartItem(id, a));
         const blocks = (i) => i.state === 'choice_missing' || i.state === 'approval_missing' || (i.reminder && i.uploads.some((u) => u.pages?.question));
         return { canOrder: !items.some(blocks), items };

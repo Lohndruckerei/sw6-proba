@@ -84,3 +84,14 @@ test('Texte: alle Gründe und Titel in de-DE/en-GB, Twig reicht genau sie durch;
     const src = readSource('src/Resources/app/storefront/src/ld-proba-upload/order-guard.plugin.js');
     for (const m of src.matchAll(/'(guard\.[a-zA-Z.]+)'/g)) assert.ok(keys.includes(m[1]), m[1]);
 });
+
+test('Testbetrieb: zweiter Fake-Client (Bestellsperre) sieht Uploads des ersten (Upload-Baustein) über den Speicher', async () => {
+    const m = new Map();
+    const storage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+    const guard = new FakeClient({ fixtures: fx, storage });
+    const upload = new FakeClient({ fixtures: fx, storage });
+    const { uploadId } = await U.uploadFile(upload, fakeFile('schild-rgb.pdf'));
+    await upload.updateLineItemArtwork('li', { delivery: 'upload', uploadIds: [uploadId] });
+    const r = G.evaluate(await guard.cartArtwork());
+    assert.deepEqual(r.blockers.map((b) => b.reason), ['approval']);
+});
