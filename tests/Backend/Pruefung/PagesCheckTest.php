@@ -25,9 +25,10 @@ final class PagesCheckTest extends TestCase
         yield '3 Seiten, 7 Stück' => [3, 1, 7, 7, 1, 'manual', 'pages.count:warning', []];
         yield '1 Seite, 3 Motive' => [1, 3, 5, 15, 1, 'single', 'pages.count:warning', [15]];
         yield '4/4, 1 Seite' => [1, 1, 500, 500, 2, 'ask', 'pages.sides:warning', []];
-        yield '4/4, 2 Seiten' => [2, 1, 500, 500, 2, 'match', 'pages.count:ok', [500, 500]];
+        yield '4/4, 2 Seiten (VS+RS)' => [2, 1, 500, 500, 2, 'match', 'pages.count:ok', [500]];
+        yield '4/4, 4 Seiten, 2 Motive' => [4, 2, 250, 500, 2, 'match', 'pages.count:ok', [250, 250]];
         yield '4/4, 3 Seiten' => [3, 1, 10, 10, 2, 'ask', 'pages.sides:warning', []];
-        yield '4/4, 4 Seiten bei 1 Motiv' => [4, 1, 10, 10, 2, 'even', 'pages.count:warning', [5, 5, 5, 5]];
+        yield '4/4, 4 Seiten bei 1 Motiv' => [4, 1, 10, 10, 2, 'even', 'pages.count:warning', [5, 5]];
     }
 
     /**
@@ -44,6 +45,10 @@ final class PagesCheckTest extends TestCase
         self::assertSame($mode, $result['mode']);
         self::assertSame($rule, $check === null ? null : $check['key'] . ':' . $check['status']);
         self::assertSame($suggestion, array_column($result['suggestion'], 'quantity'));
+        if ($sides === 2 && $result['suggestion'] !== []) {
+            self::assertSame(array_values(array_filter(range(1, $pages), static fn (int $p): bool => $p % 2 === 1)), array_column($result['suggestion'], 'page'), 'nur Vorderseiten');
+            self::assertSame($quantity, array_sum(array_column($result['suggestion'], 'quantity')), 'Summe = Stückzahl');
+        }
         if ($mode === 'ask') {
             self::assertSame(['back_blank', 'back_same', 'upload_more'], array_column($result['question']['answers'], 'key'));
         }
