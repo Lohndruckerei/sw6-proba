@@ -6,6 +6,7 @@ import { percent } from './file-list.js';
 import { renderCheck } from './render-check.js';
 import { renderPreview } from './preview.js';
 import { renderPages } from './render-pages.js';
+import { renderContour } from './render-contour.js';
 import { overallStatus } from './quick-check.js';
 import { acceptAttribute, DATA_OPTION_TAKEOVER, formatBytes } from './validate.js';
 
@@ -133,7 +134,7 @@ export function renderItem(entry, ctx) {
     actions.push(uploading
         ? `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
         : `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
-    const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) + renderPages(entry, ctx) + renderPreviewToggle(entry, ctx) : '');
+    const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) + renderContour(entry, ctx) + renderPages(entry, ctx) + renderPreviewToggle(entry, ctx) : '');
     return renderRow(entry, ctx, line, below, external, actions);
 }
 

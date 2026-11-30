@@ -328,7 +328,8 @@ export class FakeClient {
         // Andere Bausteine der Seite haben eigene Fake-Clients: gemeinsamen Speicher neu lesen
         this.load();
         const items = Object.entries(this.loadLineItems()).map(([id, a]) => this.cartItem(id, a));
-        const blocks = (i) => i.state === 'choice_missing' || i.state === 'approval_missing' || (i.reminder && i.uploads.some((u) => u.pages?.question));
+        const blocks = (i) => i.state === 'choice_missing' || i.state === 'approval_missing'
+            || (i.reminder && i.uploads.some((u) => u.pages?.question || u.cutContour?.status === 'choose'));
         return { canOrder: !items.some(blocks), items };
     }
 
@@ -344,6 +345,7 @@ export class FakeClient {
         const openApprovals = uploads.flatMap((u) => u.quickCheck.results.filter((r) => r.customerApproval && !acks.some((a) => a.uploadId === u.id && a.key === r.key))
             .map((r) => ({ uploadId: u.id, key: r.key, message: r.message })));
         const question = uploads.find((u) => u.pages?.question && !(artwork.answers || []).some((a) => a.uploadId === u.id));
+        const contour = uploads.some((u) => u.cutContour?.status === 'choose') && !artwork.cutContourColor;
         const worst = uploads.map((u) => u.quickCheck.status).includes('error') ? 'upload_error' : uploads.some((u) => u.quickCheck.status === 'warning') ? 'upload_warning' : 'upload_ok';
         let state = 'choice_missing';
         if (delivery === 'later') state = 'later';
@@ -352,6 +354,7 @@ export class FakeClient {
         let reminder = null;
         if (openApprovals.length) reminder = 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei oder laden Sie eine bessere Datei hoch.';
         else if (question) reminder = `Bitte beantworten Sie die Frage zu Ihrer Datei: ${question.pages.question.text}`;
+        else if (contour) reminder = 'Bitte wählen Sie, welche Volltonfarbe Ihre Schneidlinie ist.';
         return {
             lineItemId, requiresArtwork: true, artwork: structuredClone(artwork), state, uploads, openApprovals, reminder,
             deliveryNote: later ? 'Der Liefertermin gilt ab Eingang der Druckdaten.' : null,

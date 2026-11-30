@@ -6,7 +6,7 @@
 #}
 {% block ld_proba_order_guard %}
     {% set lpGuardKeys = ['guard.titleBlock', 'guard.titleRemind', 'guard.position', 'guard.reason.choice',
-        'guard.reason.approval', 'guard.reason.question', 'guard.reason.other'] %}
+        'guard.reason.approval', 'guard.reason.question', 'guard.reason.contour', 'guard.reason.other'] %}
     {% set lpGuardTexts = {} %}
     {% for key in lpGuardKeys %}
         {% set lpGuardTexts = lpGuardTexts|merge({ (key): ('ldProba.upload.' ~ key)|trans }) %}

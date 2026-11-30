@@ -12,6 +12,7 @@
  *   resume = { uploadId, chunkSize, chunks, done, name, size, lastModified } zum Wiederaufnehmen (F1c)
  */
 import { distributionRows, savedAnswer } from './distribution.js';
+import { savedContour } from './contour.js';
 import { sameFile } from './resume-store.js';
 import { validateFile } from './validate.js';
 
@@ -41,13 +42,14 @@ export function setFile(entries, file, options, { dataOption = null, idFn = next
  * Eintrag für eine schon an der Position hängende Datei (nach Neuladen aus /cart/artwork → uploads), mit den
  * gespeicherten Bestätigungen (artwork.acknowledgements) dieser Datei.
  */
-export function uploadedEntry(upload, acknowledgements = [], { idFn = nextId, distribution = [], answers = [] } = {}) {
+export function uploadedEntry(upload, acknowledgements = [], { idFn = nextId, distribution = [], answers = [], cutContourColor = null } = {}) {
     const savedRows = (distribution || []).filter((r) => r.uploadId === upload.id);
     return {
         id: idFn(), name: upload.fileName, size: upload.size, file: null,
         status: 'done', code: null, meta: { type: upload.type }, uploadId: upload.id, loaded: upload.size, upload,
         resume: null, acks: acknowledgements.filter((a) => a.uploadId === upload.id).map((a) => a.key),
         ...pagesState(upload, savedRows, answers),
+        contour: savedContour(upload, cutContourColor),
     };
 }
 

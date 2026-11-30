@@ -160,3 +160,8 @@
 .lp-pages__sum.is-error { color: var(--bs-danger-text-emphasis); }
 .lp-pages__actions { display: flex; align-items: center; gap: .75rem; }
 .lp-pages__saved { font-size: .875rem; color: var(--bs-success-text-emphasis); }
+
+/* Schneidlinie (F8) */
+.lp-contour__name { font-weight: 700; }
+.lp-contour-help > summary { font-size: .875rem; cursor: pointer; color: var(--bs-link-color); }
+.lp-contour-help ol { margin: .5rem 0 0; padding-left: 1.25rem; font-size: .875rem; }

@@ -111,7 +111,8 @@
                     "choice": "Please choose how the print files will reach us.",
                     "approval": "Please confirm the notes on your file.",
                     "question": "Please answer the question about your file.",
-                    "other": "Some print file details are missing. Please check your items."
+                    "other": "Some print file details are missing. Please check your items.",
+                    "contour": "Please choose which colour your cut line is."
                 }
             },
             "configurator": {
@@ -178,6 +179,19 @@
                 "saveError": "Your entry could not be saved. Please try again.",
                 "questionOpen": "Please choose an answer – you cannot order before that.",
                 "uploadMore": "Please use “Choose another file” to upload a file with front and back."
+            },
+            "contour": {
+                "question": "Which colour is your cut line?",
+                "intro": "We found several spot colours in your file and are not sure which one is the line for contour cutting.",
+                "none": "None of them – the cut line is missing",
+                "noneHint": "Then the cut line is missing. Please create it as a separate spot colour and upload the file again via “Choose another file”.",
+                "open": "Please choose a colour – you cannot order before that.",
+                "chosen": "Cut line: %color%.",
+                "howTo": "How to create a cut line",
+                "step1": "Draw the contour as a path (stroke without fill) exactly where the cut should be.",
+                "step2": "Give the stroke its own spot colour named “CutContour” (e.g. 100 % magenta).",
+                "step3": "Set the stroke to “overprint”, so the design underneath stays complete.",
+                "step4": "Save as PDF without converting the spot colour to CMYK and upload the file again."
             }
         }
     },

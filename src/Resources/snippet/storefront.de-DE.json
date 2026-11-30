@@ -111,7 +111,8 @@
                     "choice": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
                     "approval": "Bitte bestätigen Sie die Hinweise zu Ihrer Datei.",
                     "question": "Bitte beantworten Sie die Frage zu Ihrer Datei.",
-                    "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen."
+                    "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen.",
+                    "contour": "Bitte wählen Sie, welche Farbe Ihre Schneidlinie ist."
                 }
             },
             "configurator": {
@@ -178,6 +179,19 @@
                 "saveError": "Ihre Angabe konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
                 "questionOpen": "Bitte wählen Sie eine Antwort – vorher können Sie nicht bestellen.",
                 "uploadMore": "Bitte laden Sie über „Andere Datei wählen“ eine Datei mit Vorder- und Rückseite hoch."
+            },
+            "contour": {
+                "question": "Welche Farbe ist Ihre Schneidlinie?",
+                "intro": "Wir haben in Ihrer Datei mehrere Volltonfarben gefunden und wissen nicht sicher, welche die Linie für den Konturschnitt ist.",
+                "none": "Keine davon – die Schneidlinie fehlt",
+                "noneHint": "Dann fehlt die Schneidlinie. Bitte legen Sie sie als eigene Volltonfarbe an und laden Sie die Datei über „Andere Datei wählen“ erneut hoch.",
+                "open": "Bitte wählen Sie eine Farbe – vorher können Sie nicht bestellen.",
+                "chosen": "Schneidlinie: %color%.",
+                "howTo": "So legen Sie eine Schneidlinie an",
+                "step1": "Zeichnen Sie die Kontur als Pfad (Linie ohne Füllung) genau dort, wo geschnitten werden soll.",
+                "step2": "Geben Sie der Linie eine eigene Volltonfarbe mit dem Namen „CutContour“ (z. B. 100 % Magenta).",
+                "step3": "Stellen Sie die Linie auf „Kontur überdrucken“, damit das Motiv darunter vollständig bleibt.",
+                "step4": "Speichern Sie als PDF, ohne die Volltonfarbe in CMYK umzuwandeln, und laden Sie die Datei erneut hoch."
             }
         }
     },

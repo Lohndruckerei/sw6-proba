@@ -35,6 +35,7 @@ import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } fro
 import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
 import { distributionPayload, distributionStatus, parseQuantity } from './distribution.js';
 import { sumText } from './render-pages.js';
+import { NONE as CONTOUR_NONE, savedContour } from './contour.js';
 import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
 import { checkSummary } from './render-check.js';
 import { createResumeStore, targetKey } from './resume-store.js';
@@ -263,7 +264,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (uploaded) {
             this.resumeStore.clear(this.resumeKey);
             const a = this.cartItem.artwork || {};
-            this.entries = [uploadedEntry(uploaded, a.acknowledgements || [], { distribution: a.distribution, answers: a.answers })];
+            this.entries = [uploadedEntry(uploaded, a.acknowledgements || [], { distribution: a.distribution, answers: a.answers, cutContourColor: a.cutContourColor })];
             this.renderList();
             this.changed();
             return;
@@ -321,6 +322,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (save) this.distSave(save.getAttribute('data-lp-dist-save'));
         });
         this.el.addEventListener('change', (e) => {
+            const contour = e.target.closest?.('[data-lp-contour-choice]');
+            if (contour) { this.chooseContour(contour.getAttribute('data-lp-contour-choice'), contour.value, contour.id); return; }
             const answer = e.target.closest?.('[data-lp-answer]');
             if (answer) { this.answer(answer.getAttribute('data-lp-answer'), answer.value, answer.id); return; }
             const box = e.target.closest?.('[data-lp-ack]');
@@ -436,7 +439,32 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const distribution = this.entries.filter((e) => e.status === 'done' && e.distSaved)
             .flatMap((e) => distributionPayload(e.upload.id, e.distSaved));
         const answers = answersPayload(this.entries);
-        return { ...(distribution.length ? { distribution } : {}), ...(answers.length ? { answers } : {}) };
+        const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
+        const color = done ? savedContour(done.upload, done.contour) : null;
+        return { ...(distribution.length ? { distribution } : {}), ...(answers.length ? { answers } : {}), ...(color ? { cutContourColor: color } : {}) };
+    }
+
+    /** Konturfarbe wählen (F8) und speichern; „keine davon“ speichert nichts und zeigt den Hinweis auf eine neue Datei. */
+    async chooseContour(id, value, focusId) {
+        const entry = this.entries.find((e) => e.id === id);
+        if (!entry) return;
+        const before = entry.contour;
+        this.setEntry(id, { contour: value }, true);
+        document.getElementById(focusId)?.focus();
+        const color = value === CONTOUR_NONE ? null : value;
+        this.announce(color ? this.t('contour.chosen', { color }) : this.t('contour.noneHint'));
+        const lineItemId = this.options.target?.lineItemId;
+        if (lineItemId) {
+            try {
+                const item = await this.client.updateLineItemArtwork(lineItemId, { cutContourColor: color });
+                document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
+            } catch (err) {
+                this.setEntry(id, { contour: before }, true);
+                this.notice(err?.errors?.[0]?.detail || this.t('pages.saveError'));
+                return;
+            }
+        }
+        this.changed();
     }
 
     /** Eingabe in der Aufteilung: Summe live prüfen, ohne die Liste neu zu bauen (Fokus bleibt im Feld). */
@@ -588,7 +616,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 },
             });
             this.resumeStore.clear(this.resumeKey);
-            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null, ...pagesState(upload) }, true);
+            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null, contour: null, ...pagesState(upload) }, true);
             const doneEntry = this.entries.find((e) => e.id === entry.id);
             this.announce(`${this.t('live.done', { name: entry.name })} ${this.t('check.title')}: ${checkSummary(doneEntry, this.ctx())}`);
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });

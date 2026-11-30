@@ -117,6 +117,8 @@ export default class LdProbaOrderGuardPlugin extends window.PluginBaseClass {
         const q = (sel) => target.querySelector(sel);
         let focusable = null;
         if (reason === 'approval') focusable = q('[data-lp-ack]:not(:checked)');
+        if (reason === 'contour') focusable = q('[data-lp-contour-choice]');
+        if (reason === 'question') focusable = q('[data-lp-answer]');
         if (reason === 'choice') {
             const channel = q('[data-lp-ext-channel]');
             focusable = channel && !channel.value ? channel : (q('[data-lp-delivery-choice]:checked') || q('[data-lp-delivery-choice]'));

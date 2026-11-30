@@ -5,6 +5,7 @@
  * Rein funktional.
  *
  * Gründe: choice (Lieferweg fehlt), approval (Hinweis nicht bestätigt), question (Frage zur Datei offen),
+ *         contour (Konturfarbe bei Freiformschnitt nicht gewählt),
  *         other (Backend meldet canOrder: false ohne erkennbaren Grund).
  */
 
@@ -22,6 +23,8 @@ export function blockReason(item) {
     if (item.state === 'choice_missing') return 'choice';
     if (item.state === 'approval_missing' || (item.openApprovals || []).length) return 'approval';
     if (openQuestions(item).length) return 'question';
+    const contour = (item.uploads || []).some((u) => u.cutContour?.status === 'choose') && !item.artwork?.cutContourColor;
+    if (contour) return 'contour';
     return null;
 }
 
