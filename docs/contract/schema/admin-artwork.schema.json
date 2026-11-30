@@ -253,7 +253,9 @@
           "upload",
           "approve",
           "release",
-          "resend"
+          "resend",
+          "approval_request",
+          "approval_reminders_restart"
         ]
       }
     },
@@ -273,6 +275,82 @@
       "description": "Übergaben dieser Position, neueste zuerst (0.2)",
       "items": {
         "$ref": "#/$defs/handover"
+      }
+    },
+    "approval": {
+      "description": "Aktueller bzw. letzter Korrekturabzug (0.4, README „Erinnerung an offene Druckfreigaben“); null, wenn nie gesendet",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "id",
+        "state",
+        "versionId",
+        "expiresAt",
+        "reminderCount"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "approved",
+            "rejected",
+            "expired",
+            "superseded"
+          ]
+        },
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "versionNumber": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sentAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reminderCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastReminderAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "remindersStoppedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "nach der dritten Erinnerung (Kundenservice)"
+        },
+        "decidedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
       }
     }
   },

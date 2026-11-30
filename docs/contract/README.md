@@ -103,3 +103,31 @@ Fragen zum Entwurf (Nummern ab Q24, weil der Entwurf `contract/uebergabe` Q19–
 | Q25 | Status nach „Ändern“ nur mit Kommentar | zurück in den Arbeitsplatz: `manual_review`, bei „Übernahme offener Daten“ `in_work`; neues Ereignis `proba.artwork.approval_declined` |
 | Q26 | Name des Freigebenden | optional, vorbelegt mit dem Namen aus der Bestellung; Zeitpunkt, IP und Version reichen für den Nachweis |
 | Q27 | Teilfreigabe einzelner Seiten | nein, der Korrekturabzug wird immer als Ganzes freigegeben oder abgelehnt |
+
+## Erinnerung an offene Druckfreigaben (Entwurf 2026-11-30, Q24, Zuschnitt vom Benutzer entschieden)
+
+Wie bei fehlenden Daten (KONZEPT 3.9, Q16): **täglich, nur an Werktagen ab 8 Uhr**, Feiertage aus der Einstellung
+`holidays`; Teil der stündlichen Aufgabe `proba.artwork_reminder` bzw. `bin/console proba:reminder:run`.
+
+- **Wer**: jeder offene Korrekturabzug (`ld_proba_approval` ohne Entscheidung, nicht überholt, Position in
+  `awaiting_approval`, Version noch aktuell, Link noch gültig), frühestens am Werktag nach dem Senden, höchstens
+  einmal am Tag.
+- **Link**: Die Erinnerung enthält **denselben Link** wie die erste Mail (Token zusätzlich verschlüsselt gespeichert,
+  wie bei der Übergabe); gültig bis `expiresAt` (Einstellung `customerLinkDays`). Neu senden = der Mitarbeiter sendet
+  den Korrekturabzug erneut (`ApprovalService::request()`, der ältere Link wird `superseded`, die Zählung beginnt neu).
+- **Nach der dritten Erinnerung** (Benutzer): keine weiteren; Ereignis `proba.artwork.approval_reminders_exhausted` →
+  Ordo legt für den Kundenservice die Aufgabe „Kunden wegen Druckfreigabe kontaktieren“ an. Der Kundenservice kann die
+  Erinnerungen neu starten (`ApprovalReminderService::restart($artworkId)`, public, lose aus Ordo).
+- **Link abgelaufen** (Benutzer): Status bleibt `awaiting_approval`; einmalig Ereignis `proba.artwork.approval_expired`;
+  im Arbeitsplatz ist die Position dringend mit nächster Aktion „Korrekturabzug neu senden“.
+- **Ereignisse** (eigene, Benutzer; Flow-Ereignisse mit Bestellung, Empfänger Kunde):
+  - `proba.artwork.approval_reminded`: `artwork` {id, status, lineItemId, lineItemLabel, versionNumber, reminderNumber,
+    maxReminders (3), approvalUrl, approvalExpiresAt, message}
+  - `proba.artwork.approval_reminders_exhausted`: dieselben Felder (für Ordo: Aufgabe an den Kundenservice)
+  - `proba.artwork.approval_expired`: {id, status, lineItemId, lineItemLabel, versionNumber, approvalExpiresAt}
+- **Admin-API 0.4** (Akte): `approval` = aktueller bzw. letzter Korrekturabzug {id, state (open, approved, rejected,
+  expired, superseded), versionId, versionNumber, sentAt, expiresAt, reminderCount, lastReminderAt,
+  remindersStoppedAt, decidedAt} oder null. Routen für den Arbeitsplatz: `POST /_action/ld-proba/artwork/{id}/approval`
+  {versionId, text?} (Korrekturabzug senden bzw. neu senden, `ld_proba.editor`, Dienst `ApprovalService::request()`)
+  und `POST /_action/ld-proba/artwork/{id}/approval/reminders/restart` (`ld_proba.editor`).
+  `allowedActions` um `approval_request` und `approval_reminders_restart`.
