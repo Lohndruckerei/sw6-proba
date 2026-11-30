@@ -74,6 +74,8 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
   Druckfreigabe kontaktieren“; Neustart über `ApprovalReminderService::restart($artworkId)` (public, lose).
   `proba.artwork.approval_expired` (Link abgelaufen, einmalig) ist für Ordo nur Anlass zum Neulesen; der Status bleibt
   `awaiting_approval`. Vertrag: `docs/contract/README.md` „Erinnerung an offene Druckfreigaben“.
+- **Stand Ordo (sw6-ordo 6135a25)**: Ordo hat noch keine Aufgabenliste. Beide Kundenservice-Aufgaben (fehlende Daten,
+  Druckfreigabe) kommen erst mit ihr; bis dahin sieht der Kundenservice die Positionen nur über ihren Status.
 - **Übernahme offener Daten**: Auch Ordo-Mitarbeiter (Kundenservice) dürfen den Korrekturabzug an den Kunden senden
   (Proba-Service `ApprovalService::request()`, Recht `ld_proba.editor` oder `ld_ordo.service`).
 - Arbeitsplatz Datenprüfung: **eigener Proba-Vollbild-Arbeitsplatz** `#/proba/<bereich>` (KONZEPT 3.6). Der
