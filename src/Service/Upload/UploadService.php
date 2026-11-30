@@ -16,7 +16,9 @@ use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
@@ -335,6 +337,34 @@ class UploadService
         }
 
         return $upload;
+    }
+
+    /**
+     * Nicht bestellte Uploads nach Ablauf löschen (KONZEPT 3.1: nach 30 Tagen), samt Dateien und Teilstücken.
+     * Bestellte Uploads (artworkFileId gesetzt) bleiben als Verweis der Version erhalten.
+     *
+     * @return int Anzahl gelöschter Uploads
+     */
+    public function deleteExpired(Context $context, ?\DateTimeInterface $now = null, int $limit = 500): int
+    {
+        $now ??= new \DateTimeImmutable();
+        $criteria = (new Criteria())
+            ->addFilter(new RangeFilter('expiresAt', [RangeFilter::LT => $now->format('Y-m-d H:i:s.v')]))
+            ->addFilter(new EqualsFilter('artworkFileId', null))
+            ->setLimit($limit);
+        $ids = $this->uploadRepository->searchIds($criteria, $context)->getIds();
+        foreach ($ids as $id) {
+            try {
+                $this->privateFilesystem->deleteDirectory(self::DIR . $id);
+            } catch (\Throwable) {
+                // Ordner fehlt schon – Datensatz trotzdem löschen
+            }
+        }
+        if ($ids !== []) {
+            $this->uploadRepository->delete(array_map(static fn ($id): array => ['id' => $id], array_values($ids)), $context);
+        }
+
+        return \count($ids);
     }
 
     /**

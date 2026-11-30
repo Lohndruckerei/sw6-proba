@@ -15,6 +15,8 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\CheckOrigin;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
@@ -26,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Bestellabschluss (KONZEPT 3.1): je Position mit Druckdaten ein ld_proba_artwork mit Status (3.3), Lieferweg,
@@ -50,6 +53,7 @@ class OrderArtworkService
         private readonly UploadService $uploads,
         private readonly FilesystemOperator $privateFilesystem,
         private readonly LoggerInterface $logger,
+        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 
@@ -71,10 +75,19 @@ class OrderArtworkService
                 continue;
             }
             try {
-                $created[] = $this->createForLineItem($order, $lineItem, $context);
+                $artwork = $this->createForLineItem($order, $lineItem, $context);
+                $created[] = $artwork['id'];
             } catch (\Throwable $e) {
                 $this->logger->error('Proba: Druckdaten der Position nicht übernommen', [
                     'orderId' => $order->getId(), 'lineItemId' => $lineItem->getId(), 'error' => $e->getMessage(),
+                ]);
+                continue;
+            }
+            try {
+                $this->dispatch($order, $artwork, $context);
+            } catch (\Throwable $e) {
+                $this->logger->error('Proba: Ereignis zur Position fehlgeschlagen', [
+                    'artworkId' => $artwork['id'], 'status' => $artwork['status'], 'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -92,7 +105,10 @@ class OrderArtworkService
         return ($payload[CartArtworkService::PAYLOAD_KEY]['required'] ?? false) === true;
     }
 
-    private function createForLineItem(OrderEntity $order, OrderLineItemEntity $lineItem, SalesChannelContext $context): string
+    /**
+     * @return array<string, mixed> Werte für die Ereignisse (id, status, delivery, lineItemId, …)
+     */
+    private function createForLineItem(OrderEntity $order, OrderLineItemEntity $lineItem, SalesChannelContext $context): array
     {
         $payload = $lineItem->getPayload() ?? [];
         $artwork = (\is_array($payload[CartArtworkService::PAYLOAD_KEY] ?? null) ? $payload[CartArtworkService::PAYLOAD_KEY] : []) + [
@@ -180,7 +196,30 @@ class OrderArtworkService
             $this->adopt($artworkId, $upload, $path, $fileId, $context);
         }
 
-        return $artworkId;
+        return [
+            'id' => $artworkId,
+            'status' => $status,
+            'delivery' => $artwork['delivery'],
+            'lineItemId' => $lineItem->getId(),
+            'lineItemLabel' => $lineItem->getLabel(),
+            'externalChannel' => \is_array($artwork['external']) ? ($artwork['external']['channel'] ?? null) : null,
+            'externalNote' => \is_array($artwork['external']) ? ($artwork['external']['note'] ?? null) : null,
+            'receivedAt' => $uploads !== [] ? $now : null,
+        ];
+    }
+
+    /**
+     * proba.artwork.received (Daten mit der Bestellung da) bzw. proba.artwork.awaiting (Daten fehlen noch).
+     * Mit dem Namen verschickt, damit andere Plugins ohne Proba-Klassen zuhören können.
+     *
+     * @param array<string, mixed> $artwork
+     */
+    private function dispatch(OrderEntity $order, array $artwork, SalesChannelContext $context): void
+    {
+        $event = \in_array($artwork['status'], [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)
+            ? new ArtworkAwaitingEvent($order, $artwork, $context->getContext())
+            : new ArtworkReceivedEvent($order, $artwork, $context->getContext());
+        $this->dispatcher->dispatch($event, $event->getName());
     }
 
     /**
