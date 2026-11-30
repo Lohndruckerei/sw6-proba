@@ -142,8 +142,10 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
   - `decline`: angefragte Version `rejected`, zurück auf `released`, optional Nachricht an den Kunden.
   - Ereignis `proba.artwork.exchange_decided` {decision: accepted | declined, versionId, versionNumber, previousVersionId,
     target, supplierId}.
-- **Für Opus (abzustimmen)**: Bei `accepted` bleibt der Job angehalten, bis das nächste `proba.artwork.released` mit der
-  neuen Version kommt (nicht sofort übernehmen, wie bisher in 5. beschrieben); `declined` → Job freigeben.
+- **Für Opus (abgestimmt, sw6-opus a396f04)**: Bei `accepted` bleibt der Job angehalten (Grund „Neue Daten in Prüfung“),
+  bis das nächste `proba.artwork.released` mit dieser `versionId` kommt; erst dann übernimmt Opus die Version und gibt
+  frei (ersetzt das sofortige Übernehmen aus 5.). `declined` → Job freigeben. Ereignisse mit `target` ≠ opus ignoriert
+  Opus. Kommt nach `accepted` kein `released`, bleibt der Job sichtbar angehalten; abgebrochen wird dann über Opus bzw. Ordo.
 - **Protokoll**: `exchange.requested`, `exchange.replaced` (direkt ersetzt), `exchange.accepted`, `exchange.declined`.
 
 ### Lieferant über den LieferLotse (X5, Zweck `artwork_out`)
