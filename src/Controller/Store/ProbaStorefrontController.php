@@ -53,6 +53,18 @@ class ProbaStorefrontController
         return $this->private($this->storeApi->quickCheck($request, $context));
     }
 
+    #[Route(path: '/ld-proba/cart/artwork', name: 'frontend.ld-proba.cart.artwork', methods: ['GET'])]
+    public function cartArtwork(SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->cartArtwork($context, self::PREFIX));
+    }
+
+    #[Route(path: '/ld-proba/cart/line-item/{lineItemId}/artwork', name: 'frontend.ld-proba.cart.line-item.artwork', methods: ['PATCH'])]
+    public function cartLineItemArtwork(string $lineItemId, Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->cartLineItemArtwork($lineItemId, $request, $context, self::PREFIX));
+    }
+
     #[Route(path: '/ld-proba/upload/{uploadId}', name: 'frontend.ld-proba.upload.get', methods: ['GET'])]
     public function uploadGet(string $uploadId, SalesChannelContext $context): Response
     {

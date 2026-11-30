@@ -66,6 +66,14 @@
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\ContextTokenSubscriber"/>
 
+        <!-- Warenkorb: Lieferweg, Aufteilung, Kundenfreigaben, Bestellsperre -->
+        <service id="Lohndruckerei\Proba\Service\Cart\CartArtworkService">
+            <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Service\Cart\ArtworkCartValidator">
+            <tag name="shopware.cart.validator"/>
+        </service>
+
         <!-- Store-API und Storefront-Routen (docs/contract) -->
         <service id="Lohndruckerei\Proba\Controller\Store\ProbaStoreApiController" public="true">
             <tag name="controller.service_arguments"/>

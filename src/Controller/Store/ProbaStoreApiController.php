@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Controller\Store;
 
+use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -35,6 +36,7 @@ class ProbaStoreApiController
         private readonly UploadService $uploads,
         private readonly UploadSerializer $serializer,
         private readonly UploadOptions $options,
+        private readonly CartArtworkService $cartArtwork,
     ) {
     }
 
@@ -75,6 +77,25 @@ class ProbaStoreApiController
     public function quickCheck(Request $request, SalesChannelContext $context): JsonResponse
     {
         return $this->handle($context, fn () => new JsonResponse($this->uploads->quickCheck($this->body($request), $context)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/cart/artwork', name: 'store-api.ld-proba.cart.artwork', methods: ['GET'])]
+    public function cartArtwork(SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->cartArtwork->state($context, $prefix)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/cart/line-item/{lineItemId}/artwork', name: 'store-api.ld-proba.cart.line-item.artwork', methods: ['PATCH'])]
+    public function cartLineItemArtwork(string $lineItemId, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->cartArtwork->patch(
+            $lineItemId,
+            $this->body($request),
+            $context,
+            $prefix,
+            CartArtworkService::sourceFor($prefix),
+            $request->getClientIp()
+        )));
     }
 
     #[Route(path: '/store-api/ld-proba/upload/{uploadId}', name: 'store-api.ld-proba.upload.get', methods: ['GET'])]

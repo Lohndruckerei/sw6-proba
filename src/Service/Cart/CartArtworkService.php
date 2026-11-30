@@ -1,0 +1,528 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\Cart;
+
+use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
+use Lohndruckerei\Proba\Core\Content\Artwork\DeliveryType;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
+use Lohndruckerei\Proba\Service\LogWriter;
+use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Lohndruckerei\Proba\Service\Upload\UploadOptions;
+use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
+use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+
+/**
+ * Druckdaten im Warenkorb (Vertrag cart-artwork.schema.json, line-item-artwork.schema.json):
+ * Payload `ldProba` je Position lesen und schreiben, Stand je Position und `canOrder` berechnen.
+ *
+ * Bestellen ist gesperrt, solange eine Position mit Druckdaten keinen Lieferweg hat (Q1), Hinweise mit
+ * Kundenfreigabe offen sind (S9) oder eine Frage zu den Seiten unbeantwortet ist. Fehler der Schnellprüfung
+ * sperren nicht: Der Kunde darf bestellen, Proba meldet sich nach der Bestellung (KONZEPT 1).
+ */
+class CartArtworkService
+{
+    public const PAYLOAD_KEY = 'ldProba';
+    public const MENSURA_KEY = 'ldMensura';
+
+    public const STATE_CHOICE_MISSING = 'choice_missing';
+    public const STATE_LATER = 'later';
+    public const STATE_EXTERNAL = 'external';
+    public const STATE_UPLOAD_OK = 'upload_ok';
+    public const STATE_UPLOAD_WARNING = 'upload_warning';
+    public const STATE_UPLOAD_ERROR = 'upload_error';
+    public const STATE_NOT_REQUIRED = 'not_required';
+    public const STATE_APPROVAL_MISSING = 'approval_missing';
+
+    private const EMPTY_ARTWORK = [
+        'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [],
+        'cutContourColor' => null, 'acknowledgements' => [], 'answers' => [],
+    ];
+
+    public function __construct(
+        private readonly CartService $cartService,
+        private readonly UploadService $uploads,
+        private readonly UploadSerializer $serializer,
+        private readonly UploadOptions $options,
+        private readonly EntityRepository $acknowledgementRepository,
+        private readonly LogWriter $log,
+    ) {
+    }
+
+    /**
+     * @return array{canOrder: bool, items: list<array<string, mixed>>}
+     */
+    public function state(SalesChannelContext $context, string $routePrefix): array
+    {
+        return $this->stateOf($this->cartService->getCart($context->getToken(), $context), $context, $routePrefix);
+    }
+
+    /**
+     * @return array{canOrder: bool, items: list<array<string, mixed>>}
+     */
+    public function stateOf(Cart $cart, SalesChannelContext $context, string $routePrefix): array
+    {
+        $lineItems = $this->printable($cart);
+        $uploads = $this->uploadsFor($lineItems, $context);
+        $items = [];
+        $canOrder = true;
+        foreach ($cart->getLineItems() as $lineItem) {
+            if ($lineItem->getType() !== LineItem::PRODUCT_LINE_ITEM_TYPE && !self::requiresArtwork($lineItem)) {
+                continue; // Rabatte, Gutscheine …
+            }
+            $item = $this->item($lineItem, $uploads, $context, $routePrefix);
+            $canOrder = $canOrder && !$item['blocking'];
+            unset($item['blocking']);
+            $items[] = $item;
+        }
+
+        return ['canOrder' => $canOrder, 'items' => $items];
+    }
+
+    /**
+     * Positionen, die das Bestellen sperren (für die Prüfung beim Bestellen).
+     *
+     * @return list<array{lineItemId: string, label: string, state: string}>
+     */
+    public function blocking(Cart $cart, SalesChannelContext $context): array
+    {
+        $lineItems = $this->printable($cart);
+        if ($lineItems === []) {
+            return [];
+        }
+        $uploads = $this->uploadsFor($lineItems, $context);
+        $blocking = [];
+        foreach ($lineItems as $lineItem) {
+            $item = $this->item($lineItem, $uploads, $context, '');
+            if ($item['blocking']) {
+                $blocking[] = ['lineItemId' => $lineItem->getId(), 'label' => (string) $lineItem->getLabel(), 'state' => $item['state']];
+            }
+        }
+
+        return $blocking;
+    }
+
+    /**
+     * Payload `ldProba` einer Position setzen; fehlende Felder bleiben unverändert.
+     *
+     * @param array<string, mixed> $patch line-item-artwork.schema.json
+     *
+     * @return array<string, mixed> neuer Stand der Position (cart-artwork $defs/item)
+     */
+    public function patch(string $lineItemId, array $patch, SalesChannelContext $context, string $routePrefix, string $source, ?string $ip): array
+    {
+        $cart = $this->cartService->getCart($context->getToken(), $context);
+        $lineItem = $cart->getLineItems()->get($lineItemId);
+        if ($lineItem === null) {
+            throw new UploadException(422, 'PROBA__LINE_ITEM_NOT_FOUND', 'error.line_item_not_found');
+        }
+        if (!self::requiresArtwork($lineItem)) {
+            throw new UploadException(422, 'PROBA__ARTWORK_NOT_REQUIRED', 'error.artwork_not_required');
+        }
+
+        $old = self::artwork($lineItem);
+        $new = $old;
+
+        if (\array_key_exists('delivery', $patch)) {
+            if ($patch['delivery'] !== null && !\in_array($patch['delivery'], DeliveryType::ALL, true)) {
+                throw new UploadException(422, 'PROBA__DELIVERY_INVALID', 'error.delivery_invalid');
+            }
+            $new['delivery'] = $patch['delivery'];
+        }
+        if (\array_key_exists('uploadIds', $patch)) {
+            $ids = $patch['uploadIds'];
+            if (!\is_array($ids) || \count($ids) > 50) {
+                throw UploadException::invalid('uploadIds');
+            }
+            $ids = array_values(array_unique(array_map('strval', $ids)));
+            foreach ($ids as $id) {
+                $upload = $this->uploads->load($id, $context); // 404 bei fremden Uploads
+                if ($upload->getState() !== \Lohndruckerei\Proba\Core\Content\Upload\UploadState::CHECKED) {
+                    throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
+                }
+            }
+            $new['uploadIds'] = $ids;
+            // Wer Dateien anhängt, hat den Lieferweg „Upload“ gewählt
+            if ($ids !== [] && !\array_key_exists('delivery', $patch)) {
+                $new['delivery'] = DeliveryType::UPLOAD;
+            }
+        }
+        if (\array_key_exists('external', $patch)) {
+            $external = $patch['external'];
+            if ($external !== null) {
+                if (!\is_array($external) || !\in_array($external['channel'] ?? null, UploadOptions::CHANNELS, true)
+                    || (isset($external['note']) && (!\is_string($external['note']) || mb_strlen($external['note']) > 500))) {
+                    throw new UploadException(422, 'PROBA__EXTERNAL_INVALID', 'error.external_invalid');
+                }
+                $external = ['channel' => $external['channel'], 'note' => isset($external['note']) ? trim($external['note']) : null];
+            }
+            $new['external'] = $external;
+        }
+        if (\array_key_exists('cutContourColor', $patch)) {
+            $color = $patch['cutContourColor'];
+            if ($color !== null && (!\is_string($color) || mb_strlen($color) > 255)) {
+                throw UploadException::invalid('cutContourColor');
+            }
+            $new['cutContourColor'] = $color;
+        }
+
+        // Ab hier werden die Uploads der Position gebraucht (Seiten, Hinweise, Fragen)
+        $uploads = [];
+        foreach ($new['uploadIds'] as $id) {
+            $uploads[$id] = $this->uploads->load($id, $context);
+        }
+
+        if (\array_key_exists('distribution', $patch)) {
+            $new['distribution'] = $this->distribution($patch['distribution'], $uploads, $lineItem->getQuantity());
+        }
+        if (\array_key_exists('answers', $patch)) {
+            $new['answers'] = $this->answers($patch['answers'], $uploads);
+        }
+        if (\array_key_exists('acknowledgements', $patch)) {
+            $new['acknowledgements'] = $this->acknowledge($patch['acknowledgements'], $uploads, $context, $source, $ip);
+        }
+        if ($new['delivery'] === DeliveryType::EXTERNAL && $new['external'] === null && \array_key_exists('delivery', $patch)) {
+            throw new UploadException(422, 'PROBA__EXTERNAL_INVALID', 'error.external_invalid');
+        }
+
+        $lineItem->setPayloadValue(self::PAYLOAD_KEY, $new);
+        $cart = $this->cartService->recalculate($cart, $context);
+
+        $changed = array_keys(array_filter($new, static fn ($value, string $key): bool => $value !== ($old[$key] ?? null), \ARRAY_FILTER_USE_BOTH));
+        if ($changed !== []) {
+            $this->log->customer($context, [], 'cart.artwork', array_intersect_key($old, array_flip($changed)), array_intersect_key($new, array_flip($changed)) + ['lineItemId' => $lineItemId]);
+        }
+
+        $lineItem = $cart->getLineItems()->get($lineItemId) ?? $lineItem;
+        $item = $this->item($lineItem, $this->uploadsFor([$lineItem], $context), $context, $routePrefix);
+        unset($item['blocking']);
+
+        return $item;
+    }
+
+    public static function requiresArtwork(LineItem $lineItem): bool
+    {
+        $payload = $lineItem->getPayload();
+        if (\is_array($payload[self::MENSURA_KEY]['configuration'] ?? null)) {
+            return true;
+        }
+
+        return ($payload[self::PAYLOAD_KEY]['required'] ?? false) === true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function artwork(LineItem $lineItem): array
+    {
+        $payload = $lineItem->getPayload()[self::PAYLOAD_KEY] ?? [];
+
+        return array_intersect_key(\is_array($payload) ? $payload : [], self::EMPTY_ARTWORK) + self::EMPTY_ARTWORK;
+    }
+
+    /**
+     * @param array<string, ProbaUploadEntity> $uploads
+     *
+     * @return array<string, mixed>
+     */
+    private function item(LineItem $lineItem, array $uploads, SalesChannelContext $context, string $routePrefix): array
+    {
+        $locale = $context->getLanguageInfo()->localeCode;
+        $t = static fn (string $key, array $params = []): string => ProbaTexts::get($key, $locale, $params);
+        $item = [
+            'lineItemId' => $lineItem->getId(),
+            'label' => (string) $lineItem->getLabel(),
+            'requiresArtwork' => false,
+            'artwork' => [],
+            'state' => self::STATE_NOT_REQUIRED,
+            'uploads' => [],
+            'reminder' => null,
+            'checkOption' => null,
+            'deliveryNote' => null,
+            'openApprovals' => [],
+            'blocking' => false,
+        ];
+        if (!self::requiresArtwork($lineItem)) {
+            return $item;
+        }
+
+        $artwork = self::artwork($lineItem);
+        $mensura = $lineItem->getPayload()[self::MENSURA_KEY] ?? [];
+        $checkOption = null;
+        foreach ((array) ($mensura['options'] ?? []) as $option) {
+            if (($option['group'] ?? null) === 'datencheck') {
+                $checkOption = ['kein' => 'none', 'check' => 'check', 'offen' => 'takeover'][$option['value'] ?? ''] ?? null;
+            }
+        }
+        $item['requiresArtwork'] = true;
+        $item['artwork'] = $artwork;
+        $item['checkOption'] = $checkOption;
+
+        $delivery = $artwork['delivery'];
+        $own = array_values(array_filter(array_map(static fn (string $id) => $uploads[$id] ?? null, $artwork['uploadIds'])));
+        $item['uploads'] = array_map(fn (ProbaUploadEntity $u): array => $this->serializer->toArray($u, $routePrefix), $own);
+
+        if ($delivery === DeliveryType::LATER || $delivery === DeliveryType::EXTERNAL) {
+            $note = $t('cart.delivery_note');
+            $date = \is_string($lineItem->getPayload()['ldDeliveryDate'] ?? null) ? self::formatDate($lineItem->getPayload()['ldDeliveryDate'], $locale) : null;
+            if ($date !== null) {
+                $note .= ' ' . $t('cart.delivery_note_date', ['date' => $date]);
+            }
+            $item['deliveryNote'] = $note;
+        }
+
+        if ($delivery === null || ($delivery === DeliveryType::UPLOAD && $own === []) || ($delivery === DeliveryType::EXTERNAL && $artwork['external'] === null)) {
+            $item['state'] = self::STATE_CHOICE_MISSING;
+            $item['reminder'] = $t('cart.reminder.choice_missing');
+            $item['blocking'] = true;
+
+            return $item;
+        }
+        if ($delivery === DeliveryType::LATER) {
+            $item['state'] = self::STATE_LATER;
+            $item['reminder'] = $t('cart.reminder.later');
+
+            return $item;
+        }
+        if ($delivery === DeliveryType::EXTERNAL) {
+            $item['state'] = self::STATE_EXTERNAL;
+            $item['reminder'] = $t('cart.reminder.external', ['mail' => $this->options->mail($context->getSalesChannelId())]);
+
+            return $item;
+        }
+
+        // Upload: offene Kundenfreigaben, unbeantwortete Fragen, schlechtestes Ergebnis
+        $acknowledged = [];
+        foreach ($artwork['acknowledgements'] as $ack) {
+            $acknowledged[($ack['uploadId'] ?? '') . '|' . ($ack['key'] ?? '')] = true;
+        }
+        $answered = [];
+        foreach ($artwork['answers'] as $answer) {
+            $answered[($answer['uploadId'] ?? '') . '|' . ($answer['key'] ?? '')] = true;
+        }
+        $statuses = [];
+        $openQuestion = false;
+        $chooseContour = false;
+        foreach ($own as $upload) {
+            $quickCheck = $upload->getQuickCheck() ?? [];
+            $statuses[] = $quickCheck['status'] ?? CheckResult::NOT_CHECKED;
+            foreach ($quickCheck['results'] ?? [] as $result) {
+                if (($result['customerApproval'] ?? false) && !isset($acknowledged[$upload->getId() . '|' . $result['key']])) {
+                    $item['openApprovals'][] = ['uploadId' => $upload->getId(), 'key' => $result['key'], 'message' => $result['message']];
+                }
+            }
+            $question = $upload->getAnalysis()['pages']['question'] ?? null;
+            if (\is_array($question) && !isset($answered[$upload->getId() . '|' . ($question['key'] ?? '')])) {
+                $openQuestion = true;
+            }
+            if (($upload->getAnalysis()['cutContour']['status'] ?? null) === 'choose' && $artwork['cutContourColor'] === null) {
+                $chooseContour = true;
+            }
+        }
+
+        if ($item['openApprovals'] !== []) {
+            $item['state'] = self::STATE_APPROVAL_MISSING;
+            $item['reminder'] = $t('cart.reminder.approval_missing');
+            $item['blocking'] = true;
+
+            return $item;
+        }
+
+        $worst = CheckResult::worst($statuses);
+        $item['state'] = match ($worst) {
+            CheckResult::ERROR => self::STATE_UPLOAD_ERROR,
+            CheckResult::WARNING, CheckResult::NOT_CHECKED => self::STATE_UPLOAD_WARNING,
+            default => self::STATE_UPLOAD_OK,
+        };
+        if ($openQuestion) {
+            $item['state'] = $worst === CheckResult::ERROR ? self::STATE_UPLOAD_ERROR : self::STATE_UPLOAD_WARNING;
+            $item['reminder'] = $t('cart.reminder.question');
+            $item['blocking'] = true;
+        } elseif ($worst === CheckResult::ERROR) {
+            $item['reminder'] = $t('cart.reminder.upload_error');
+        } elseif ($chooseContour) {
+            $item['reminder'] = $t('cart.reminder.contour');
+        }
+
+        return $item;
+    }
+
+    /**
+     * @param array<string, ProbaUploadEntity> $uploads
+     *
+     * @return list<array{uploadId: string, page: int, quantity: int}>
+     */
+    private function distribution(mixed $rows, array $uploads, int $quantity): array
+    {
+        if (!\is_array($rows)) {
+            throw UploadException::invalid('distribution');
+        }
+        $result = [];
+        $sum = 0;
+        foreach ($rows as $row) {
+            $id = \is_array($row) ? ($row['uploadId'] ?? null) : null;
+            $page = \is_array($row) ? ($row['page'] ?? null) : null;
+            $qty = \is_array($row) ? ($row['quantity'] ?? null) : null;
+            if (!\is_string($id) || !isset($uploads[$id]) || !\is_int($page) || $page < 1 || !\is_int($qty) || $qty < 0
+                || $page > max(1, (int) ($uploads[$id]->getPageCount() ?? 1))) {
+                throw new UploadException(422, 'PROBA__DISTRIBUTION_INVALID', 'error.distribution_invalid');
+            }
+            $result[] = ['uploadId' => $id, 'page' => $page, 'quantity' => $qty];
+            $sum += $qty;
+        }
+        if ($result !== [] && $sum !== $quantity) {
+            throw new UploadException(422, 'PROBA__DISTRIBUTION_SUM', 'error.distribution_sum', ['sum' => $sum, 'quantity' => $quantity], ['sum' => $sum, 'quantity' => $quantity]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, ProbaUploadEntity> $uploads
+     *
+     * @return list<array{uploadId: string, key: string, answer: string}>
+     */
+    private function answers(mixed $rows, array $uploads): array
+    {
+        if (!\is_array($rows)) {
+            throw UploadException::invalid('answers');
+        }
+        $result = [];
+        foreach ($rows as $row) {
+            $id = \is_array($row) ? ($row['uploadId'] ?? null) : null;
+            $question = \is_string($id) && isset($uploads[$id]) ? ($uploads[$id]->getAnalysis()['pages']['question'] ?? null) : null;
+            $allowed = \is_array($question) ? array_column($question['answers'] ?? [], 'key') : [];
+            if (!\is_array($question) || ($row['key'] ?? null) !== ($question['key'] ?? null) || !\in_array($row['answer'] ?? null, $allowed, true)) {
+                throw new UploadException(422, 'PROBA__ANSWER_INVALID', 'error.answer_invalid');
+            }
+            $result[] = ['uploadId' => $id, 'key' => (string) $row['key'], 'answer' => (string) $row['answer']];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Kundenfreigaben speichern (S9): Zeitpunkt, Wortlaut, IP, Quelle. Nur Hinweise mit customerApproval.
+     *
+     * @param array<string, ProbaUploadEntity> $uploads
+     *
+     * @return list<array{uploadId: string, key: string}>
+     */
+    private function acknowledge(mixed $rows, array $uploads, SalesChannelContext $context, string $source, ?string $ip): array
+    {
+        if (!\is_array($rows)) {
+            throw UploadException::invalid('acknowledgements');
+        }
+        $result = [];
+        $writes = [];
+        $existing = $this->existingAcknowledgements(array_keys($uploads), $context);
+        foreach ($rows as $row) {
+            $id = \is_array($row) ? ($row['uploadId'] ?? null) : null;
+            $key = \is_array($row) ? ($row['key'] ?? null) : null;
+            $match = null;
+            if (\is_string($id) && isset($uploads[$id])) {
+                foreach ($uploads[$id]->getQuickCheck()['results'] ?? [] as $r) {
+                    if ($r['key'] === $key && ($r['customerApproval'] ?? false)) {
+                        $match = $r;
+                    }
+                }
+            }
+            if ($match === null) {
+                throw new UploadException(422, 'PROBA__APPROVAL_UNKNOWN', 'error.approval_unknown');
+            }
+            $result[] = ['uploadId' => $id, 'key' => $key];
+            if (!isset($existing[$id . '|' . $key])) {
+                $writes[] = [
+                    'uploadId' => $id,
+                    'ruleKey' => $key,
+                    'wording' => $match['message'] . (isset($match['fix']) ? ' ' . $match['fix'] : ''),
+                    'source' => $source,
+                    'customerId' => $context->getCustomer()?->getId(),
+                    'ipAddress' => $ip,
+                    'acknowledgedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
+                ];
+                $existing[$id . '|' . $key] = true;
+            }
+        }
+        if ($writes !== []) {
+            $this->acknowledgementRepository->create($writes, $context->getContext());
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<string> $uploadIds
+     *
+     * @return array<string, true>
+     */
+    private function existingAcknowledgements(array $uploadIds, SalesChannelContext $context): array
+    {
+        if ($uploadIds === []) {
+            return [];
+        }
+        $criteria = (new Criteria())->addFilter(new EqualsAnyFilter('uploadId', $uploadIds));
+        $existing = [];
+        foreach ($this->acknowledgementRepository->search($criteria, $context->getContext())->getEntities() as $ack) {
+            $existing[$ack->getUploadId() . '|' . $ack->getRuleKey()] = true;
+        }
+
+        return $existing;
+    }
+
+    /**
+     * @return list<LineItem>
+     */
+    private function printable(Cart $cart): array
+    {
+        return array_values(array_filter($cart->getLineItems()->getElements(), static fn (LineItem $li): bool => self::requiresArtwork($li)));
+    }
+
+    /**
+     * @param list<LineItem> $lineItems
+     *
+     * @return array<string, ProbaUploadEntity>
+     */
+    private function uploadsFor(array $lineItems, SalesChannelContext $context): array
+    {
+        $ids = [];
+        foreach ($lineItems as $lineItem) {
+            foreach (self::artwork($lineItem)['uploadIds'] as $id) {
+                $ids[] = (string) $id;
+            }
+        }
+
+        return $this->uploads->loadMany(array_values(array_unique($ids)), $context);
+    }
+
+    private static function formatDate(string $date, string $locale): ?string
+    {
+        try {
+            $value = new \DateTimeImmutable($date);
+        } catch (\Exception) {
+            return null;
+        }
+        if (!class_exists(\IntlDateFormatter::class)) {
+            return $value->format('d.m.Y');
+        }
+        $de = ProbaTexts::language($locale) === 'de';
+        $formatter = new \IntlDateFormatter($de ? 'de_DE' : 'en_GB', \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, null, null, $de ? 'EEEE, dd.MM.yyyy' : 'EEEE, d MMMM yyyy');
+
+        return $formatter->format($value) ?: $value->format('d.m.Y');
+    }
+
+    public static function sourceFor(string $routePrefix): string
+    {
+        return str_starts_with($routePrefix, '/store-api') ? AcknowledgementSource::PORTAL : AcknowledgementSource::SHOP;
+    }
+}

@@ -338,6 +338,32 @@ class UploadService
     }
 
     /**
+     * Mehrere Uploads auf einmal; fremde oder gelöschte fehlen im Ergebnis.
+     *
+     * @param list<string> $uploadIds
+     *
+     * @return array<string, ProbaUploadEntity>
+     */
+    public function loadMany(array $uploadIds, SalesChannelContext $context): array
+    {
+        $uploadIds = array_values(array_filter($uploadIds, static fn (string $id): bool => Uuid::isValid($id)));
+        if ($uploadIds === []) {
+            return [];
+        }
+        $criteria = (new Criteria($uploadIds))->addFilter(new EqualsFilter('salesChannelId', $context->getSalesChannelId()));
+        $customerId = $context->getCustomer()?->getId();
+        $result = [];
+        foreach ($this->uploadRepository->search($criteria, $context->getContext())->getEntities() as $upload) {
+            $ownToken = $upload->getContextToken() !== null && hash_equals($upload->getContextToken(), $context->getToken());
+            if ($ownToken || ($customerId !== null && $upload->getCustomerId() === $customerId)) {
+                $result[$upload->getId()] = $upload;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Setzt die Teilstücke in einer temporären Datei zusammen.
      */
     private function assemble(ProbaUploadEntity $upload): string
