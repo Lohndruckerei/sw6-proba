@@ -151,4 +151,4 @@ Protokoll `ld_proba_log`.
 | LieferLotse | `ld_supplier_material`, `MaterialSupplierProvider`, Lieferant „INTERN“, `SupplierArtworkService`, Weg je Schnittstelle (Dateien oder nur Link) | Vorschlag des LieferLotse eingearbeitet (2., 5.); Umsetzung nach Freigabe durch den Benutzer im LieferLotse |
 | Ordo | `PositionTargetProvider`, `ordo.position.target_changed`, Ordo Archiv (`ArchiveService`/`ArchiveProvider`) | Vorschlag von Ordo eingearbeitet (sw6-ordo 92a3df8); offen beim Benutzer: Aufbewahrungsdauer und Ablageort des Archivs |
 | Ordo ↔ Mensura | Woher Ordo die Material-ID einer Position nimmt | Sache von Ordo und Mensura |
-| Opus | Übernahme bei `target = opus` (Lieferant mit `internal`), Lesen aus dem Archiv | noch anzufragen |
+| Opus | `released` als Auslöser, Lesen aus dem Archiv, Station/Maschine fürs Auftragsblatt, `JobStatusProvider`/`opus.job.started` | Q28–Q31 entschieden (5.); Opus angefragt |
