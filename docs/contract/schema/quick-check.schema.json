@@ -109,7 +109,8 @@
                 "minimum": 0
               }
             }
-          }
+          },
+          "description": "Vorschlag Stück je Motiv; bei beidseitigem Druck nur die Vorderseiten (1, 3, …), die folgende Seite ist die Rückseite (ab 0.4.1)"
         },
         "sides": {
           "type": "integer",
