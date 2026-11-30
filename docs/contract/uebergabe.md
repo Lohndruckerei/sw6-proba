@@ -70,11 +70,19 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
 ## 5. Wege der Übergabe
 
 ### Opus (interne Produktion, X2)
-- Proba sendet `proba.artwork.released` mit `artwork.target = opus` und `artwork.files[] = {name, path (privates
-  Dateisystem), sha256, pageCount, distribution, answers}`, dazu Bestellung und Position.
-- Opus legt den Job an bzw. gibt die Station „Datenprüfung“ frei; Opus meldet später `opus.job.started` (ab dann nur
-  noch Datentausch über Klärung, Q3).
-- Lesend zusätzlich `ArtworkFileProvider::releasedFiles($lineItemId)` (INTEGRATION.md 1) für Opus und LieferLotse.
+Entschieden (Benutzer, 2026-11-30, Q28–Q31):
+- **Auslöser (Q28)**: das Ereignis `proba.artwork.released` mit `artwork.target = opus` (Lieferant mit `internal`),
+  `artwork.files[] = {name, archiveFileId?, path (privates Dateisystem), sha256, pageCount, distribution, answers}`,
+  dazu Bestellung, Position und Auftragsblatt. Opus legt daraufhin den Job an bzw. gibt die Station „Datenprüfung“ frei.
+- **Dateien (Q29)**: Opus liest **aus dem Ordo Archiv** (`ArchiveProvider`, `stream($archiveFileId)`). Ohne Ordo liest
+  Opus über `ArtworkFileProvider::releasedFiles($lineItemId)` (INTEGRATION.md 1) aus Probas Ablage.
+- **Auftragsblatt (Q30)** zusätzlich mit **Liefertermin**, **Versandart** und **Station/Maschine**. Liefertermin und
+  Versandart liest Proba aus der Bestellung bzw. Position (Mensura, Vectura, lose). Station/Maschine plant Opus. Proba
+  fragt sie lose bei Opus ab (Vorschlag `opus`-Dienst, mit Opus abzustimmen); steht sie bei der Übergabe noch nicht fest,
+  bleibt das Feld leer, und Opus druckt das Blatt nach der Planung neu bzw. ergänzt es.
+- **Datentausch (Q31)**: bis zum Produktionsstart ersetzt Proba die Datei (neue Version, Ereignis `proba.artwork.superseded`,
+  neue Übergabe). Ab `opus.job.started` nur noch über die Klärung (Q3): `proba.artwork.exchange_requested` → Opus hält
+  den Job an, `proba.artwork.exchange_decided` → Opus übernimmt die neue Version oder läuft weiter.
 
 ### Lieferant über den LieferLotse (X5, Zweck `artwork_out`)
 | Fall | Vorschlag | Änderung im LieferLotse |
@@ -131,6 +139,10 @@ Protokoll `ld_proba_log`.
 | Q21 | Gültigkeit des Download-Links | **einstellbar** (Lieferant und Kunde getrennt, Vorgabe 14 Tage). Druckdaten-**Archiv** (Webserver, lokaler Server oder andere Ablage) als eigenes Modul **„Ordo Archiv“** in Ordo; Mitarbeiter von Ordo, Proba, Opus und die Leitung haben **immer** Zugriff und können herunterladen; das Archiv ist auch für Proba und Opus zugänglich |
 | Q22 | Automatische Übergabe | **erst per Klick**, später optional automatisch (je Lieferant bzw. Daten-Option) |
 | Q23 | Auftragsblatt | **Shopware-Dokument**, vom Benutzer anpassbar (4.) |
+| Q28 | Auslöser für die interne Produktion | Ereignis **`proba.artwork.released`** (5. Opus) |
+| Q29 | Woher liest Opus die Dateien? | aus dem **Ordo Archiv**, ohne Ordo aus Proba |
+| Q30 | Auftragsblatt zusätzlich | **Liefertermin, Versandart, Station/Maschine** |
+| Q31 | Datentausch nur über Klärung | **ab Produktionsstart** (`opus.job.started`), vorher ersetzt Proba die Datei |
 
 ## 9. Offene Abstimmungen
 
