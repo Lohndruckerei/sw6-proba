@@ -346,7 +346,7 @@ Druckfreigabe des Korrekturabzugs (Store-API 0.5.1, `docs/contract/README.md` �
 
 | Nr. | Frage | Entscheidung |
 |---|---|---|
-| Q24 | Gültigkeit des Freigabe-Links | **14 Tage** (einstellbar, siehe Q21); Erinnerung wie bei fehlenden Daten (täglich, Werktage, Q16); Mitarbeiter kann neu senden |
+| Q24 | Gültigkeit des Freigabe-Links | **14 Tage** (einstellbar, siehe Q21); Erinnerung wie bei fehlenden Daten (täglich, Werktage, Q16); Mitarbeiter kann neu senden. **Zuschnitt** (Benutzer, 2026-11-30): nach der dritten Erinnerung an den Kundenservice über Ordo; läuft der Link ab, Ereignis und Aufgabe im Arbeitsplatz, Status bleibt `awaiting_approval`; eigene Ereignisse `proba.artwork.approval_reminded`, `.approval_reminders_exhausted`, `.approval_expired` (`docs/contract/README.md` „Erinnerung an offene Druckfreigaben“) |
 | Q25 | Status nach „Ändern“ | nur **mit Kommentar**; zurück nach `manual_review`, bei „Übernahme offener Daten“ nach `in_work`; Ereignis `proba.artwork.approval_declined` |
 | Q26 | Name des Freigebenden | **optional**, vorbelegt mit dem Namen aus der Bestellung; Zeitpunkt, IP und Version sind der Nachweis |
 | Q27 | Teilfreigabe einzelner Seiten | **nein**, immer der ganze Korrekturabzug |
