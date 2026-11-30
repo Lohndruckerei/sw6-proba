@@ -119,6 +119,39 @@
                 "rechecked": "Quick check with the new configuration:",
                 "attached": "“%name%” has been added to the cart.",
                 "attachError": "The file could not be added to the cart. Please upload it again in the cart."
+            },
+            "link": {
+                "title": "Upload new print files",
+                "order": "Order %number%",
+                "position": "Item %position%",
+                "problemTitle": "What needs to change in your file",
+                "messageDate": "Our message from %date%",
+                "rejectedFile": "Previous file: %name%",
+                "targetTitle": "What the new file needs",
+                "targetFormat": "Final size",
+                "targetBleed": "Bleed",
+                "targetBleedValue": "%mm% mm per side (file %width% × %height% mm)",
+                "targetQuantity": "Quantity",
+                "targetSides": "Sides",
+                "sidesOne": "single-sided",
+                "sidesBoth": "double-sided",
+                "uploadTitle": "Upload new file",
+                "attach": "Send new files",
+                "attaching": "Sending …",
+                "attachHint": "The new file replaces the previous one. We will check it and get in touch if anything is still missing.",
+                "attachError": "The new files could not be sent. Please try again.",
+                "attachBlocked": {
+                    "noFile": "Please upload the new file first.",
+                    "uploading": "Please wait until the file has been uploaded.",
+                    "approval": "Please confirm the notes on your file first."
+                },
+                "validUntil": "This link is valid until %date%.",
+                "invalid": "This link is invalid.",
+                "expired": "This link has expired.",
+                "expiredAt": "It was valid until %date%.",
+                "used": "Thank you! Your new print files have arrived. We will check them and get in touch if anything is still missing.",
+                "closed": "You cannot upload new files for this item here at the moment.",
+                "contact": "Please send the print files to %mail% and quote your order number."
             }
         }
     },

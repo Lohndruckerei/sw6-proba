@@ -35,5 +35,6 @@ export function loadFakeFixtures() {
         options: loadFixture('options'),
         uploads: Object.fromEntries(Object.entries(UPLOAD_FIXTURES).map(([k, f]) => [k, loadFixture(`upload/${f}`)])),
         quickCheck: { formatGeaendert: loadFixture('quick-check/format-geaendert') },
+        link: { fehlermeldungOffen: loadFixture('link/fehlermeldung-offen') },
     };
 }

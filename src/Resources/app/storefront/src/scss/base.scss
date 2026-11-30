@@ -108,3 +108,19 @@
 /* Konfigurator (F5) */
 .lp-configurator-artwork { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid var(--bs-border-color); }
 .lp-artwork__hint { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }
+
+/* Link-Seite „Neue Druckdaten hochladen“ (K1) */
+.lp-link { max-width: 52rem; margin: 2rem auto; display: grid; gap: 1.25rem; }
+.lp-link__title { margin: 0; }
+.lp-link__order { margin: 0; color: var(--bs-secondary-color); }
+.lp-link__problem, .lp-link__upload { display: grid; gap: .75rem; padding: 1rem 1.25rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); }
+.lp-link__problem h2, .lp-link__upload h2 { margin: 0; }
+.lp-link__message { padding: .75rem 1rem; border-left: 4px solid var(--bs-warning); background: var(--bs-warning-bg-subtle); }
+.lp-link__message p { margin: 0 0 .5rem; }
+.lp-link__date { font-size: .8125rem; color: var(--bs-secondary-color); margin: 0 !important; }
+.lp-link__label { margin: 0 0 .25rem; font-weight: 700; }
+.lp-link__target dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; margin: 0; }
+.lp-link__target dt { font-weight: 400; color: var(--bs-secondary-color); }
+.lp-link__target dd { margin: 0; }
+.lp-link__attach { display: grid; gap: .375rem; justify-items: start; }
+.lp-link__attach-reason, .lp-link__attach-hint, .lp-link__until { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }

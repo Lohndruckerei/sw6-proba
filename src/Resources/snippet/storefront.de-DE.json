@@ -119,6 +119,39 @@
                 "rechecked": "Schnellprüfung mit der neuen Konfiguration:",
                 "attached": "„%name%“ liegt mit im Warenkorb.",
                 "attachError": "Die Datei konnte nicht mit in den Warenkorb gelegt werden. Bitte laden Sie sie im Warenkorb erneut hoch."
+            },
+            "link": {
+                "title": "Neue Druckdaten hochladen",
+                "order": "Bestellung %number%",
+                "position": "Position %position%",
+                "problemTitle": "Das müssen wir an Ihrer Datei ändern",
+                "messageDate": "Unsere Nachricht vom %date%",
+                "rejectedFile": "Bisherige Datei: %name%",
+                "targetTitle": "So muss die neue Datei aussehen",
+                "targetFormat": "Endformat",
+                "targetBleed": "Beschnitt",
+                "targetBleedValue": "%mm% mm je Seite (Datei %width% × %height% mm)",
+                "targetQuantity": "Stückzahl",
+                "targetSides": "Seiten",
+                "sidesOne": "einseitig",
+                "sidesBoth": "beidseitig",
+                "uploadTitle": "Neue Datei hochladen",
+                "attach": "Neue Daten senden",
+                "attaching": "Wird gesendet …",
+                "attachHint": "Die neue Datei ersetzt die bisherige. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
+                "attachError": "Die neuen Daten konnten nicht gesendet werden. Bitte versuchen Sie es erneut.",
+                "attachBlocked": {
+                    "noFile": "Bitte laden Sie zuerst die neue Datei hoch.",
+                    "uploading": "Bitte warten Sie, bis die Datei hochgeladen ist.",
+                    "approval": "Bitte bestätigen Sie zuerst die Hinweise zu Ihrer Datei."
+                },
+                "validUntil": "Dieser Link gilt bis %date%.",
+                "invalid": "Dieser Link ist ungültig.",
+                "expired": "Dieser Link ist abgelaufen.",
+                "expiredAt": "Er galt bis %date%.",
+                "used": "Vielen Dank! Ihre neuen Druckdaten sind bei uns angekommen. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
+                "closed": "Für diese Position können Sie hier gerade keine neuen Daten hochladen.",
+                "contact": "Bitte senden Sie die Druckdaten an %mail% und geben Sie Ihre Bestellnummer an."
             }
         }
     },

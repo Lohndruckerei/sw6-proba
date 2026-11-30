@@ -1,0 +1,85 @@
+// Seite „Neue Druckdaten hochladen“ aus dem Link der Fehlermeldung (K1, Vertrag 0.3, artwork-link.schema.json).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { flatten, loadFakeFixtures, loadFixture, loadSnippets, readSource, SRC } from './helpers.mjs';
+
+const K = await import(join(SRC, 'link.js'));
+const R = await import(join(SRC, 'render.js'));
+const U = await import(join(SRC, 'uploader.js'));
+const RS = await import(join(SRC, 'resume-store.js'));
+const { FakeClient } = await import(join(SRC, 'api-client.js'));
+const fx = loadFakeFixtures();
+const link = loadFixture('link/fehlermeldung-offen');
+const de = flatten(loadSnippets('de-DE').ldProba.upload);
+const ctx = { t: R.translator(de), locale: 'de-DE' };
+const fakeFile = (name, size = 1024) => ({ name, size, type: '', slice: (a, b) => ({ size: b - a }) });
+
+test('Zustand der Seite: offen, benutzt, abgelaufen, ungültig, ohne Upload', () => {
+    assert.equal(K.pageState(link), 'open');
+    assert.equal(K.pageState({ ...link, state: 'used' }), 'used');
+    assert.equal(K.pageState({ ...link, state: 'expired' }), 'expired');
+    assert.equal(K.pageState(null), 'invalid');
+    assert.equal(K.pageState({ ...link, canUpload: false }), 'closed');
+});
+
+test('„Neue Daten senden“ erst mit fertiger Datei und bestätigten Hinweisen; Body wie im Vertrag', () => {
+    assert.equal(K.attachBlocker({ uploadIds: [] }), 'noFile');
+    assert.equal(K.attachBlocker({ uploadIds: ['u'], uploading: true }), 'uploading');
+    assert.equal(K.attachBlocker({ uploadIds: ['u'], openApprovals: 1 }), 'approval');
+    assert.equal(K.attachBlocker({ uploadIds: ['u'], openApprovals: 0 }), null);
+    assert.deepEqual(K.attachPayload({ uploadIds: ['u'], acknowledgements: [{ uploadId: 'u', key: 'color.space' }, { uploadId: 'x', key: 'y' }] }),
+        { uploadId: 'u', acknowledgements: [{ key: 'color.space' }] });
+});
+
+test('Anzeige: Bestellung, Fehlermeldung mit Absätzen, abgelehnte Datei ohne Häkchen, Sollwerte mit Dateigröße', () => {
+    assert.match(K.renderHead(link, ctx), /Bestellung 10057 · Position 1 · Aluverbund 1000 × 700 mm, 5 Stück/);
+    const html = K.renderProblem(link, ctx);
+    assert.equal((html.match(/<p>/g) || []).length >= 2, true, 'zwei Absätze');
+    assert.match(html, /Unsere Nachricht vom 30\. November 2026/);
+    assert.match(html, /Bisherige Datei: schild-ohne-beschnitt\.pdf/);
+    assert.match(html, /Es fehlt der Beschnitt\./);
+    assert.doesNotMatch(html, /type="checkbox"/);
+    assert.match(html, /<dt>Endformat<\/dt><dd>1\.000 × 700 mm<\/dd>/);
+    assert.match(html, /5 mm je Seite \(Datei 1\.010 × 710 mm\)/);
+    assert.match(html, /<dt>Seiten<\/dt><dd>einseitig<\/dd>/);
+    const xss = K.renderProblem({ ...link, message: { text: '<script>x</script>', createdAt: link.message.createdAt } }, ctx);
+    assert.doesNotMatch(xss, /<script>/);
+});
+
+test('Anzeige: Zustände ohne Upload mit anderem Weg; „Neue Daten senden“ gesperrt mit Grund', () => {
+    assert.match(K.renderClosed('invalid', null, ctx, 'daten@x.de'), /ungültig.*daten@x\.de/);
+    assert.match(K.renderClosed('expired', link, ctx, 'daten@x.de'), /abgelaufen\. Er galt bis 14\. Dezember 2026\./);
+    assert.match(K.renderClosed('used', link, ctx, 'daten@x.de'), /alert-success/);
+    assert.doesNotMatch(K.renderClosed('used', link, ctx, 'daten@x.de'), /daten@x\.de/);
+    const blocked = K.renderAttach({ uploadIds: [] }, ctx, link.expiresAt, 'de-DE');
+    assert.match(blocked, /data-lp-link-attach disabled aria-describedby="lp-link-attach-reason"/);
+    assert.match(blocked, /Bitte laden Sie zuerst die neue Datei hoch\./);
+    assert.match(blocked, /gilt bis 14\. Dezember 2026/);
+    assert.doesNotMatch(K.renderAttach({ uploadIds: ['u'] }, ctx, null, 'de-DE'), /disabled/);
+});
+
+test('Testbetrieb: hochladen mit Ziel linkToken, ohne Bestätigung 422, mit Bestätigung benutzt, danach 410', async () => {
+    const client = new FakeClient({ fixtures: fx });
+    const { uploadId } = await U.uploadFile(client, fakeFile('schild-rgb.pdf'), { target: { linkToken: 't'.repeat(40) } });
+    await assert.rejects(client.attachArtworkLink('t'.repeat(40), { uploadId, acknowledgements: [] }), (e) => e.code === 'PROBA__APPROVAL_MISSING');
+    const used = await client.attachArtworkLink('t'.repeat(40), { uploadId, acknowledgements: [{ key: 'color.space' }] });
+    assert.equal(used.state, 'used');
+    assert.equal(used.uploads[0].id, uploadId);
+    await assert.rejects(client.attachArtworkLink('t'.repeat(40), { uploadId, acknowledgements: [] }), (e) => e.status === 410);
+    await assert.rejects(client.artworkLink('unbekannt'), (e) => e.status === 404);
+    assert.equal((await client.artworkLink('abgelaufen')).state, 'expired');
+    assert.equal(RS.targetKey({ linkToken: 'abc' }), 'link:abc');
+});
+
+test('Texte: Twig reicht genau vorhandene Schlüssel durch, de-DE und en-GB vollständig', () => {
+    const twig = readSource('src/Resources/views/storefront/page/ld-proba/artwork-link.html.twig');
+    const keys = [...twig.match(/lpLinkKeys = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => `link.${m[1]}`);
+    const en = flatten(loadSnippets('en-GB').ldProba.upload);
+    for (const k of keys) { assert.ok(de[k], `de ${k}`); assert.ok(en[k], `en ${k}`); }
+    const src = readSource('src/Resources/app/storefront/src/ld-proba-upload/link.js') + readSource('src/Resources/app/storefront/src/ld-proba-upload/link.plugin.js');
+    for (const m of src.matchAll(/'(link\.[a-zA-Z.]+)'/g)) assert.ok(keys.includes(m[1]), m[1]);
+    for (const b of ['noFile', 'uploading', 'approval']) assert.ok(keys.includes(`link.attachBlocked.${b}`), b);
+    assert.match(twig, /lpTarget: \{ linkToken: token \}/);
+    assert.match(twig, /noindex,nofollow/);
+});
