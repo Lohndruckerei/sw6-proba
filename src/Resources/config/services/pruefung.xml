@@ -187,8 +187,16 @@
             <argument type="service" id="scheduled_task.repository"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService"/>
         </service>
         <service id="Lohndruckerei\Proba\Command\ArtworkReminderCommand"/>
+        <!-- Erinnerung an offene Druckfreigaben (Q24); restart() öffentlich für Ordo -->
+        <service id="Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService" public="true">
+            <argument key="$approvalRepository" type="service" id="ld_proba_approval.repository"/>
+            <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
+            <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
+            <argument key="$languageRepository" type="service" id="language.repository"/>
+        </service>
 
         <!-- Tiefenprüfung (KONZEPT T1, E3): freie Werkzeuge mit PHP-Rückfall, asynchron; Befehl proba:deep-check -->
         <service id="Lohndruckerei\Proba\Service\Preflight\ProcessRunner"/>

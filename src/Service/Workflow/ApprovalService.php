@@ -16,6 +16,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalDeclinedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalRequestedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
+use Lohndruckerei\Proba\Service\Handover\TokenVault;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -65,6 +66,7 @@ class ApprovalService
         private readonly UploadOptions $options,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly ?TokenVault $vault = null,
     ) {
     }
 
@@ -109,6 +111,7 @@ class ApprovalService
             $this->approvalRepository->create([[
                 'id' => $approvalId, 'artworkId' => $artworkId, 'artworkFileId' => $artwork->getCurrentFileId(),
                 'messageId' => $messageId, 'tokenHash' => hash('sha256', $token), 'expiresAt' => $expires->format(\DATE_ATOM),
+                'linkToken' => $this->vault?->encrypt($token), // derselbe Link in der Erinnerung (Q24)
                 'userId' => $userId,
             ]], $c);
 
