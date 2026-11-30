@@ -6,7 +6,6 @@ namespace Lohndruckerei\Proba\Service\Order;
 
 use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
-use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Core\Content\Artwork\DeliveryType;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
@@ -15,11 +14,13 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\CheckOrigin;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkTriage;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -123,9 +124,10 @@ class OrderArtworkService
             : [];
         $uploads = array_values(array_filter($uploads, static fn (ProbaUploadEntity $u): bool => $u->getArtworkFileId() === null && $u->getStoragePath() !== null));
 
+        // Mit Daten: Einordnung nach Daten-Option und Schnellprüfung (K3); ohne Daten: warten
+        $triage = $uploads !== [] ? ArtworkTriage::decide($checkOption, $uploads[0]->getQuickCheck()) : null;
         $status = match (true) {
-            $uploads !== [] && $checkOption === CheckOption::TAKEOVER => ArtworkStatus::IN_WORK,
-            $uploads !== [] => ArtworkStatus::CHECKING,
+            $triage !== null => $triage['status'],
             $artwork['delivery'] === DeliveryType::EXTERNAL => ArtworkStatus::EXTERNAL_PENDING,
             default => ArtworkStatus::MISSING, // „später“, ohne Wahl (z. B. Bestellung aus der Administration) oder Uploads weg
         };
@@ -181,7 +183,7 @@ class OrderArtworkService
             'logs' => [[
                 'action' => 'artwork.created',
                 'newValue' => ['status' => $status, 'delivery' => $artwork['delivery'], 'files' => \count($files), 'orderNumber' => $order->getOrderNumber()],
-                'reason' => 'Bestellung ' . $order->getOrderNumber(),
+                'reason' => 'Bestellung ' . $order->getOrderNumber() . ($triage !== null ? ' – ' . $triage['reason'] : ''),
                 'actorType' => $customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM,
                 'customerId' => $customerId,
             ]],
@@ -216,10 +218,15 @@ class OrderArtworkService
      */
     private function dispatch(OrderEntity $order, array $artwork, SalesChannelContext $context): void
     {
-        $event = \in_array($artwork['status'], [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)
-            ? new ArtworkAwaitingEvent($order, $artwork, $context->getContext())
-            : new ArtworkReceivedEvent($order, $artwork, $context->getContext());
-        $this->dispatcher->dispatch($event, $event->getName());
+        $events = \in_array($artwork['status'], [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)
+            ? [new ArtworkAwaitingEvent($order, $artwork, $context->getContext())]
+            : [new ArtworkReceivedEvent($order, $artwork, $context->getContext())];
+        if ($artwork['status'] === ArtworkStatus::APPROVED) {
+            $events[] = new ArtworkApprovedEvent($order, $artwork + ['automatic' => true], $context->getContext());
+        }
+        foreach ($events as $event) {
+            $this->dispatcher->dispatch($event, $event->getName());
+        }
     }
 
     /**

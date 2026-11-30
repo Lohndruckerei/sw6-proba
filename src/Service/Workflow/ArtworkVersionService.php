@@ -15,6 +15,7 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Core\Content\Upload\UploadState;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
 use Lohndruckerei\Proba\Service\Order\OrderArtworkService;
@@ -200,8 +201,16 @@ class ArtworkVersionService
         }
 
         $artwork->setCurrentFileId($fileId);
-        $newStatus = $artwork->getCheckOption() === CheckOption::TAKEOVER ? ArtworkStatus::IN_WORK : ArtworkStatus::MANUAL_REVIEW;
-        $this->workflow->setStatus($artwork, $newStatus, 'Neue Version ' . $versionNumber, $context);
+        // Version vom Kunden (Link, Portal, Shop): Einordnung wie beim Bestellabschluss (K3); Mitarbeiter-Korrektur: Sichtung
+        if ($source === ArtworkFileSource::STAFF) {
+            $newStatus = $artwork->getCheckOption() === CheckOption::TAKEOVER ? ArtworkStatus::IN_WORK : ArtworkStatus::MANUAL_REVIEW;
+            $statusReason = 'Neue Version ' . $versionNumber . ' (Mitarbeiter)';
+        } else {
+            $triage = ArtworkTriage::decide($artwork->getCheckOption(), $quickCheck);
+            $newStatus = $triage['status'];
+            $statusReason = 'Neue Version ' . $versionNumber . ': ' . $triage['reason'];
+        }
+        $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context);
 
         $this->events($artwork, $previous, $previousStatus, $newStatus, $versionNumber, $upload, $context);
 
@@ -227,6 +236,10 @@ class ArtworkVersionService
             }
             if (\in_array($previousStatus, [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true)) {
                 $event = new ArtworkReceivedEvent($order, $values, $context);
+                $this->dispatcher->dispatch($event, $event->getName());
+            }
+            if ($newStatus === ArtworkStatus::APPROVED) {
+                $event = new ArtworkApprovedEvent($order, $values + ['automatic' => true], $context);
                 $this->dispatcher->dispatch($event, $event->getName());
             }
         } catch (\Throwable $e) {
