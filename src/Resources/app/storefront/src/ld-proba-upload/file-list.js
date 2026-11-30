@@ -36,6 +36,18 @@ export function setFile(entries, file, options, { dataOption = null, idFn = next
     return { entries: [entry], entry, replaced: resumed ? null : prev, resumed };
 }
 
+/**
+ * Eintrag für eine schon an der Position hängende Datei (nach Neuladen aus /cart/artwork → uploads), mit den
+ * gespeicherten Bestätigungen (artwork.acknowledgements) dieser Datei.
+ */
+export function uploadedEntry(upload, acknowledgements = [], { idFn = nextId } = {}) {
+    return {
+        id: idFn(), name: upload.fileName, size: upload.size, file: null,
+        status: 'done', code: null, meta: { type: upload.type }, uploadId: upload.id, loaded: upload.size, upload,
+        resume: null, acks: acknowledgements.filter((a) => a.uploadId === upload.id).map((a) => a.key),
+    };
+}
+
 /** Eintrag für einen gemerkten, unterbrochenen Upload (nach Neuladen, ohne Datei). */
 export function restoredEntry(stored, loaded, { idFn = nextId } = {}) {
     return {

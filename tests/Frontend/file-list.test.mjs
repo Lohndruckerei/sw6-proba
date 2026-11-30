@@ -54,3 +54,15 @@ test('uploadIds nur für fertige Uploads; Prozent ganzzahlig, fertig = 100', () 
     assert.equal(L.percent(done[0]), 100);
     assert.deepEqual(L.removeEntry(done, r.entry.id), []);
 });
+
+test('nach Neuladen: Datei aus /cart/artwork mit Prüfergebnis und ihren Bestätigungen', () => {
+    const upload = { ...loadFixture('upload/pdf-ohne-beschnitt-rgb'), id: 'u1' };
+    const e = L.uploadedEntry(upload, [{ uploadId: 'u1', key: 'color.space' }, { uploadId: 'anders', key: 'x' }], { idFn });
+    assert.equal(e.status, 'done');
+    assert.equal(e.name, upload.fileName);
+    assert.equal(e.loaded, upload.size);
+    assert.deepEqual(e.acks, ['color.space']);
+    assert.deepEqual(L.uploadIds([e]), ['u1']);
+    assert.equal(L.percent(e), 100);
+});
+

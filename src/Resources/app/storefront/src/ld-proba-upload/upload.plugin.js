@@ -24,7 +24,7 @@
 import { FakeClient, StorefrontClient } from './api-client.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
-import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadIds } from './file-list.js';
+import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
 import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
 import { checkSummary } from './render-check.js';
 import { createResumeStore, targetKey } from './resume-store.js';
@@ -110,6 +110,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             const item = (cart?.items || []).find((i) => i.lineItemId === lineItemId);
             if (item) this.delivery = deliveryFromItem(item);
             this.notRequired = item?.requiresArtwork === false;
+            this.cartItem = item || null;
         } catch (e) {
             console.warn('[LdProbaUpload] Lieferweg laden', e);
         }
@@ -161,8 +162,19 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         }
     }
 
-    /** Gemerkten, unterbrochenen Upload dieser Stelle anzeigen (nach Neuladen). */
+    /**
+     * Nach Neuladen: schon an der Position hängende Datei samt Prüfergebnis und Bestätigungen anzeigen (aus
+     * /cart/artwork), sonst einen gemerkten, unterbrochenen Upload.
+     */
     restore() {
+        const uploaded = this.delivery.delivery === 'upload' ? (this.cartItem?.uploads || [])[0] : null;
+        if (uploaded) {
+            this.resumeStore.clear(this.resumeKey);
+            this.entries = [uploadedEntry(uploaded, this.cartItem.artwork?.acknowledgements || [])];
+            this.renderList();
+            this.changed();
+            return;
+        }
         const stored = this.resumeStore.get(this.resumeKey);
         if (!stored) return;
         this.entries = [restoredEntry(stored, bytesDone(stored.size, stored.chunkSize, stored.done))];
