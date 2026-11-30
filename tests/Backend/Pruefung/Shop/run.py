@@ -184,6 +184,7 @@ def test_order_and_workflow():
     R.check('Mit Datencheck: manual_review', arts[b]['status'] == 'manual_review', arts[b])
     R.check('ohne Daten-Option, Beschnitt fehlt: manual_review', arts[c]['status'] == 'manual_review', arts[c])
     R.check('später: missing; anderer Weg: external_pending', arts[d]['status'] == 'missing' and arts[e]['status'] == 'external_pending', (arts[d], arts[e]))
+    test_deep_check(arts[a], arts[b])
     st, ord_ = ADMIN('POST', '/search/order', {'ids': [o['id']], 'associations': {'tags': {}}})
     akte_f = kernel({'action': 'artwork', 'artworkId': arts[f]['id']})['result']
     R.check('Antwort aus dem Warenkorb bleibt nach der Bestellung (back_same)', akte_f['files'][0]['answers'] == [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}], akte_f['files'][0].get('answers'))
@@ -264,6 +265,39 @@ def test_order_and_workflow():
     R.check('Versionen: 3 current (staff), 2 superseded (link), 1 rejected (customer)',
             [(f['versionNumber'], f['status'], f['source']) for f in akte['files']] == [(3, 'current', 'staff'), (2, 'superseded', 'link'), (1, 'rejected', 'customer')], akte['files'])
     return o
+
+
+def test_deep_check(none_art, check_art):
+    section('Tiefenprüfung (Stufe 4, Gerüst)')
+    r = sh('bash', '-c', 'cd /var/www/html && bin/console proba:deep-check --tools --json')
+    tools = json.loads(r.stdout or '{}')
+    R.check('Befehl --tools: gs, qpdf, pdfcpu gemeldet', sorted(tools) == ['gs', 'pdfcpu', 'qpdf'], r.stdout + r.stderr)
+    rep = kernel({'action': 'fileReport', 'fileId': none_art['versionId']})['result']
+    R.check('Kein Datencheck: keine Tiefenprüfung', rep['report'] is None, rep['report'])
+    rep = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']
+    # Die Warteschlange (Dockware-Cron) kann schon gelaufen sein
+    R.check('Mit Datencheck: nach der Bestellung eingeplant', (rep['report'] or {}).get('status') in ('queued', 'done'), rep['report'])
+    r = kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
+    report = r.get('result') or {}
+    keys = {x['key']: x['status'] for x in report.get('results', [])}
+    R.check('Prüfung: done, PHP-Regeln geprüft, total_ink offen',
+            report.get('status') == 'done' and keys.get('color.profile') == 'warning' and keys.get('fonts.embedded') == 'ok'
+            and keys.get('transparency') == 'ok' and keys.get('spot.unexpected') == 'ok' and keys.get('color.total_ink') == 'not_checked', r)
+    rep = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']
+    items = rep['items']
+    R.check('Checkliste: neue Punkte mit Herkunft deep_check, ok abgehakt',
+            items.get('color.profile', {}).get('origin') == 'deep_check' and items.get('fonts.embedded', {}).get('done') is True
+            and items.get('color.total_ink', {}).get('done') is False and items.get('format.size', {}).get('origin') == 'quick_check', items)
+    kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
+    again = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']['items']
+    R.check('zweiter Lauf legt keine Punkte doppelt an', len(again) == len(items), (len(again), len(items)))
+    akte = kernel({'action': 'artwork', 'artworkId': check_art['id']})['result']
+    labels = {i['ruleKey']: i.get('label') for i in akte['checklist']}
+    # Sprache des Admin-Benutzers (de-DE oder en-GB)
+    R.check('Akte: Punkte der Tiefenprüfung mit Namen',
+            labels.get('fonts.embedded') in ('Schriften eingebettet', 'Fonts embedded') and labels.get('spot.unexpected') in ('Unerwartete Volltonfarben', 'Unexpected spot colours')
+            and labels.get('transparency') in ('Transparenzen', 'Transparency'), labels)
+    R.check('Status der Position bleibt manual_review', akte['status'] == 'manual_review', akte['status'])
 
 
 def test_query(o):
