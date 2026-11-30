@@ -1,0 +1,36 @@
+{
+  "blocks": [
+    {
+      "id": "0190b1c2d3e4f5061728394a5b6ca001",
+      "key": "bleed.missing",
+      "ruleKey": "bleed.present",
+      "name": "Beschnitt fehlt",
+      "text": "In Ihrer Datei fehlt der Beschnitt. Bitte legen Sie an jeder Seite die angegebene Beschnittzugabe an und ziehen Sie randabfallende Bilder und Flächen bis in den Beschnitt.",
+      "position": 10
+    },
+    {
+      "id": "0190b1c2d3e4f5061728394a5b6ca002",
+      "key": "resolution.low",
+      "ruleKey": "image.resolution",
+      "name": "Auflösung zu gering",
+      "text": "Die Bilder in Ihrer Datei sind für das gewählte Format zu gering aufgelöst. Bitte senden Sie uns die Bilder in höherer Auflösung.",
+      "position": 20
+    },
+    {
+      "id": "0190b1c2d3e4f5061728394a5b6ca003",
+      "key": "contour.missing",
+      "ruleKey": "cut.contour",
+      "name": "Schneidlinie fehlt",
+      "text": "Für den Konturschnitt fehlt die Schneidlinie. Bitte legen Sie sie als Volltonfarbe „CutContour“ an.",
+      "position": 30
+    },
+    {
+      "id": "0190b1c2d3e4f5061728394a5b6ca004",
+      "key": "fonts.missing",
+      "ruleKey": "fonts.embedded",
+      "name": "Schriften nicht eingebettet",
+      "text": "Nicht alle Schriften sind eingebettet. Bitte betten Sie die Schriften ein oder wandeln Sie sie in Pfade um.",
+      "position": 40
+    }
+  ]
+}

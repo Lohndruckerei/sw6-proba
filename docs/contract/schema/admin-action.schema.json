@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Arbeitsplatz: Bodies der Aktionen",
+  "$defs": {
+    "checkItem": {
+      "type": "object",
+      "required": [
+        "versionId",
+        "done"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "reject": {
+      "type": "object",
+      "required": [
+        "versionId"
+      ],
+      "properties": {
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "blockKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Textbausteine in dieser Reihenfolge"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Freitext; mindestens Text oder ein Baustein"
+        },
+        "notifyCustomer": {
+          "type": "boolean",
+          "default": true,
+          "description": "false = nur protokollieren (Kunde wurde z. B. angerufen)"
+        },
+        "linkValidDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "default": 14
+        }
+      },
+      "description": "versionId null nur, wenn es noch keine Version gibt (z. B. unbrauchbare Daten per Mail)"
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "versionId"
+      ],
+      "properties": {
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "blockKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "notifyCustomer": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "resume": {
+      "type": "object",
+      "required": [
+        "versionId"
+      ],
+      "properties": {
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "uploadStart": {
+      "type": "object",
+      "required": [
+        "fileName",
+        "size"
+      ],
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "uploadComplete": {
+      "type": "object",
+      "required": [
+        "artworkId",
+        "versionId",
+        "reason"
+      ],
+      "properties": {
+        "artworkId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "bisher aktuelle Version"
+        },
+        "reason": {
+          "enum": [
+            "external_received",
+            "staff_correction",
+            "customer_by_mail"
+          ],
+          "description": "externer Eingang zugeordnet · Korrektur durch Mitarbeiter (z. B. PitStop) · Kunde hat per Mail geschickt"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500,
+          "description": "z. B. „korrigiert in PitStop: Beschnitt ergänzt“"
+        },
+        "keepDoneManualItems": {
+          "type": "boolean",
+          "default": false,
+          "description": "erledigte manuelle Punkte übernehmen (PRUEFREGELN 4)"
+        }
+      }
+    }
+  }
+}

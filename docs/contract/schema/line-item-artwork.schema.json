@@ -18,7 +18,9 @@
       "items": {
         "type": "string",
         "pattern": "^[0-9a-f]{32}$"
-      }
+      },
+      "maxItems": 1,
+      "description": "genau eine Datei je Position (mehrseitige PDFs erlaubt, Entscheidung 2026-11-30); mehr → 422 PROBA__ONE_FILE_ONLY"
     },
     "external": {
       "type": [

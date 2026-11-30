@@ -1,0 +1,24 @@
+{
+  "areas": {
+    "eingang": {
+      "total": 4,
+      "overdue": 1,
+      "dueToday": 0
+    },
+    "pruefung": {
+      "total": 7,
+      "overdue": 0,
+      "dueToday": 2
+    },
+    "ausgang": {
+      "total": 3,
+      "overdue": 0,
+      "dueToday": 0
+    },
+    "freigabe": {
+      "total": 2,
+      "overdue": 0,
+      "dueToday": 1
+    }
+  }
+}

@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
     0.2: Entscheidungen Q1–Q15 (2 GB, Kundenfreigabe von Hinweisen, Farbigkeit/Seiten, Daten-Option, Liefertermin-Hinweis).
+    0.3 (Entwurf, Stufe 3): Link „Neue Daten hochladen“ aus der Fehlermeldung (`artwork-link`), Target `linkToken`;
+    eine Datei je Position (`PROBA__ONE_FILE_ONLY`); ZIP auch in `formats` (Inhalt wird nach der Bestellung geprüft).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -206,6 +208,50 @@ paths:
       responses:
         '200': { description: neuer Stand der Position, content: { application/json: { schema: { $ref: 'schema/cart-artwork.schema.json#/$defs/item' } } } }
         '422': { description: 'z. B. Summe der Aufteilung ≠ Stückzahl, Upload gehört nicht zum Kontext', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/artwork-link/{token}:
+    get:
+      summary: Stand des Links „Neue Daten hochladen“ aus der Fehlermeldung (ohne Login, K1)
+      description: |
+        Der Token steht nur in der Mail (signiert, Standard 14 Tage gültig). Die Seite zeigt Fehlermeldung, abgelehnte
+        Datei und Sollwerte und bietet den Upload an. Hochladen wie sonst (`POST /ld-proba/upload` → Teilstücke →
+        `complete` mit Target `{ "linkToken": "…" }` für die Sollwerte der Position), danach `attach`.
+      operationId: probaArtworkLink
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 32, maxLength: 128 } }
+      responses:
+        '200':
+          description: Stand
+          content:
+            application/json:
+              schema: { $ref: 'schema/artwork-link.schema.json' }
+              examples:
+                offen: { externalValue: 'fixtures/link/fehlermeldung-offen.json' }
+        '404': { description: 'unbekannter Token (PROBA__LINK_INVALID)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/artwork-link/{token}/attach:
+    post:
+      summary: Hochgeladene Datei als neue Version an die Position hängen
+      description: |
+        Neue Version (Quelle `link`), bisherige `superseded`, Status zurück in die Prüfung; Ereignisse
+        `proba.artwork.superseded` und `proba.artwork.received`. Danach ist der Link `used`. Ist die Position schon in
+        der Produktion (`released`), wird daraus eine Anfrage zum Datentausch (Stufe 5).
+      operationId: probaArtworkLinkAttach
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uploadId]
+              properties:
+                uploadId: { $ref: '#/components/schemas/Id' }
+                acknowledgements: { type: array, description: 'Kundenfreigaben von Hinweisen wie im Warenkorb (S9)', items: { type: object, required: [key], properties: { key: { type: string } } } }
+      responses:
+        '200': { description: neuer Stand (state used), content: { application/json: { schema: { $ref: 'schema/artwork-link.schema.json' } } } }
+        '404': { description: 'unbekannter Token oder Upload' }
+        '410': { description: 'Link abgelaufen oder schon benutzt (PROBA__LINK_EXPIRED, PROBA__LINK_USED)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '422': { description: 'Hinweise mit Kundenfreigabe nicht bestätigt (PROBA__APPROVAL_MISSING) oder Upload nicht geprüft', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
@@ -213,12 +259,14 @@ components:
       type: object
       description: |
         Sollwerte für die Schnellprüfung. Entweder `lineItemId` (Warenkorbposition, Sollwerte aus ihrem Payload) oder
-        `productId` + `configuration` (Mensura-Konfiguration aus dem Konfigurator, wie bei `/ld-mensura/calculate`).
+        `productId` + `configuration` (Mensura-Konfiguration aus dem Konfigurator, wie bei `/ld-mensura/calculate`)
+        oder `linkToken` (Link aus der Fehlermeldung: Sollwerte der bestellten Position, ab 0.3).
         Ohne Target laufen nur die Regeln ohne Sollwerte.
       properties:
         lineItemId: { type: string }
         productId: { $ref: '#/components/schemas/Id' }
         configuration: { type: object, description: 'Mensura-Konfiguration (sw6-mensura/docs/contract/schema/configuration.schema.json)' }
+        linkToken: { type: string, description: 'Token aus dem Link „Neue Daten hochladen“ (ab 0.3)' }
     Errors:
       type: object
       required: [errors]
@@ -229,6 +277,6 @@ components:
             type: object
             required: [code, detail]
             properties:
-              code: { type: string, examples: ['PROBA__FILE_TOO_LARGE', 'PROBA__FORMAT_NOT_ALLOWED', 'PROBA__DISTRIBUTION_SUM'] }
+              code: { type: string, examples: ['PROBA__FILE_TOO_LARGE', 'PROBA__FORMAT_NOT_ALLOWED', 'PROBA__DISTRIBUTION_SUM', 'PROBA__ONE_FILE_ONLY', 'PROBA__CHUNKS_MISSING', 'PROBA__LINK_EXPIRED'] }
               detail: { type: string, description: Text für den Kunden (Sprache des Kontexts) }
               meta: { type: object }
