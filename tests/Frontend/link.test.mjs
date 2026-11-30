@@ -81,5 +81,16 @@ test('Texte: Twig reicht genau vorhandene Schlüssel durch, de-DE und en-GB voll
     for (const m of src.matchAll(/'(link\.[a-zA-Z.]+)'/g)) assert.ok(keys.includes(m[1]), m[1]);
     for (const b of ['noFile', 'uploading', 'approval']) assert.ok(keys.includes(`link.attachBlocked.${b}`), b);
     assert.match(twig, /lpTarget: \{ linkToken: token \}/);
-    assert.match(twig, /noindex,nofollow/);
+    assert.match(twig, /X-Robots-Tag: noindex, nofollow/, 'Suchmaschinen-Sperre kommt von der Route');
 });
+
+test('abgelehnte Datei: nur Fehler und Hinweise mit „Was tun?“, kein „Alles in Ordnung“', () => {
+    const ok = { ...link, rejectedFile: { fileName: 'schild.pdf', quickCheck: { status: 'ok', results: [{ key: 'file.type', status: 'ok', message: 'PDF erkannt.' }] } } };
+    const html = K.renderProblem(ok, ctx);
+    assert.match(html, /Bisherige Datei: schild\.pdf/);
+    assert.doesNotMatch(html, /Alles in Ordnung|PDF erkannt/);
+    const err = K.renderProblem(link, ctx);
+    assert.match(err, /<span class="lp-sr">Fehler: <\/span>Es fehlt der Beschnitt\./);
+    assert.match(err, /Was tun\?<\/strong> Bitte legen Sie 5 mm Beschnitt/);
+});
+

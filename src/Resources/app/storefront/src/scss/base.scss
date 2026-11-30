@@ -119,6 +119,7 @@
 .lp-link__message p { margin: 0 0 .5rem; }
 .lp-link__date { font-size: .8125rem; color: var(--bs-secondary-color); margin: 0 !important; }
 .lp-link__label { margin: 0 0 .25rem; font-weight: 700; }
+.lp-link__rejected { display: grid; gap: .375rem; }
 .lp-link__target dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; margin: 0; }
 .lp-link__target dt { font-weight: 400; color: var(--bs-secondary-color); }
 .lp-link__target dd { margin: 0; }

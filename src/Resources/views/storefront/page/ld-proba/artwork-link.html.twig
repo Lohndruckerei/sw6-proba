@@ -8,8 +8,8 @@
     ist der gewohnte Baustein (context: link, Ziel { linkToken }).
 #}
 
-{% block layout_head_meta_tags_robots %}noindex,nofollow{% endblock %}
-
+{# Nicht für Suchmaschinen: die Route setzt X-Robots-Tag: noindex, nofollow (das Meta-Tag liegt in einer
+   eingebundenen Vorlage und lässt sich von hier nicht überschreiben). #}
 {% block base_content %}
     {% set lpLinkKeys = ['title', 'order', 'position', 'problemTitle', 'messageDate', 'rejectedFile', 'targetTitle',
         'targetFormat', 'targetBleed', 'targetBleedValue', 'targetQuantity', 'targetSides', 'sidesOne', 'sidesBoth',

@@ -4,7 +4,6 @@
  * Ziel { linkToken }; „Neue Daten senden“ (attach) ist ein eigener, ausdrücklicher Schritt.
  */
 import { esc } from './render.js';
-import { renderCheck } from './render-check.js';
 
 /** Ereignis des Upload-Bausteins auf der Link-Seite: detail { uploadIds, acknowledgements, openApprovals, uploading } */
 export const PROBA_LINK_ARTWORK = 'ldProba:linkArtwork';
@@ -49,13 +48,19 @@ export function renderHead(link, { t }) {
 export function renderProblem(link, ctx) {
     const { t, locale } = ctx;
     const paragraphs = String(link.message?.text || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    // Bei der abgelehnten Datei nur, was nicht in Ordnung war – ein „Alles in Ordnung“ der Schnellprüfung würde
+    // verwirren, wenn ein Mitarbeiter sie von Hand abgelehnt hat
+    const problems = (link.rejectedFile?.quickCheck?.results || []).filter((r) => r.status === 'error' || r.status === 'warning')
+        .map((r) => ({ ...r, customerApproval: false }));
     const rejected = link.rejectedFile ? `
         <div class="lp-link__rejected">
             <p class="lp-link__label">${esc(t('link.rejectedFile', { name: link.rejectedFile.fileName }))}</p>
-            ${link.rejectedFile.quickCheck ? renderCheck({
-                id: 'rejected', acks: [],
-                upload: { quickCheck: { ...link.rejectedFile.quickCheck, results: (link.rejectedFile.quickCheck.results || []).map((r) => ({ ...r, customerApproval: false })) } },
-            }, ctx) : ''}
+            ${problems.length ? `<ul class="lp-check__list">${problems.map((r) => `
+                <li class="lp-check__item ${r.status === 'error' ? 'is-error' : 'is-warning'}">
+                    <span class="lp-check__icon" aria-hidden="true">${r.status === 'error' ? '✕' : '!'}</span>
+                    <div class="lp-check__body"><p class="lp-check__message"><span class="lp-sr">${esc(t(`check.status.${r.status}`))}: </span>${esc(r.message)}</p>
+                    ${r.fix ? `<p class="lp-check__fix"><strong>${esc(t('check.fix'))}</strong> ${esc(r.fix)}</p>` : ''}</div>
+                </li>`).join('')}</ul>` : ''}
         </div>` : '';
     const tg = link.target || {};
     const rows = [];
