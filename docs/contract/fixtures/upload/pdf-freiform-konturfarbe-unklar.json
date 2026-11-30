@@ -27,13 +27,31 @@
       "name": "PANTONE 485 C",
       "pages": [
         1
-      ]
+      ],
+      "alternate": {
+        "space": "cmyk",
+        "values": [
+          0,
+          0.95,
+          1,
+          0
+        ]
+      }
     },
     {
       "name": "Linie",
       "pages": [
         1
-      ]
+      ],
+      "alternate": {
+        "space": "cmyk",
+        "values": [
+          0,
+          1,
+          0,
+          0
+        ]
+      }
     }
   ],
   "cutContour": {

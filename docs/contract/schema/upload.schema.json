@@ -122,6 +122,34 @@
             "items": {
               "type": "integer"
             }
+          },
+          "alternate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "ab 0.4.1: Ersatzfarbe der Volltonfarbe aus dem PDF (Wert bei voller Deckung), z. B. für ein Farbmuster bei der Wahl der Schneidlinie; null, wenn nicht sicher bestimmbar",
+            "required": [
+              "space",
+              "values"
+            ],
+            "properties": {
+              "space": {
+                "enum": [
+                  "cmyk",
+                  "rgb",
+                  "gray",
+                  "lab"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "description": "Komponenten 0…1 (Lab: L 0…100, a/b −128…127)"
+              }
+            }
           }
         }
       }
@@ -264,7 +292,8 @@
                 "minimum": 0
               }
             }
-          }
+          },
+          "description": "Vorschlag Stück je Motiv; bei beidseitigem Druck nur die Vorderseiten (1, 3, …), die folgende Seite ist die Rückseite (ab 0.4.1)"
         },
         "sides": {
           "type": "integer",
