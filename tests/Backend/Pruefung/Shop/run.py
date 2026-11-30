@@ -621,8 +621,29 @@ def cleanup():
     st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
     customers = [cu['id'] for cu in res.get('data', [])]
     st, res = ADMIN('POST', '/search/order', {'filter': [{'type': 'equals', 'field': 'orderCustomer.lastName', 'value': 'Shoptest'}]})
-    for o in res.get('data', []):
-        ADMIN('DELETE', f"/order/{o['id']}")
+    orders = [o['id'] for o in res.get('data', [])]
+    # Testbestellungen in allen Versionen (Shopware legt für jedes Dokument eine Version der Bestellung an)
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    all_orders = sorted(set(orders) | {x.lower() for x in mysql("SELECT DISTINCT HEX(order_id) FROM order_customer WHERE last_name = 'Shoptest'").stdout.split()})
+    # Auftragsblätter (Dokumente samt PDF in media) zuerst, sonst bleiben sie an den Versionen hängen
+    sheets = 0
+    if all_orders:
+        st, docs = ADMIN('POST', '/search/document', {'limit': 500, 'filter': [{'type': 'equalsAny', 'field': 'orderId', 'value': all_orders},
+            {'type': 'equals', 'field': 'documentType.technicalName', 'value': 'ld_proba_job_sheet'}]})
+        for doc in (docs.get('data', []) if isinstance(docs, dict) else []):
+            ADMIN('DELETE', f"/document/{doc['id']}")
+            for media in {doc.get('documentMediaFileId'), doc.get('documentA11yMediaFileId')} - {None}:
+                ADMIN('DELETE', f'/media/{media}')
+            sheets += 1
+    for oid in orders:
+        st, _ = ADMIN('DELETE', f'/order/{oid}')
+        if st not in (204, 404):
+            print(f'  Bestellung {oid} nicht gelöscht ({st})')
+    if all_orders:
+        # übrige Versionen der Testbestellungen (nur Kunde „Proba Shoptest“)
+        mysql('DELETE FROM `order` WHERE id IN (' + ','.join(f"UNHEX('{o}')" for o in all_orders) + ')')
+    if sheets:
+        print(f'  {sheets} Auftragsblätter entfernt')
     # nur Uploads dieses Testlaufs: Testkunden, Test-Tokens, Mitarbeiter-Uploads – nie fremde
     where = "u.context_token LIKE 'proba-shoptest-%' OR u.context_token LIKE 'staff:%'"
     if customers:
@@ -647,7 +668,8 @@ if __name__ == '__main__':
     if only:
         try:
             for name in only:
-                globals()['test_' + name]()
+                if name != 'cleanup':   # run.py cleanup: nur aufräumen (Reste früherer Läufe)
+                    globals()['test_' + name]()
         finally:
             cleanup()
         print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
