@@ -238,6 +238,7 @@
             "acksTitle": "Bitte bestätigen Sie diese Hinweise",
             "name": "Ihr Name (freiwillig)",
             "nameHelp": "Zum Beispiel „Anna Beispiel“. So wissen wir, wer freigegeben hat.",
+            "nameHelpPrefilled": "Aus Ihrer Bestellung übernommen. Gibt jemand anderes frei, ändern Sie den Namen bitte.",
             "comment": "Was sollen wir ändern?",
             "commentHelp": "Zum Beispiel „Bitte das Logo etwas größer“. Wenn Sie unten eine neue Datei hochladen, ist der Text freiwillig.",
             "commentHelpNoUpload": "Zum Beispiel „Bitte das Logo etwas größer“.",
