@@ -85,7 +85,7 @@ class TargetResolver
     {
         $target = $this->connection->fetchOne(
             'SELECT a.`target` FROM `ld_proba_message` m JOIN `ld_proba_artwork` a ON a.`id` = m.`artwork_id`
-              WHERE m.`link_token_hash` = :hash AND m.`kind` = \'rejection\'',
+              WHERE m.`link_token_hash` = :hash AND m.`kind` IN (\'rejection\', \'reminder\')',
             ['hash' => hash('sha256', $token)]
         );
         if ($target === false) {
