@@ -37,7 +37,8 @@ export function pageInfo(upload, page = 1) {
 export function imageUrl(upload, { storefrontUrl = '', page = 1 } = {}) {
     if (!upload?.id) return null;
     const base = String(storefrontUrl || '').replace(/\/$/, '');
-    if (upload.preview?.server) return `${base}/ld-proba/upload/${encodeURIComponent(upload.id)}/preview/${page}`;
+    // previewBase: andere Quelle der Vorschaubilder, z. B. /ld-proba/approval/{token}/preview beim Korrekturabzug
+    if (upload.preview?.server) return `${base}${upload.preview.previewBase || `/ld-proba/upload/${encodeURIComponent(upload.id)}/preview`}/${page}`;
     if (upload.preview?.browser && IMAGE_TYPES.includes(upload.type) && upload.preview.fileUrl) {
         const u = upload.preview.fileUrl;
         return /^https?:\/\//.test(u) ? u : `${base}${u.startsWith('/') ? '' : '/'}${u}`;
