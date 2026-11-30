@@ -113,6 +113,12 @@
                     "question": "Bitte beantworten Sie die Frage zu Ihrer Datei.",
                     "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen."
                 }
+            },
+            "configurator": {
+                "hint": "Optional: Sie können Ihre Druckdaten schon hier hochladen – oder später im Warenkorb.",
+                "rechecked": "Schnellprüfung mit der neuen Konfiguration:",
+                "attached": "„%name%“ liegt mit im Warenkorb.",
+                "attachError": "Die Datei konnte nicht mit in den Warenkorb gelegt werden. Bitte laden Sie sie im Warenkorb erneut hoch."
             }
         }
     },

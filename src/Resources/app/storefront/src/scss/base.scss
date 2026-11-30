@@ -104,3 +104,7 @@
 .lp-guard__list { margin: 0; padding-left: 1.125rem; }
 .lp-guard__list a { font-weight: 700; }
 .lp-line-artwork:focus { outline: 2px solid var(--bs-primary); outline-offset: 4px; }
+
+/* Konfigurator (F5) */
+.lp-configurator-artwork { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid var(--bs-border-color); }
+.lp-artwork__hint { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }

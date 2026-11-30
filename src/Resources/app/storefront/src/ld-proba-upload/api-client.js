@@ -14,6 +14,7 @@
  *   uploadDelete(uploadId) → void
  *   updateLineItemArtwork(lineItemId, payload) → Stand der Position (cart-artwork.schema.json#/$defs/item)
  *   cartArtwork() → Druckdaten-Stand aller Warenkorbpositionen (cart-artwork.schema.json)
+ *   quickCheck({ uploadIds, target }) → Schnellprüfung gegen neue Sollwerte (quick-check.schema.json)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
 import { extensionOf, validateFile } from './validate.js';
@@ -101,6 +102,10 @@ export class StorefrontClient {
 
     cartArtwork() {
         return this.request('GET', '/ld-proba/cart/artwork');
+    }
+
+    quickCheck({ uploadIds, target }, { signal } = {}) {
+        return this.request('POST', '/ld-proba/quick-check', { uploadIds, target }, signal);
     }
 }
 
@@ -250,6 +255,28 @@ export class FakeClient {
         items[lineItemId] = next;
         this.saveLineItems(items);
         return this.cartItem(lineItemId, next);
+    }
+
+    /**
+     * Schnellprüfung gegen neue Sollwerte. Testbetrieb: Weicht das Format der Konfiguration vom Beispielfall
+     * (1000 × 700 mm) ab, kommt der Beispielfall „Format geändert“, sonst die Ergebnisse der Datei.
+     */
+    async quickCheck({ uploadIds, target }) {
+        await this.wait(this.delayMs);
+        this.load();
+        const format = target?.configuration?.format;
+        const changed = format && (Number(format.width) !== 1000 || Number(format.height) !== 700);
+        const uploads = (uploadIds || []).map((id) => {
+            const u = this.fakeUpload(id);
+            if (!u) throw new ProbaApiError(404);
+            const alt = this.fixtures.quickCheck?.formatGeaendert?.uploads?.[0];
+            const results = changed && alt ? alt.results : u.quickCheck.results;
+            const status = changed && alt ? alt.status : u.quickCheck.status;
+            return { uploadId: id, status, results: structuredClone(results) };
+        });
+        const order = ['error', 'warning', 'not_checked', 'skipped', 'ok'];
+        const status = uploads.map((u) => u.status).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0] || 'ok';
+        return { status, uploads };
     }
 
     async cartArtwork() {

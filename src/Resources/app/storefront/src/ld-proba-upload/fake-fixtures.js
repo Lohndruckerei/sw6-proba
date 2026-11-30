@@ -13,8 +13,10 @@ import jpgAufloesung from '../../../../../../docs/contract/fixtures/upload/jpg-a
 import beidseitigEineSeite from '../../../../../../docs/contract/fixtures/upload/pdf-4-4-nur-vorderseite.json';
 import zipTakeover from '../../../../../../docs/contract/fixtures/upload/zip-uebernahme-offener-daten.json';
 import epsOhneVorschau from '../../../../../../docs/contract/fixtures/upload/eps-ohne-vorschau.json';
+import formatGeaendert from '../../../../../../docs/contract/fixtures/quick-check/format-geaendert.json';
 
 export default {
     options,
     uploads: { pdfOk, ohneBeschnittRgb, dreiSeiten, konturUnklar, freiformOhneKontur, jpgAufloesung, beidseitigEineSeite, zipTakeover, epsOhneVorschau },
+    quickCheck: { formatGeaendert },
 };

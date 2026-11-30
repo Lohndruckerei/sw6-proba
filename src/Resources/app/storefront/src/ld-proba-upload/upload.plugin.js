@@ -18,10 +18,15 @@
  * nichts gewählt ist; eine gewählte Datei setzt „Jetzt hochladen“. Gespeichert per PATCH an der Position, der
  * gespeicherte Stand kommt beim Laden aus /ld-proba/cart/artwork.
  *
+ * Konfigurator (F5, context: 'configurator'): ohne Lieferweg-Auswahl; Ziel der Schnellprüfung ist die aktuelle
+ * Mensura-Konfiguration (Ereignis ldMensura:configurationChange), bei Änderung wird die Datei entprellt neu geprüft.
+ * Nach „In den Warenkorb“ (ldMensura:cartAdded) hängt Proba die Datei an die neue Position. Schnittstelle: configurator.js.
+ *
  * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals, delivery,
  * deliveryMissing }, ldProbaUpload/uploaded { entry, upload }
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
+import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
 import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
@@ -42,14 +47,23 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         dataOption: null,
         locale: 'de-DE',
         texts: {},
-        /** Beispielfälle statt Backend (solange die Routen fehlen) */
+        /** Beispielfälle statt Backend (nur zum Entwickeln) */
         fake: false,
+        /** cart = Warenkorb/Bestellbestätigung (mit Lieferweg), configurator = Mensura-Konfigurator */
+        context: 'cart',
+        /** Konfigurator: Produkt-ID (Ziel der Schnellprüfung zusammen mit der Konfiguration) */
+        productId: null,
+        /** Konfigurator: Wartezeit, bevor nach einer Änderung neu geprüft wird */
+        recheckDelayMs: 600,
     };
 
     init() {
         this.entries = [];
         this.active = null; // { id, controller } der laufende Upload
         this.delivery = emptyDelivery();
+        this.inConfigurator = this.options.context === 'configurator';
+        this.configuration = null;
+        this.recheckSeq = 0;
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
         this.resumeKey = targetKey(this.options.target);
         this.t = translator(this.options.texts);
@@ -73,7 +87,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             return;
         }
         const shell = renderShell({ ...this.ctx(), dataOption: this.dataOption, fake: !!this.client.isFake, inputId: this.inputId });
-        this.el.innerHTML = `<div class="lp-artwork">${renderDeliveryFieldset(this.delivery, this.ctx(), this.inputId)}<div class="lp-artwork__upload" data-lp-upload-area>${shell}</div></div>`;
+        const top = this.inConfigurator
+            ? `<p class="lp-artwork__hint">${esc(this.t('configurator.hint'))}</p>`
+            : renderDeliveryFieldset(this.delivery, this.ctx(), this.inputId);
+        this.el.innerHTML = `<div class="lp-artwork">${top}<div class="lp-artwork__upload" data-lp-upload-area>${shell}</div></div>`;
         // Ansagen dürfen nicht mit der Ablagefläche verschwinden
         this.el.firstElementChild.appendChild(this.el.querySelector('[data-lp-live]'));
         this.dom = {
@@ -88,7 +105,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             notice: this.el.querySelector('[data-lp-notice]'),
         };
         this.bind();
-        this.renderDelivery();
+        if (this.inConfigurator) this.bindConfigurator();
+        else this.renderDelivery();
         this.restore();
         this.$emitter?.publish('ldProbaUpload/ready', { plugin: this });
     }
@@ -113,6 +131,70 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.cartItem = item || null;
         } catch (e) {
             console.warn('[LdProbaUpload] Lieferweg laden', e);
+        }
+    }
+
+    /** Ziel der Schnellprüfung: im Warenkorb die Position, im Konfigurator Produkt + aktuelle Konfiguration. */
+    currentTarget() {
+        return this.inConfigurator ? configuratorTarget(this.options.productId, this.configuration) : this.options.target;
+    }
+
+    /** Konfigurator: auf Mensura hören (Konfiguration geändert, in den Warenkorb gelegt). */
+    bindConfigurator() {
+        let timer = null;
+        document.addEventListener(MENSURA_CHANGE, (e) => {
+            const d = e.detail || {};
+            if (d.productId && d.productId !== this.options.productId) return;
+            if (sameConfiguration(d.configuration, this.configuration)) return;
+            this.configuration = d.configuration || null;
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => this.recheck(), this.options.recheckDelayMs);
+        });
+        document.addEventListener(MENSURA_CART_ADDED, (e) => this.attachToCart(e.detail || {}));
+    }
+
+    /** Fertige Datei gegen die aktuelle Konfiguration neu prüfen (veraltete Antworten werden verworfen). */
+    async recheck() {
+        const entry = this.entries.find((e) => e.status === 'done' && e.upload?.id);
+        if (!entry || !this.client.quickCheck) return;
+        const seq = ++this.recheckSeq;
+        try {
+            const res = await this.client.quickCheck({ uploadIds: [entry.upload.id], target: this.currentTarget() });
+            if (seq !== this.recheckSeq || !this.entries.some((e) => e.id === entry.id)) return;
+            const next = applyQuickCheck(entry.upload, entry.acks, res);
+            if (!next) return;
+            this.setEntry(entry.id, { upload: next.upload, acks: next.acks }, true);
+            const current = this.entries.find((e) => e.id === entry.id);
+            this.announce(`${this.t('configurator.rechecked')} ${checkSummary(current, this.ctx())}`);
+            this.changed();
+        } catch (err) {
+            console.warn('[LdProbaUpload] Schnellprüfung neu', err);
+        }
+    }
+
+    /** Nach „In den Warenkorb“: Datei an die neue Position hängen und den Baustein für das nächste Produkt leeren. */
+    async attachToCart(detail) {
+        if (detail.ok === false) return;
+        const entry = this.entries.find((e) => e.status === 'done' && e.upload?.id);
+        if (!entry) return;
+        const lineItemId = addedLineItemId(detail, this.options.productId);
+        if (!lineItemId) {
+            this.notice(this.t('configurator.attachError'));
+            return;
+        }
+        try {
+            await this.client.updateLineItemArtwork(lineItemId, {
+                delivery: 'upload', external: null, uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries),
+            });
+            this.resumeStore.clear(this.resumeKey);
+            this.entries = [];
+            this.renderList();
+            this.notice(this.t('configurator.attached', { name: entry.name }), 'success');
+            this.announce(this.t('configurator.attached', { name: entry.name }));
+            this.changed();
+        } catch (err) {
+            console.warn('[LdProbaUpload] an Position hängen', err);
+            this.notice(this.t('configurator.attachError'));
         }
     }
 
@@ -271,7 +353,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             return;
         }
         this.notice('');
-        if (this.delivery.delivery !== 'upload') this.setDelivery('upload');
+        if (!this.inConfigurator && this.delivery.delivery !== 'upload') this.setDelivery('upload');
         const result = setFile(this.entries, list[0], this.settings, { dataOption: this.dataOption });
         if (result.replaced) this.discard(result.replaced);
         this.entries = result.entries;
@@ -295,9 +377,12 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         }
     }
 
-    notice(text) {
+    notice(text, type = 'warning') {
         this.dom.notice.textContent = text;
         this.dom.notice.hidden = !text;
+        this.dom.notice.classList.toggle('alert-warning', type !== 'success');
+        this.dom.notice.classList.toggle('alert-success', type === 'success');
+        this.dom.notice.setAttribute('role', type === 'success' ? 'status' : 'alert');
     }
 
     /** Entfernen; während des Uploads = Abbrechen. Fertige Uploads werden beim Backend verworfen. */
@@ -376,7 +461,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const file = entry.file;
         try {
             const { upload } = await uploadFile(this.client, file, {
-                target: this.options.target,
+                target: this.currentTarget(),
                 signal: controller.signal,
                 resume: entry.resume,
                 onStart: ({ uploadId, chunkSize, chunks, resumed }) => {
@@ -460,6 +545,13 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             entries: this.entries, uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals(),
             delivery: this.delivery, deliveryMissing: deliveryMissing(this.delivery),
         });
+        if (this.inConfigurator) {
+            // Für Mensura (z. B. Hinweis am „In den Warenkorb“): aktueller Stand der Datei im Konfigurator
+            document.dispatchEvent(new CustomEvent(PROBA_CONFIGURATOR_ARTWORK, { detail: {
+                productId: this.options.productId, uploadIds: uploadIds(this.entries),
+                acknowledgements: acknowledgements(this.entries), openApprovals: this.openApprovals(),
+            } }));
+        }
     }
 
     announce(text) {

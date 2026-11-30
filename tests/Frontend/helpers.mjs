@@ -31,5 +31,9 @@ export const UPLOAD_FIXTURES = {
     zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau',
 };
 export function loadFakeFixtures() {
-    return { options: loadFixture('options'), uploads: Object.fromEntries(Object.entries(UPLOAD_FIXTURES).map(([k, f]) => [k, loadFixture(`upload/${f}`)])) };
+    return {
+        options: loadFixture('options'),
+        uploads: Object.fromEntries(Object.entries(UPLOAD_FIXTURES).map(([k, f]) => [k, loadFixture(`upload/${f}`)])),
+        quickCheck: { formatGeaendert: loadFixture('quick-check/format-geaendert') },
+    };
 }

@@ -113,6 +113,12 @@
                     "question": "Please answer the question about your file.",
                     "other": "Some print file details are missing. Please check your items."
                 }
+            },
+            "configurator": {
+                "hint": "Optional: you can upload your print file here – or later in the cart.",
+                "rechecked": "Quick check with the new configuration:",
+                "attached": "“%name%” has been added to the cart.",
+                "attachError": "The file could not be added to the cart. Please upload it again in the cart."
             }
         }
     },
