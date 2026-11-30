@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.5.0-entwurf
+  version: 0.5.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -14,7 +14,7 @@ info:
     Seite 2 (Rückseite) ein Motiv, ebenso 3+4 usw. Aufteilung und Vorschlag nennen dann nur die Vorderseiten
     (1, 3, …); Summe = Stückzahl. Aufteilung auf eine Rückseite → 422 PROBA__DISTRIBUTION_INVALID.
     Außerdem `spotColors[].alternate` (Ersatzfarbe der Volltonfarbe, z. B. für ein Farbmuster; null, wenn nicht bestimmbar).
-    0.5 (Entwurf, Stufe 5, 2026-11-30): Korrekturabzug zur Druckfreigabe (K2) über einen Link ohne Login:
+    0.5 (Stufe 5, freigegeben 2026-11-30, Umsetzung offen): Korrekturabzug zur Druckfreigabe (K2) über einen Link ohne Login:
     `GET /ld-proba/approval/{token}` (+ `/file`, `/preview/{page}`) und `POST …/decide` (Freigeben oder Ablehnen,
     beim Ablehnen optional mit neuen Daten); Target `approvalToken`. Nur Ergänzungen, nichts Bestehendes ändert sich.
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.

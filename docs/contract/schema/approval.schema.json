@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Korrekturabzug zur Druckfreigabe (K2, Store-API 0.5 Entwurf)",
+  "title": "Korrekturabzug zur Druckfreigabe (K2, Store-API 0.5)",
   "description": "Stand eines Freigabe-Links aus der Druckfreigabe-Mail. Ohne Login; der Token steht nur in der Mail. Datenmodell ld_proba_approval (KONZEPT 4).",
   "type": "object",
   "required": [
