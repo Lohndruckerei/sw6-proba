@@ -530,6 +530,7 @@ class ArtworkQueryService
             'cutContour' => $analysis['cutContour'] ?? null,
             'quickCheck' => $file->getQuickCheck() ?? ['status' => CheckResult::NOT_CHECKED, 'results' => []],
             'distribution' => array_values($file->getDistribution() ?? []),
+            'answers' => array_values($file->getAnswers() ?? []),
             'note' => $file->getNote(),
             'createdAt' => $file->getCreatedAt()?->format(\DATE_ATOM),
             'supersededAt' => $file->getSupersededAt()?->format(\DATE_ATOM),

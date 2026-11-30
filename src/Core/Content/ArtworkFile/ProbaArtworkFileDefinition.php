@@ -67,6 +67,7 @@ class ProbaArtworkFileDefinition extends EntityDefinition
             new StringField('quick_check_status', 'quickCheckStatus', 16),
             new JsonField('report', 'report'), // Prüfbericht der Tiefenprüfung
             new JsonField('distribution', 'distribution'), // Stück je Seite
+            new JsonField('answers', 'answers'), // Antworten auf Fragen zu den Seiten (z. B. pages.sides: back_same)
             new StringField('note', 'note', 500), // z. B. „korrigiert in PitStop“
             new DateTimeField('superseded_at', 'supersededAt'),
             new ManyToOneAssociationField('artwork', 'artwork_id', ProbaArtworkDefinition::class, 'id', false),

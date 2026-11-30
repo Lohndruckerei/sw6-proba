@@ -117,7 +117,10 @@ class ProbaStoreApiController
             }
             $acks = \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [];
 
-            return new JsonResponse($this->artworkLink->attach($token, $body['uploadId'], $acks, $context, $prefix, $request->getClientIp()));
+            $distribution = \is_array($body['distribution'] ?? null) ? array_values($body['distribution']) : null;
+            $answers = \is_array($body['answers'] ?? null) ? array_values($body['answers']) : null;
+
+            return new JsonResponse($this->artworkLink->attach($token, $body['uploadId'], $acks, $context, $prefix, $request->getClientIp(), $distribution, $answers));
         });
     }
 

@@ -10,6 +10,7 @@ use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
 use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
+use Lohndruckerei\Proba\Service\Cart\ArtworkInput;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -59,11 +60,13 @@ class ArtworkLinkService
     }
 
     /**
-     * @param list<array{key?: mixed}> $acknowledgements
+     * @param list<array{key?: mixed}>  $acknowledgements
+     * @param list<mixed>|null          $distribution Stück je Seite (ab 0.4), ohne uploadId
+     * @param list<mixed>|null          $answers      Antworten auf die Frage zu den Seiten (ab 0.4), ohne uploadId
      *
      * @return array<string, mixed> neuer Stand (state used)
      */
-    public function attach(string $token, string $uploadId, array $acknowledgements, SalesChannelContext $context, string $routePrefix, ?string $ip): array
+    public function attach(string $token, string $uploadId, array $acknowledgements, SalesChannelContext $context, string $routePrefix, ?string $ip, ?array $distribution = null, ?array $answers = null): array
     {
         $systemContext = $context->getContext();
         [$message, $artwork] = $this->find($token, $systemContext);
@@ -107,12 +110,24 @@ class ArtworkLinkService
         if ($missing !== []) {
             throw new UploadException(422, 'PROBA__APPROVAL_MISSING', 'link.approval_missing', [], ['keys' => $missing]);
         }
+
+        // Aufteilung und Antworten wie im Warenkorb (Store-API 0.4); die Datei ist dieselbe für alle Zeilen
+        $withUpload = static fn (?array $rows): ?array => $rows === null ? null
+            : array_map(static fn ($row): mixed => \is_array($row) ? ['uploadId' => $upload->getId()] + $row : $row, $rows);
+        $quantity = (int) ($artwork->getTarget()['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity() ?? 1);
+        $distributionRows = $distribution !== null && $distribution !== []
+            ? ArtworkInput::distribution($withUpload($distribution), [$upload->getId() => $upload], $quantity)
+            : null;
+        $answerRows = $answers !== null ? ArtworkInput::answers($withUpload($answers), [$upload->getId() => $upload]) : [];
+        if (ArtworkInput::questionOpen($upload, $answerRows)) {
+            throw new UploadException(422, 'PROBA__ANSWER_MISSING', 'link.answer_missing');
+        }
         if ($writes !== []) {
             $this->acknowledgementRepository->create($writes, $systemContext);
         }
 
         $customerId = $artwork->getOrder()?->getOrderCustomer()?->getCustomerId();
-        $this->versions->addVersion($artwork, $upload, ArtworkFileSource::LINK, 'Neue Daten über den Link aus der Fehlermeldung', null, false, $customerId, $systemContext);
+        $this->versions->addVersion($artwork, $upload, ArtworkFileSource::LINK, 'Neue Daten über den Link', null, false, $customerId, $systemContext, $distributionRows, $answerRows);
         $this->messageRepository->update([['id' => $message->getId(), 'linkUsedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $systemContext);
 
         return $this->view($token, $context, $routePrefix);
@@ -191,6 +206,7 @@ class ArtworkLinkService
                 'widthMm' => $target['widthMm'] ?? null,
                 'heightMm' => $target['heightMm'] ?? null,
                 'bleedMm' => $profile['bleedMm'],
+                'safetyMm' => $profile['safetyMm'],
                 'quantity' => (int) ($target['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity()),
                 'sides' => (int) ($target['sides'] ?? 1),
                 'cutType' => $target['cutType'] ?? null,
