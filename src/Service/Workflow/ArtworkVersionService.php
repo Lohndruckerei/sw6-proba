@@ -19,6 +19,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
 use Lohndruckerei\Proba\Service\Order\OrderArtworkService;
+use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Psr\Log\LoggerInterface;
@@ -66,6 +67,7 @@ class ArtworkVersionService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly DeepCheckService $deepCheck,
     ) {
     }
 
@@ -106,12 +108,20 @@ class ArtworkVersionService
     /**
      * @return string ID der neuen Version
      */
-    public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context): string
+    /**
+     * @param list<array{uploadId: string, page: int, quantity: int}>|null $distribution vom Kunden (Link), sonst aus der Vorversion
+     * @param list<array{uploadId: string, key: string, answer: string}>|null $answers Antworten zu den Seiten (Link)
+     */
+    public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null): string
     {
-        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->addVersionScoped($artwork, $upload, $source, $reason, $note, $keepDoneManualItems, $customerId, $scoped));
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->addVersionScoped($artwork, $upload, $source, $reason, $note, $keepDoneManualItems, $customerId, $scoped, $distribution, $answers));
     }
 
-    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context): string
+    /**
+     * @param list<array{uploadId: string, page: int, quantity: int}>|null $distribution
+     * @param list<array{uploadId: string, key: string, answer: string}>|null $answers
+     */
+    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null): string
     {
         if ($upload->getState() !== UploadState::CHECKED || $upload->getStoragePath() === null) {
             throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
@@ -164,7 +174,8 @@ class ArtworkVersionService
             'analysis' => $upload->getAnalysis(),
             'quickCheck' => $quickCheck,
             'quickCheckStatus' => $upload->getQuickCheckStatus(),
-            'distribution' => $this->distribution($previous, $upload),
+            'distribution' => $distribution ?? $this->distribution($previous, $upload),
+            'answers' => $answers ?? [],
             'note' => $note !== null ? mb_substr(trim($note), 0, 500) : null,
             'checkItems' => $checkItems,
         ];
@@ -210,9 +221,11 @@ class ArtworkVersionService
             $newStatus = $triage['status'];
             $statusReason = 'Neue Version ' . $versionNumber . ': ' . $triage['reason'];
         }
-        $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context);
+        $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context, $userId === null ? $customerId : null);
 
         $this->events($artwork, $previous, $previousStatus, $newStatus, $versionNumber, $upload, $context);
+        // Tiefenprüfung bei „Mit Datencheck“ bzw. für das Druck-PDF des Mitarbeiters bei „Übernahme“ (asynchron)
+        $this->deepCheck->scheduleFile($fileId, $context);
 
         return $fileId;
     }

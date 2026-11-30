@@ -1,0 +1,209 @@
+{
+    "ldProba": {
+        "lineItem": {
+            "title": "Druckdaten"
+        },
+        "upload": {
+            "loading": "Upload wird vorbereitet …",
+            "loadError": "Der Upload ist gerade nicht verfügbar. Bitte laden Sie die Seite neu.",
+            "fake": "Testbetrieb: Die Datei wird nicht wirklich übertragen.",
+            "drop": "Druckdaten hierher ziehen oder",
+            "choose": "Datei auswählen",
+            "chooseOther": "Andere Datei wählen",
+            "formats": "Erlaubt: %formats%",
+            "maxSize": "bis %size%",
+            "single": "Eine Datei je Position. Mehrere Seiten oder Motive bitte in einer mehrseitigen PDF.",
+            "preferred": "empfohlen",
+            "takeoverFormats": "Zusätzlich erlaubt: %formats%.",
+            "takeoverNoCheck": "Übernahme offener Daten: Wir prüfen Ihre Datei nicht automatisch, sondern bearbeiten sie für Sie.",
+            "listLabel": "Ihre Datei",
+            "status": {
+                "queued": "Wartet auf den Upload …",
+                "uploading": "Wird hochgeladen …",
+                "done": "Hochgeladen",
+                "failed": "Upload fehlgeschlagen:",
+                "rejected": "Nicht möglich:",
+                "interrupted": "Upload unterbrochen bei %percent% %. Wählen Sie dieselbe Datei bitte noch einmal, dann geht es dort weiter.",
+                "resumeAt": "Bereits übertragen: %percent% %."
+            },
+            "progress": "%percent% % · %loaded% von %total%",
+            "progressLabel": "Upload von %name%",
+            "error": {
+                "format": "Dieses Dateiformat können wir nicht verarbeiten. Erlaubt sind: %formats%.",
+                "empty": "Die Datei ist leer. Bitte prüfen Sie die Datei und wählen Sie sie erneut.",
+                "tooLarge": "Die Datei ist größer als %maxSize%. Bitte senden Sie sie auf anderem Weg, zum Beispiel per WeTransfer an %mail%.",
+                "multiple": "Bitte nur eine Datei wählen. Mehrere Seiten oder Motive legen Sie bitte als eine mehrseitige PDF an.",
+                "network": "Die Verbindung wurde unterbrochen. Bitte versuchen Sie es erneut.",
+                "server": "Die Datei konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
+                "generic": "Diese Datei können wir nicht annehmen."
+            },
+            "remove": "Entfernen",
+            "removeLabel": "%name% entfernen",
+            "cancel": "Abbrechen",
+            "cancelLabel": "Upload von %name% abbrechen",
+            "retry": "Erneut versuchen",
+            "retryLabel": "%name% erneut hochladen",
+            "live": {
+                "started": "Upload von %name% gestartet.",
+                "done": "%name% hochgeladen.",
+                "failed": "%name%: %reason%",
+                "rejected": "%name%: %reason%",
+                "removed": "%name% entfernt.",
+                "cancelled": "Upload von %name% abgebrochen.",
+                "replaced": "%old% wird durch %name% ersetzt.",
+                "resumed": "Upload von %name% wird bei %percent% % fortgesetzt.",
+                "acked": "Hinweis bestätigt.",
+                "unacked": "Bestätigung zurückgenommen.",
+                "delivery": "Lieferweg: %choice%."
+            },
+            "chooseAgain": "Datei erneut wählen",
+            "chooseAgainLabel": "%name% erneut wählen und Upload fortsetzen",
+            "discard": "Verwerfen",
+            "discardLabel": "Unterbrochenen Upload von %name% verwerfen",
+            "check": {
+                "title": "Schnellprüfung",
+                "summary": {
+                    "ok": "Alles in Ordnung.",
+                    "warning": "Bitte lesen Sie die Hinweise.",
+                    "error": "Die Datei hat Fehler. Bitte korrigieren Sie sie und laden Sie sie erneut hoch.",
+                    "not_checked": "Einige Punkte prüfen wir nach der Bestellung.",
+                    "skipped": "Übernahme offener Daten: Wir prüfen und bearbeiten Ihre Datei nach der Bestellung."
+                },
+                "approvalsOpen": "Bitte bestätigen Sie noch %count% Hinweis(e).",
+                "status": {
+                    "ok": "In Ordnung",
+                    "warning": "Hinweis",
+                    "error": "Fehler",
+                    "not_checked": "Prüfen wir später",
+                    "skipped": "Nicht geprüft"
+                },
+                "fix": "Was tun?",
+                "pages": "Seite %pages%",
+                "okCount": "%count% Punkte in Ordnung",
+                "approve": "Ich habe den Hinweis gelesen und möchte so drucken.",
+                "ackError": "Ihre Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+            },
+            "delivery": {
+                "legend": "Wie kommen Ihre Druckdaten zu uns?",
+                "required": "(Pflichtangabe)",
+                "upload": "Jetzt hochladen",
+                "later": "Später hochladen",
+                "external": "Kommt auf anderem Weg",
+                "laterText": "Sie können die Druckdaten nach der Bestellung in Ihrem Kundenkonto oder über den Link in unserer E-Mail hochladen. Wir erinnern Sie täglich, bis sie da sind.",
+                "dateNote": "Der Liefertermin gilt ab Eingang der Druckdaten.",
+                "channel": "Wie senden Sie die Daten?",
+                "channelChoose": "Bitte wählen …",
+                "note": "Hinweis für uns (optional)",
+                "notePlaceholder": "z. B. Link oder Absender",
+                "externalText": "Bitte senden Sie die Druckdaten an",
+                "missing": {
+                    "choose": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
+                    "channel": "Bitte wählen Sie, wie Sie die Daten senden."
+                },
+                "suggestExternal": "Auf anderem Weg senden",
+                "saveError": "Ihre Auswahl konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+            },
+            "guard": {
+                "titleBlock": "Bitte vervollständigen Sie die Angaben zu den Druckdaten, bevor Sie bestellen:",
+                "titleRemind": "Bei %count% Position(en) fehlen noch Angaben zu den Druckdaten:",
+                "position": "Position",
+                "reason": {
+                    "choice": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
+                    "approval": "Bitte bestätigen Sie die Hinweise zu Ihrer Datei.",
+                    "question": "Bitte beantworten Sie die Frage zu Ihrer Datei.",
+                    "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen.",
+                    "contour": "Bitte wählen Sie, welche Farbe Ihre Schneidlinie ist."
+                }
+            },
+            "configurator": {
+                "hint": "Optional: Sie können Ihre Druckdaten schon hier hochladen – oder später im Warenkorb.",
+                "rechecked": "Schnellprüfung mit der neuen Konfiguration:",
+                "attached": "„%name%“ liegt mit im Warenkorb.",
+                "attachError": "Die Datei konnte nicht mit in den Warenkorb gelegt werden. Bitte laden Sie sie im Warenkorb erneut hoch."
+            },
+            "link": {
+                "title": "Neue Druckdaten hochladen",
+                "order": "Bestellung %number%",
+                "position": "Position %position%",
+                "problemTitle": "Das müssen wir an Ihrer Datei ändern",
+                "messageDate": "Unsere Nachricht vom %date%",
+                "rejectedFile": "Bisherige Datei: %name%",
+                "targetTitle": "So muss die neue Datei aussehen",
+                "targetFormat": "Endformat",
+                "targetBleed": "Beschnitt",
+                "targetBleedValue": "%mm% mm je Seite (Datei %width% × %height% mm)",
+                "targetQuantity": "Stückzahl",
+                "targetSides": "Seiten",
+                "sidesOne": "einseitig",
+                "sidesBoth": "beidseitig",
+                "uploadTitle": "Neue Datei hochladen",
+                "attach": "Neue Daten senden",
+                "attaching": "Wird gesendet …",
+                "attachHint": "Die neue Datei ersetzt die bisherige. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
+                "attachError": "Die neuen Daten konnten nicht gesendet werden. Bitte versuchen Sie es erneut.",
+                "attachBlocked": {
+                    "noFile": "Bitte laden Sie zuerst die neue Datei hoch.",
+                    "uploading": "Bitte warten Sie, bis die Datei hochgeladen ist.",
+                    "approval": "Bitte bestätigen Sie zuerst die Hinweise zu Ihrer Datei.",
+                    "question": "Bitte beantworten Sie zuerst die Frage zu Ihrer Datei."
+                },
+                "validUntil": "Dieser Link gilt bis %date%.",
+                "invalid": "Dieser Link ist ungültig.",
+                "expired": "Dieser Link ist abgelaufen.",
+                "expiredAt": "Er galt bis %date%.",
+                "used": "Vielen Dank! Ihre neuen Druckdaten sind bei uns angekommen. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
+                "closed": "Für diese Position können Sie hier gerade keine neuen Daten hochladen.",
+                "contact": "Bitte senden Sie die Druckdaten an %mail% und geben Sie Ihre Bestellnummer an.",
+                "targetSafety": "Sicherheitsabstand",
+                "targetSafetyValue": "%mm% mm vom Rand – wichtige Inhalte bitte innerhalb"
+            },
+            "preview": {
+                "show": "Vorschau anzeigen",
+                "alt": "Vorschau von %name%, Seite %page%, Endformat %size%",
+                "trim": "Endformat %size% (hier wird geschnitten)",
+                "bleed": "Beschnitt (wird abgeschnitten)",
+                "safety": "Sicherheitsabstand %mm% mm – wichtige Inhalte bitte innerhalb",
+                "none": "Für dieses Format zeigen wir keine Vorschau, nur die Maße.",
+                "pdfLoading": "Die Vorschau der PDF wird erstellt …",
+                "pdfError": "Die Vorschau der PDF konnte nicht erstellt werden; hier sehen Sie die Maße."
+            },
+            "pages": {
+                "title": "Aufteilung auf die Stückzahl",
+                "introEven": "Ihre Datei hat %total% Seiten. Wir drucken jede Seite %each%-mal (zusammen %quantity% Stück). Sie können die Aufteilung ändern.",
+                "introManual": "Ihre Datei hat %total% Seiten. Bitte verteilen Sie die %quantity% Stück auf die Seiten.",
+                "page": "Seite %page%",
+                "pieces": "Stück",
+                "sumEmpty": "Bitte für jede Seite eine Stückzahl eintragen (zusammen %quantity%).",
+                "sumOk": "Summe %sum% von %quantity% Stück – passt.",
+                "sumMissing": "Summe %sum% von %quantity% Stück – es fehlen noch %diff%.",
+                "sumOver": "Summe %sum% von %quantity% Stück – %diff% zu viel.",
+                "save": "Aufteilung speichern",
+                "saved": "Aufteilung gespeichert.",
+                "saveError": "Ihre Angabe konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+                "questionOpen": "Bitte wählen Sie eine Antwort – vorher können Sie nicht bestellen.",
+                "uploadMore": "Bitte laden Sie über „Andere Datei wählen“ eine Datei mit Vorder- und Rückseite hoch.",
+                "questionOpenLink": "Bitte wählen Sie eine Antwort – vorher können Sie die neuen Daten nicht senden.",
+                "introEvenSides": "Ihre Datei hat %total% Seiten, also %motifs% Motive mit Vorder- und Rückseite. Wir drucken jedes Motiv %each%-mal (zusammen %quantity% Stück). Sie können die Aufteilung ändern.",
+                "introManualSides": "Ihre Datei hat %total% Seiten, also %motifs% Motive mit Vorder- und Rückseite. Bitte verteilen Sie die %quantity% Stück auf die Motive.",
+                "motifBoth": "Motiv %motif% (Seite %front% + %back%)",
+                "motifFront": "Motiv %motif% (Seite %front%)"
+            },
+            "contour": {
+                "question": "Welche Farbe ist Ihre Schneidlinie?",
+                "intro": "Wir haben in Ihrer Datei mehrere Volltonfarben gefunden und wissen nicht sicher, welche die Linie für den Konturschnitt ist.",
+                "none": "Keine davon – die Schneidlinie fehlt",
+                "noneHint": "Dann fehlt die Schneidlinie. Bitte legen Sie sie als eigene Volltonfarbe an und laden Sie die Datei über „Andere Datei wählen“ erneut hoch.",
+                "open": "Bitte wählen Sie eine Farbe – vorher können Sie nicht bestellen.",
+                "chosen": "Schneidlinie: %color%.",
+                "howTo": "So legen Sie eine Schneidlinie an",
+                "step1": "Zeichnen Sie die Kontur als Pfad (Linie ohne Füllung) genau dort, wo geschnitten werden soll.",
+                "step2": "Geben Sie der Linie eine eigene Volltonfarbe mit dem Namen „CutContour“ (z. B. 100 % Magenta).",
+                "step3": "Stellen Sie die Linie auf „Kontur überdrucken“, damit das Motiv darunter vollständig bleibt.",
+                "step4": "Speichern Sie als PDF, ohne die Volltonfarbe in CMYK umzuwandeln, und laden Sie die Datei erneut hoch."
+            }
+        }
+    },
+    "checkout": {
+        "ld-proba-artwork-missing": "Für „%name%“ fehlen noch Angaben zu den Druckdaten. Bitte wählen Sie den Lieferweg, bestätigen Sie offene Hinweise oder beantworten Sie die Frage zur Datei."
+    }
+}

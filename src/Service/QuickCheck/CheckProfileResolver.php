@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 class CheckProfileResolver
 {
     public const DEFAULT_BLEED = 2.0; // Q18
+    public const DEFAULT_SAFETY = 3.0; // Store-API 0.4
     public const DEFAULT_MIN_DPI = 72; // Q9
     public const DEFAULT_WARN_DPI = 150;
 
@@ -35,12 +36,13 @@ class CheckProfileResolver
     /**
      * @param array<string, mixed>|null $target Sollwerte (TargetResolver)
      *
-     * @return array{bleedMm: float, alwaysManual: bool, minDpi: int, warnDpi: int, contourNames: list<string>, rules: array<string, mixed>, profileIds: list<string>}
+     * @return array{bleedMm: float, safetyMm: float, alwaysManual: bool, minDpi: int, warnDpi: int, contourNames: list<string>, rules: array<string, mixed>, profileIds: list<string>}
      */
     public function resolve(?array $target, Context $context): array
     {
         $effective = [
             'bleedMm' => self::DEFAULT_BLEED,
+            'safetyMm' => self::DEFAULT_SAFETY,
             'alwaysManual' => false,
             'minDpi' => self::DEFAULT_MIN_DPI,
             'warnDpi' => self::DEFAULT_WARN_DPI,
@@ -63,6 +65,9 @@ class CheckProfileResolver
             $effective['profileIds'][] = $profile->getId();
             if ($profile->getBleedMm() !== null) {
                 $effective['bleedMm'] = $profile->getBleedMm();
+            }
+            if ($profile->getSafetyMm() !== null) {
+                $effective['safetyMm'] = $profile->getSafetyMm();
             }
             if ($profile->getMinDpi() !== null) {
                 $effective['minDpi'] = $profile->getMinDpi();

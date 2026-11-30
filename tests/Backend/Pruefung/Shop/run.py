@@ -102,6 +102,9 @@ def test_quick_check():
     cfg = {'schema': 1, 'productId': ALU['productId'], 'materialId': ALU['materialId'], 'format': {'width': 1200, 'height': 800}, 'motifs': 1, 'perMotif': 2, 'options': ALU['options']}
     st, qc = s('POST', '/ld-proba/quick-check', {'uploadIds': [ok['id'], rgb['id']], 'target': {'productId': ALU['productId'], 'configuration': cfg}})
     R.check('quick-check mit neuem Format: Formatfehler, Seiten über beide Dateien', st == 200 and qc['status'] == 'error' and qc['pages']['total'] == 2, qc)
+    li_k = s.mensura(ALU, 1000, 700, per=5, schnitt='kontur')
+    st, spot = s.upload('kontur.pdf', pdf(bleed=2, spots=('PANTONE 485 C', 'Linie')), {'lineItemId': li_k})
+    R.check('Volltonfarben mit Ersatzfarbe (CMYK aus dem PDF)', st == 200 and [x.get('alternate') for x in spot['spotColors']] == [{'space': 'cmyk', 'values': [0.0, 1.0, 0.0, 0.0]}] * 2, spot.get('spotColors'))
     st, res = s('POST', f"/ld-proba/upload/{ok['id']}/complete", {'lineItemId': 'gibt-es-nicht'})
     R.check('erneut abschließen ist idempotent', st == 200, res)
     s('DELETE', '/checkout/cart')
@@ -147,6 +150,11 @@ def test_order_and_workflow():
     ADMIN('POST', '/tag', {'id': tag, 'name': 'Proba-Shoptest freigegeben'}); TAGS.append(tag)
     ADMIN('POST', '/flow', {'id': flow, 'name': 'Proba-Shoptest approved', 'eventName': 'proba.artwork.approved', 'active': True, 'priority': 1,
         'sequences': [{'actionName': 'action.add.order.tag', 'config': {'entity': 'order', 'tagIds': {tag: 'x'}}, 'position': 1, 'displayGroup': 1, 'trueCase': False}]}); FLOWS.append(flow)
+    # erster Status nach dem Anlegen (Bestellabschluss über die Store-API): proba.artwork.status_changed als Flow
+    tag_sc, flow_sc = uuid.uuid4().hex, uuid.uuid4().hex
+    ADMIN('POST', '/tag', {'id': tag_sc, 'name': 'Proba-Shoptest status_changed'}); TAGS.append(tag_sc)
+    ADMIN('POST', '/flow', {'id': flow_sc, 'name': 'Proba-Shoptest status_changed', 'eventName': 'proba.artwork.status_changed', 'active': True, 'priority': 1,
+        'sequences': [{'actionName': 'action.add.order.tag', 'config': {'entity': 'order', 'tagIds': {tag_sc: 'x'}}, 'position': 1, 'displayGroup': 1, 'trueCase': False}]}); FLOWS.append(flow_sc)
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     a = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')
@@ -154,6 +162,15 @@ def test_order_and_workflow():
     c = s.mensura(ALU, 1000, 700, per=5)
     d = s.mensura(ALU, 1000, 700, per=5)
     e = s.mensura(ALU, 1000, 700, per=5)
+    f = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')   # Antwort im Warenkorb, bleibt nach der Bestellung
+    g = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')   # später; Link mit Frage zur Rückseite
+    h = s.mensura(ALU, 100, 100, per=5)                      # später; Link mit dreiseitiger Datei und Aufteilung
+    k = s.mensura(ALU, 600, 400, per=10, farbigkeit='4-4')   # später; Link mit vierseitiger Datei (2 Motive VS+RS)
+    st, flyer = s.upload('flyer.pdf', pdf(148, 210, bleed=2), {'lineItemId': f})
+    s('PATCH', f'/ld-proba/cart/line-item/{f}/artwork', {'uploadIds': [flyer['id']], 'answers': [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}]})
+    s('PATCH', f'/ld-proba/cart/line-item/{g}/artwork', {'delivery': 'later'})
+    s('PATCH', f'/ld-proba/cart/line-item/{h}/artwork', {'delivery': 'later'})
+    s('PATCH', f'/ld-proba/cart/line-item/{k}/artwork', {'delivery': 'later'})
     for li, data in ((a, pdf(1000, 1000, bleed=2)), (b, pdf(1000, 1000, bleed=2)), (c, pdf(trim=False))):
         st, up = s.upload('datei.pdf', data, {'lineItemId': li})
         s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
@@ -167,8 +184,46 @@ def test_order_and_workflow():
     R.check('Mit Datencheck: manual_review', arts[b]['status'] == 'manual_review', arts[b])
     R.check('ohne Daten-Option, Beschnitt fehlt: manual_review', arts[c]['status'] == 'manual_review', arts[c])
     R.check('später: missing; anderer Weg: external_pending', arts[d]['status'] == 'missing' and arts[e]['status'] == 'external_pending', (arts[d], arts[e]))
+    test_deep_check(arts[a], arts[b])
     st, ord_ = ADMIN('POST', '/search/order', {'ids': [o['id']], 'associations': {'tags': {}}})
+    akte_f = kernel({'action': 'artwork', 'artworkId': arts[f]['id']})['result']
+    R.check('Antwort aus dem Warenkorb bleibt nach der Bestellung (back_same)', akte_f['files'][0]['answers'] == [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}], akte_f['files'][0].get('answers'))
+    R.check('Sicherheitsabstand in der Akte (3 mm)', akte_f['files'][0]['pageList'][0].get('safetyMm') == 3.0, akte_f['files'][0]['pageList'])
+
+    # Link mit Frage zur Rückseite (Store-API 0.4)
+    r = kernel({'action': 'reject', 'artworkId': arts[g]['id'], 'versionId': None, 'text': 'Bitte Druckdaten senden.'})
+    tok_g = r['result']['token']
+    st, view = s('GET', f'/ld-proba/artwork-link/{tok_g}')
+    R.check('Link-Stand mit Sicherheitsabstand', st == 200 and view['target'].get('safetyMm') == 3.0, view.get('target'))
+    st, up = s.upload('flyer-vorne.pdf', pdf(148, 210, bleed=2), {'linkToken': tok_g})
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_g}/attach', {'uploadId': up['id']})
+    R.check('attach ohne Antwort auf die Rückseiten-Frage: 422 ANSWER_MISSING', st == 422 and res['errors'][0]['code'] == 'PROBA__ANSWER_MISSING', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_g}/attach', {'uploadId': up['id'], 'answers': [{'key': 'pages.sides', 'answer': 'egal'}]})
+    R.check('ungültige Antwort: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__ANSWER_INVALID', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_g}/attach', {'uploadId': up['id'], 'answers': [{'key': 'pages.sides', 'answer': 'back_blank'}]})
+    akte_g = kernel({'action': 'artwork', 'artworkId': arts[g]['id']})['result']
+    R.check('attach mit Antwort: used, Antwort an der Version', st == 200 and res['state'] == 'used' and akte_g['files'][0]['answers'] == [{'uploadId': up['id'], 'key': 'pages.sides', 'answer': 'back_blank'}], (st, res, akte_g['files'][0].get('answers')))
+
+    # Link mit dreiseitiger Datei und Aufteilung
+    r = kernel({'action': 'reject', 'artworkId': arts[h]['id'], 'versionId': None, 'text': 'Bitte Druckdaten senden.'})
+    tok_h = r['result']['token']
+    st, up = s.upload('drei-motive.pdf', pdf(100, 100, bleed=2, pages=3), {'linkToken': tok_h})
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_h}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 2}, {'page': 2, 'quantity': 2}]})
+    R.check('Aufteilung ≠ Stückzahl: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__DISTRIBUTION_SUM', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_h}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 2}, {'page': 2, 'quantity': 2}, {'page': 3, 'quantity': 1}]})
+    akte_h = kernel({'action': 'artwork', 'artworkId': arts[h]['id']})['result']
+    R.check('attach mit Aufteilung: used, Aufteilung an der Version', st == 200 and [d['quantity'] for d in akte_h['files'][0]['distribution']] == [2, 2, 1], (st, res, akte_h['files'][0].get('distribution')))
+    # 4/4 mit vierseitiger Datei: Seite 1+2 und 3+4 sind je ein Motiv, Aufteilung über die Vorderseiten (0.4.1)
+    r = kernel({'action': 'reject', 'artworkId': arts[k]['id'], 'versionId': None, 'text': 'Bitte Druckdaten senden.'})
+    tok_k = r['result']['token']
+    st, up = s.upload('zwei-motive-vs-rs.pdf', pdf(600, 400, bleed=2, pages=4), {'linkToken': tok_k})
+    R.check('4/4, 4 Seiten: Vorschlag nur Vorderseiten 1 und 3 (je 5)', st == 200 and [(x['page'], x['quantity']) for x in up['pages']['suggestion']] == [(1, 5), (3, 5)], up.get('pages'))
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_k}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 5}, {'page': 2, 'quantity': 5}]})
+    R.check('Aufteilung auf eine Rückseite: 422 DISTRIBUTION_INVALID', st == 422 and res['errors'][0]['code'] == 'PROBA__DISTRIBUTION_INVALID', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_k}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 5}, {'page': 3, 'quantity': 5}]})
+    R.check('Aufteilung über die Vorderseiten: used', st == 200 and res['state'] == 'used', (st, res))
     R.check('Flow auf proba.artwork.approved ausgelöst', any(t['id'] == tag for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
+    R.check('Flow auf proba.artwork.status_changed beim Bestellabschluss ausgelöst (erster Status)', any(t['id'] == tag_sc for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
 
     art = arts[c]
     akte = kernel({'action': 'artwork', 'artworkId': art['id']})['result']
@@ -177,11 +232,18 @@ def test_order_and_workflow():
     R.check('Abhaken mit veralteter Version: 409', r.get('code') == 'PROBA__VERSION_OUTDATED', r)
     r = kernel({'action': 'checkItem', 'artworkId': art['id'], 'itemId': item['id'], 'versionId': art['versionId'], 'done': True, 'note': 'passt'})
     R.check('Abhaken (Benutzer ohne Admin-Rechte)', r['ok'] and r['result']['done'] is True, r)
+    changes = lambda r: [(ev['previousStatus'], ev['status'], ev['artworkId']) for ev in r['events'] if ev['name'] == 'status_changed']
     r = kernel({'action': 'question', 'artworkId': art['id'], 'versionId': art['versionId'], 'text': 'Logo am Rand gewollt?'})
     R.check('Rückfrage: Ereignis question', r['ok'] and any(ev['name'] == 'question' for ev in r['events']), r)
+    R.check('status_changed genau einmal: manual_review → question, actor Benutzer',
+            changes(r) == [('manual_review', 'question', art['id'])] and next(ev['actor'] for ev in r['events'] if ev['name'] == 'status_changed') not in (None, 'system'), r['events'])
     r = kernel({'action': 'resume', 'artworkId': art['id'], 'versionId': art['versionId'], 'note': 'telefonisch geklärt'})
     R.check('fortsetzen', r['ok'], r)
+    R.check('status_changed genau einmal: question → manual_review', changes(r) == [('question', 'manual_review', art['id'])], r['events'])
+    r = kernel({'action': 'note', 'artworkId': art['id'], 'text': 'nur eine Notiz'})
+    R.check('Notiz ohne Statuswechsel: kein status_changed', r['ok'] and changes(r) == [], r['events'])
     r = kernel({'action': 'reject', 'artworkId': art['id'], 'versionId': art['versionId'], 'blockKeys': ['bleed.missing'], 'text': 'Bitte 5 mm ergänzen.'})
+    R.check('status_changed genau einmal: manual_review → customer_action', changes(r) == [('manual_review', 'customer_action', art['id'])], r['events'])
     rejected = next((ev for ev in r['events'] if ev['name'] == 'rejected'), None)
     R.check('Fehlermeldung: Ereignis mit Link und Kunde als Empfänger', r['ok'] and rejected and rejected['uploadUrl'] and len(rejected['recipients']) == 1, r)
     token = r['result']['token']
@@ -205,6 +267,39 @@ def test_order_and_workflow():
     return o
 
 
+def test_deep_check(none_art, check_art):
+    section('Tiefenprüfung (Stufe 4, Gerüst)')
+    r = sh('bash', '-c', 'cd /var/www/html && bin/console proba:deep-check --tools --json')
+    tools = json.loads(r.stdout or '{}')
+    R.check('Befehl --tools: gs, qpdf, pdfcpu gemeldet', sorted(tools) == ['gs', 'pdfcpu', 'qpdf'], r.stdout + r.stderr)
+    rep = kernel({'action': 'fileReport', 'fileId': none_art['versionId']})['result']
+    R.check('Kein Datencheck: keine Tiefenprüfung', rep['report'] is None, rep['report'])
+    rep = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']
+    # Die Warteschlange (Dockware-Cron) kann schon gelaufen sein
+    R.check('Mit Datencheck: nach der Bestellung eingeplant', (rep['report'] or {}).get('status') in ('queued', 'done'), rep['report'])
+    r = kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
+    report = r.get('result') or {}
+    keys = {x['key']: x['status'] for x in report.get('results', [])}
+    R.check('Prüfung: done, PHP-Regeln geprüft, total_ink offen',
+            report.get('status') == 'done' and keys.get('color.profile') == 'warning' and keys.get('fonts.embedded') == 'ok'
+            and keys.get('transparency') == 'ok' and keys.get('spot.unexpected') == 'ok' and keys.get('color.total_ink') == 'not_checked', r)
+    rep = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']
+    items = rep['items']
+    R.check('Checkliste: neue Punkte mit Herkunft deep_check, ok abgehakt',
+            items.get('color.profile', {}).get('origin') == 'deep_check' and items.get('fonts.embedded', {}).get('done') is True
+            and items.get('color.total_ink', {}).get('done') is False and items.get('format.size', {}).get('origin') == 'quick_check', items)
+    kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
+    again = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']['items']
+    R.check('zweiter Lauf legt keine Punkte doppelt an', len(again) == len(items), (len(again), len(items)))
+    akte = kernel({'action': 'artwork', 'artworkId': check_art['id']})['result']
+    labels = {i['ruleKey']: i.get('label') for i in akte['checklist']}
+    # Sprache des Admin-Benutzers (de-DE oder en-GB)
+    R.check('Akte: Punkte der Tiefenprüfung mit Namen',
+            labels.get('fonts.embedded') in ('Schriften eingebettet', 'Fonts embedded') and labels.get('spot.unexpected') in ('Unerwartete Volltonfarben', 'Unexpected spot colours')
+            and labels.get('transparency') in ('Transparenzen', 'Transparency'), labels)
+    R.check('Status der Position bleibt manual_review', akte['status'] == 'manual_review', akte['status'])
+
+
 def test_query(o):
     section('Akte, Listen, Zähler (Vertrag admin-api)')
     valid = schema_validator()
@@ -212,7 +307,7 @@ def test_query(o):
     lists = {area: kernel({'action': 'list', 'area': area, 'request': {'limit': 100}})['result'] for area in ('eingang', 'pruefung', 'ausgang', 'freigabe')}
     R.check('Zähler passen zu den Listen', all(counts['areas'][a]['total'] == lists[a]['total'] for a in lists), (counts, {a: lists[a]['total'] for a in lists}))
     archiv = kernel({'action': 'list', 'area': 'archiv', 'request': {'term': o['orderNumber']}})['result']
-    R.check('Archiv: Suche nach Bestellnummer findet 5 Positionen', archiv['total'] == 5, archiv['total'])
+    R.check('Archiv: Suche nach Bestellnummer findet 9 Positionen', archiv['total'] == 9, archiv['total'])
     one = next(i for i in archiv['items'] if i['status'] == 'manual_review')
     akte = kernel({'action': 'artwork', 'artworkId': one['artworkId']})['result']
     viewer = kernel({'action': 'artwork', 'artworkId': one['artworkId'], 'asViewer': True})['result']

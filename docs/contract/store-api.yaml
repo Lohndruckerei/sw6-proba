@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.4.0
+  version: 0.5.1
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -10,6 +10,15 @@ info:
     eine Datei je Position (`PROBA__ONE_FILE_ONLY`); ZIP auch in `formats` (Inhalt wird nach der Bestellung geprüft).
     0.4 (2026-11-30): `attach` nimmt `distribution` und `answers` wie PATCH line-item; Sicherheitsabstand `safetyMm`
     je Seite in `pageList` (aus dem Prüfprofil, Standard 3 mm) und in den Sollwerten der Link-Seite.
+    0.4.1 (Klarstellung, 2026-11-30): Bei beidseitigem Druck (Farbigkeit z. B. 4/4) bilden Seite 1 (Vorderseite) und
+    Seite 2 (Rückseite) ein Motiv, ebenso 3+4 usw. Aufteilung und Vorschlag nennen dann nur die Vorderseiten
+    (1, 3, …); Summe = Stückzahl. Aufteilung auf eine Rückseite → 422 PROBA__DISTRIBUTION_INVALID.
+    Außerdem `spotColors[].alternate` (Ersatzfarbe der Volltonfarbe, z. B. für ein Farbmuster; null, wenn nicht bestimmbar).
+    0.5 (Stufe 5, freigegeben 2026-11-30, Umsetzung offen): Korrekturabzug zur Druckfreigabe (K2) über einen Link ohne Login:
+    `GET /ld-proba/approval/{token}` (+ `/file`, `/preview/{page}`) und `POST …/decide` (Freigeben oder Ablehnen,
+    beim Ablehnen optional mit neuen Daten); Target `approvalToken`. Nur Ergänzungen, nichts Bestehendes ändert sich.
+    0.5.1 (Klarstellung, 2026-11-30): `decide` mit `reject` und `uploadId` nimmt `acknowledgements` der neuen Datei
+    wie `artwork-link/{token}/attach` (derselbe Weg im Backend).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -256,6 +265,105 @@ paths:
         '404': { description: 'unbekannter Token oder Upload' }
         '410': { description: 'Link abgelaufen oder schon benutzt (PROBA__LINK_EXPIRED, PROBA__LINK_USED)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
         '422': { description: 'Hinweise mit Kundenfreigabe nicht bestätigt (PROBA__APPROVAL_MISSING), Aufteilung oder Antwort ungültig, Frage zur Rückseite unbeantwortet (PROBA__ANSWER_MISSING) oder Upload nicht geprüft', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/approval/{token}:
+    get:
+      summary: Korrekturabzug zur Druckfreigabe lesen (Link aus der Druckfreigabe-Mail, ohne Login, K2, ab 0.5)
+      description: |
+        Der Token steht nur in der Mail (signiert, Vorschlag 14 Tage gültig, Q24). Die Seite
+        (`/ld-proba/freigabe/{token}`, Route `frontend.ld-proba.approval.page`) zeigt Begleittext, Vorschau des
+        Korrekturabzugs, was gedruckt wird, zu bestätigende Hinweise und den Wortlaut der Freigabe. Abgelaufene,
+        entschiedene und überholte Links liefern 200 mit dem passenden `state` (die Seite erklärt, was zu tun ist);
+        nur ein unbekannter Token ist 404.
+      operationId: probaApproval
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 32, maxLength: 128 } }
+      responses:
+        '200':
+          description: Stand
+          content:
+            application/json:
+              schema: { $ref: 'schema/approval.schema.json' }
+              examples:
+                offen: { externalValue: 'fixtures/approval/offen.json' }
+                offenMitHinweis: { externalValue: 'fixtures/approval/offen-mit-hinweis.json' }
+                freigegeben: { externalValue: 'fixtures/approval/freigegeben.json' }
+                abgelehnt: { externalValue: 'fixtures/approval/abgelehnt-mit-neuen-daten.json' }
+                abgelaufen: { externalValue: 'fixtures/approval/abgelaufen.json' }
+                ueberholt: { externalValue: 'fixtures/approval/ueberholt.json' }
+        '404': { description: 'unbekannter Token (PROBA__APPROVAL_INVALID)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/approval/{token}/file:
+    get:
+      summary: Datei des Korrekturabzugs für die Vorschau im Browser und zum Herunterladen (nur bei `proof.preview.browser`)
+      operationId: probaApprovalFile
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Datei (PDF/JPG/PNG) }
+        '404': { description: 'unbekannter Token oder keine Datei' }
+  /ld-proba/approval/{token}/preview/{page}:
+    get:
+      summary: Vorschaubild einer Seite des Korrekturabzugs (nur bei `proof.preview.server`)
+      operationId: probaApprovalPreview
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: page, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Bild, content: { image/png: {}, image/jpeg: {} } }
+        '404': { description: 'keine Vorschau' }
+  /ld-proba/approval/{token}/decide:
+    post:
+      summary: Korrekturabzug freigeben oder ablehnen (K2, ab 0.5)
+      description: |
+        **Freigeben** (`approve`): speichert in `ld_proba_approval` Ergebnis, Zeitpunkt, IP, Version, Wortlaut
+        (über `approvalTextHash`), Name und Kommentar; Hinweise aus `acknowledgements` zusätzlich in
+        `ld_proba_acknowledgement` (Quelle `link`). Status `awaiting_approval` → `approved`, Ereignis
+        `proba.artwork.approved` (`automatic: false`, `source: customer`). Die Übergabe an Produktion bzw. Lieferant
+        bleibt ein Klick im Arbeitsplatz (Q7, Q15).
+
+        **Ablehnen** (`reject`) mit `comment` (Änderungswunsch) und/oder `uploadId` (neue Daten, hochgeladen wie
+        sonst mit Target `{ "approvalToken": "…" }`):
+        - nur Kommentar: Status zurück in den Arbeitsplatz (Vorschlag `manual_review`, bei „Übernahme offener Daten“
+          `in_work`, Q25), Nachricht `answer` an der Position, Ereignis `proba.artwork.approval_declined` (neu, Q25).
+        - mit neuen Daten: wie `artwork-link/{token}/attach` (neue Version Quelle `link`, bisherige `superseded`,
+          Status nach der Einordnung wie attach (K3, `approved`, `manual_review` oder `in_work`), Ereignisse
+          `proba.artwork.superseded`, `.received`), zusätzlich `approval_declined`.
+
+        Danach ist der Link entschieden (state `approved`/`rejected`). Je Position ist höchstens **ein** Korrekturabzug
+        offen: Sendet der Mitarbeiter einen neuen oder kommen neue Daten auf anderem Weg (Link, Arbeitsplatz, Portal),
+        wird der ältere Freigabe-Link `superseded`.
+
+        `approvalTextHash` = sha256 (hex, klein) über `approvalText.text` genau so, wie die Seite ihn anzeigt: UTF-8,
+        reiner Text ohne HTML, in der Sprache der Bestellung. Jede Entscheidung kommt ins Protokoll
+        (`ld_proba_log`, wer = Kunde über Link). Dasselbe tut `ApprovalService::decide()` für das Partnerportal.
+      operationId: probaApprovalDecide
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, versionId]
+              properties:
+                decision: { enum: [approve, reject] }
+                versionId: { $ref: '#/components/schemas/Id', description: 'proof.versionId, die der Kunde gesehen hat' }
+                approvalTextHash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'Pflicht bei approve: approvalText.hash, den der Kunde gesehen hat' }
+                acknowledgements: { type: array, description: 'Pflicht bei approve für jeden Eintrag in acknowledgements (S9). Bei reject mit uploadId: Kundenfreigaben der Hinweise der neuen Datei wie bei artwork-link attach (ab 0.5.1)', items: { type: object, required: [key], properties: { key: { type: string } } } }
+                name: { type: [string, 'null'], maxLength: 255, description: 'wer freigibt (optional, Q26)' }
+                comment: { type: [string, 'null'], maxLength: 5000, description: 'Pflicht bei reject ohne uploadId' }
+                uploadId: { $ref: '#/components/schemas/Id', description: 'nur bei reject: neue Daten (nur wenn canUpload)' }
+                distribution: { type: array, description: 'nur mit uploadId, wie artwork-link attach', items: { type: object, required: [page, quantity], properties: { page: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0 } } } }
+                answers: { type: array, description: 'nur mit uploadId, wie artwork-link attach', items: { type: object, required: [key, answer], properties: { key: { type: string }, answer: { type: string } } } }
+            examples:
+              freigeben: { value: { decision: approve, versionId: 0190b2c3d4e5f60718293a4b5c6d7e8f, approvalTextHash: dfd084bdfc75ca3204864739ef2618a8a2f3a5cff217404deb46cee9e36e2af7, acknowledgements: [], name: 'Anna Beispiel' } }
+              aendern: { value: { decision: reject, versionId: 0190b2c3d4e5f60718293a4b5c6d7e8f, comment: 'Bitte das Logo etwas größer.' } }
+      responses:
+        '200': { description: neuer Stand (state approved/rejected), content: { application/json: { schema: { $ref: 'schema/approval.schema.json' } } } }
+        '404': { description: 'unbekannter Token oder Upload (PROBA__APPROVAL_INVALID)' }
+        '409': { description: 'Korrekturabzug überholt (PROBA__APPROVAL_SUPERSEDED) oder Wortlaut geändert (PROBA__APPROVAL_TEXT_CHANGED); meta.approval enthält den aktuellen Stand', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '410': { description: 'Link abgelaufen oder schon entschieden (PROBA__APPROVAL_EXPIRED, PROBA__APPROVAL_DECIDED)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '422': { description: 'Hinweis nicht bestätigt (PROBA__APPROVAL_MISSING), Kommentar fehlt (PROBA__COMMENT_REQUIRED), Upload nicht erlaubt (PROBA__UPLOAD_NOT_ALLOWED), Aufteilung/Antwort ungültig oder Upload nicht geprüft – wie attach', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
@@ -264,13 +372,15 @@ components:
       description: |
         Sollwerte für die Schnellprüfung. Entweder `lineItemId` (Warenkorbposition, Sollwerte aus ihrem Payload) oder
         `productId` + `configuration` (Mensura-Konfiguration aus dem Konfigurator, wie bei `/ld-mensura/calculate`)
-        oder `linkToken` (Link aus der Fehlermeldung: Sollwerte der bestellten Position, ab 0.3).
+        oder `linkToken` (Link aus der Fehlermeldung: Sollwerte der bestellten Position, ab 0.3)
+        oder `approvalToken` (Link aus der Druckfreigabe-Mail, ab 0.5).
         Ohne Target laufen nur die Regeln ohne Sollwerte.
       properties:
         lineItemId: { type: string }
         productId: { $ref: '#/components/schemas/Id' }
         configuration: { type: object, description: 'Mensura-Konfiguration (sw6-mensura/docs/contract/schema/configuration.schema.json)' }
         linkToken: { type: string, description: 'Token aus dem Link „Neue Daten hochladen“ (ab 0.3)' }
+        approvalToken: { type: string, description: 'Token aus dem Link der Druckfreigabe-Mail (ab 0.5)' }
     Errors:
       type: object
       required: [errors]

@@ -1,0 +1,7 @@
+{% sw_extends '@Storefront/storefront/page/checkout/cart/index.html.twig' %}
+
+{# Erinnerung über der Warenkorbtabelle, wenn bei Positionen Angaben zu den Druckdaten fehlen (F4, U6) #}
+{% block page_checkout_cart_product_table %}
+    {% sw_include '@LdProba/storefront/component/ld-proba/order-guard.html.twig' with { lpGuardMode: 'remind' } %}
+    {{ parent() }}
+{% endblock %}

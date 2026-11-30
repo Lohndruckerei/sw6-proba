@@ -56,11 +56,17 @@ def access_key():
 
 class Admin:
     def __init__(self):
+        self.login()
+
+    def login(self):
         st, tok, _ = _http(SHOP + '/api/oauth/token', 'POST', {'grant_type': 'password', 'client_id': 'administration', 'username': 'admin', 'password': 'shopware', 'scopes': 'write'}, headers={'Content-Type': 'application/json'})
         self.h = {'Authorization': 'Bearer ' + tok['access_token'], 'Accept': 'application/json', 'Content-Type': 'application/json'}
 
     def __call__(self, method, path, body=None):
         st, res, _ = _http(SHOP + '/api' + path, method, body, headers=self.h)
+        if st == 401:  # Token gilt 10 Minuten, der ganze Lauf dauert länger
+            self.login()
+            st, res, _ = _http(SHOP + '/api' + path, method, body, headers=self.h)
         return st, res
 
 

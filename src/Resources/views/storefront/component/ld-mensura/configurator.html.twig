@@ -1,0 +1,17 @@
+{% sw_extends '@LdMensura/storefront/component/ld-mensura/configurator.html.twig' %}
+
+{#
+    Upload im Mensura-Konfigurator (FRONTEND.md F5, INTEGRATION.md „Mensura“, V1). Mensura sieht den leeren Block
+    ld_mensura_configurator_artwork vor; Proba füllt ihn. Ohne Mensura wird diese Vorlage nie geladen, solange Mensura
+    den Block noch nicht hat, bleibt sie ohne Wirkung.
+#}
+{% block ld_mensura_configurator_artwork %}
+    <div class="lp-configurator-artwork">
+        <p class="lp-line-artwork__title">{{ 'ldProba.lineItem.title'|trans|sw_sanitize }}</p>
+        {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
+            lpTarget: { productId: product.id },
+            lpContext: 'configurator',
+            lpProductId: product.id
+        } %}
+    </div>
+{% endblock %}

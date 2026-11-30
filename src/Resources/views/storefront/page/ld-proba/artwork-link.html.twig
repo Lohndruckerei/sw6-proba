@@ -1,0 +1,55 @@
+{% sw_extends '@Storefront/storefront/base.html.twig' %}
+
+{#
+    Seite „Neue Druckdaten hochladen“ aus dem Link der Fehlermeldung (K1, FRONTEND.md „Später“).
+    Route frontend.ld-proba.artwork-link.page (Proba Prüfung, ohne Login) rendert diese Vorlage mit
+    token und link (artwork-link.schema.json, null = unbekannter Link → 404).
+    JS-Plugin LdProbaArtworkLink zeigt Fehlermeldung, abgelehnte Datei, Sollwerte und „Neue Daten senden“; der Upload
+    ist der gewohnte Baustein (context: link, Ziel { linkToken }).
+#}
+
+{# Nicht für Suchmaschinen: die Route setzt X-Robots-Tag: noindex, nofollow (das Meta-Tag liegt in einer
+   eingebundenen Vorlage und lässt sich von hier nicht überschreiben). #}
+{% block base_content %}
+    {% set lpLinkKeys = ['title', 'order', 'position', 'problemTitle', 'messageDate', 'rejectedFile', 'targetTitle',
+        'targetFormat', 'targetBleed', 'targetBleedValue', 'targetSafety', 'targetSafetyValue', 'targetQuantity', 'targetSides', 'sidesOne', 'sidesBoth',
+        'uploadTitle', 'attach', 'attaching', 'attachHint', 'attachError', 'attachBlocked.noFile',
+        'attachBlocked.uploading', 'attachBlocked.approval', 'attachBlocked.question', 'validUntil', 'invalid', 'expired', 'expiredAt', 'used',
+        'closed', 'contact'] %}
+    {% set lpLinkTexts = {} %}
+    {% for key in lpLinkKeys %}
+        {% set lpLinkTexts = lpLinkTexts|merge({ ('link.' ~ key): ('ldProba.upload.link.' ~ key)|trans }) %}
+    {% endfor %}
+    {# Texte der Prüf-Anzeige (abgelehnte Datei) wie im Upload-Baustein #}
+    {% for key in ['check.title', 'check.summary.ok', 'check.summary.warning', 'check.summary.error',
+        'check.summary.not_checked', 'check.summary.skipped', 'check.approvalsOpen', 'check.status.ok',
+        'check.status.warning', 'check.status.error', 'check.status.not_checked', 'check.status.skipped', 'check.fix',
+        'check.pages', 'check.okCount', 'check.approve'] %}
+        {% set lpLinkTexts = lpLinkTexts|merge({ (key): ('ldProba.upload.' ~ key)|trans }) %}
+    {% endfor %}
+
+    {% set lpLinkOptions = {
+        storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+        token: token,
+        link: link,
+        locale: app.request.locale|replace({ '_': '-' }),
+        texts: lpLinkTexts,
+        fake: lpFake ?? false
+    } %}
+
+    <div class="lp-link" data-ld-proba-artwork-link data-ld-proba-artwork-link-options="{{ lpLinkOptions|json_encode }}">
+        <h1 class="lp-link__title">{{ 'ldProba.upload.link.title'|trans|sw_sanitize }}</h1>
+        <div data-lp-link-head></div>
+        <div data-lp-link-status></div>
+        <div data-lp-link-problem></div>
+        <section class="lp-link__upload" data-lp-link-upload {% if link is null or not link.canUpload or link.state != 'open' %}hidden{% endif %} aria-labelledby="lp-link-upload-title">
+            <h2 class="h5" id="lp-link-upload-title">{{ 'ldProba.upload.link.uploadTitle'|trans|sw_sanitize }}</h2>
+            {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
+                lpTarget: { linkToken: token },
+                lpContext: 'link'
+            } %}
+            <div data-lp-link-attach-area></div>
+        </section>
+        <noscript><div class="alert alert-warning">{{ 'ldProba.upload.link.contact'|trans({ '%mail%': 'daten@lohndruckerei.eu' })|sw_sanitize }}</div></noscript>
+    </div>
+{% endblock %}

@@ -142,6 +142,21 @@
         </service>
         <service id="Lohndruckerei\Proba\Command\ArtworkReminderCommand"/>
 
+        <!-- Tiefenprüfung (KONZEPT T1, E3): freie Werkzeuge mit PHP-Rückfall, asynchron; Befehl proba:deep-check -->
+        <service id="Lohndruckerei\Proba\Service\Preflight\ProcessRunner"/>
+        <service id="Lohndruckerei\Proba\Service\Preflight\ToolLocator"/>
+        <service id="Lohndruckerei\Proba\Service\Preflight\OpenToolsEngine"/>
+        <service id="Lohndruckerei\Proba\Service\Preflight\PreflightEngineInterface" alias="Lohndruckerei\Proba\Service\Preflight\OpenToolsEngine"/>
+        <!-- öffentlich: „erneut prüfen“ im Arbeitsplatz, Shop-Tests -->
+        <service id="Lohndruckerei\Proba\Service\Preflight\DeepCheckService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$artworkFileRepository" type="service" id="ld_proba_artwork_file.repository"/>
+            <argument key="$checkItemRepository" type="service" id="ld_proba_check_item.repository"/>
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Message\DeepCheckMessageHandler"/>
+        <service id="Lohndruckerei\Proba\Command\DeepCheckCommand"/>
+
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
 

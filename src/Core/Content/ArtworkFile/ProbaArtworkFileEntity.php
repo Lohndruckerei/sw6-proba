@@ -34,6 +34,7 @@ class ProbaArtworkFileEntity extends Entity
     protected ?string $quickCheckStatus = null;
     protected ?array $report = null;
     protected ?array $distribution = null;
+    protected ?array $answers = null;
     protected ?string $note = null;
     protected ?\DateTimeInterface $supersededAt = null;
     protected ?ProbaArtworkEntity $artwork = null;
@@ -80,6 +81,8 @@ class ProbaArtworkFileEntity extends Entity
     public function setReport(?array $report): void { $this->report = $report; }
     public function getDistribution(): ?array { return $this->distribution; }
     public function setDistribution(?array $distribution): void { $this->distribution = $distribution; }
+    public function getAnswers(): ?array { return $this->answers; }
+    public function setAnswers(?array $answers): void { $this->answers = $answers; }
     public function getNote(): ?string { return $this->note; }
     public function setNote(?string $note): void { $this->note = $note; }
     public function getSupersededAt(): ?\DateTimeInterface { return $this->supersededAt; }

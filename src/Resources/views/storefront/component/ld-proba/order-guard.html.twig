@@ -1,0 +1,28 @@
+{#
+    Bestellsperre und Erinnerung (JS-Plugin LdProbaOrderGuard, docs/FRONTEND.md F4).
+    lpGuardMode: 'block' (Bestellbestätigung, sperrt „Zahlungspflichtig bestellen“) oder 'remind' (Warenkorb).
+    Positionen kommen aus page.cart.lineItems (nur Produkte); der Stand aus /ld-proba/cart/artwork.
+    lpFake wie in upload.html.twig (Standard: echtes Backend).
+#}
+{% block ld_proba_order_guard %}
+    {% set lpGuardKeys = ['guard.titleBlock', 'guard.titleRemind', 'guard.position', 'guard.reason.choice',
+        'guard.reason.approval', 'guard.reason.question', 'guard.reason.contour', 'guard.reason.other'] %}
+    {% set lpGuardTexts = {} %}
+    {% for key in lpGuardKeys %}
+        {% set lpGuardTexts = lpGuardTexts|merge({ (key): ('ldProba.upload.' ~ key)|trans }) %}
+    {% endfor %}
+    {% set lpGuardItems = [] %}
+    {% for item in page.cart.lineItems %}
+        {% if item.type == 'product' %}
+            {% set lpGuardItems = lpGuardItems|merge([{ id: item.id, label: item.label }]) %}
+        {% endif %}
+    {% endfor %}
+    {% set lpGuardOptions = {
+        storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+        mode: lpGuardMode ?? 'remind',
+        lineItems: lpGuardItems,
+        texts: lpGuardTexts,
+        fake: lpFake ?? false
+    } %}
+    <div class="lp-guard-host" data-ld-proba-order-guard data-ld-proba-order-guard-options="{{ lpGuardOptions|json_encode }}"></div>
+{% endblock %}

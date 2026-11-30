@@ -110,6 +110,9 @@ final class QuickCheckContractTest extends TestCase
         if (($expected['pageList'][0]['effectiveDpi'] ?? null) !== null) {
             self::assertSame($expected['pageList'][0]['effectiveDpi'], $check['analysis']['pageList'][0]['effectiveDpi'] ?? null, 'effektive Auflösung');
         }
+        if (isset($expected['pageList'][0]['safetyMm'])) {
+            self::assertEquals($expected['pageList'][0]['safetyMm'], $check['analysis']['pageList'][0]['safetyMm'] ?? null, 'Sicherheitsabstand');
+        }
         if (isset($expected['pageList'][0]['bleedMm']) && $read['type'] === 'pdf') {
             self::assertEquals($expected['pageList'][0]['trimMm'], $check['analysis']['pageList'][0]['trimMm'], 'Endformat');
             self::assertEquals($expected['pageList'][0]['bleedMm'], $check['analysis']['pageList'][0]['bleedMm'], 'Beschnitt');

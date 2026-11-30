@@ -1,0 +1,49 @@
+{#
+    Druckdaten-Upload (JS-Plugin LdProbaUpload, docs/FRONTEND.md). Ein Baustein für jede Stelle; die Stelle gibt nur
+    `lpTarget` (Ziel im Vertrag, z. B. { lineItemId }) und `lpDataOption` (Mensura „Daten“) mit.
+    Das JS ruft die Storefront-Routen /ld-proba/… auf (Sitzungskontext, docs/contract/README.md) – nie context.token.
+    Die Liste lpTextKeys muss zu den Snippets ldProba.upload.* passen (geprüft in tests/Frontend).
+
+    lpFake: true = Testbetrieb mit den Beispielfällen aus docs/contract/fixtures statt Backend (nur zum Entwickeln,
+    z. B. sw_include … with { lpFake: true }). Standard: echtes Backend über die Storefront-Routen.
+#}
+{% block ld_proba_upload %}
+    {% set lpTextKeys = [
+        'loading', 'loadError', 'fake', 'drop', 'choose', 'chooseOther', 'formats', 'maxSize', 'single', 'preferred',
+        'takeoverFormats', 'takeoverNoCheck', 'listLabel', 'status.queued', 'status.uploading', 'status.done',
+        'status.failed', 'status.rejected', 'progress', 'progressLabel', 'error.format', 'error.empty',
+        'error.tooLarge', 'error.multiple', 'error.network', 'error.server', 'error.generic', 'remove',
+        'removeLabel', 'cancel', 'cancelLabel', 'retry', 'retryLabel', 'live.started', 'live.done', 'live.failed',
+        'live.rejected', 'live.removed', 'live.cancelled', 'live.replaced', 'status.interrupted', 'status.resumeAt',
+        'chooseAgain', 'chooseAgainLabel', 'discard', 'discardLabel', 'live.resumed', 'check.title',
+        'check.summary.ok', 'check.summary.warning', 'check.summary.error', 'check.summary.not_checked',
+        'check.summary.skipped', 'check.approvalsOpen', 'check.status.ok', 'check.status.warning',
+        'check.status.error', 'check.status.not_checked', 'check.status.skipped', 'check.fix', 'check.pages',
+        'check.okCount', 'check.approve', 'check.ackError', 'live.acked', 'live.unacked', 'configurator.hint', 'configurator.rechecked', 'preview.show', 'preview.alt', 'preview.trim',
+        'preview.bleed', 'preview.safety', 'preview.none', 'preview.pdfLoading', 'preview.pdfError',
+        'contour.question', 'contour.intro', 'contour.none', 'contour.noneHint', 'contour.open', 'contour.chosen', 'contour.howTo', 'contour.step1', 'contour.step2', 'contour.step3', 'contour.step4',
+        'pages.title', 'pages.introEven', 'pages.introManual', 'pages.page', 'pages.pieces', 'pages.sumEmpty', 'pages.sumOk', 'pages.sumMissing', 'pages.sumOver', 'pages.save', 'pages.saved', 'pages.saveError', 'pages.questionOpen', 'pages.questionOpenLink', 'pages.introEvenSides', 'pages.introManualSides',
+        'pages.motifBoth', 'pages.motifFront', 'pages.uploadMore',
+        'configurator.attached', 'configurator.attachError', 'delivery.legend',
+        'delivery.required', 'delivery.upload', 'delivery.later', 'delivery.external', 'delivery.laterText',
+        'delivery.dateNote', 'delivery.channel', 'delivery.channelChoose', 'delivery.note',
+        'delivery.notePlaceholder', 'delivery.externalText', 'delivery.missing.choose', 'delivery.missing.channel',
+        'delivery.suggestExternal', 'delivery.saveError', 'live.delivery'
+    ] %}
+    {% set lpTexts = {} %}
+    {% for key in lpTextKeys %}
+        {% set lpTexts = lpTexts|merge({ (key): ('ldProba.upload.' ~ key)|trans }) %}
+    {% endfor %}
+
+    {% set lpOptions = {
+        storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+        target: lpTarget ?? {},
+        dataOption: lpDataOption ?? null,
+        locale: app.request.locale|replace({ '_': '-' }),
+        texts: lpTexts,
+        fake: lpFake ?? false,
+        context: lpContext ?? 'cart',
+        productId: lpProductId ?? null
+    } %}
+    <div class="lp-upload-host" data-ld-proba-upload data-ld-proba-upload-options="{{ lpOptions|json_encode }}"></div>
+{% endblock %}
