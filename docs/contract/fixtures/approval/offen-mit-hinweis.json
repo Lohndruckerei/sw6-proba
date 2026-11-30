@@ -1,0 +1,109 @@
+{
+  "state": "open",
+  "orderNumber": "10064",
+  "lineItem": {
+    "label": "Banner PVC 3000 × 1000 mm, 1 Stück",
+    "quantity": 1,
+    "position": 2
+  },
+  "message": {
+    "text": "Auf Ihren Wunsch senden wir Ihnen einen Korrekturabzug. Das Foto hat bei dieser Größe nur 30 dpi und wird unscharf wirken – aus der Entfernung ist das bei Bannern meist in Ordnung.",
+    "createdAt": "2026-11-30T09:05:00+01:00",
+    "author": null
+  },
+  "proof": {
+    "versionId": "0190c3d4e5f60718293a4b5c6d7e8f90",
+    "version": 1,
+    "fileName": "banner-messe.jpg",
+    "pageCount": 1,
+    "source": "customer",
+    "preview": {
+      "server": true,
+      "browser": true,
+      "fileUrl": "/ld-proba/approval/b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718a1/file"
+    },
+    "pageList": [
+      {
+        "page": 1,
+        "trimMm": {
+          "width": 3000,
+          "height": 1000
+        },
+        "bleedMm": {
+          "top": 10,
+          "right": 10,
+          "bottom": 10,
+          "left": 10
+        },
+        "effectiveDpi": 30,
+        "safetyMm": 3
+      }
+    ],
+    "createdAt": "2026-11-29T16:40:00+01:00"
+  },
+  "summary": {
+    "widthMm": 3000,
+    "heightMm": 1000,
+    "sides": 1,
+    "cutType": "rectangular",
+    "cutContourColor": null,
+    "distribution": [
+      {
+        "page": 1,
+        "quantity": 1
+      }
+    ],
+    "checks": [
+      {
+        "label": "Format 3000 × 1000 mm",
+        "status": "ok",
+        "text": null
+      },
+      {
+        "label": "Beschnitt 10 mm",
+        "status": "ok",
+        "text": "von uns ergänzt"
+      },
+      {
+        "label": "Auflösung",
+        "status": "warning",
+        "text": "30 dpi – das Bild wirkt aus der Nähe unscharf."
+      },
+      {
+        "label": "Farbraum",
+        "status": "warning",
+        "text": "RGB – Farben können im Druck matter wirken."
+      }
+    ]
+  },
+  "acknowledgements": [
+    {
+      "key": "image.resolution",
+      "message": "Die Auflösung ist mit 30 dpi gering, das Bild wirkt aus der Nähe unscharf.",
+      "text": "Ich habe den Hinweis zur Auflösung gelesen und möchte so drucken."
+    },
+    {
+      "key": "color.space",
+      "message": "Die Datei ist in RGB angelegt. Farben können im Druck matter wirken als am Bildschirm.",
+      "text": "Ich habe den Hinweis zum Farbraum gelesen und möchte so drucken."
+    }
+  ],
+  "approvalText": {
+    "text": "Ich habe den Korrekturabzug (Version 1) geprüft und gebe ihn so zum Druck frei. Mir ist bekannt, dass nach der Freigabe keine Änderungen mehr möglich sind und Fehler im freigegebenen Abzug nicht reklamiert werden können.",
+    "hash": "e0853c8d279edaede1915e3a24c54667d6f53aec75c1095fea33ec05cec96b6a"
+  },
+  "expiresAt": "2026-12-14T09:05:00+01:00",
+  "canDecide": true,
+  "canUpload": true,
+  "target": {
+    "widthMm": 3000,
+    "heightMm": 1000,
+    "bleedMm": 10,
+    "quantity": 1,
+    "sides": 1,
+    "cutType": "rectangular",
+    "safetyMm": 3
+  },
+  "decision": null,
+  "contactEmail": "daten@lohndruckerei.eu"
+}

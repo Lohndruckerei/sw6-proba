@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Korrekturabzug zur Druckfreigabe (K2, Store-API 0.5 Entwurf)",
+  "description": "Stand eines Freigabe-Links aus der Druckfreigabe-Mail. Ohne Login; der Token steht nur in der Mail. Datenmodell ld_proba_approval (KONZEPT 4).",
+  "type": "object",
+  "required": [
+    "state",
+    "orderNumber",
+    "lineItem",
+    "proof",
+    "approvalText",
+    "expiresAt",
+    "canDecide",
+    "decision"
+  ],
+  "properties": {
+    "state": {
+      "enum": [
+        "open",
+        "approved",
+        "rejected",
+        "expired",
+        "superseded"
+      ],
+      "description": "open = Entscheidung möglich; approved/rejected = schon entschieden (Seite zeigt das Ergebnis); expired = abgelaufen (Seite zeigt Kontakt); superseded = es gibt einen neueren Korrekturabzug oder neue Daten (Link der neueren Mail verwenden)"
+    },
+    "orderNumber": {
+      "type": "string"
+    },
+    "lineItem": {
+      "type": "object",
+      "required": [
+        "label",
+        "quantity"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "position": {
+          "type": "integer"
+        }
+      }
+    },
+    "message": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Begleittext des Mitarbeiters zum Korrekturabzug (was geändert wurde, worauf achten)",
+      "required": [
+        "text",
+        "createdAt"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "author": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Vorname des Mitarbeiters oder null"
+        }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "description": "Der Korrekturabzug: die Version, die freigegeben wird",
+      "required": [
+        "versionId",
+        "version",
+        "fileName",
+        "pageCount",
+        "preview"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "geht mit decide zurück; passt sie nicht mehr → 409 PROBA__APPROVAL_SUPERSEDED"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "fortlaufende Versionsnummer für den Kunden (V1, V2 …)"
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "pageCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "enum": [
+            "customer",
+            "staff",
+            "link"
+          ],
+          "description": "staff = vom Mitarbeiter bearbeitet (Übernahme offener Daten, Korrektur)"
+        },
+        "preview": {
+          "type": "object",
+          "description": "Vorschau wie upload.schema.json: Bilder vom Server und/oder Originaldatei für pdf.js",
+          "required": [
+            "server",
+            "browser"
+          ],
+          "properties": {
+            "server": {
+              "type": "boolean",
+              "description": "true: GET /ld-proba/approval/{token}/preview/{page} liefert ein Bild je Seite"
+            },
+            "browser": {
+              "type": "boolean",
+              "description": "true: GET /ld-proba/approval/{token}/file liefert die Datei (PDF/JPG/PNG) für die Vorschau im Browser"
+            },
+            "fileUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "relativ zur Storefront-URL, z. B. /ld-proba/approval/{token}/file; auch zum Herunterladen"
+            }
+          }
+        },
+        "pageList": {
+          "$ref": "upload.schema.json#/properties/pageList",
+          "description": "Seiten mit Endformat, Beschnitt und Sicherheitsabstand in mm wie beim Upload (Linien in der Vorschau)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Was gedruckt wird, zur Kontrolle durch den Kunden (alles optional)",
+      "properties": {
+        "widthMm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "heightMm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sides": {
+          "type": "integer"
+        },
+        "cutType": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cutContourColor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "gewählte Volltonfarbe der Schneidlinie"
+        },
+        "distribution": {
+          "type": "array",
+          "description": "Stück je (Vorder-)Seite wie line-item-artwork distribution",
+          "items": {
+            "type": "object",
+            "required": [
+              "page",
+              "quantity"
+            ],
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "description": "Checkliste in Kundensprache (nur, was der Kunde wissen muss)",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "status"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "warning",
+                  "info"
+                ]
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "acknowledgements": {
+      "type": "array",
+      "description": "Hinweise, die der Kunde mit der Freigabe ausdrücklich bestätigen muss (S9, z. B. RGB, geringe Auflösung). Fehlt eine Bestätigung beim approve → 422 PROBA__APPROVAL_MISSING",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "message",
+          "text"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "der Hinweis"
+          },
+          "text": {
+            "type": "string",
+            "description": "Wortlaut des Häkchens"
+          }
+        }
+      }
+    },
+    "approvalText": {
+      "type": "object",
+      "description": "Wortlaut der Freigabe (Haftung). Wird mit Zeitpunkt, Version und IP gespeichert. hash geht mit decide zurück; stimmt er nicht → 409 PROBA__APPROVAL_TEXT_CHANGED",
+      "required": [
+        "text",
+        "hash"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256 des Wortlauts"
+        }
+      }
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "canDecide": {
+      "type": "boolean",
+      "description": "true nur bei state open"
+    },
+    "canUpload": {
+      "type": "boolean",
+      "description": "Ablehnen mit neuen Daten möglich (nicht nach released; dann nur Kommentar)"
+    },
+    "target": {
+      "description": "Sollwerte für Anzeige und Schnellprüfung neuer Daten, wie artwork-link.schema.json target"
+    },
+    "decision": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "null, solange offen",
+      "required": [
+        "result",
+        "decidedAt"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "decidedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "comment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "newVersion": {
+          "type": "boolean",
+          "description": "true, wenn mit der Ablehnung neue Daten kamen"
+        }
+      }
+    },
+    "contactEmail": {
+      "type": "string",
+      "description": "für abgelaufene Links und Rückfragen (options.externalEmail)"
+    }
+  }
+}
