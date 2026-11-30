@@ -55,6 +55,7 @@ class ProbaCheckProfileDefinition extends EntityDefinition
             new IdField('material_id', 'materialId'), // Mensura-Material (lose)
             new StringField('check_option', 'checkOption', 16), // CheckOption, null = alle
             new FloatField('bleed_mm', 'bleedMm'), // Beschnitt je Seite in mm, null = vom Standardprofil
+            new FloatField('safety_mm', 'safetyMm'), // Sicherheitsabstand vom Endformat nach innen in mm (Store-API 0.4)
             new BoolField('always_manual', 'alwaysManual'), // immer manuell prüfen (z. B. Roll-up, Q17)
             new IntField('min_dpi', 'minDpi', 0), // darunter Hinweis mit Kundenfreigabe
             new IntField('warn_dpi', 'warnDpi', 0), // darunter Hinweis
