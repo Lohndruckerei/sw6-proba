@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.5.0
+  version: 0.5.1
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -17,6 +17,8 @@ info:
     0.5 (Stufe 5, freigegeben 2026-11-30, Umsetzung offen): Korrekturabzug zur Druckfreigabe (K2) über einen Link ohne Login:
     `GET /ld-proba/approval/{token}` (+ `/file`, `/preview/{page}`) und `POST …/decide` (Freigeben oder Ablehnen,
     beim Ablehnen optional mit neuen Daten); Target `approvalToken`. Nur Ergänzungen, nichts Bestehendes ändert sich.
+    0.5.1 (Klarstellung, 2026-11-30): `decide` mit `reject` und `uploadId` nimmt `acknowledgements` der neuen Datei
+    wie `artwork-link/{token}/attach` (derselbe Weg im Backend).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -347,7 +349,7 @@ paths:
                 decision: { enum: [approve, reject] }
                 versionId: { $ref: '#/components/schemas/Id', description: 'proof.versionId, die der Kunde gesehen hat' }
                 approvalTextHash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'Pflicht bei approve: approvalText.hash, den der Kunde gesehen hat' }
-                acknowledgements: { type: array, description: 'Pflicht bei approve für jeden Eintrag in acknowledgements (S9)', items: { type: object, required: [key], properties: { key: { type: string } } } }
+                acknowledgements: { type: array, description: 'Pflicht bei approve für jeden Eintrag in acknowledgements (S9). Bei reject mit uploadId: Kundenfreigaben der Hinweise der neuen Datei wie bei artwork-link attach (ab 0.5.1)', items: { type: object, required: [key], properties: { key: { type: string } } } }
                 name: { type: [string, 'null'], maxLength: 255, description: 'wer freigibt (optional, Q26)' }
                 comment: { type: [string, 'null'], maxLength: 5000, description: 'Pflicht bei reject ohne uploadId' }
                 uploadId: { $ref: '#/components/schemas/Id', description: 'nur bei reject: neue Daten (nur wenn canUpload)' }
