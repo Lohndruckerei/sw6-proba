@@ -54,7 +54,7 @@ test('Backend lehnt ab: 413 → tooLarge, 415 → format, ohne Teilstücke', asy
     let chunks = 0;
     client.uploadChunk = async () => { chunks++; };
     await assert.rejects(U.uploadFile(client, fakeFile('riesig.pdf', 3 * GB)), (e) => U.errorCode(e) === 'tooLarge');
-    await assert.rejects(U.uploadFile(client, fakeFile('daten.zip', 10)), (e) => U.errorCode(e) === 'format');
+    await assert.rejects(U.uploadFile(client, fakeFile('brief.docx', 10)), (e) => U.errorCode(e) === 'format');
     assert.equal(chunks, 0);
 });
 

@@ -22,7 +22,12 @@ export function extensionOf(fileName) {
 export function allowedFormats(options, { dataOption = null } = {}) {
     const list = (options?.formats || []).map((f) => ({ type: f.type, extensions: normExt(f.extensions), preferred: !!f.preferred, takeover: false }));
     if (dataOption === DATA_OPTION_TAKEOVER) {
-        for (const f of options?.takeoverFormats || []) list.push({ type: f.type, extensions: normExt(f.extensions), preferred: false, takeover: true });
+        // Nur Endungen, die nicht schon erlaubt sind (ZIP steht seit Vertrag 0.3 in beiden Listen)
+        const known = new Set(list.flatMap((f) => f.extensions));
+        for (const f of options?.takeoverFormats || []) {
+            const extensions = normExt(f.extensions).filter((e) => !known.has(e));
+            if (extensions.length) list.push({ type: f.type, extensions, preferred: false, takeover: true });
+        }
     }
     return list;
 }

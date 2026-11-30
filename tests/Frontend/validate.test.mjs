@@ -15,13 +15,14 @@ test('Endung: Kleinbuchstaben, letzte Endung zählt, ohne Endung leer', () => {
     assert.equal(V.extensionOf('punkt.'), '');
 });
 
-test('Formate: Standard ohne offene Daten, bei takeover zusätzlich ZIP/INDD …', () => {
+test('Formate: Standard inkl. ZIP (Vertrag 0.3), bei takeover zusätzlich INDD … ohne doppelte ZIP', () => {
     const std = V.allowedFormats(options).map((f) => f.type);
-    assert.deepEqual(std, ['pdf', 'ai', 'eps', 'jpg', 'tiff', 'png', 'psd']);
+    assert.deepEqual(std, ['pdf', 'ai', 'eps', 'jpg', 'tiff', 'png', 'psd', 'zip']);
     const tk = V.allowedFormats(options, { dataOption: V.DATA_OPTION_TAKEOVER });
-    assert.deepEqual(tk.filter((f) => f.takeover).map((f) => f.type), ['zip', 'indd', 'other']);
+    assert.deepEqual(tk.filter((f) => f.takeover).map((f) => f.type), ['indd', 'other']);
+    assert.equal(tk.flatMap((f) => f.extensions).filter((e) => e === 'zip').length, 1);
     assert.equal(V.allowedFormats(options, { dataOption: 'check' }).length, std.length);
-    assert.equal(V.acceptAttribute(V.allowedFormats(options)), '.pdf,.ai,.eps,.jpg,.jpeg,.tif,.tiff,.png,.psd');
+    assert.equal(V.acceptAttribute(V.allowedFormats(options)), '.pdf,.ai,.eps,.jpg,.jpeg,.tif,.tiff,.png,.psd,.zip');
 });
 
 test('alle Standardformate werden angenommen, auch Großschreibung und .jpeg/.tif', () => {
@@ -31,11 +32,13 @@ test('alle Standardformate werden angenommen, auch Großschreibung und .jpeg/.ti
     }
 });
 
-test('falsches Format: abgelehnt mit Endung; ZIP nur bei Übernahme offener Daten', () => {
+test('falsches Format: abgelehnt mit Endung; INDD nur bei Übernahme offener Daten', () => {
     assert.deepEqual(V.validateFile({ name: 'brief.docx', size: 10 }, options), { ok: false, code: 'format', meta: { extension: 'docx' } });
     assert.equal(V.validateFile({ name: 'ohne', size: 10 }, options).code, 'format');
-    assert.equal(V.validateFile({ name: 'daten.zip', size: 10 }, options).code, 'format');
-    const r = V.validateFile({ name: 'daten.zip', size: 10 }, options, { dataOption: 'takeover' });
+    // ZIP sind auch normale Druckdaten (Vertrag 0.3); INDD nur bei Übernahme offener Daten
+    assert.equal(V.validateFile({ name: 'daten.zip', size: 10 }, options).ok, true);
+    assert.equal(V.validateFile({ name: 'layout.indd', size: 10 }, options).code, 'format');
+    const r = V.validateFile({ name: 'layout.indd', size: 10 }, options, { dataOption: 'takeover' });
     assert.equal(r.ok, true);
     assert.equal(r.format.takeover, true);
     assert.equal(V.validateFile({ name: 'layout.idml', size: 10 }, options, { dataOption: 'takeover' }).ok, true);

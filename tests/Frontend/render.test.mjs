@@ -11,8 +11,8 @@ const t = R.translator(flatten(loadSnippets('de-DE').ldProba.upload));
 const ctx = (dataOption = null) => ({ formats: V.allowedFormats(options, { dataOption }), options, t, locale: 'de-DE' });
 
 test('Formatliste für Kunden: PDF empfohlen, offene Daten mit allen Endungen', () => {
-    assert.equal(R.formatList(ctx().formats, t), 'PDF (empfohlen), AI, EPS, JPG, TIFF, PNG, PSD');
-    assert.equal(R.formatList(ctx('takeover').formats, t, { takeover: true }), 'ZIP, INDD, IDML, CDR, SVG, DOCX, PPTX');
+    assert.equal(R.formatList(ctx().formats, t), 'PDF (empfohlen), AI, EPS, JPG, TIFF, PNG, PSD, ZIP');
+    assert.equal(R.formatList(ctx('takeover').formats, t, { takeover: true }), 'INDD, IDML, CDR, SVG, DOCX, PPTX');
 });
 
 test('Gerüst: Dateifeld mit accept für eine Datei, Live-Region, Hinweis offene Daten nur bei takeover, Testbetrieb sichtbar', () => {
@@ -26,9 +26,9 @@ test('Gerüst: Dateifeld mit accept für eine Datei, Live-Region, Hinweis offene
     assert.doesNotMatch(html, /offener Daten/);
     assert.match(html, /Testbetrieb/);
     const tk = R.renderShell({ ...ctx('takeover'), dataOption: 'takeover', inputId: 'x' });
-    assert.match(tk, /\.zip/);
+    assert.match(tk, /\.indd/);
     assert.match(tk, /Übernahme offener Daten: Wir prüfen Ihre Datei nicht automatisch/);
-    assert.match(tk, /Zusätzlich erlaubt: ZIP/);
+    assert.match(tk, /Zusätzlich erlaubt: INDD, IDML/);
     assert.doesNotMatch(tk, /Testbetrieb/);
 });
 
