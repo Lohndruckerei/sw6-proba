@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -26,6 +26,11 @@ info:
     approval, approvalExpired, light green|red}. Erledigt, sobald Daten eingehen, freigegeben wird, die Erinnerungen
     neu gestartet werden oder ein neuer Freigabe-Link rausgeht. Hat Ordo später eine Aufgabenliste, bleibt das in Proba
     nur Anzeige. Nur Ergänzungen.
+    **0.6 (Entwurf, Datentausch, uebergabe.md 5.1)**: Mitarbeiter-Upload auch in `released`/`exchange_requested`
+    (intern vor Produktionsstart direkt ersetzen, sonst Anfrage); Akte `exchange` {versionId, versionNumber,
+    currentVersionId, requestedAt, source, note, target, supplierName} und Versionen mit Status `requested`; Route
+    `POST /_action/ld-proba/artwork/{id}/exchange/decide` {versionId, decision accept|decline, note?, text?}
+    (`ld_proba.release`); `allowedActions` um `exchange_decide`, `upload` auch in `released`. Nur Ergänzungen.
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
@@ -415,6 +420,29 @@ paths:
             schema: { type: object, properties: { reason: { type: [string, 'null'], maxLength: 1000 } } }
       responses:
         '200': { description: neue Akte (approval.reminderCount 0), content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '404': { description: unbekannte Position }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/artwork/{artworkId}/exchange/decide:
+    post:
+      summary: Datentausch nach der Übergabe entscheiden (0.6, Q3, uebergabe.md 5.1)
+      description: |
+        Nur in `exchange_requested` mit offener Anfrage (`exchange` der Akte). `accept`: angefragte Version wird aktuell,
+        bisherige `superseded`, Einordnung wie jede neue Version (K3), alle Übergaben `superseded` (Links gesperrt);
+        danach freigeben und neu übergeben. `decline`: angefragte Version `rejected`, zurück auf `released`, optional
+        `text` an den Kunden. Ereignisse `proba.artwork.exchange_decided`, `.status_changed`.
+        409 `PROBA__VERSION_OUTDATED` (versionId ist nicht die offene Anfrage) bzw. `PROBA__STATUS_NOT_ALLOWED`.
+      operationId: probaArtworkExchangeDecide
+      x-acl: ld_proba.release
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/exchangeDecide' }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
         '404': { description: unbekannte Position }
         '409': { $ref: '#/components/responses/Conflict' }
 
