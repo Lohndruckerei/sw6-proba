@@ -474,9 +474,23 @@ def test_approval():
     R.check('Entscheidung nach Ablauf: 410 EXPIRED', st == 410 and res['errors'][0]['code'] == 'PROBA__APPROVAL_EXPIRED', res)
 
 
+SM_IDS = ['5052' + 'f' * 28, '5052' + 'e' * 28]   # Test-Zeilen in ld_supplier_material
+
+
 def test_handover():
     section('Übergabe an Produktion und Lieferanten (uebergabe.md 1.4)')
     valid = schema_validator()
+    # Lieferanten des Materials „Folie“ im LieferLotse: INTERN als Standard, ein Test-Lieferant zur Wahl.
+    # Nur wenn das Material noch keine hat; Aufräumen entfernt genau diese Zeilen.
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    has = mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}')").stdout.strip()
+    external = mysql("SELECT HEX(id) FROM ld_supplier WHERE internal = 0 AND active = 1 ORDER BY name LIMIT 1").stdout.strip()
+    if has == '0':
+        rows = [(SM_IDS[0], 'FB8D3CD2C98A7E4DBDBD07537038621A', 1, 0)] + ([(SM_IDS[1], external, 0, 1)] if external else [])
+        mysql('INSERT INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
+              + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
+    else:
+        print('  (Material „Folie“ hat schon Lieferanten im LieferLotse – Test nutzt sie)')
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     a = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')   # intern (Wahl des Mitarbeiters ohne Ordo)
@@ -592,6 +606,7 @@ def cleanup():
         ADMIN('DELETE', f'/flow/{f}')
     for t in TAGS:
         ADMIN('DELETE', f'/tag/{t}')
+    sh('mysql', '-uroot', '-proot', 'shopware', '-e', 'DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + ')')
     sh('rm', '-f', '/tmp/proba-shoptest-kernel.php')
     print('  Testbestellungen, Kunden, Uploads, Flows und Tags dieses Laufs entfernt')
 
