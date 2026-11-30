@@ -8,7 +8,7 @@ Abfragen (Akte, Listen, Zähler, gegen die Vertrags-Schemas), Erinnerungen mit F
 import glob, hashlib, json, os, sys, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import ALU, FOLIE, Admin, Report, Store, access_key, b64, jpg, kernel, pdf, sh  # noqa: E402
+from lib import ALU, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh  # noqa: E402
 
 CONTRACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../docs/contract/schema')
 R = Report()
@@ -372,6 +372,108 @@ def test_reminders():
     kernel({'action': 'setConfig', 'key': 'LdProba.config.holidays', 'value': ''})
 
 
+def test_approval():
+    section('Druckfreigabe des Korrekturabzugs (Store-API 0.5.1)')
+    valid = schema_validator()
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    items = [s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check') for _ in range(4)]
+    for li in items:
+        st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    p1, p2, p3, p4 = (arts[li] for li in items)
+    token_of = lambda r: next(ev['approvalUrl'] for ev in r['events'] if ev['name'] == 'approval_requested').rsplit('/', 1)[1]
+    changes = lambda r: [(ev['previousStatus'], ev['status']) for ev in r['events'] if ev['name'] == 'status_changed']
+
+    # 1. senden, ansehen, freigeben
+    r = kernel({'action': 'approvalRequest', 'artworkId': p1['id'], 'versionId': '0' * 32, 'text': 'x'})
+    R.check('senden mit veralteter Version: 409', r.get('code') == 'PROBA__VERSION_OUTDATED', r)
+    r = kernel({'action': 'approvalRequest', 'artworkId': p1['id'], 'versionId': p1['versionId'], 'text': 'Bitte prüfen Sie den Abzug.'})
+    R.check('senden: Ereignis approval_requested mit Link, status_changed → awaiting_approval',
+            r['ok'] and '/ld-proba/freigabe/' in (r['result']['approvalUrl'] or '') and changes(r) == [('manual_review', 'awaiting_approval')], r)
+    t1 = token_of(r)
+    st, view = s('GET', f'/ld-proba/approval/{t1}')
+    R.check('Freigabe-Stand: open, canDecide, Begleittext, Vorschau im Browser',
+            st == 200 and view['state'] == 'open' and view['canDecide'] and view['message']['text'] == 'Bitte prüfen Sie den Abzug.'
+            and view['proof']['preview'] == {'server': False, 'browser': True, 'fileUrl': f'/store-api/ld-proba/approval/{t1}/file'}, view)
+    if valid:
+        R.check('Schema approval (open)', not valid(view, 'approval.schema.json'), valid(view, 'approval.schema.json'))
+    st, _ = s('GET', '/ld-proba/approval/' + 'x' * 43)
+    R.check('unbekannter Token: 404', st == 404)
+    st, raw = s('GET', f'/ld-proba/approval/{t1}/file')
+    R.check('Datei des Korrekturabzugs: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
+    st, res = s('GET', f'/ld-proba/approval/{t1}/preview/1')
+    R.check('Vorschaubild vom Server: 404 NO_PREVIEW', st == 404 and res['errors'][0]['code'] == 'PROBA__NO_PREVIEW', res)
+    st, page, hdr = _http(SHOP + f'/ld-proba/freigabe/{t1}')
+    R.check('Seite /ld-proba/freigabe/{token}: 200, noindex', st == 200 and 'noindex' in (hdr.get('X-Robots-Tag') or ''), (st, dict(hdr or {})))
+    base = {'versionId': p1['versionId']}
+    st, res = s('POST', f'/ld-proba/approval/{t1}/decide', {**base, 'decision': 'approve', 'approvalTextHash': 'f' * 64})
+    R.check('Wortlaut geändert: 409 TEXT_CHANGED', st == 409 and res['errors'][0]['code'] == 'PROBA__APPROVAL_TEXT_CHANGED', res)
+    st, res = s('POST', f'/ld-proba/approval/{t1}/decide', {'versionId': '0' * 32, 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash']})
+    R.check('falsche Version: 409 SUPERSEDED mit meta.approval', st == 409 and res['errors'][0]['code'] == 'PROBA__APPROVAL_SUPERSEDED' and 'approval' in res['errors'][0].get('meta', {}), res)
+    st, res = s('POST', f'/ld-proba/approval/{t1}/decide', {**base, 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash'], 'acknowledgements': [], 'name': 'Anna Beispiel'})
+    R.check('freigeben: state approved, Entscheidung mit Name', st == 200 and res['state'] == 'approved' and res['decision']['name'] == 'Anna Beispiel' and not res['canDecide'], res)
+    if valid and st == 200:
+        R.check('Schema approval (approved)', not valid(res, 'approval.schema.json'), valid(res, 'approval.schema.json'))
+    R.check('Position approved', artworks(o['id'])[items[0]]['status'] == 'approved')
+    st, res = s('POST', f'/ld-proba/approval/{t1}/decide', {**base, 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash']})
+    R.check('zweite Entscheidung: 410 DECIDED', st == 410 and res['errors'][0]['code'] == 'PROBA__APPROVAL_DECIDED', res)
+
+    # 2. neuer Abzug überholt den alten, Ändern nur mit Kommentar
+    r = kernel({'action': 'approvalRequest', 'artworkId': p2['id'], 'versionId': p2['versionId']})
+    old = token_of(r)
+    r = kernel({'action': 'approvalRequest', 'artworkId': p2['id'], 'versionId': p2['versionId'], 'text': 'Neuer Abzug'})
+    t2 = token_of(r)
+    R.check('zweiter Abzug: kein zweiter Statuswechsel', changes(r) == [], r['events'])
+    st, view = s('GET', f'/ld-proba/approval/{old}')
+    R.check('älterer Link: superseded', st == 200 and view['state'] == 'superseded' and not view['canDecide'], view.get('state'))
+    st, res = s('POST', f'/ld-proba/approval/{t2}/decide', {'versionId': p2['versionId'], 'decision': 'reject', 'comment': ' '})
+    R.check('Ändern ohne Kommentar und Datei: 422 COMMENT_REQUIRED', st == 422 and res['errors'][0]['code'] == 'PROBA__COMMENT_REQUIRED', res)
+    st, res = s('POST', f'/ld-proba/approval/{t2}/decide', {'versionId': p2['versionId'], 'decision': 'reject', 'comment': 'Bitte das Logo größer.'})
+    R.check('Ändern mit Kommentar: rejected, ohne neue Version', st == 200 and res['state'] == 'rejected' and res['decision']['comment'] == 'Bitte das Logo größer.' and res['decision']['newVersion'] is False, res)
+    akte = kernel({'action': 'artwork', 'artworkId': p2['id']})['result']
+    R.check('zurück im Arbeitsplatz (manual_review), Kommentar als Antwort', akte['status'] == 'manual_review'
+            and any(m.get('kind') == 'answer' and m.get('text') == 'Bitte das Logo größer.' for m in akte.get('messages', [])), (akte['status'], akte.get('messages')))
+
+    # 3. Hinweis mit Kundenfreigabe: RGB-Datei vom Mitarbeiter, Kunde muss beim Freigeben bestätigen
+    r = kernel({'action': 'staffUpload', 'artworkId': p3['id'], 'versionId': p3['versionId'], 'fileName': 'rgb.pdf', 'data': b64(pdf(1000, 1000, bleed=2, content='1 0 0 rg 0 0 100 100 re f')), 'reason': 'staff_correction'})
+    v3 = r['result']
+    r = kernel({'action': 'approvalRequest', 'artworkId': p3['id'], 'versionId': v3})
+    t3 = token_of(r)
+    st, view = s('GET', f'/ld-proba/approval/{t3}')
+    R.check('Hinweis zum Farbraum zu bestätigen', st == 200 and [a['key'] for a in view['acknowledgements']] == ['color.space'], view.get('acknowledgements'))
+    st, res = s('POST', f'/ld-proba/approval/{t3}/decide', {'versionId': v3, 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash']})
+    R.check('freigeben ohne Bestätigung: 422 APPROVAL_MISSING', st == 422 and res['errors'][0]['code'] == 'PROBA__APPROVAL_MISSING', res)
+    st, res = s('POST', f'/ld-proba/approval/{t3}/decide', {'versionId': v3, 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash'], 'acknowledgements': [{'key': 'color.space'}]})
+    R.check('freigeben mit Bestätigung: approved', st == 200 and res['state'] == 'approved', res)
+    akte = kernel({'action': 'artwork', 'artworkId': p3['id']})['result']
+    R.check('Kundenfreigabe an der Version (Quelle link)', any(a.get('ruleKey') == 'color.space' and a.get('source') == 'link' for a in akte.get('acknowledgements', []) + [x for f in akte.get('files', []) for x in f.get('acknowledgements', [])]), akte.get('acknowledgements'))
+
+    # 4. Ändern mit neuen Daten (Upload mit Target approvalToken)
+    r = kernel({'action': 'approvalRequest', 'artworkId': p4['id'], 'versionId': p4['versionId']})
+    t4 = token_of(r)
+    st, up = s.upload('neu.pdf', pdf(1000, 1000, bleed=2), {'approvalToken': t4})
+    R.check('Upload mit approvalToken: Sollwerte der Position', st == 200 and up['quickCheck']['status'] in ('ok', 'warning'), up.get('quickCheck'))
+    st, res = s('POST', f'/ld-proba/approval/{t4}/decide', {'versionId': p4['versionId'], 'decision': 'reject', 'uploadId': up['id']})
+    R.check('Ändern mit neuen Daten: rejected, newVersion', st == 200 and res['state'] == 'rejected' and res['decision']['newVersion'] is True, res)
+    akte = kernel({'action': 'artwork', 'artworkId': p4['id']})['result']
+    R.check('neue Version 2 (link), Status nach Einordnung manual_review', [(f['versionNumber'], f['source']) for f in akte['files']][0] == (2, 'link') and akte['status'] == 'manual_review', (akte['status'], akte['files']))
+
+    # 5. abgelaufen
+    r = kernel({'action': 'approvalRequest', 'artworkId': p2['id'], 'versionId': p2['versionId']})
+    t5 = token_of(r)
+    import hashlib as _h
+    sh('mysql', '-uroot', '-proot', 'shopware', '-e', f"UPDATE ld_proba_approval SET expires_at = NOW() - INTERVAL 1 DAY WHERE token_hash = '{_h.sha256(t5.encode()).hexdigest()}'")
+    st, view = s('GET', f'/ld-proba/approval/{t5}')
+    R.check('abgelaufen: state expired, Kontaktadresse', st == 200 and view['state'] == 'expired' and view['contactEmail'], view.get('state'))
+    st, res = s('POST', f'/ld-proba/approval/{t5}/decide', {'versionId': p2['versionId'], 'decision': 'reject', 'comment': 'x'})
+    R.check('Entscheidung nach Ablauf: 410 EXPIRED', st == 410 and res['errors'][0]['code'] == 'PROBA__APPROVAL_EXPIRED', res)
+
+
 def cleanup():
     section('Aufräumen')
     st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
@@ -405,6 +507,7 @@ if __name__ == '__main__':
         if o:
             test_query(o)
         test_reminders()
+        test_approval()
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')

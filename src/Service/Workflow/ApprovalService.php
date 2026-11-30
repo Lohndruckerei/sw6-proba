@@ -1,0 +1,483 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lohndruckerei\Proba\Service\Workflow;
+
+use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
+use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
+use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileEntity;
+use Lohndruckerei\Proba\Core\Content\Log\LogActor;
+use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
+use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
+use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalDeclinedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalRequestedEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
+use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Lohndruckerei\Proba\Service\Upload\UploadOptions;
+use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\IsNullFilter;
+use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
+/**
+ * Druckfreigabe des Korrekturabzugs (K2, Store-API 0.5.1):
+ * - request(): Mitarbeiter (Arbeitsplatz) bzw. Ordo-Kundenservice sendet den Korrekturabzug der aktuellen Version →
+ *   awaiting_approval, Link /ld-proba/freigabe/{token} im Ereignis proba.artwork.approval_requested (Mail per Flow)
+ * - view(): Stand für die Freigabeseite (approval.schema.json)
+ * - decide(): Kunde gibt frei (→ approved) oder lehnt ab (Kommentar → Arbeitsplatz, Q25; neue Daten → neue Version
+ *   wie beim Link „Neue Daten hochladen“)
+ *
+ * Höchstens ein offener Korrekturabzug je Position: ein neuer macht die älteren `superseded`, ebenso jede neue Version.
+ * Jede Entscheidung wird gespeichert (Zeitpunkt, IP, Version, Wortlaut mit Hash, Name, Kommentar) und protokolliert.
+ */
+class ApprovalService
+{
+    public const PAGE_PATH = '/ld-proba/freigabe/';
+
+    /** Dateitypen, die der Browser selbst zeigen kann (PDF über pdf.js) */
+    private const BROWSER_TYPES = ['pdf', 'jpg', 'png'];
+
+    /** @var array<string, string> Sprach-ID → Locale */
+    private array $locales = [];
+
+    public function __construct(
+        private readonly EntityRepository $approvalRepository,
+        private readonly EntityRepository $messageRepository,
+        private readonly EntityRepository $acknowledgementRepository,
+        private readonly EntityRepository $logRepository,
+        private readonly EntityRepository $languageRepository,
+        private readonly EntityRepository $userRepository,
+        private readonly ArtworkWorkflowService $workflow,
+        private readonly ArtworkVersionService $versions,
+        private readonly ArtworkLinkService $links,
+        private readonly CheckProfileResolver $profiles,
+        private readonly UploadOptions $options,
+        private readonly EventDispatcherInterface $dispatcher,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    /**
+     * Korrekturabzug der aktuellen Version senden.
+     *
+     * @return array{approvalId: string, token: string, approvalUrl: string|null, expiresAt: string}
+     */
+    public function request(string $artworkId, ?string $versionId, ?string $text, Context $context): array
+    {
+        $userId = self::userId($context);
+
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId, $versionId, $text, $userId): array {
+            $artwork = $this->workflow->load($artworkId, $c);
+            if ($versionId !== $artwork->getCurrentFileId() || $artwork->getCurrentFileId() === null) {
+                throw WorkflowException::versionOutdated($artworkId, $versionId, $artwork->getCurrentFileId());
+            }
+            if (!\in_array($artwork->getStatus(), ApprovalRules::REQUEST_ALLOWED, true)) {
+                throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), 'approval_request');
+            }
+            $order = $artwork->getOrder();
+            if ($order === null) {
+                throw WorkflowException::notFound();
+            }
+            $now = new \DateTimeImmutable();
+            $superseded = $this->supersedeOpen($artworkId, $c);
+
+            $messageId = null;
+            $text = $text !== null ? trim(mb_substr($text, 0, 5000)) : '';
+            if ($text !== '') {
+                $messageId = Uuid::randomHex();
+                $this->messageRepository->create([[
+                    'id' => $messageId, 'artworkId' => $artworkId, 'artworkFileId' => $artwork->getCurrentFileId(),
+                    'direction' => MessageKind::DIRECTION_OUT, 'kind' => MessageKind::APPROVAL_REQUEST, 'text' => $text,
+                    'notifyCustomer' => true, 'userId' => $userId, 'authorName' => $this->userName($userId, $c),
+                ]], $c);
+            }
+
+            $token = ArtworkWorkflowService::newToken();
+            $approvalId = Uuid::randomHex();
+            $expires = $now->modify('+' . ApprovalRules::VALID_DAYS . ' days');
+            $this->approvalRepository->create([[
+                'id' => $approvalId, 'artworkId' => $artworkId, 'artworkFileId' => $artwork->getCurrentFileId(),
+                'messageId' => $messageId, 'tokenHash' => hash('sha256', $token), 'expiresAt' => $expires->format(\DATE_ATOM),
+                'userId' => $userId,
+            ]], $c);
+
+            $version = $artwork->getCurrentFile()?->getVersionNumber() ?? 1;
+            // System-Scope behält die Quelle (Benutzer) für Protokoll und status_changed
+            $this->workflow->setStatus($artwork, ArtworkStatus::AWAITING_APPROVAL, 'Korrekturabzug gesendet (Version ' . $version . ')', $c);
+            $this->log($artwork, 'approval.requested', null, ['approvalId' => $approvalId, 'versionNumber' => $version, 'expiresAt' => $expires->format(\DATE_ATOM), 'superseded' => $superseded], null, $userId, null, $c);
+
+            $url = $this->workflow->shopUrl($order, self::PAGE_PATH . $token, $c);
+            $this->dispatch(new ArtworkApprovalRequestedEvent($order, $this->values($artwork, ArtworkStatus::AWAITING_APPROVAL) + [
+                'approvalUrl' => $url, 'approvalExpiresAt' => $expires->format(\DATE_ATOM), 'message' => $text !== '' ? $text : null,
+            ], $c));
+
+            return ['approvalId' => $approvalId, 'token' => $token, 'approvalUrl' => $url, 'expiresAt' => $expires->format(\DATE_ATOM)];
+        });
+    }
+
+    /**
+     * @return array<string, mixed> approval.schema.json
+     */
+    public function view(string $token, SalesChannelContext $context, string $routePrefix): array
+    {
+        [$approval, $artwork] = $this->find($token, $context->getContext());
+
+        return $this->toArray($approval, $artwork, $token, $context, $routePrefix);
+    }
+
+    /**
+     * @param array<string, mixed> $body decide-Body laut Vertrag
+     *
+     * @return array<string, mixed> neuer Stand
+     */
+    public function decide(string $token, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
+    {
+        $system = $context->getContext();
+        [$approval, $artwork] = $this->find($token, $system);
+        $state = $this->state($approval, $artwork);
+        if ($state === ApprovalRules::STATE_APPROVED || $state === ApprovalRules::STATE_REJECTED) {
+            throw new UploadException(410, 'PROBA__APPROVAL_DECIDED', 'approval.decided');
+        }
+        if ($state === ApprovalRules::STATE_SUPERSEDED || ($body['versionId'] ?? null) !== $approval->getArtworkFileId()) {
+            throw new UploadException(409, 'PROBA__APPROVAL_SUPERSEDED', 'approval.superseded', [], ['approval' => $this->toArray($approval, $artwork, $token, $context, $routePrefix)]);
+        }
+        if ($state === ApprovalRules::STATE_EXPIRED) {
+            throw new UploadException(410, 'PROBA__APPROVAL_EXPIRED', 'approval.expired', ['mail' => $this->options->mail($context->getSalesChannelId())]);
+        }
+
+        $file = $this->file($approval, $system);
+        $locale = $this->locale($artwork, $system);
+        $text = ApprovalRules::approvalText($file?->getVersionNumber() ?? 1, $locale);
+        $required = ApprovalRules::acknowledgements($file?->getQuickCheck(), $this->acknowledged($approval->getArtworkFileId(), $system), $locale);
+        $canUpload = !\in_array($artwork->getStatus(), ApprovalRules::NO_UPLOAD, true);
+        $error = ApprovalRules::validate($body, $text['hash'], array_column($required, 'key'), $canUpload);
+        if ($error !== null) {
+            throw new UploadException($error[0], $error[1], $error[2], [], $error[3] ?? []);
+        }
+
+        $customerId = $artwork->getOrder()?->getOrderCustomer()?->getCustomerId();
+        $name = \is_string($body['name'] ?? null) && trim($body['name']) !== '' ? mb_substr(trim($body['name']), 0, 255) : null;
+        $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
+        $order = $artwork->getOrder();
+
+        if ($body['decision'] === 'approve') {
+            $writes = [];
+            foreach ($required as $ack) {
+                $writes[] = [
+                    'artworkFileId' => $approval->getArtworkFileId(), 'ruleKey' => $ack['key'], 'wording' => $ack['message'] . ' ' . $ack['text'],
+                    'source' => AcknowledgementSource::LINK, 'customerId' => $customerId, 'ipAddress' => $ip, 'acknowledgedAt' => $now,
+                ];
+            }
+            if ($writes !== []) {
+                $this->acknowledgementRepository->create($writes, $system);
+            }
+            $this->approvalRepository->update([[
+                'id' => $approval->getId(), 'result' => ApprovalRules::RESULT_APPROVED, 'decidedAt' => $now, 'ipAddress' => $ip,
+                'name' => $name, 'approvalText' => $text['text'], 'approvalTextHash' => $text['hash'], 'customerId' => $customerId,
+            ]], $system);
+            $this->workflow->setStatus($artwork, ArtworkStatus::APPROVED, 'Druckfreigabe durch den Kunden (Version ' . ($file?->getVersionNumber() ?? 1) . ')', $system, $customerId);
+            $this->log($artwork, 'approval.approved', null, ['approvalId' => $approval->getId(), 'versionNumber' => $file?->getVersionNumber(), 'name' => $name, 'acknowledgements' => array_column($required, 'key')], 'Druckfreigabe über den Link', null, $customerId, $system, $ip);
+            if ($order !== null) {
+                $this->dispatch(new ArtworkApprovedEvent($order, $this->values($artwork, ArtworkStatus::APPROVED) + ['automatic' => false, 'source' => 'customer'], $system));
+            }
+
+            return $this->view($token, $context, $routePrefix);
+        }
+
+        // Ändern: erst die neuen Daten anhängen (prüft Hinweise, Aufteilung, Antworten), dann die Entscheidung speichern
+        $comment = \is_string($body['comment'] ?? null) && trim($body['comment']) !== '' ? mb_substr(trim($body['comment']), 0, 5000) : null;
+        $newFileId = null;
+        if (\is_string($body['uploadId'] ?? null) && $body['uploadId'] !== '') {
+            $newFileId = $this->links->attachUpload(
+                $artwork,
+                $body['uploadId'],
+                \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [],
+                $context,
+                $ip,
+                \is_array($body['distribution'] ?? null) ? array_values($body['distribution']) : null,
+                \is_array($body['answers'] ?? null) ? array_values($body['answers']) : null,
+                'Neue Daten zum Korrekturabzug',
+            );
+        }
+        $this->approvalRepository->update([[
+            'id' => $approval->getId(), 'result' => ApprovalRules::RESULT_REJECTED, 'decidedAt' => $now, 'ipAddress' => $ip,
+            'name' => $name, 'comment' => $comment, 'newFileId' => $newFileId, 'customerId' => $customerId,
+        ]], $system);
+        if ($comment !== null) {
+            $this->messageRepository->create([[
+                'artworkId' => $artwork->getId(), 'artworkFileId' => $approval->getArtworkFileId(),
+                'direction' => MessageKind::DIRECTION_IN, 'kind' => MessageKind::ANSWER, 'text' => $comment,
+                'customerId' => $customerId, 'authorName' => $name,
+            ]], $system);
+        }
+        if ($newFileId === null) {
+            $artwork = $this->workflow->load($artwork->getId(), $system);
+            $this->workflow->setStatus($artwork, ApprovalRules::statusAfterDecline($artwork->getCheckOption()), 'Korrekturabzug abgelehnt: ' . mb_substr((string) $comment, 0, 200), $system, $customerId);
+        } else {
+            $artwork = $this->workflow->load($artwork->getId(), $system);
+        }
+        $this->log($artwork, 'approval.rejected', null, ['approvalId' => $approval->getId(), 'newVersion' => $newFileId !== null, 'name' => $name], $comment, null, $customerId, $system, $ip);
+        if ($order !== null) {
+            $this->dispatch(new ArtworkApprovalDeclinedEvent($order, $this->values($artwork, $artwork->getStatus()) + ['comment' => $comment, 'newVersion' => $newFileId !== null], $system));
+        }
+
+        return $this->view($token, $context, $routePrefix);
+    }
+
+    /**
+     * Version des Korrekturabzugs zum Token (für Datei und Vorschau).
+     */
+    public function proofFileId(string $token, SalesChannelContext $context): string
+    {
+        return $this->find($token, $context->getContext())[0]->getArtworkFileId();
+    }
+
+    /**
+     * @return array{0: ProbaApprovalEntity, 1: ProbaArtworkEntity}
+     */
+    private function find(string $token, Context $context): array
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{32,128}$/', $token) !== 1) {
+            throw new UploadException(404, 'PROBA__APPROVAL_INVALID', 'approval.invalid');
+        }
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('tokenHash', hash('sha256', $token)))->setLimit(1);
+        $approval = $this->approvalRepository->search($criteria, $context)->getEntities()->first();
+        if (!$approval instanceof ProbaApprovalEntity) {
+            throw new UploadException(404, 'PROBA__APPROVAL_INVALID', 'approval.invalid');
+        }
+
+        return [$approval, $this->workflow->load($approval->getArtworkId(), $context)];
+    }
+
+    private function state(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork): string
+    {
+        return ApprovalRules::state(
+            $approval->getResult(), $approval->getSupersededAt(), $approval->getExpiresAt(),
+            $artwork->getStatus(), $artwork->getCurrentFileId(), $approval->getArtworkFileId(),
+        );
+    }
+
+    /**
+     * Ältere offene Korrekturabzüge der Position überholen (höchstens einer offen).
+     */
+    private function supersedeOpen(string $artworkId, Context $context): int
+    {
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artworkId))
+            ->addFilter(new IsNullFilter('result'))
+            ->addFilter(new IsNullFilter('supersededAt'));
+        $ids = $this->approvalRepository->searchIds($criteria, $context)->getIds();
+        if ($ids === []) {
+            return 0;
+        }
+        $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
+        $this->approvalRepository->update(array_map(static fn ($id): array => ['id' => $id, 'supersededAt' => $now], array_values($ids)), $context);
+
+        return \count($ids);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function toArray(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, string $token, SalesChannelContext $context, string $routePrefix): array
+    {
+        $system = $context->getContext();
+        $state = $this->state($approval, $artwork);
+        $file = $this->file($approval, $system);
+        $locale = $this->locale($artwork, $system);
+        $target = $artwork->getTarget() ?? [];
+        $profile = $this->profiles->resolve($target === [] ? null : $target, $system);
+        $version = $file?->getVersionNumber() ?? 1;
+        $browser = \in_array($file?->getType(), self::BROWSER_TYPES, true);
+
+        $message = null;
+        if ($approval->getMessageId() !== null) {
+            $entity = $this->messageRepository->search(new Criteria([$approval->getMessageId()]), $system)->getEntities()->first();
+            if ($entity instanceof ProbaMessageEntity) {
+                $author = $entity->getAuthorName();
+                $message = [
+                    'text' => $entity->getText(),
+                    'createdAt' => $entity->getCreatedAt()?->format(\DATE_ATOM),
+                    'author' => $author !== null && $author !== '' ? explode(' ', $author)[0] : null,
+                ];
+            }
+        }
+
+        $pageList = [];
+        foreach ($file?->getAnalysis()['pageList'] ?? [] as $page) {
+            if (\is_array($page)) {
+                $pageList[] = $page + ['safetyMm' => (float) $profile['safetyMm']];
+            }
+        }
+        $distribution = [];
+        foreach ($file?->getDistribution() ?? [] as $row) {
+            if (\is_array($row) && isset($row['page'], $row['quantity'])) {
+                $distribution[] = ['page' => (int) $row['page'], 'quantity' => (int) $row['quantity']];
+            }
+        }
+        $open = $state === ApprovalRules::STATE_OPEN;
+
+        return [
+            'state' => $state,
+            'orderNumber' => (string) $artwork->getOrder()?->getOrderNumber(),
+            'lineItem' => [
+                'label' => (string) $artwork->getOrderLineItem()?->getLabel(),
+                'quantity' => (int) $artwork->getOrderLineItem()?->getQuantity(),
+                'position' => (int) $artwork->getOrderLineItem()?->getPosition(),
+            ],
+            'message' => $message,
+            'proof' => [
+                'versionId' => $approval->getArtworkFileId(),
+                'version' => $version,
+                'fileName' => (string) $file?->getFileName(),
+                'pageCount' => max(1, (int) $file?->getPageCount()),
+                'source' => $file?->getSource(),
+                'preview' => [
+                    'server' => false, // Vorschaubilder vom Server erst mit den freien Werkzeugen
+                    'browser' => $browser,
+                    'fileUrl' => $browser ? $routePrefix . '/approval/' . $token . '/file' : null,
+                ],
+                'pageList' => $pageList,
+                'createdAt' => $file?->getCreatedAt()?->format(\DATE_ATOM),
+            ],
+            'summary' => [
+                'widthMm' => $target['widthMm'] ?? null,
+                'heightMm' => $target['heightMm'] ?? null,
+                'sides' => (int) ($target['sides'] ?? 1),
+                'cutType' => $target['cutType'] ?? null,
+                'cutContourColor' => $artwork->getCutContourColor(),
+                'distribution' => $distribution,
+                'checks' => ApprovalRules::checks($file?->getQuickCheck(), $locale),
+            ],
+            'acknowledgements' => $open ? ApprovalRules::acknowledgements($file?->getQuickCheck(), $this->acknowledged($approval->getArtworkFileId(), $system), $locale) : [],
+            'approvalText' => ApprovalRules::approvalText($version, $locale),
+            'expiresAt' => $approval->getExpiresAt()->format(\DATE_ATOM),
+            'canDecide' => $open,
+            'canUpload' => $open && !\in_array($artwork->getStatus(), ApprovalRules::NO_UPLOAD, true),
+            'target' => [
+                'widthMm' => $target['widthMm'] ?? null,
+                'heightMm' => $target['heightMm'] ?? null,
+                'bleedMm' => $profile['bleedMm'],
+                'safetyMm' => $profile['safetyMm'],
+                'quantity' => (int) ($target['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity()),
+                'sides' => (int) ($target['sides'] ?? 1),
+                'cutType' => $target['cutType'] ?? null,
+            ],
+            'decision' => $approval->getResult() === null ? null : [
+                'result' => $approval->getResult(),
+                'decidedAt' => $approval->getDecidedAt()?->format(\DATE_ATOM),
+                'name' => $approval->getName(),
+                'comment' => $approval->getComment(),
+                'newVersion' => $approval->getNewFileId() !== null,
+            ],
+            'contactEmail' => $this->options->mail($context->getSalesChannelId()),
+        ];
+    }
+
+    private function file(ProbaApprovalEntity $approval, Context $context): ?ProbaArtworkFileEntity
+    {
+        return $this->versions->files($approval->getArtworkId(), $context)[$approval->getArtworkFileId()] ?? null;
+    }
+
+    /**
+     * @return list<string> schon bestätigte Hinweise der Version
+     */
+    private function acknowledged(string $fileId, Context $context): array
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('artworkFileId', $fileId));
+        $keys = [];
+        foreach ($this->acknowledgementRepository->search($criteria, $context)->getEntities() as $ack) {
+            $keys[] = $ack->getRuleKey();
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * Sprache der Bestellung (Wortlaut und Hash hängen daran).
+     */
+    private function locale(ProbaArtworkEntity $artwork, Context $context): string
+    {
+        $languageId = $artwork->getOrder()?->getLanguageId() ?? Defaults::LANGUAGE_SYSTEM;
+        if (!isset($this->locales[$languageId])) {
+            $language = $this->languageRepository->search((new Criteria([$languageId]))->addAssociation('locale'), $context)->getEntities()->first();
+            $this->locales[$languageId] = $language?->getLocale()?->getCode() ?? 'de-DE';
+        }
+
+        return $this->locales[$languageId];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function values(ProbaArtworkEntity $artwork, string $status): array
+    {
+        return [
+            'id' => $artwork->getId(),
+            'status' => $status,
+            'delivery' => $artwork->getDelivery(),
+            'lineItemId' => $artwork->getOrderLineItemId(),
+            'lineItemLabel' => $artwork->getOrderLineItem()?->getLabel(),
+            'versionNumber' => $artwork->getCurrentFile()?->getVersionNumber(),
+            'fileName' => $artwork->getCurrentFile()?->getFileName(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $old
+     * @param array<string, mixed>|null $new
+     */
+    private function log(ProbaArtworkEntity $artwork, string $action, ?array $old, ?array $new, ?string $reason, ?string $userId, ?string $customerId, Context $context, ?string $ip = null): void
+    {
+        try {
+            $this->logRepository->create([[
+                'artworkId' => $artwork->getId(), 'artworkFileId' => $artwork->getCurrentFileId(), 'action' => $action,
+                'oldValue' => $old, 'newValue' => $new === null ? null : $new + ($ip !== null ? ['ip' => $ip] : []),
+                'reason' => $reason !== null ? mb_substr($reason, 0, 1000) : null,
+                'actorType' => $userId !== null ? LogActor::USER : ($customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM),
+                'userId' => $userId, 'customerId' => $customerId,
+                'actorName' => $userId !== null ? $this->userName($userId, $context) : null,
+            ]], $context);
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Protokoll der Druckfreigabe fehlgeschlagen', ['artworkId' => $artwork->getId(), 'error' => $e->getMessage()]);
+        }
+    }
+
+    private function dispatch(AbstractArtworkFlowEvent $event): void
+    {
+        try {
+            $this->dispatcher->dispatch($event, $event->getName());
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Ereignis der Druckfreigabe fehlgeschlagen', ['event' => $event->getName(), 'error' => $e->getMessage()]);
+        }
+    }
+
+    private function userName(?string $userId, Context $context): ?string
+    {
+        if ($userId === null) {
+            return null;
+        }
+        $user = $this->userRepository->search(new Criteria([$userId]), $context)->getEntities()->first();
+
+        return $user !== null ? (trim($user->getFirstName() . ' ' . $user->getLastName()) ?: $user->getUsername()) : null;
+    }
+
+    private static function userId(Context $context): ?string
+    {
+        $source = $context->getSource();
+
+        return $source instanceof AdminApiSource ? $source->getUserId() : null;
+    }
+}
