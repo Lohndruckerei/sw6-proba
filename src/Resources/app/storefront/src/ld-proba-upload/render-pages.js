@@ -22,9 +22,15 @@ function renderDistribution(entry, ctx) {
     const sum = sumText(status, ctx);
     const id = `lp-dist-${entry.id}`;
     const saved = entry.distSaved && !entry.distDirty;
+    const both = pages.sides === 2;
+    const motifs = rows.length;
     const intro = pages.mode === 'even'
-        ? t('pages.introEven', { total: pages.total, quantity: pages.quantity, each: Math.round(pages.quantity / pages.total) })
-        : t('pages.introManual', { total: pages.total, quantity: pages.quantity });
+        ? t(both ? 'pages.introEvenSides' : 'pages.introEven', { total: pages.total, motifs, quantity: pages.quantity, each: Math.round(pages.quantity / (both ? motifs : pages.total)) })
+        : t(both ? 'pages.introManualSides' : 'pages.introManual', { total: pages.total, motifs, quantity: pages.quantity });
+    const label = (r) => {
+        if (!both) return t('pages.page', { page: r.page });
+        return r.back ? t('pages.motifBoth', { motif: r.motif, front: r.page, back: r.back }) : t('pages.motifFront', { motif: r.motif, front: r.page });
+    };
     return `
         <fieldset class="lp-pages" data-lp-dist="${esc(entry.id)}">
             <legend class="lp-pages__legend">${esc(t('pages.title'))}</legend>
@@ -32,7 +38,7 @@ function renderDistribution(entry, ctx) {
             <div class="lp-pages__rows">
                 ${rows.map((r) => `
                 <div class="lp-pages__row">
-                    <label for="${esc(id)}-${r.page}">${esc(t('pages.page', { page: r.page }))}</label>
+                    <label for="${esc(id)}-${r.page}">${esc(label(r))}</label>
                     <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm" id="${esc(id)}-${r.page}"
                         value="${r.quantity === null ? '' : r.quantity}" data-lp-dist-qty="${esc(entry.id)}" data-lp-dist-page="${r.page}"
                         aria-describedby="${esc(id)}-sum"><span class="lp-pages__unit">${esc(t('pages.pieces'))}</span>

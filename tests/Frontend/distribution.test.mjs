@@ -27,9 +27,9 @@ test('wann aufteilen, wann fragen: even/manual mit mehreren Seiten; ask mit Antw
 });
 
 test('Zeilen: Vorschlag 3 × 10, gespeicherte Aufteilung geht vor, fehlende Seiten leer bzw. 0', () => {
-    assert.deepEqual(D.distributionRows(drei), [{ page: 1, quantity: 10 }, { page: 2, quantity: 10 }, { page: 3, quantity: 10 }]);
+    assert.deepEqual(D.distributionRows(drei).map((r) => [r.page, r.quantity]), [[1, 10], [2, 10], [3, 10]]);
     const saved = [{ uploadId: drei.id, page: 1, quantity: 20 }, { uploadId: drei.id, page: 3, quantity: 10 }];
-    assert.deepEqual(D.distributionRows(drei, saved), [{ page: 1, quantity: 20 }, { page: 2, quantity: 0 }, { page: 3, quantity: 10 }]);
+    assert.deepEqual(D.distributionRows(drei, saved).map((r) => [r.page, r.quantity]), [[1, 20], [2, 0], [3, 10]]);
     const manual = { ...drei, pages: { ...drei.pages, mode: 'manual', suggestion: [] } };
     assert.deepEqual(D.distributionRows(manual).map((r) => r.quantity), [null, null, null]);
 });
@@ -107,3 +107,23 @@ test('Texte: alle pages.*-Schlüssel in beiden Sprachen und im Twig-Template', (
     const src = readSource('src/Resources/app/storefront/src/ld-proba-upload/render-pages.js') + readSource('src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
     for (const m of src.matchAll(/'(pages\.[a-zA-Z]+)'/g)) assert.ok(de[m[1]], m[1]);
 });
+
+test('beidseitig (4/4): Seite 1+2, 3+4 je ein Motiv, aufgeteilt nur auf die Vorderseiten, Summe = Stückzahl', () => {
+    const pages = { total: 4, quantity: 10, sides: 2, mode: 'even', suggestion: [{ uploadId: 'u', page: 1, quantity: 5 }, { uploadId: 'u', page: 3, quantity: 5 }] };
+    const upload = { id: 'u', pages, pageCount: 4 };
+    assert.deepEqual(D.motifsOf(pages, 4), [{ motif: 1, page: 1, back: 2 }, { motif: 2, page: 3, back: 4 }]);
+    assert.deepEqual(D.motifsOf(pages, 3).at(-1), { motif: 2, page: 3, back: null }, 'ungerade: letzte Rückseite fehlt');
+    assert.equal(D.needsDistribution(pages), true);
+    assert.equal(D.needsDistribution({ ...pages, total: 2 }), false, 'ein Motiv: nichts aufzuteilen');
+    const rows = D.distributionRows(upload);
+    assert.deepEqual(rows.map((r) => [r.page, r.back, r.quantity]), [[1, 2, 5], [3, 4, 5]]);
+    assert.equal(D.distributionStatus(rows, 10).valid, true);
+    assert.deepEqual(D.distributionPayload('u', rows), [{ uploadId: 'u', page: 1, quantity: 5 }, { uploadId: 'u', page: 3, quantity: 5 }]);
+    const html = RP.renderPages({ id: 'e', status: 'done', upload, ...L.pagesState(upload) }, ctx);
+    assert.match(html, /4 Seiten, also 2 Motive mit Vorder- und Rückseite\. Wir drucken jedes Motiv 5-mal \(zusammen 10 Stück\)/);
+    assert.match(html, /<label for="lp-dist-e-1">Motiv 1 \(Seite 1 \+ 2\)<\/label>/);
+    assert.match(html, /<label for="lp-dist-e-3">Motiv 2 \(Seite 3 \+ 4\)<\/label>/);
+    assert.doesNotMatch(html, /data-lp-dist-page="2"/);
+    assert.match(html, /Summe 10 von 10 Stück – passt/);
+});
+

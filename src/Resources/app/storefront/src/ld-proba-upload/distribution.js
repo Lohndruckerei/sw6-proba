@@ -5,11 +5,31 @@
  *
  * Modus: match (Seiten = Motive, nichts zu tun), single (eine Seite für alle), even (Vorschlag zum Bestätigen),
  * manual (Kunde verteilt selbst), ask (Unstimmigkeit, Kunde beantwortet `question`).
+ *
+ * Beidseitig (pages.sides = 2, Entscheidung 2026-11-30): Seite 1 + 2, 3 + 4 … sind je ein Motiv (Vorder- und
+ * Rückseite). Aufgeteilt wird nur auf die Vorderseiten (page 1, 3, …), die Summe ist die Stückzahl; eine Zeile für
+ * eine Rückseite lehnt das Backend ab (PROBA__DISTRIBUTION_INVALID).
  */
+
+/** Seiten je Motiv (1 = einseitig, 2 = Vorder- und Rückseite). */
+export function sidesOf(pages) {
+    return pages?.sides === 2 ? 2 : 1;
+}
+
+/** Motive der Datei: [{ motif, page (Vorderseite), back (Rückseite oder null) }]. */
+export function motifsOf(pages, totalPages) {
+    const total = Math.max(1, totalPages || 1);
+    const sides = sidesOf(pages);
+    const list = [];
+    for (let page = 1, motif = 1; page <= total; page += sides, motif++) {
+        list.push({ motif, page, back: sides === 2 && page + 1 <= total ? page + 1 : null });
+    }
+    return list;
+}
 
 /** Braucht die Datei eine Aufteilung durch den Kunden? */
 export function needsDistribution(pages) {
-    return !!pages && (pages.mode === 'even' || pages.mode === 'manual') && (pages.total || 0) > 1;
+    return !!pages && (pages.mode === 'even' || pages.mode === 'manual') && motifsOf(pages, pages.total).length > 1;
 }
 
 /** Offene oder beantwortete Frage zu den Seiten. */
@@ -18,20 +38,18 @@ export function pagesQuestion(pages) {
 }
 
 /**
- * Zeilen der Aufteilung je Seite: gespeichert (distribution dieser Datei) vor Vorschlag (suggestion) vor leer.
- * Ergebnis: [{ page, quantity }] für alle Seiten 1..total.
+ * Zeilen der Aufteilung je Motiv: gespeichert (distribution dieser Datei) vor Vorschlag (suggestion) vor leer.
+ * Ergebnis: [{ page, back, motif, quantity }] – page ist die (Vorder-)Seite, die das Backend erwartet.
  */
 export function distributionRows(upload, saved = []) {
     const pages = upload?.pages || {};
     const total = Math.max(1, pages.total || upload?.pageCount || 1);
     const mine = (saved || []).filter((r) => r.uploadId === upload?.id);
     const source = mine.length ? mine : (pages.suggestion || []).filter((r) => !r.uploadId || r.uploadId === upload?.id);
-    const rows = [];
-    for (let page = 1; page <= total; page++) {
+    return motifsOf(pages, total).map(({ motif, page, back }) => {
         const hit = source.find((r) => r.page === page);
-        rows.push({ page, quantity: hit ? Math.max(0, Math.trunc(hit.quantity) || 0) : (mine.length ? 0 : null) });
-    }
-    return rows;
+        return { page, back, motif, quantity: hit ? Math.max(0, Math.trunc(hit.quantity) || 0) : (mine.length ? 0 : null) };
+    });
 }
 
 /** Eingabe in eine ganze Zahl ≥ 0 umwandeln; leer/ungültig = null. */

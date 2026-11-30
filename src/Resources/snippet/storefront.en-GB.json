@@ -182,7 +182,11 @@
                 "saveError": "Your entry could not be saved. Please try again.",
                 "questionOpen": "Please choose an answer – you cannot order before that.",
                 "uploadMore": "Please use “Choose another file” to upload a file with front and back.",
-                "questionOpenLink": "Please choose an answer – you cannot send the new files before that."
+                "questionOpenLink": "Please choose an answer – you cannot send the new files before that.",
+                "introEvenSides": "Your file has %total% pages, i.e. %motifs% designs with front and back. We print each design %each% times (%quantity% pieces in total). You can change the split.",
+                "introManualSides": "Your file has %total% pages, i.e. %motifs% designs with front and back. Please split the %quantity% pieces across the designs.",
+                "motifBoth": "Design %motif% (page %front% + %back%)",
+                "motifFront": "Design %motif% (page %front%)"
             },
             "contour": {
                 "question": "Which colour is your cut line?",
