@@ -238,6 +238,7 @@
             "acksTitle": "Please confirm these notes",
             "name": "Your name (optional)",
             "nameHelp": "For example “Anna Example”. This tells us who approved the proof.",
+            "nameHelpPrefilled": "Taken from your order. If someone else is approving, please change the name.",
             "comment": "What should we change?",
             "commentHelp": "For example “Please make the logo a little larger”. If you upload a new file below, the text is optional.",
             "commentHelpNoUpload": "For example “Please make the logo a little larger”.",

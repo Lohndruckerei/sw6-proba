@@ -141,6 +141,24 @@ test('Formular: Wahl als Radiogruppe, Hinweise und Wortlaut als Häkchen, Knopf 
     assert.match(reject, /Änderungswunsch senden/);
 });
 
+test('Vertrag 0.5.2: Name mit customerName vorbelegt, änderbar und leerbar; ohne Namen leer', () => {
+    assert.equal(A.emptyForm(open).name, 'Anna Beispiel');
+    assert.equal(A.emptyForm({ ...open, customerName: null }).name, '');
+    assert.equal(A.emptyForm().name, '');
+    const panel = A.renderApprovePanel(open, ctx);
+    assert.match(panel, /id="lp-approval-name" maxlength="255" autocomplete="name" value="Anna Beispiel"/);
+    assert.match(panel, /Aus Ihrer Bestellung übernommen/);
+    const empty = A.renderApprovePanel({ ...open, customerName: null }, ctx);
+    assert.match(empty, /value=""/);
+    assert.match(empty, /Zum Beispiel „Anna Beispiel“/);
+    assert.doesNotMatch(A.renderApprovePanel({ ...open, customerName: '"><script>x</script>' }, ctx), /<script>/);
+    // Der Kunde ändert den Namen oder löscht ihn: gesendet wird, was im Feld steht
+    const form = { ...A.emptyForm(open), choice: A.APPROVE, confirmed: true };
+    assert.equal(A.decidePayload(open, form).name, 'Anna Beispiel');
+    assert.equal(A.decidePayload(open, { ...form, name: 'Ben Muster' }).name, 'Ben Muster');
+    assert.equal(A.decidePayload(open, { ...form, name: '  ' }).name, null);
+});
+
 test('Testbetrieb: freigeben (Hash, Hinweise), danach entschieden; Token wählt Beispielfall', async () => {
     const client = new FakeClient({ fixtures: fx });
     const a = await client.approval('hinweis');

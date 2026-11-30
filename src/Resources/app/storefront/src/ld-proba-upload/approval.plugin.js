@@ -97,7 +97,7 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
         const open = state === 'open';
         this.dom.decision.hidden = !open;
         if (open) {
-            this.form = emptyForm();
+            this.form = emptyForm(this.approval);
             this.dom.choice.innerHTML = renderChoice(ctx);
             this.dom.approve.innerHTML = renderApprovePanel(this.approval, ctx);
             this.dom.comment.innerHTML = renderComment(this.approval, ctx);
