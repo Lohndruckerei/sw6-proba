@@ -51,9 +51,9 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 
 | Thema | Vorschlag |
 |---|---|
-| Übergabe | Proba-Mitarbeiter klickt „An Produktion übergeben“ → Status `released`, Event `proba.artwork.released` (Ziel intern, Version, Dateien mit Archiv-ID und Vorschau). Opus legt den Job an, die Station „Datenprüfung“ ist damit erledigt; Laufzettel aus Opus (`uebergabe.md` 5., abgestimmt mit sw6-opus 7d10a60) |
-| Datentausch (Q3) | `proba.artwork.exchange_requested` → Opus hält den Job an („Klärung Datentausch“). `proba.artwork.exchange_decided` (`accepted`/`declined`) → Opus übernimmt die neue Version oder läuft weiter |
-| Rückmeldung | Opus meldet `opus.job.started` (ab dann kein direkter Tausch mehr), Proba liest `JobStatusProvider` |
+| Übergabe | Proba-Mitarbeiter klickt „An Produktion übergeben“ → Status `released`, Event `proba.artwork.released` (Ziel intern, Version, Dateien mit `kind` artwork/job_sheet, Archiv-ID und Vorschau vorerst null). Opus legt den Job an, die Station „Datenprüfung“ ist damit erledigt; Laufzettel aus Opus (`uebergabe.md` 5.). **Umgesetzt**: Proba a52052e/fbca565, Opus-Subscriber sw6-opus 30a3866 |
+| Datentausch (Q3) | `proba.artwork.exchange_requested` → Opus hält den Job an („Klärung Datentausch“). `proba.artwork.exchange_decided` (`accepted`/`declined`) → Opus übernimmt die neue Version oder läuft weiter. In Proba noch offen |
+| Rückmeldung | **Umgesetzt in sw6-opus 6efdd46**: Ereignis `opus.job.started` genau einmal je Job, sobald der erste Schritt nach der Datenprüfung beginnt (Klasse `OpusStepEvent`: `getJobId`, `getJobNumber`, `getOrderId`, `getOrderLineItemId`, `getStepId`, `getStationId`); ab dann kein direkter Tausch mehr. Lesend `Lohndruckerei\Opus\Service\JobStatusProvider::forLineItem($lineItemId, $ctx): ?{lineItemId, jobId, jobNumber, status, started, currentStation: ?{id, name, shortName}, startedAt}`, dazu `forOrder()` und `forLineItems()`. In Proba lose einbinden (`on-invalid="null"`) |
 
 ## 5. Ordo
 - Ordo-Status `artwork_check` liest `ArtworkStatusProvider`; Proba-Ereignisse bewegen den Ordo-Status.
