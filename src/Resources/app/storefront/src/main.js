@@ -12,3 +12,10 @@ window.PluginManager.register(
     () => import('./ld-proba-upload/order-guard.plugin.js'),
     '[data-ld-proba-order-guard]',
 );
+
+// Seite „Neue Druckdaten hochladen“ aus dem Link der Fehlermeldung (K1)
+window.PluginManager.register(
+    'LdProbaArtworkLink',
+    () => import('./ld-proba-upload/link.plugin.js'),
+    '[data-ld-proba-artwork-link]',
+);

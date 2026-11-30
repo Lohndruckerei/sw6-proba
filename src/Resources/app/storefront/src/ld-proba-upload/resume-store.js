@@ -17,6 +17,7 @@ export function targetKey(target) {
     if (!target || typeof target !== 'object') return null;
     if (target.lineItemId) return `lineItem:${target.lineItemId}`;
     if (target.productId) return `product:${target.productId}`;
+    if (target.linkToken) return `link:${target.linkToken}`;
     return null;
 }
 

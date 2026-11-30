@@ -1,0 +1,100 @@
+/**
+ * Seite „Neue Druckdaten hochladen“ aus dem Link der Fehlermeldung (K1, Vertrag 0.3: artwork-link.schema.json).
+ * Rein funktional: Zustand der Seite und HTML der Abschnitte. Der Upload selbst ist der gewohnte Baustein mit
+ * Ziel { linkToken }; „Neue Daten senden“ (attach) ist ein eigener, ausdrücklicher Schritt.
+ */
+import { esc } from './render.js';
+import { renderCheck } from './render-check.js';
+
+/** Ereignis des Upload-Bausteins auf der Link-Seite: detail { uploadIds, acknowledgements, openApprovals, uploading } */
+export const PROBA_LINK_ARTWORK = 'ldProba:linkArtwork';
+
+/** Zustand der Seite: invalid (unbekannt), expired, used, open (Upload möglich), closed (offen, aber kein Upload). */
+export function pageState(link) {
+    if (!link) return 'invalid';
+    if (link.state === 'used') return 'used';
+    if (link.state === 'expired') return 'expired';
+    return link.canUpload === false ? 'closed' : 'open';
+}
+
+/** Darf „Neue Daten senden“? Grund, warum nicht: 'noFile' | 'uploading' | 'approval' | null */
+export function attachBlocker(artwork) {
+    if (artwork?.uploading) return 'uploading';
+    if (!artwork?.uploadIds?.length) return 'noFile';
+    if ((artwork.openApprovals || 0) > 0) return 'approval';
+    return null;
+}
+
+/** Body für POST …/attach (Bestätigungen ohne uploadId, wie im Vertrag). */
+export function attachPayload(artwork) {
+    return {
+        uploadId: artwork.uploadIds[0],
+        acknowledgements: (artwork.acknowledgements || []).filter((a) => a.uploadId === artwork.uploadIds[0]).map((a) => ({ key: a.key })),
+    };
+}
+
+const fmtDate = (iso, locale) => {
+    try { return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso)); } catch (e) { return iso; }
+};
+const fmtNum = (n, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);
+
+/** Kopf: Bestellung und Position. */
+export function renderHead(link, { t }) {
+    if (!link) return '';
+    const pos = link.lineItem?.position ? `${t('link.position', { position: link.lineItem.position })} · ` : '';
+    return `<p class="lp-link__order">${esc(t('link.order', { number: link.orderNumber }))} · ${esc(pos)}${esc(link.lineItem?.label || '')}</p>`;
+}
+
+/** Fehlermeldung des Mitarbeiters (Absätze bleiben erhalten), abgelehnte Datei und Sollwerte. */
+export function renderProblem(link, ctx) {
+    const { t, locale } = ctx;
+    const paragraphs = String(link.message?.text || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    const rejected = link.rejectedFile ? `
+        <div class="lp-link__rejected">
+            <p class="lp-link__label">${esc(t('link.rejectedFile', { name: link.rejectedFile.fileName }))}</p>
+            ${link.rejectedFile.quickCheck ? renderCheck({
+                id: 'rejected', acks: [],
+                upload: { quickCheck: { ...link.rejectedFile.quickCheck, results: (link.rejectedFile.quickCheck.results || []).map((r) => ({ ...r, customerApproval: false })) } },
+            }, ctx) : ''}
+        </div>` : '';
+    const tg = link.target || {};
+    const rows = [];
+    if (tg.widthMm && tg.heightMm) rows.push([t('link.targetFormat'), `${fmtNum(tg.widthMm, locale)} × ${fmtNum(tg.heightMm, locale)} mm`]);
+    if (tg.bleedMm != null) rows.push([t('link.targetBleed'), t('link.targetBleedValue', { mm: fmtNum(tg.bleedMm, locale), width: fmtNum(tg.widthMm + 2 * tg.bleedMm, locale), height: fmtNum(tg.heightMm + 2 * tg.bleedMm, locale) })]);
+    if (tg.quantity) rows.push([t('link.targetQuantity'), String(tg.quantity)]);
+    if (tg.sides) rows.push([t('link.targetSides'), t(tg.sides > 1 ? 'link.sidesBoth' : 'link.sidesOne')]);
+    const target = rows.length ? `
+        <div class="lp-link__target">
+            <p class="lp-link__label">${esc(t('link.targetTitle'))}</p>
+            <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        </div>` : '';
+    return `
+        <section class="lp-link__problem" aria-labelledby="lp-link-problem-title">
+            <h2 class="h5" id="lp-link-problem-title">${esc(t('link.problemTitle'))}</h2>
+            <div class="lp-link__message">${paragraphs}<p class="lp-link__date">${esc(t('link.messageDate', { date: fmtDate(link.message?.createdAt, locale) }))}</p></div>
+            ${rejected}${target}
+        </section>`;
+}
+
+/** Hinweis für Zustände ohne Upload. */
+export function renderClosed(state, link, { t, locale }, mail) {
+    const key = { invalid: 'link.invalid', expired: 'link.expired', used: 'link.used', closed: 'link.closed' }[state];
+    const type = state === 'used' ? 'success' : 'warning';
+    const contact = state === 'used' ? '' : ` ${t('link.contact', { mail })}`;
+    const until = state === 'expired' && link?.expiresAt ? ` ${t('link.expiredAt', { date: fmtDate(link.expiresAt, locale) })}` : '';
+    return `<div class="alert alert-${type}" role="${type === 'success' ? 'status' : 'alert'}"><div class="alert-content-container">${esc(t(key) + until + contact)}</div></div>`;
+}
+
+/** Bereich „Neue Daten senden“. */
+export function renderAttach(artwork, { t }, expiresAt, locale) {
+    const blocker = attachBlocker(artwork);
+    const reason = blocker ? `<p class="lp-link__attach-reason" id="lp-link-attach-reason">${esc(t(`link.attachBlocked.${blocker}`))}</p>` : '';
+    const until = expiresAt ? `<p class="lp-link__until">${esc(t('link.validUntil', { date: fmtDate(expiresAt, locale) }))}</p>` : '';
+    return `
+        <div class="lp-link__attach">
+            <button type="button" class="btn btn-primary" data-lp-link-attach${blocker ? ' disabled aria-describedby="lp-link-attach-reason"' : ''}>${esc(t('link.attach'))}</button>
+            ${reason}
+            <p class="lp-link__attach-hint">${esc(t('link.attachHint'))}</p>
+            ${until}
+        </div>`;
+}

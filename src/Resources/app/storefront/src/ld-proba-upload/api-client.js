@@ -15,6 +15,8 @@
  *   updateLineItemArtwork(lineItemId, payload) → Stand der Position (cart-artwork.schema.json#/$defs/item)
  *   cartArtwork() → Druckdaten-Stand aller Warenkorbpositionen (cart-artwork.schema.json)
  *   quickCheck({ uploadIds, target }) → Schnellprüfung gegen neue Sollwerte (quick-check.schema.json)
+ *   artworkLink(token) → Stand des Links aus der Fehlermeldung (artwork-link.schema.json)
+ *   attachArtworkLink(token, { uploadId, acknowledgements }) → neuer Stand (state used)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
 import { extensionOf, validateFile } from './validate.js';
@@ -106,6 +108,14 @@ export class StorefrontClient {
 
     quickCheck({ uploadIds, target }, { signal } = {}) {
         return this.request('POST', '/ld-proba/quick-check', { uploadIds, target }, signal);
+    }
+
+    artworkLink(token) {
+        return this.request('GET', `/ld-proba/artwork-link/${enc(token)}`);
+    }
+
+    attachArtworkLink(token, payload) {
+        return this.request('POST', `/ld-proba/artwork-link/${enc(token)}/attach`, payload);
     }
 }
 
@@ -277,6 +287,31 @@ export class FakeClient {
         const order = ['error', 'warning', 'not_checked', 'skipped', 'ok'];
         const status = uploads.map((u) => u.status).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0] || 'ok';
         return { status, uploads };
+    }
+
+    /** Link aus der Fehlermeldung: Beispielfall „offen“; Token „abgelaufen“/„benutzt“ spielen die anderen Zustände. */
+    async artworkLink(token) {
+        await this.wait(this.delayMs);
+        const base = this.fixtures.link?.fehlermeldungOffen;
+        if (!base || token === 'unbekannt') throw new ProbaApiError(404, [{ code: 'PROBA__LINK_INVALID', detail: 'Unbekannter Link' }]);
+        const link = structuredClone(base);
+        if (token === 'abgelaufen') Object.assign(link, { state: 'expired', canUpload: false });
+        if (token === 'benutzt' || this.usedLinks?.has(token)) Object.assign(link, { state: 'used', canUpload: false });
+        return link;
+    }
+
+    async attachArtworkLink(token, { uploadId, acknowledgements = [] }) {
+        await this.wait(this.delayMs);
+        this.load();
+        const link = await this.artworkLink(token);
+        if (link.state !== 'open') throw new ProbaApiError(410, [{ code: link.state === 'used' ? 'PROBA__LINK_USED' : 'PROBA__LINK_EXPIRED', detail: 'Link nicht mehr gültig' }]);
+        const upload = this.fakeUpload(uploadId);
+        if (!upload) throw new ProbaApiError(404);
+        const open = upload.quickCheck.results.filter((r) => r.customerApproval && !acknowledgements.some((a) => a.key === r.key));
+        if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
+        this.usedLinks = this.usedLinks || new Set();
+        this.usedLinks.add(token);
+        return { ...link, state: 'used', canUpload: false, uploads: [upload] };
     }
 
     async cartArtwork() {

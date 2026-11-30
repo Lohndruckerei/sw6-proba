@@ -14,9 +14,11 @@ import beidseitigEineSeite from '../../../../../../docs/contract/fixtures/upload
 import zipTakeover from '../../../../../../docs/contract/fixtures/upload/zip-uebernahme-offener-daten.json';
 import epsOhneVorschau from '../../../../../../docs/contract/fixtures/upload/eps-ohne-vorschau.json';
 import formatGeaendert from '../../../../../../docs/contract/fixtures/quick-check/format-geaendert.json';
+import fehlermeldungOffen from '../../../../../../docs/contract/fixtures/link/fehlermeldung-offen.json';
 
 export default {
     options,
     uploads: { pdfOk, ohneBeschnittRgb, dreiSeiten, konturUnklar, freiformOhneKontur, jpgAufloesung, beidseitigEineSeite, zipTakeover, epsOhneVorschau },
     quickCheck: { formatGeaendert },
+    link: { fehlermeldungOffen },
 };
