@@ -77,6 +77,30 @@ class ProbaStorefrontController
         return $this->private($this->storeApi->artworkLinkAttach($token, $request, $context, self::PREFIX));
     }
 
+    #[Route(path: '/ld-proba/approval/{token}', name: 'frontend.ld-proba.approval', methods: ['GET'])]
+    public function approval(string $token, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->approval($token, $context, self::PREFIX));
+    }
+
+    #[Route(path: '/ld-proba/approval/{token}/decide', name: 'frontend.ld-proba.approval.decide', methods: ['POST'])]
+    public function approvalDecide(string $token, Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->approvalDecide($token, $request, $context, self::PREFIX));
+    }
+
+    #[Route(path: '/ld-proba/approval/{token}/file', name: 'frontend.ld-proba.approval.file', methods: ['GET'])]
+    public function approvalFile(string $token, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->approvalFile($token, $context));
+    }
+
+    #[Route(path: '/ld-proba/approval/{token}/preview/{page}', name: 'frontend.ld-proba.approval.preview', requirements: ['page' => '\d+'], methods: ['GET'])]
+    public function approvalPreview(string $token, int $page, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->approvalPreview($token, $page, $context));
+    }
+
     #[Route(path: '/ld-proba/upload/{uploadId}', name: 'frontend.ld-proba.upload.get', methods: ['GET'])]
     public function uploadGet(string $uploadId, SalesChannelContext $context): Response
     {

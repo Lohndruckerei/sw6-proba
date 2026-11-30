@@ -38,6 +38,10 @@
             <tag name="shopware.entity.definition" entity="ld_proba_message_block_translation"/>
         </service>
 
+        <service id="Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_approval"/>
+        </service>
+
         <!-- Rückverweis an der Bestellposition -->
         <service id="Lohndruckerei\Proba\Extension\OrderLineItemExtension"/>
 
@@ -115,6 +119,16 @@
             <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
         </service>
 
+        <!-- Druckfreigabe des Korrekturabzugs (Store-API 0.5.1); öffentlich: request() für die Admin-Controller und Ordo -->
+        <service id="Lohndruckerei\Proba\Service\Workflow\ApprovalService" public="true">
+            <argument key="$approvalRepository" type="service" id="ld_proba_approval.repository"/>
+            <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
+            <argument key="$acknowledgementRepository" type="service" id="ld_proba_acknowledgement.repository"/>
+            <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
+            <argument key="$languageRepository" type="service" id="language.repository"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
+        </service>
+
         <!-- Arbeitsplatz: Zähler, Listen, Akte, Datei, Textbausteine (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
         <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService" public="true">
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
@@ -185,6 +199,11 @@
         </service>
         <service id="Lohndruckerei\Proba\Controller\Store\ProbaStorefrontController" public="true">
             <tag name="controller.service_arguments"/>
+        </service>
+        <!-- Freigabeseite des Korrekturabzugs (Template von der Frontend-Sitzung) -->
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaApprovalPageController" public="true">
+            <tag name="controller.service_arguments"/>
+            <call method="setContainer"><argument type="service" id="service_container"/></call>
         </service>
         <!-- Seite „Neue Daten hochladen“ (Template von der Frontend-Sitzung) -->
         <service id="Lohndruckerei\Proba\Controller\Store\ProbaArtworkLinkPageController" public="true">
