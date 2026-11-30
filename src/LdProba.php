@@ -16,7 +16,7 @@ use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 class LdProba extends Plugin
 {
     /**
-     * Tabellen des Plugins, abhängige zuerst. Mit jeder neuen Migration ergänzen.
+     * Tabellen des Plugins, abhängige zuerst (Fremdschlüssel). Mit jeder neuen Migration ergänzen.
      */
     public const TABLES = [
         'ld_proba_message_block_translation',
@@ -25,14 +25,23 @@ class LdProba extends Plugin
         'ld_proba_check_item',
         'ld_proba_acknowledgement',
         'ld_proba_check_profile',
+        'ld_proba_approval',
+        'ld_proba_handover',
         'ld_proba_log',
         'ld_proba_artwork_file',
         'ld_proba_artwork',
         'ld_proba_upload',
     ];
 
+    /** Dokumenttyp des Auftragsblatts (Migration 1795500600, Vertrag Übergabe 4.1). */
+    public const JOB_SHEET_DOCUMENT_TYPE = 'ld_proba_job_sheet';
+
+    /** Nummernkreis-Typ des Auftragsblatts (Vorgabe AB-{n}). */
+    public const JOB_SHEET_NUMBER_RANGE_TYPE = 'document_ld_proba_job_sheet';
+
     /**
-     * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt.
+     * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt, dazu Dokumenttyp und Nummernkreis des
+     * Auftragsblatts, solange keine Dokumente daran hängen (erzeugte Auftragsblätter bleiben sonst erhalten).
      */
     public function uninstall(UninstallContext $uninstallContext): void
     {
@@ -48,5 +57,72 @@ class LdProba extends Plugin
         foreach (self::TABLES as $table) {
             $connection->executeStatement('DROP TABLE IF EXISTS `' . $table . '`');
         }
+
+        $this->removeJobSheetDocumentType($connection);
+    }
+
+    private function removeJobSheetDocumentType(Connection $connection): void
+    {
+        $typeId = $connection->fetchOne(
+            'SELECT `id` FROM `document_type` WHERE `technical_name` = :name',
+            ['name' => self::JOB_SHEET_DOCUMENT_TYPE]
+        );
+
+        if ($typeId !== false) {
+            $documents = (int) $connection->fetchOne(
+                'SELECT COUNT(*) FROM `document` WHERE `document_type_id` = :id',
+                ['id' => $typeId]
+            );
+            if ($documents > 0) {
+                // Es gibt Auftragsblätter an Bestellungen: Typ, Einstellungen und Nummernkreis bleiben stehen.
+                return;
+            }
+
+            $connection->executeStatement(
+                'DELETE FROM `document_base_config_sales_channel` WHERE `document_type_id` = :id',
+                ['id' => $typeId]
+            );
+            $connection->executeStatement(
+                'DELETE FROM `document_base_config` WHERE `document_type_id` = :id',
+                ['id' => $typeId]
+            );
+            $connection->executeStatement(
+                'DELETE FROM `document_type_translation` WHERE `document_type_id` = :id',
+                ['id' => $typeId]
+            );
+            $connection->executeStatement('DELETE FROM `document_type` WHERE `id` = :id', ['id' => $typeId]);
+        }
+
+        $rangeTypeId = $connection->fetchOne(
+            'SELECT `id` FROM `number_range_type` WHERE `technical_name` = :name',
+            ['name' => self::JOB_SHEET_NUMBER_RANGE_TYPE]
+        );
+        if ($rangeTypeId === false) {
+            return;
+        }
+
+        $rangeIds = $connection->fetchFirstColumn(
+            'SELECT `id` FROM `number_range` WHERE `type_id` = :id',
+            ['id' => $rangeTypeId]
+        );
+        foreach ($rangeIds as $rangeId) {
+            foreach (['number_range_state', 'number_range_sales_channel', 'number_range_translation'] as $table) {
+                $connection->executeStatement(
+                    'DELETE FROM `' . $table . '` WHERE `number_range_id` = :id',
+                    ['id' => $rangeId]
+                );
+            }
+            $connection->executeStatement('DELETE FROM `number_range` WHERE `id` = :id', ['id' => $rangeId]);
+        }
+
+        $connection->executeStatement(
+            'DELETE FROM `number_range_sales_channel` WHERE `number_range_type_id` = :id',
+            ['id' => $rangeTypeId]
+        );
+        $connection->executeStatement(
+            'DELETE FROM `number_range_type_translation` WHERE `number_range_type_id` = :id',
+            ['id' => $rangeTypeId]
+        );
+        $connection->executeStatement('DELETE FROM `number_range_type` WHERE `id` = :id', ['id' => $rangeTypeId]);
     }
 }
