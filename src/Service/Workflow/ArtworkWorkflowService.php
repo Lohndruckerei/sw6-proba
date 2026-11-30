@@ -121,7 +121,7 @@ class ArtworkWorkflowService
         $order = $artwork->getOrder();
         $message = $this->compose($blockKeys, $text, $order, $context);
 
-        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $token = self::newToken();
         $expires = (new \DateTimeImmutable())->modify('+' . max(1, min(60, $validDays)) . ' days');
         $messageId = Uuid::randomHex();
         $this->messageRepository->create([[
@@ -316,7 +316,15 @@ class ArtworkWorkflowService
     /**
      * Link „Neue Daten hochladen“: Domain des Verkaufskanals in der Sprache der Bestellung.
      */
-    private function uploadUrl(OrderEntity $order, string $token, Context $context): ?string
+    /**
+     * Zufälliger Link-Token (256 Bit, URL-tauglich); gespeichert wird nur sein SHA-256.
+     */
+    public static function newToken(): string
+    {
+        return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    }
+
+    public function uploadUrl(OrderEntity $order, string $token, Context $context): ?string
     {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('salesChannelId', $order->getSalesChannelId()));
         $criteria->addSorting(new FieldSorting('createdAt'));

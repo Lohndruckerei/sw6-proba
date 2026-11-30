@@ -18,11 +18,12 @@ use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
- * Link „Neue Daten hochladen“ aus der Fehlermeldung (K1, Store-API 0.3 artwork-link): ohne Login, nur über den
+ * Link „Neue Daten hochladen“ aus der Fehlermeldung oder der Erinnerung (K1, U6, Store-API 0.3 artwork-link): ohne Login, nur über den
  * Token aus der Mail. Zeigt Fehlermeldung, abgelehnte Datei und Sollwerte; hängt einen geprüften Upload als neue
  * Version an (Quelle `link`). Danach ist der Link benutzt.
  */
@@ -31,6 +32,9 @@ class ArtworkLinkService
     public const STATE_OPEN = 'open';
     public const STATE_USED = 'used';
     public const STATE_EXPIRED = 'expired';
+
+    /** Nachrichten mit Link „Neue Daten hochladen“: Fehlermeldung und Erinnerung bei fehlenden Daten */
+    public const LINK_KINDS = [MessageKind::REJECTION, MessageKind::REMINDER];
 
     public function __construct(
         private readonly EntityRepository $messageRepository,
@@ -124,7 +128,7 @@ class ArtworkLinkService
         }
         $criteria = (new Criteria())
             ->addFilter(new EqualsFilter('linkTokenHash', hash('sha256', $token)))
-            ->addFilter(new EqualsFilter('kind', MessageKind::REJECTION))
+            ->addFilter(new EqualsAnyFilter('kind', self::LINK_KINDS))
             ->setLimit(1);
         $message = $this->messageRepository->search($criteria, $context)->getEntities()->first();
         if (!$message instanceof ProbaMessageEntity) {
