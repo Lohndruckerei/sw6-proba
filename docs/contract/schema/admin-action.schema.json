@@ -115,6 +115,82 @@
         }
       }
     },
+    "approve": {
+      "type": "object",
+      "description": "Freigeben (0.2, uebergabe.md 3.): manual_review/in_work → approved. 409 PROBA__CHECKLIST_OPEN mit den offenen Punkten in meta.items",
+      "required": [
+        "versionId"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "release": {
+      "type": "object",
+      "description": "Übergeben (0.2): approved → released. Das Ziel kommt aus destination der Akte; supplierId nur, wenn destination.chooseable (ohne Ordo). interfaceId aus destination.interfaces, sonst die erste aktive Schnittstelle",
+      "required": [
+        "versionId"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "supplierId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "interfaceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      }
+    },
+    "resend": {
+      "type": "object",
+      "description": "Übergabe erneut senden bzw. Link verlängern (0.2). Ohne interfaceId dieselbe Schnittstelle wie zuvor",
+      "properties": {
+        "interfaceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "extendLinkDays": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 365,
+          "description": "Link ab jetzt um so viele Tage verlängern; ohne Angabe Einstellung supplierLinkDays"
+        }
+      }
+    },
     "uploadStart": {
       "type": "object",
       "required": [
