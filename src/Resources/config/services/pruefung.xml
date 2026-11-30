@@ -143,6 +143,17 @@
             <argument key="$materialSupplierProvider" type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider" on-invalid="null"/>
             <argument key="$supplierArtworkService" type="service" id="Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService" on-invalid="null"/>
         </service>
+        <!-- Auftragsblatt als Shopware-Dokumenttyp ld_proba_job_sheet (uebergabe.md 4.1) -->
+        <service id="Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetRenderer" public="true">
+            <argument key="$orderRepository" type="service" id="order.repository"/>
+            <argument key="$handoverRepository" type="service" id="ld_proba_handover.repository"/>
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
+            <tag name="document.renderer"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetService">
+            <argument key="$documentRepository" type="service" id="document.repository"/>
+        </service>
         <service id="Lohndruckerei\Proba\Service\Handover\TokenVault">
             <argument>%env(default::APP_SECRET)%</argument>
         </service>

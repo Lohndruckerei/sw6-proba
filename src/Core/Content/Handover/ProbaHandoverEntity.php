@@ -21,6 +21,7 @@ class ProbaHandoverEntity extends Entity
     protected ?string $interfaceId = null;
     protected string $channel;
     protected ?array $files = null;
+    protected ?array $jobSheet = null;
     protected ?string $linkTokenHash = null;
     protected ?string $linkToken = null;
     protected ?\DateTimeInterface $linkExpiresAt = null;
@@ -44,6 +45,8 @@ class ProbaHandoverEntity extends Entity
     public function getChannel(): string { return $this->channel; }
     /** @return list<array<string, mixed>>|null */
     public function getFiles(): ?array { return $this->files; }
+    /** @return array<string, mixed>|null */
+    public function getJobSheet(): ?array { return $this->jobSheet; }
     public function getLinkTokenHash(): ?string { return $this->linkTokenHash; }
     public function getLinkToken(): ?string { return $this->linkToken; }
     public function getLinkExpiresAt(): ?\DateTimeInterface { return $this->linkExpiresAt; }
