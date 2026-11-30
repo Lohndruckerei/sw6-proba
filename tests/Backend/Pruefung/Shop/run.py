@@ -553,7 +553,8 @@ def test_handover():
             st, pdfdata, _ = _http(SHOP + f"/api/_action/document/{js['documentId']}/{js['deepLinkCode']}", headers=ADMIN.h)
             R.check('Auftragsblatt ist ein PDF', st == 200 and isinstance(pdfdata, bytes) and pdfdata.startswith(b'%PDF'), st)
         files = kernel({'action': 'releasedFiles', 'lineItemId': pa['lineItemId']})['result']
-        R.check('ArtworkFileProvider::releasedFiles liefert die Datei', len(files) == 1 and files[0]['target'] == 'opus' and files[0]['sha256'], files)
+        R.check('ArtworkFileProvider::releasedFiles liefert Druckdatei (kind artwork) und Auftragsblatt (kind job_sheet)',
+                [f['kind'] for f in files] == ['artwork', 'job_sheet'] and files[0]['target'] == 'opus' and files[0]['sha256'] and files[0]['pageCount'] and files[1]['documentId'], files)
         r2 = kernel({'action': 'resend', 'handoverId': h['id']})
         R.check('intern erneut senden: 409 NOT_RESENDABLE', r2.get('code') == 'PROBA__HANDOVER_NOT_RESENDABLE', r2)
         akte = kernel({'action': 'artwork', 'artworkId': pa['id']})['result']
