@@ -95,6 +95,7 @@ try {
         'resend' => $c->get(HandoverService::class)->resend($cmd['handoverId'], $cmd['interfaceId'] ?? null, $cmd['extendLinkDays'] ?? null, $editor),
         'handovers' => $c->get(HandoverService::class)->forArtwork($cmd['artworkId'], $sys),
         'releasedFiles' => $c->get(\Lohndruckerei\Proba\Service\ArtworkFileProvider::class)->releasedFiles($cmd['lineItemId']),
+        'jobSheetData' => $c->get(\Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetRenderer::class)->preview($cmd['orderId'], $cmd['handoverId'], $sys),
         'approvalRequest' => $c->get(ApprovalService::class)->request($cmd['artworkId'], $cmd['versionId'], $cmd['text'] ?? null, $editor),
         'deepCheck' => $c->get(DeepCheckService::class)->run($cmd['fileId'], $sys, $cmd['force'] ?? false),
         'fileReport' => (function () use ($c, $cmd, $sys) {

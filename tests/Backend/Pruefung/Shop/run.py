@@ -542,8 +542,28 @@ def test_handover():
     if r['ok']:
         h = r['result']
         R.check('Übergabe intern: sent, Weg event, kein Link', h['status'] == 'sent' and h['channel'] == 'event' and h['downloadUrl'] is None and not h['linkActive'], h)
+        js = h.get('jobSheet') or {}
+        R.check('Auftragsblatt erzeugt (Dokument, Nummer, Datei job_sheet im Paket und im Ereignis)',
+                js.get('documentId') and js.get('documentNumber', '').startswith('AB-') and js.get('error') is None
+                and [f['kind'] for f in h['files']] == ['artwork', 'job_sheet'] and any(f.get('kind') == 'job_sheet' for f in rel[0]['files']), (js, h['files']))
+        st, docs = ADMIN('POST', '/search/document', {'filter': [{'type': 'equals', 'field': 'orderId', 'value': o['id']},
+            {'type': 'equals', 'field': 'documentType.technicalName', 'value': 'ld_proba_job_sheet'}]})
+        R.check('Auftragsblatt bei den Dokumenten der Bestellung', st == 200 and docs.get('total', 0) >= 1, docs.get('total') if isinstance(docs, dict) else docs)
+        if js.get('documentId'):
+            st, pdfdata, _ = _http(SHOP + f"/api/_action/document/{js['documentId']}/{js['deepLinkCode']}", headers=ADMIN.h)
+            R.check('Auftragsblatt ist ein PDF', st == 200 and isinstance(pdfdata, bytes) and pdfdata.startswith(b'%PDF'), st)
+        # Das Blatt geht an Lieferanten: keine Einkaufspreise, Margen oder Kosten (ld_mensura.purchase)
+        sd = kernel({'action': 'jobSheetData', 'orderId': o['id'], 'handoverId': h['id']})
+        text = json.dumps(sd.get('result'), ensure_ascii=False).lower()
+        ek = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e',
+                f"SELECT CONCAT_WS(' ', m.purchase_total, m.sale_total) FROM ld_mensura_order_line_item m WHERE m.order_line_item_id = UNHEX('{pa['lineItemId']}')").stdout.split()
+        values = [v for v in ek if v not in ('', 'NULL') and len(v.replace('.', '').strip('0')) >= 3]
+        R.check('Auftragsblatt ohne EK, Marge, Preise (Wörter und Mensura-Werte)',
+                sd.get('ok') and not any(w in text for w in ('purchase', 'einkauf', 'marge', 'margin', 'price', 'preis')) and not any(v in text for v in values),
+                (sd.get('error') or sd.get('message'), values))
         files = kernel({'action': 'releasedFiles', 'lineItemId': pa['lineItemId']})['result']
-        R.check('ArtworkFileProvider::releasedFiles liefert die Datei', len(files) == 1 and files[0]['target'] == 'opus' and files[0]['sha256'], files)
+        R.check('ArtworkFileProvider::releasedFiles liefert Druckdatei (kind artwork) und Auftragsblatt (kind job_sheet)',
+                [f['kind'] for f in files] == ['artwork', 'job_sheet'] and files[0]['target'] == 'opus' and files[0]['sha256'] and files[0]['pageCount'] and files[1]['documentId'], files)
         r2 = kernel({'action': 'resend', 'handoverId': h['id']})
         R.check('intern erneut senden: 409 NOT_RESENDABLE', r2.get('code') == 'PROBA__HANDOVER_NOT_RESENDABLE', r2)
         akte = kernel({'action': 'artwork', 'artworkId': pa['id']})['result']
@@ -572,11 +592,16 @@ def test_handover():
     R.check('Ereignis handover_sent bzw. handover_failed', len(names(r, 'handover_sent') + names(r, 'handover_failed')) == 1, r['events'])
     path = '/' + h['downloadUrl'].split('/', 3)[3]
     st, data, hdr = _http(SHOP + path)
-    R.check('Download-Link: Datei, noindex', st == 200 and isinstance(data, bytes) and data.startswith(b'%PDF') and 'noindex' in (hdr.get('X-Robots-Tag') or ''), st)
+    many = len(h['files']) > 1
+    R.check('Download-Link: ' + ('ZIP mit Druckdatei und Auftragsblatt' if many else 'Datei') + ', noindex',
+            st == 200 and isinstance(data, bytes) and data.startswith(b'PK\x03\x04' if many else b'%PDF') and 'noindex' in (hdr.get('X-Robots-Tag') or ''), st)
     st, data, hdr = _http(SHOP + path + '/' + h['files'][0]['name'])
     R.check('Download einzelne Datei', st == 200 and data.startswith(b'%PDF'), st)
+    sheet = next((f['name'] for f in h['files'] if f.get('kind') == 'job_sheet'), None)
+    st, data, hdr = _http(SHOP + path + '/' + (sheet or 'fehlt'))
+    R.check('Lieferant: Auftragsblatt einzeln abrufbar', sheet and st == 200 and data.startswith(b'%PDF'), (sheet, st))
     hs = kernel({'action': 'handovers', 'artworkId': pb['id']})['result']
-    R.check('Abruf protokolliert: downloaded, 2 Abrufe', hs[0]['status'] == 'downloaded' and hs[0]['downloadCount'] == 2, hs[0])
+    R.check('Abruf protokolliert: downloaded, 3 Abrufe', hs[0]['status'] == 'downloaded' and hs[0]['downloadCount'] == 3, hs[0])
     akte = kernel({'action': 'artwork', 'artworkId': pb['id']})['result']
     R.check('Akte: resend erlaubt, Link in der Übergabe (für „Link kopieren“)', 'resend' in akte['allowedActions'] and akte['handovers'][0]['downloadUrl'] == h['downloadUrl'], (akte['allowedActions'], akte['handovers'][0].get('downloadUrl')))
     r = kernel({'action': 'resend', 'handoverId': h['id'], 'extendLinkDays': 30})
