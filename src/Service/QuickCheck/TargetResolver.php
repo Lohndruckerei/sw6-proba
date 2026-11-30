@@ -65,6 +65,13 @@ class TargetResolver
 
             return $this->fromLinkToken($target['linkToken']);
         }
+        if (isset($target['approvalToken'])) {
+            if (!\is_string($target['approvalToken'])) {
+                throw UploadException::invalid('target.approvalToken');
+            }
+
+            return $this->fromApprovalToken($target['approvalToken']);
+        }
         if (isset($target['configuration'])) {
             if (!\is_array($target['configuration'])) {
                 throw UploadException::invalid('target.configuration');
@@ -90,6 +97,25 @@ class TargetResolver
         );
         if ($target === false) {
             throw new UploadException(404, 'PROBA__LINK_INVALID', 'link.invalid');
+        }
+        $decoded = \is_string($target) ? json_decode($target, true) : null;
+
+        return \is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * Link aus der Druckfreigabe-Mail (Store-API 0.5): Sollwerte der bestellten Position.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fromApprovalToken(string $token): ?array
+    {
+        $target = $this->connection->fetchOne(
+            'SELECT a.`target` FROM `ld_proba_approval` p JOIN `ld_proba_artwork` a ON a.`id` = p.`artwork_id` WHERE p.`token_hash` = :hash',
+            ['hash' => hash('sha256', $token)]
+        );
+        if ($target === false) {
+            throw new UploadException(404, 'PROBA__APPROVAL_INVALID', 'approval.invalid');
         }
         $decoded = \is_string($target) ? json_decode($target, true) : null;
 
