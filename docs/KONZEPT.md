@@ -368,9 +368,10 @@ Ordo, LieferLotse und Opus):
 | Q30 | Auftragsblatt bzw. Laufzettel | **intern: Laufzettel aus Opus** (Station, Maschine, Route), Proba-Auftragsblatt als Anhang; **Lieferant: Proba-Auftragsblatt mit Liefertermin und Versandart** |
 | Q31 | Datentausch nur über Klärung | **ab Produktionsstart** (`opus.job.started`) |
 | Q32 | Station „Datenprüfung“ in Opus | bei Übergabe aus Proba **automatisch erledigt** |
+| Q33 | Material ohne Lieferanten im LieferLotse | **keine Übergabe**, auch nicht an INTERN; Hinweis „Lieferanten am Material im LieferLotse pflegen“ (Admin-API 0.2 `destination.reason = no_supplier`) |
 
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q33.
+Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q34.
