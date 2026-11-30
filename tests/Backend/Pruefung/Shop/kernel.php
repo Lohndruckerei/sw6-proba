@@ -52,7 +52,7 @@ foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminde
 $artworks = static function (string $orderId) use ($c, $sys): array {
     $list = [];
     foreach ($c->get('ld_proba_artwork.repository')->search((new Criteria())->addFilter(new EqualsFilter('orderId', $orderId))->addAssociation('orderLineItem'), $sys) as $a) {
-        $list[] = ['id' => $a->getId(), 'status' => $a->getStatus(), 'versionId' => $a->getCurrentFileId(), 'lineItem' => $a->getOrderLineItem()?->getIdentifier()];
+        $list[] = ['id' => $a->getId(), 'status' => $a->getStatus(), 'versionId' => $a->getCurrentFileId(), 'lineItem' => $a->getOrderLineItem()?->getIdentifier(), 'lineItemId' => $a->getOrderLineItemId()];
     }
 
     return $list;

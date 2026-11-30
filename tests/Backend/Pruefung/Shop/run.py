@@ -537,7 +537,7 @@ def test_handover():
     if r['ok']:
         h = r['result']
         R.check('Übergabe intern: sent, Weg event, kein Link', h['status'] == 'sent' and h['channel'] == 'event' and h['downloadUrl'] is None and not h['linkActive'], h)
-        files = kernel({'action': 'releasedFiles', 'lineItemId': a})['result']
+        files = kernel({'action': 'releasedFiles', 'lineItemId': pa['lineItemId']})['result']
         R.check('ArtworkFileProvider::releasedFiles liefert die Datei', len(files) == 1 and files[0]['target'] == 'opus' and files[0]['sha256'], files)
         r2 = kernel({'action': 'resend', 'handoverId': h['id']})
         R.check('intern erneut senden: 409 NOT_RESENDABLE', r2.get('code') == 'PROBA__HANDOVER_NOT_RESENDABLE', r2)
