@@ -1,6 +1,7 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – Entwurf 0.1
+# Übergabe an Produktion und Lieferanten (Stufe 5) – Entwurf 0.2
 
-Stand: 2026-11-30 · **Entwurf zur Abstimmung** mit Benutzer, Ordo, Opus und LieferLotse. Grundlage: KONZEPT 2.8, 3.7,
+Stand: 2026-11-30 · **Entwurf 0.2**: Q19–Q23 vom Benutzer entschieden (Abschnitt 8); noch abzustimmen mit Ordo
+(Ziel, Umleitung, Archiv), LieferLotse (Lieferanten je Material, „INTERN“) und Opus. Grundlage: KONZEPT 2.8, 3.7,
 K3/W4, L1–L8, Q3, Q7, Q14, Q15; INTEGRATION.md Abschnitte 4 (Opus), 5 (Ordo), 6 (LieferLotse).
 Erst nach Freigabe wird umgesetzt. Nur erweitern, nie brechen; jedes Plugin bleibt allein lauffähig.
 
@@ -26,11 +27,17 @@ Neue Daten nach `released` nimmt Proba nur als Anfrage zum Datentausch an (KONZE
 
 ## 2. Ziel je Position (intern oder Lieferant)
 
-| Quelle | Vorschlag |
+Entschieden (Q19): **Jedes Material hat mehrere mögliche Lieferanten, einer davon ist Standard.** Die interne
+Produktion ist dabei ein eigener Lieferant mit dem Namen **„INTERN“** (Opus ist nur das Plugin zur
+Produktionssteuerung, kein Lieferant). Weicht ein Auftrag vom Standard ab, wählt der Mitarbeiter **in Ordo** einen
+anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt selbst nicht, sondern übernimmt das Ziel.
+
+| Quelle | Regel |
 |---|---|
-| **Ordo** (Auftragsverteilung, `ld_ordo_position.target/supplierId`) | Ordo bietet einen lesenden Dienst an, z. B. `PositionTargetProvider::forLineItem($lineItemId): ?array` → `{target: internal|supplier, supplierId, supplierName, source}`. Proba fragt ihn lose ab (Dienst vorhanden? sonst weiter unten) |
-| ohne Ordo | Lieferant aus dem Mensura-Payload der Position (`ldMensura.calculation`/Lieferant, wenn Mensura ihn dort führt), sonst intern |
-| Mitarbeiter | kann das Ziel im Arbeitsplatz vor der Übergabe ändern (Opus ↔ Lieferant, Lieferant wählen); wird protokolliert |
+| **LieferLotse** (Pflege) | Zuordnung Material (Mensura-ID, lose) → mögliche Lieferanten mit **Standard-Lieferant**; Lieferant „INTERN“ ist als intern gekennzeichnet (z. B. `internal: true`) |
+| **Ordo** (Auftragsverteilung, Umleitung) | bestimmt den Lieferanten je Position (Standard oder umgeleitet) und bietet ihn lesend an, z. B. `PositionTargetProvider::forLineItem($lineItemId): ?array` → `{supplierId, supplierName, internal, redirected, source}` |
+| **Proba** | fragt Ordo lose ab (Dienst vorhanden?), ohne Ordo den Standard-Lieferanten aus dem LieferLotse, ohne beides „intern“. `target` der Übergabe ist `opus`, wenn der Lieferant intern ist, sonst `supplier` |
+| Mitarbeiter in Proba | sieht das Ziel in der Akte; ändern nur über Ordo (Umleitung). Ohne Ordo darf er es in Proba wählen (protokolliert) |
 
 ## 3. Admin-API (Erweiterung admin-api.yaml auf 0.2)
 
@@ -47,10 +54,16 @@ Neue Daten nach `released` nimmt Proba nur als Anfrage zum Datentausch an (KONZE
 - **Dateien** der freigegebenen Version, einheitlich benannt: `{Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}`
   (Vorlage je Lieferant später über LieferLotse, Q14). Mehrseitige PDF bleibt eine Datei; Aufteilung und Antworten
   (z. B. Rückseite gleich) stehen im Auftragsblatt.
-- **Auftragsblatt** (PDF, mit Shopware/dompdf erzeugt): Bestellung, Position, Konfiguration, Stückzahl, Aufteilung je
-  Seite, Antworten, Konturfarbe, Vorschau (wenn vorhanden), Prüfergebnis/Checkliste, Kundenfreigaben.
+- **Auftragsblatt** (Q23) als **eigener Shopware-Dokumenttyp** „Auftragsblatt Druckdaten“ (technisch z. B.
+  `ld_proba_job_sheet`) mit Twig-Vorlage, die sich anpassen lässt (Theme bzw. Dokument-Einstellungen in der
+  Administration). Ein PDF je Übergabe, erscheint auch bei den Dokumenten der Bestellung. Inhalt: Bestellung, Position,
+  Konfiguration, Stückzahl, Aufteilung je Seite, Antworten, Konturfarbe, Vorschau (wenn vorhanden),
+  Prüfergebnis/Checkliste, Kundenfreigaben.
 - **Ablage** im privaten Dateisystem `ld-proba/handover/{handoverId}/`, damit jederzeit erneut gesendet werden kann.
-- **Download-Link** für Lieferanten: signiert, ohne Login, 14 Tage gültig (Vorschlag), einzeln oder als ZIP;
+  Das langfristige **Archiv** übernimmt Ordo („Ordo Archiv“, Q21); Proba meldet die Dateien dorthin.
+- **Download-Link** für Lieferanten: signiert, ohne Login, einzeln oder als ZIP. Die **Gültigkeit ist einstellbar**
+  (Plugin-Einstellung, getrennt für Lieferanten-Links und Kunden-Links; Vorgabe 14 Tage wie Q24); der Mitarbeiter kann
+  verlängern bzw. neu senden;
   Storefront-Route `GET /ld-proba/supplier-download/{token}` (und `/{token}/{datei}`); jeder Abruf wird protokolliert
   (`proba.artwork.handover_downloaded`). Neue Version oder Datentausch sperrt den alten Link (L6).
 
@@ -85,12 +98,20 @@ Protokoll `ld_proba_log`.
 `proba.artwork.released` (Ziel, Lieferant, Dateien, Download-Link) · `proba.artwork.handover_sent` ·
 `proba.artwork.handover_failed` (Fehlertext; Aufgabe im Arbeitsplatz, L8) · `proba.artwork.handover_downloaded`.
 
-## 8. Offene Fragen
+## 8. Entscheidungen (Benutzer, 2026-11-30)
 
-| Nr. | Frage | Vorschlag |
+| Nr. | Frage | Entscheidung |
 |---|---|---|
-| Q19 | Woher kommt das Ziel (intern/Lieferant)? | Ordo-Dienst `PositionTargetProvider` (2.); ohne Ordo Mensura bzw. intern; Mitarbeiter kann ändern |
-| Q20 | Wer darf freigeben, wer übergeben? | Freigeben `ld_proba.editor`, Übergeben `ld_proba.release` (KONZEPT 3.6) |
-| Q21 | Gültigkeit des Download-Links für Lieferanten | 14 Tage, Mitarbeiter kann verlängern bzw. neu senden |
-| Q22 | Automatische Übergabe | erst per Klick (Q7, Q15); später je Lieferant bzw. Daten-Option einschaltbar |
-| Q23 | Auftragsblatt: Inhalt und Aussehen | wie in 4.; Vorlage als Shopware-Dokument (anpassbar) oder festes PDF aus Proba |
+| Q19 | Woher kommt das Ziel (intern/Lieferant)? | **Je Material mehrere Lieferanten mit einem Standard**, gepflegt im **LieferLotse**; interne Produktion ist der Lieferant **„INTERN“**. Umleitung auf einen anderen Lieferanten wählt der Mitarbeiter **in Ordo**; Proba übernimmt das Ziel (2.) |
+| Q20 | Wer darf freigeben, wer übergeben? | **zwei Rechte**: Freigeben `ld_proba.editor`, Übergeben `ld_proba.release` |
+| Q21 | Gültigkeit des Download-Links | **einstellbar** (Lieferant und Kunde getrennt, Vorgabe 14 Tage). Druckdaten-**Archiv** (Webserver, lokaler Server oder andere Ablage) als eigenes Modul **„Ordo Archiv“** in Ordo; Mitarbeiter von Ordo, Proba, Opus und die Leitung haben **immer** Zugriff und können herunterladen; das Archiv ist auch für Proba und Opus zugänglich |
+| Q22 | Automatische Übergabe | **erst per Klick**, später optional automatisch (je Lieferant bzw. Daten-Option) |
+| Q23 | Auftragsblatt | **Shopware-Dokument**, vom Benutzer anpassbar (4.) |
+
+## 9. Offene Abstimmungen
+
+| Mit | Thema |
+|---|---|
+| LieferLotse | Zuordnung Material → Lieferanten mit Standard; Lieferant „INTERN“ (Kennzeichen intern); `SupplierArtworkService` (5.) |
+| Ordo | `PositionTargetProvider` mit Umleitung; Modul „Ordo Archiv“ und wie Proba Dateien dorthin meldet bzw. liest |
+| Opus | Übernahme bei `target = opus` (Lieferant „INTERN“); Zugriff aufs Archiv |
