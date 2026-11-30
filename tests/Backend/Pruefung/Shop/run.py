@@ -289,6 +289,8 @@ def cleanup():
     if customers:
         where += ' OR u.customer_id IN (' + ','.join('0x' + c for c in customers) + ')'
     sh('bash', '-c', f'cd /var/www/html && mysql -uroot -proot shopware -e "DELETE u FROM ld_proba_upload u WHERE u.artwork_file_id IS NULL AND ({where})" 2>/dev/null')
+    r = sh('bash', '-c', 'cd /var/www/html && bin/console proba:upload:cleanup')
+    print('  ' + ' '.join(r.stdout.split()))
     for cu in customers:
         ADMIN('DELETE', f'/customer/{cu}')
     for f in FLOWS:

@@ -4,7 +4,7 @@ Ende-zu-Ende-Abläufe gegen den **lokalen Shop** im Container `shopware`. Ergän
 (`bash .github/scripts/phpunit.sh`), die ohne Shop laufen und auch in der GitHub-Prüfung.
 
 ```bash
-python3 tests/Backend/Pruefung/Shop/run.py
+python3 -B tests/Backend/Pruefung/Shop/run.py
 ```
 
 Abläufe: Upload in Teilstücken · Schnellprüfung mit Sollwerten und `quick-check` · Warenkorb mit Bestellsperre,

@@ -149,10 +149,14 @@
         <service id="Lohndruckerei\Proba\Message\UploadCleanupTask">
             <tag name="shopware.scheduled.task"/>
         </service>
+        <service id="Lohndruckerei\Proba\Service\Upload\OrphanCleaner">
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
         <service id="Lohndruckerei\Proba\Message\UploadCleanupTaskHandler">
             <argument type="service" id="scheduled_task.repository"/>
             <argument type="service" id="logger"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\Upload\UploadService"/>
+            <argument type="service" id="Lohndruckerei\Proba\Service\Upload\OrphanCleaner"/>
             <!-- Handler über #[AsMessageHandler] (autoconfigure), kein zusätzliches Tag -->
         </service>
         <service id="Lohndruckerei\Proba\Command\UploadCleanupCommand"/>
