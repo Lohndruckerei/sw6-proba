@@ -4,8 +4,8 @@
     Das JS ruft die Storefront-Routen /ld-proba/… auf (Sitzungskontext, docs/contract/README.md) – nie context.token.
     Die Liste lpTextKeys muss zu den Snippets ldProba.upload.* passen (geprüft in tests/Frontend).
 
-    lpFake: Solange das Backend die Routen nicht liefert, laufen die Beispielfälle aus docs/contract/fixtures.
-    Abschalten, sobald /ld-proba/options im Shop antwortet.
+    lpFake: true = Testbetrieb mit den Beispielfällen aus docs/contract/fixtures statt Backend (nur zum Entwickeln,
+    z. B. sw_include … with { lpFake: true }). Standard: echtes Backend über die Storefront-Routen.
 #}
 {% block ld_proba_upload %}
     {% set lpTextKeys = [
@@ -36,7 +36,7 @@
         dataOption: lpDataOption ?? null,
         locale: app.request.locale|replace({ '_': '-' }),
         texts: lpTexts,
-        fake: lpFake ?? true
+        fake: lpFake ?? false
     } %}
     <div class="lp-upload-host" data-ld-proba-upload data-ld-proba-upload-options="{{ lpOptions|json_encode }}"></div>
 {% endblock %}

@@ -2,7 +2,7 @@
     Bestellsperre und Erinnerung (JS-Plugin LdProbaOrderGuard, docs/FRONTEND.md F4).
     lpGuardMode: 'block' (Bestellbestätigung, sperrt „Zahlungspflichtig bestellen“) oder 'remind' (Warenkorb).
     Positionen kommen aus page.cart.lineItems (nur Produkte); der Stand aus /ld-proba/cart/artwork.
-    lpFake wie in upload.html.twig: Testbetrieb, bis das Backend die Routen liefert.
+    lpFake wie in upload.html.twig (Standard: echtes Backend).
 #}
 {% block ld_proba_order_guard %}
     {% set lpGuardKeys = ['guard.titleBlock', 'guard.titleRemind', 'guard.position', 'guard.reason.choice',
@@ -22,7 +22,7 @@
         mode: lpGuardMode ?? 'remind',
         lineItems: lpGuardItems,
         texts: lpGuardTexts,
-        fake: lpFake ?? true
+        fake: lpFake ?? false
     } %}
     <div class="lp-guard-host" data-ld-proba-order-guard data-ld-proba-order-guard-options="{{ lpGuardOptions|json_encode }}"></div>
 {% endblock %}

@@ -39,7 +39,8 @@ export class StorefrontClient {
     }
 
     async request(method, path, body = undefined, signal = undefined) {
-        const headers = { Accept: 'application/json' };
+        // Die Storefront-Routen sind nur per XHR erreichbar (Route-Default XmlHttpRequest: true)
+        const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
         if (body !== undefined) headers['Content-Type'] = 'application/json';
         const res = await this.fetch(`${this.baseUrl}${path}`, {
             method, headers, signal, credentials: 'same-origin',
@@ -68,6 +69,7 @@ export class StorefrontClient {
             xhr.open('PUT', `${this.baseUrl}/ld-proba/upload/${enc(uploadId)}/chunk/${index}`);
             xhr.setRequestHeader('Content-Type', 'application/octet-stream');
             xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
             xhr.withCredentials = true;
             if (onProgress) xhr.upload.onprogress = (e) => onProgress(e.loaded);
             xhr.onload = () => {
