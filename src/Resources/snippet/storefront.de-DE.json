@@ -53,7 +53,8 @@
                 "replaced": "%old% wird durch %name% ersetzt.",
                 "resumed": "Upload von %name% wird bei %percent% % fortgesetzt.",
                 "acked": "Hinweis bestätigt.",
-                "unacked": "Bestätigung zurückgenommen."
+                "unacked": "Bestätigung zurückgenommen.",
+                "delivery": "Lieferweg: %choice%."
             },
             "chooseAgain": "Datei erneut wählen",
             "chooseAgainLabel": "%name% erneut wählen und Upload fortsetzen",
@@ -81,6 +82,26 @@
                 "okCount": "%count% Punkte in Ordnung",
                 "approve": "Ich habe den Hinweis gelesen und möchte so drucken.",
                 "ackError": "Ihre Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+            },
+            "delivery": {
+                "legend": "Wie kommen Ihre Druckdaten zu uns?",
+                "required": "(Pflichtangabe)",
+                "upload": "Jetzt hochladen",
+                "later": "Später hochladen",
+                "external": "Kommt auf anderem Weg",
+                "laterText": "Sie können die Druckdaten nach der Bestellung in Ihrem Kundenkonto oder über den Link in unserer E-Mail hochladen. Wir erinnern Sie täglich, bis sie da sind.",
+                "dateNote": "Der Liefertermin gilt ab Eingang der Druckdaten.",
+                "channel": "Wie senden Sie die Daten?",
+                "channelChoose": "Bitte wählen …",
+                "note": "Hinweis für uns (optional)",
+                "notePlaceholder": "z. B. Link oder Absender",
+                "externalText": "Bitte senden Sie die Druckdaten an %mail%.",
+                "missing": {
+                    "choose": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
+                    "channel": "Bitte wählen Sie, wie Sie die Daten senden."
+                },
+                "suggestExternal": "Auf anderem Weg senden",
+                "saveError": "Ihre Auswahl konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
             }
         }
     }

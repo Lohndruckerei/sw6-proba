@@ -53,7 +53,8 @@
                 "replaced": "%old% is replaced by %name%.",
                 "resumed": "Upload of %name% continues at %percent% %.",
                 "acked": "Note confirmed.",
-                "unacked": "Confirmation withdrawn."
+                "unacked": "Confirmation withdrawn.",
+                "delivery": "Delivery of files: %choice%."
             },
             "chooseAgain": "Choose file again",
             "chooseAgainLabel": "Choose %name% again and continue the upload",
@@ -81,6 +82,26 @@
                 "okCount": "%count% points fine",
                 "approve": "I have read the note and want it printed like this.",
                 "ackError": "Your confirmation could not be saved. Please try again."
+            },
+            "delivery": {
+                "legend": "How will your print files reach us?",
+                "required": "(required)",
+                "upload": "Upload now",
+                "later": "Upload later",
+                "external": "Send another way",
+                "laterText": "You can upload the print files after ordering in your account or via the link in our e-mail. We will remind you daily until they arrive.",
+                "dateNote": "The delivery date counts from the day we receive the print files.",
+                "channel": "How will you send the files?",
+                "channelChoose": "Please choose …",
+                "note": "Note for us (optional)",
+                "notePlaceholder": "e.g. link or sender",
+                "externalText": "Please send the print files to %mail%.",
+                "missing": {
+                    "choose": "Please choose how the print files will reach us.",
+                    "channel": "Please choose how you will send the files."
+                },
+                "suggestExternal": "Send another way",
+                "saveError": "Your choice could not be saved. Please try again."
             }
         }
     }

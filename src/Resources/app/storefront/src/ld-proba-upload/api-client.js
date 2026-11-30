@@ -13,6 +13,7 @@
  *   uploadComplete(uploadId, target, { signal }) → Upload mit Schnellprüfung (upload.schema.json)
  *   uploadDelete(uploadId) → void
  *   updateLineItemArtwork(lineItemId, payload) → Stand der Position (cart-artwork.schema.json#/$defs/item)
+ *   cartArtwork() → Druckdaten-Stand aller Warenkorbpositionen (cart-artwork.schema.json)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
 import { extensionOf, validateFile } from './validate.js';
@@ -94,6 +95,10 @@ export class StorefrontClient {
     /** Payload `ldProba` der Warenkorbposition setzen (line-item-artwork.schema.json); fehlende Felder bleiben. */
     updateLineItemArtwork(lineItemId, payload) {
         return this.request('PATCH', `/ld-proba/cart/line-item/${enc(lineItemId)}/artwork`, payload);
+    }
+
+    cartArtwork() {
+        return this.request('GET', '/ld-proba/cart/artwork');
     }
 }
 
@@ -235,12 +240,47 @@ export class FakeClient {
         this.save();
     }
 
-    /** Merkt sich den Payload je Position (nur im Arbeitsspeicher) und gibt ihn zurück. */
+    /** Merkt sich den Payload je Position (mit `storage` auch über Neuladen) und gibt den Stand wie das Backend zurück. */
     async updateLineItemArtwork(lineItemId, payload) {
         await this.wait(this.delayMs);
-        this.lineItems = this.lineItems || new Map();
-        const next = { ...(this.lineItems.get(lineItemId) || {}), ...payload };
-        this.lineItems.set(lineItemId, next);
-        return { lineItemId, ldProba: structuredClone(next) };
+        const items = this.loadLineItems();
+        const next = { ...(items[lineItemId] || {}), ...payload };
+        items[lineItemId] = next;
+        this.saveLineItems(items);
+        return this.cartItem(lineItemId, next);
+    }
+
+    async cartArtwork() {
+        await this.wait(this.delayMs);
+        const items = Object.entries(this.loadLineItems()).map(([id, a]) => this.cartItem(id, a));
+        return { canOrder: items.every((i) => i.state !== 'choice_missing'), items };
+    }
+
+    /** Stand einer Position wie /cart/artwork (vereinfacht: Lieferweg und Liefertermin-Hinweis). */
+    cartItem(lineItemId, artwork) {
+        const delivery = artwork.delivery || null;
+        const later = delivery === 'later' || delivery === 'external';
+        return {
+            lineItemId, requiresArtwork: true, artwork: structuredClone(artwork),
+            state: delivery === 'later' ? 'later' : delivery === 'external' ? 'external' : delivery === 'upload' ? 'upload_ok' : 'choice_missing',
+            deliveryNote: later ? 'Der Liefertermin gilt ab Eingang der Druckdaten.' : null,
+        };
+    }
+
+    static LINE_ITEMS_KEY = 'ldProbaFakeLineItems';
+
+    loadLineItems() {
+        try {
+            if (this.storage) return JSON.parse(this.storage.getItem(FakeClient.LINE_ITEMS_KEY) || '{}');
+        } catch (e) { /* kaputt oder gesperrt */ }
+        this.memoryLineItems = this.memoryLineItems || {};
+        return this.memoryLineItems;
+    }
+
+    saveLineItems(items) {
+        try {
+            if (this.storage) { this.storage.setItem(FakeClient.LINE_ITEMS_KEY, JSON.stringify(items)); return; }
+        } catch (e) { /* egal */ }
+        this.memoryLineItems = items;
     }
 }

@@ -114,6 +114,10 @@ export function renderItem(entry, ctx) {
         actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('discardLabel', { name: entry.name }))}">${esc(t('discard'))}</button>`);
         return renderRow(entry, ctx, line, '', external, actions);
     }
+    if (entry.code === 'tooLarge') {
+        // Über der Größengrenze den anderen Lieferweg vorschlagen (U5)
+        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-suggest-external>${esc(t('delivery.suggestExternal'))}</button>`);
+    }
     if (entry.status === 'failed' && entry.code !== 'tooLarge' && entry.code !== 'format') {
         actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-retry="${esc(entry.id)}" aria-label="${esc(t('retryLabel', { name: entry.name }))}">${esc(t('retry'))}</button>`);
     }

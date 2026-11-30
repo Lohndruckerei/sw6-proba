@@ -13,10 +13,17 @@
  * Schnellprüfung (F2): unter der fertigen Datei Ampel je Prüfpunkt mit „Was tun?“; Hinweise mit Kundenfreigabe
  * (RGB, geringe Auflösung) bestätigt der Kunde per Häkchen, gespeichert als `acknowledgements` an der Position.
  *
- * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals },
- * ldProbaUpload/uploaded { entry, upload }
+ * Lieferweg (F3): Pflichtwahl „Jetzt hochladen“ / „Später hochladen“ / „Kommt auf anderem Weg“ (Dienst, Hinweis,
+ * Mailadresse mit Bitte um die Bestellnummer). Die Ablagefläche bleibt sichtbar, solange „Jetzt hochladen“ oder noch
+ * nichts gewählt ist; eine gewählte Datei setzt „Jetzt hochladen“. Gespeichert per PATCH an der Position, der
+ * gespeicherte Stand kommt beim Laden aus /ld-proba/cart/artwork.
+ *
+ * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals, delivery,
+ * deliveryMissing }, ldProbaUpload/uploaded { entry, upload }
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
+import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
+import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
 import { nextQueued, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadIds } from './file-list.js';
 import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
 import { checkSummary } from './render-check.js';
@@ -42,6 +49,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     init() {
         this.entries = [];
         this.active = null; // { id, controller } der laufende Upload
+        this.delivery = emptyDelivery();
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
         this.resumeKey = targetKey(this.options.target);
         this.t = translator(this.options.texts);
@@ -58,8 +66,15 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.settings = await this.client.options();
         this.formats = allowedFormats(this.settings, { dataOption: this.dataOption });
         this.inputId = `lp-upload-${Math.random().toString(36).slice(2, 9)}`;
-        this.el.innerHTML = renderShell({ ...this.ctx(), dataOption: this.dataOption, fake: !!this.client.isFake, inputId: this.inputId });
+        await this.loadDelivery();
+        const shell = renderShell({ ...this.ctx(), dataOption: this.dataOption, fake: !!this.client.isFake, inputId: this.inputId });
+        this.el.innerHTML = `<div class="lp-artwork">${renderDeliveryFieldset(this.delivery, this.ctx(), this.inputId)}<div class="lp-artwork__upload" data-lp-upload-area>${shell}</div></div>`;
+        // Ansagen dürfen nicht mit der Ablagefläche verschwinden
+        this.el.firstElementChild.appendChild(this.el.querySelector('[data-lp-live]'));
         this.dom = {
+            uploadArea: this.el.querySelector('[data-lp-upload-area]'),
+            deliveryDetail: this.el.querySelector('[data-lp-delivery-detail]'),
+            deliveryMissing: this.el.querySelector('[data-lp-delivery-missing]'),
             drop: this.el.querySelector('[data-lp-drop]'),
             input: this.el.querySelector('[data-lp-input]'),
             list: this.el.querySelector('[data-lp-list]'),
@@ -68,6 +83,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             notice: this.el.querySelector('[data-lp-notice]'),
         };
         this.bind();
+        this.renderDelivery();
         this.restore();
         this.$emitter?.publish('ldProbaUpload/ready', { plugin: this });
     }
@@ -78,6 +94,63 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         // Teilstücke im Testbetrieb: 5 MiB je 120 ms, damit der Fortschritt sichtbar ist
         // Stand im localStorage, damit Neuladen und Wiederaufnehmen auch im Testbetrieb gehen
         return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption, storage: safeStorage('localStorage') });
+    }
+
+    /** Gespeicherten Lieferweg der Position laden (/ld-proba/cart/artwork); ohne Antwort bleibt die Wahl leer. */
+    async loadDelivery() {
+        const lineItemId = this.options.target?.lineItemId;
+        if (!lineItemId || !this.client.cartArtwork) return;
+        try {
+            const cart = await this.client.cartArtwork();
+            const item = (cart?.items || []).find((i) => i.lineItemId === lineItemId);
+            if (item) this.delivery = deliveryFromItem(item);
+        } catch (e) {
+            console.warn('[LdProbaUpload] Lieferweg laden', e);
+        }
+    }
+
+    /** Bereich unter den Radios, Hinweis „was fehlt“ und Sichtbarkeit der Ablagefläche aktualisieren. */
+    renderDelivery() {
+        this.dom.deliveryDetail.innerHTML = renderDeliveryDetail(this.delivery, this.ctx(), this.inputId);
+        this.dom.deliveryMissing.textContent = deliveryMissingText(this.delivery, this.ctx());
+        this.dom.uploadArea.hidden = !showUploadArea(this.delivery);
+        for (const r of this.el.querySelectorAll('[data-lp-delivery-choice]')) r.checked = r.value === this.delivery.delivery;
+    }
+
+    /** Lieferweg wählen (Radio, Vorschlag bei zu großer Datei, automatisch beim Wählen einer Datei). */
+    setDelivery(value, { focus = false } = {}) {
+        if (this.delivery.delivery === value) return;
+        this.delivery = { ...this.delivery, delivery: value };
+        this.renderDelivery();
+        if (focus) this.el.querySelector(`[data-lp-delivery-choice][value="${value}"]`)?.focus();
+        this.announce(this.t('live.delivery', { choice: this.t(`delivery.${value}`) }));
+        this.saveDelivery();
+        this.changed();
+    }
+
+    /** Wahl an der Position speichern; die Antwort liefert den Hinweis zum Liefertermin. */
+    async saveDelivery(extra = {}) {
+        const payload = deliveryPayload(this.delivery);
+        if (!payload) return;
+        const item = await this.saveArtwork({ ...payload, ...extra });
+        if (item && 'deliveryNote' in item) {
+            this.delivery = { ...this.delivery, deliveryNote: item.deliveryNote || null };
+            const date = this.dom.deliveryDetail.querySelector('.lp-delivery__date');
+            if (date && item.deliveryNote) date.lastChild.textContent = ` ${item.deliveryNote}`;
+        }
+    }
+
+    /** PATCH an der Warenkorbposition; Fehler → Hinweis, null. */
+    async saveArtwork(payload) {
+        const lineItemId = this.options.target?.lineItemId;
+        if (!lineItemId) return null;
+        try {
+            return await this.client.updateLineItemArtwork(lineItemId, payload);
+        } catch (err) {
+            console.warn('[LdProbaUpload] speichern', err);
+            this.notice(this.t('delivery.saveError'));
+            return null;
+        }
     }
 
     /** Gemerkten, unterbrochenen Upload dieser Stelle anzeigen (nach Neuladen). */
@@ -109,7 +182,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             const remove = e.target.closest('[data-lp-remove]');
             if (remove) { this.remove(remove.getAttribute('data-lp-remove')); return; }
             const retry = e.target.closest('[data-lp-retry]');
-            if (retry) this.retry(retry.getAttribute('data-lp-retry'));
+            if (retry) { this.retry(retry.getAttribute('data-lp-retry')); return; }
+            if (e.target.closest('[data-lp-suggest-external]')) this.setDelivery('external', { focus: true });
         });
         input.addEventListener('change', () => {
             this.add(input.files);
@@ -117,7 +191,20 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         });
         this.el.addEventListener('change', (e) => {
             const box = e.target.closest?.('[data-lp-ack]');
-            if (box) this.acknowledge(box.getAttribute('data-lp-ack'), box.getAttribute('data-lp-ack-key'), box.checked, box);
+            if (box) { this.acknowledge(box.getAttribute('data-lp-ack'), box.getAttribute('data-lp-ack-key'), box.checked, box); return; }
+            const choice = e.target.closest?.('[data-lp-delivery-choice]');
+            if (choice) { this.setDelivery(choice.value); return; }
+            if (e.target.closest?.('[data-lp-ext-channel]')) {
+                this.delivery = { ...this.delivery, external: { ...this.delivery.external, channel: e.target.value || null } };
+                this.dom.deliveryMissing.textContent = deliveryMissingText(this.delivery, this.ctx());
+                this.saveDelivery();
+                this.changed();
+                return;
+            }
+            if (e.target.closest?.('[data-lp-ext-note]')) {
+                this.delivery = { ...this.delivery, external: { ...this.delivery.external, note: e.target.value } };
+                this.saveDelivery();
+            }
         });
 
         // Ziehen & Ablegen: Zähler, weil dragenter/dragleave auch beim Wechsel auf Kindelemente feuern
@@ -164,6 +251,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             return;
         }
         this.notice('');
+        if (this.delivery.delivery !== 'upload') this.setDelivery('upload');
         const result = setFile(this.entries, list[0], this.settings, { dataOption: this.dataOption });
         if (result.replaced) this.discard(result.replaced);
         this.entries = result.entries;
@@ -203,6 +291,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.dom.choose.focus();
         this.announce(this.t(entry.status === 'uploading' ? 'live.cancelled' : 'live.removed', { name: entry.name }));
         this.changed();
+        // Fertige Datei war an der Position: Zuordnung lösen
+        if (entry.status === 'done') this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
     }
 
     /** Hinweis bestätigen bzw. Bestätigung zurücknehmen (S9) und an der Position speichern. */
@@ -291,6 +381,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             const doneEntry = this.entries.find((e) => e.id === entry.id);
             this.announce(`${this.t('live.done', { name: entry.name })} ${this.t('check.title')}: ${checkSummary(doneEntry, this.ctx())}`);
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });
+            // Datei an die Position hängen (Lieferweg „Jetzt hochladen“)
+            this.saveArtwork({ delivery: 'upload', external: null, uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
         } catch (e) {
             const code = errorCode(e);
             if (code !== 'aborted' && this.entries.some((x) => x.id === entry.id)) {
@@ -343,7 +435,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     }
 
     changed() {
-        this.$emitter?.publish('ldProbaUpload/change', { entries: this.entries, uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals() });
+        this.$emitter?.publish('ldProbaUpload/change', {
+            entries: this.entries, uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals(),
+            delivery: this.delivery, deliveryMissing: deliveryMissing(this.delivery),
+        });
     }
 
     announce(text) {
