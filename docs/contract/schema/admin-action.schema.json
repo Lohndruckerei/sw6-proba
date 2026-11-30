@@ -257,6 +257,27 @@
           "description": "erledigte manuelle Punkte übernehmen (PRUEFREGELN 4)"
         }
       }
+    },
+    "approvalRequest": {
+      "type": "object",
+      "description": "Korrekturabzug senden bzw. neu senden (0.4): Begleittext optional, erscheint auf der Freigabeseite",
+      "required": [
+        "versionId"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000,
+          "description": "Begleittext des Mitarbeiters (was geändert wurde, worauf achten)"
+        }
+      }
     }
   }
 }
