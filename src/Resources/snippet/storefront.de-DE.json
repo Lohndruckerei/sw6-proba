@@ -152,6 +152,15 @@
                 "used": "Vielen Dank! Ihre neuen Druckdaten sind bei uns angekommen. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
                 "closed": "Für diese Position können Sie hier gerade keine neuen Daten hochladen.",
                 "contact": "Bitte senden Sie die Druckdaten an %mail% und geben Sie Ihre Bestellnummer an."
+            },
+            "preview": {
+                "show": "Vorschau anzeigen",
+                "alt": "Vorschau von %name%, Seite %page%, Endformat %size%",
+                "trim": "Endformat %size% (hier wird geschnitten)",
+                "bleed": "Beschnitt (wird abgeschnitten)",
+                "safety": "Sicherheitsabstand %mm% mm – wichtige Inhalte bitte innerhalb",
+                "none": "Für dieses Format zeigen wir keine Vorschau, nur die Maße.",
+                "pdfLater": "Die Vorschau der PDF folgt; hier sehen Sie die Maße."
             }
         }
     },

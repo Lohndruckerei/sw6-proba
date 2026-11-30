@@ -27,6 +27,7 @@
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
 import { PROBA_LINK_ARTWORK } from './link.js';
+import { DEFAULT_SAFETY_MM, previewDetail, PROBA_PREVIEW } from './preview.js';
 import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
@@ -56,6 +57,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         productId: null,
         /** Konfigurator: Wartezeit, bevor nach einer Änderung neu geprüft wird */
         recheckDelayMs: 600,
+        /** Sicherheitsabstand für die Linie in der Vorschau (mm), bis Vertrag/Prüfprofil einen Wert liefern */
+        safetyMm: DEFAULT_SAFETY_MM,
     };
 
     init() {
@@ -276,7 +279,11 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     }
 
     ctx() {
-        return { formats: this.formats, options: this.settings, t: this.t, locale: this.options.locale };
+        return {
+            formats: this.formats, options: this.settings, t: this.t, locale: this.options.locale,
+            storefrontUrl: this.options.storefrontUrl, safetyMm: this.options.safetyMm,
+            previewOpen: this.options.context === 'configurator' || this.options.context === 'link',
+        };
     }
 
     bind() {
@@ -548,6 +555,18 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             entries: this.entries, uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals(),
             delivery: this.delivery, deliveryMissing: deliveryMissing(this.delivery),
         });
+        const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
+        const preview = done ? previewDetail(done.upload, {
+            storefrontUrl: this.options.storefrontUrl, productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null,
+        }) : null;
+        const key = JSON.stringify(preview);
+        if (key !== this.lastPreview) {
+            // Für Mensura (Teilungsvorschau F17): Bild und Maße der aktuellen Datei, null = keine Datei mehr
+            this.lastPreview = key;
+            document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail: preview || {
+                uploadId: null, productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null,
+            } }));
+        }
         if (this.onLinkPage) {
             // Für die Link-Seite: „Neue Daten senden“ erst mit fertiger Datei und bestätigten Hinweisen
             document.dispatchEvent(new CustomEvent(PROBA_LINK_ARTWORK, { detail: {

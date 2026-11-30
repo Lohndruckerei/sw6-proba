@@ -152,6 +152,15 @@
                 "used": "Thank you! Your new print files have arrived. We will check them and get in touch if anything is still missing.",
                 "closed": "You cannot upload new files for this item here at the moment.",
                 "contact": "Please send the print files to %mail% and quote your order number."
+            },
+            "preview": {
+                "show": "Show preview",
+                "alt": "Preview of %name%, page %page%, final size %size%",
+                "trim": "Final size %size% (cut here)",
+                "bleed": "Bleed (trimmed off)",
+                "safety": "Safety margin %mm% mm – keep important content inside",
+                "none": "We show no preview for this format, only the dimensions.",
+                "pdfLater": "The PDF preview will follow; here you see the dimensions."
             }
         }
     },

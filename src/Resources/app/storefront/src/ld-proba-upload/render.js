@@ -4,6 +4,7 @@
  */
 import { percent } from './file-list.js';
 import { renderCheck } from './render-check.js';
+import { renderPreview } from './preview.js';
 import { overallStatus } from './quick-check.js';
 import { acceptAttribute, DATA_OPTION_TAKEOVER, formatBytes } from './validate.js';
 
@@ -101,6 +102,13 @@ function renderProgress(entry, ctx) {
         </div>`;
 }
 
+/** Vorschau unter einer fertigen Datei, im Warenkorb eingeklappt (ctx.previewOpen im Konfigurator/auf der Link-Seite). */
+function renderPreviewToggle(entry, ctx) {
+    const html = renderPreview(entry.upload, ctx);
+    if (!html) return '';
+    return `<details class="lp-preview-toggle"${ctx.previewOpen ? ' open' : ''}><summary>${esc(ctx.t('preview.show'))}</summary>${html}</details>`;
+}
+
 /** Eine Zeile der Dateiliste (Eintrag aus file-list.js). */
 export function renderItem(entry, ctx) {
     const { t, locale, options } = ctx;
@@ -124,7 +132,7 @@ export function renderItem(entry, ctx) {
     actions.push(uploading
         ? `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
         : `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
-    const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) : '');
+    const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) + renderPreviewToggle(entry, ctx) : '');
     return renderRow(entry, ctx, line, below, external, actions);
 }
 

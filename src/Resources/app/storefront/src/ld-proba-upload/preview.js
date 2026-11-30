@@ -1,0 +1,111 @@
+/**
+ * Vorschau einer hochgeladenen Datei (F6, KONZEPT V2): Bild der Seite mit Linien für Endformat (Schnitt),
+ * Beschnitt und Sicherheitsabstand. Rein funktional (Geometrie + SVG), ohne DOM.
+ *
+ * Bildquelle (in dieser Reihenfolge): Vorschaubild des Servers (preview.server → /preview/{page}), bei JPG/PNG die
+ * Originaldatei (preview.fileUrl), sonst Platzhalter mit Maßen. PDFs im Browser (pdf.js) folgen in F6b.
+ *
+ * Ereignis an Mensura (Teilungsvorschau F17): `ldProba:preview` auf document,
+ * detail { uploadId, productId, lineItemId, page, pages, imageUrl, trimMm, bleedMm, mediaMm }.
+ */
+import { esc } from './render.js';
+
+export const PROBA_PREVIEW = 'ldProba:preview';
+/** Sicherheitsabstand, solange Vertrag/Prüfprofil keinen Wert liefern (mm, innen am Endformat). */
+export const DEFAULT_SAFETY_MM = 3;
+
+const IMAGE_TYPES = ['jpg', 'png'];
+
+/** Seite (1-basiert) aus pageList; fehlt sie, null. */
+export function pageInfo(upload, page = 1) {
+    const p = (upload?.pageList || []).find((x) => x.page === page) || (upload?.pageList || [])[page - 1];
+    if (!p?.trimMm?.width || !p?.trimMm?.height) return null;
+    const b = p.bleedMm || {};
+    const bleed = { top: +b.top || 0, right: +b.right || 0, bottom: +b.bottom || 0, left: +b.left || 0 };
+    return {
+        page: p.page || page,
+        trimMm: { width: +p.trimMm.width, height: +p.trimMm.height },
+        bleedMm: bleed,
+        mediaMm: { width: +p.trimMm.width + bleed.left + bleed.right, height: +p.trimMm.height + bleed.top + bleed.bottom },
+    };
+}
+
+/** URL des Bildes für die Vorschau oder null (dann Platzhalter bzw. später pdf.js). */
+export function imageUrl(upload, { storefrontUrl = '', page = 1 } = {}) {
+    if (!upload?.id) return null;
+    const base = String(storefrontUrl || '').replace(/\/$/, '');
+    if (upload.preview?.server) return `${base}/ld-proba/upload/${encodeURIComponent(upload.id)}/preview/${page}`;
+    if (upload.preview?.browser && IMAGE_TYPES.includes(upload.type) && upload.preview.fileUrl) {
+        const u = upload.preview.fileUrl;
+        return /^https?:\/\//.test(u) ? u : `${base}${u.startsWith('/') ? '' : '/'}${u}`;
+    }
+    return null;
+}
+
+/** Braucht die Datei pdf.js (PDF im Browser, kein Server-Bild)? */
+export function needsPdfJs(upload) {
+    return !!upload?.preview?.browser && !upload.preview.server && upload.type === 'pdf';
+}
+
+/**
+ * Rechtecke in mm (Ursprung links oben der Datei): media (ganze Datei inkl. Beschnitt), trim (Endformat),
+ * safety (Sicherheitsabstand innen). safety = null, wenn das Format zu klein dafür ist.
+ */
+export function boxes(info, safetyMm = DEFAULT_SAFETY_MM) {
+    const { trimMm: t, bleedMm: b, mediaMm: m } = info;
+    const trim = { x: b.left, y: b.top, width: t.width, height: t.height };
+    const s = Math.max(0, safetyMm);
+    const safety = t.width > 2 * s && t.height > 2 * s && s > 0
+        ? { x: trim.x + s, y: trim.y + s, width: t.width - 2 * s, height: t.height - 2 * s } : null;
+    return { media: { x: 0, y: 0, width: m.width, height: m.height }, trim, safety, hasBleed: b.top + b.right + b.bottom + b.left > 0 };
+}
+
+const n = (v) => Math.round(v * 100) / 100;
+const fmt = (v, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v);
+
+/** Vorschau als HTML: Bild bzw. Platzhalter, SVG-Linien darüber, Legende (Linienart + Text, nie nur Farbe). */
+export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '', safetyMm = DEFAULT_SAFETY_MM, page = 1 } = {}) {
+    const info = pageInfo(upload, page);
+    if (!info) return '';
+    const bx = boxes(info, safetyMm);
+    const { width: W, height: H } = info.mediaMm;
+    const url = imageUrl(upload, { storefrontUrl, page });
+    const pdf = !url && needsPdfJs(upload);
+    const size = `${fmt(info.trimMm.width, locale)} × ${fmt(info.trimMm.height, locale)} mm`;
+    const alt = t('preview.alt', { name: upload.fileName, page: info.page, size });
+    // Bild als <image> im SVG, damit Linien und Bild exakt im selben Maßstab liegen
+    const image = url
+        ? `<image href="${esc(url)}" x="0" y="0" width="${n(W)}" height="${n(H)}" preserveAspectRatio="none"/>`
+        : `<rect class="lp-preview__placeholder" x="0" y="0" width="${n(W)}" height="${n(H)}"/>
+           <text class="lp-preview__placeholder-text" x="${n(W / 2)}" y="${n(H / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${n(Math.min(W, H) / 12)}">${esc(size)}</text>`;
+    const stroke = n(Math.max(W, H) / 300);
+    const bleedMask = bx.hasBleed
+        ? `<path class="lp-preview__bleed" fill-rule="evenodd" d="M0 0H${n(W)}V${n(H)}H0Z M${n(bx.trim.x)} ${n(bx.trim.y)}h${n(bx.trim.width)}v${n(bx.trim.height)}h-${n(bx.trim.width)}Z"/>` : '';
+    const safety = bx.safety
+        ? `<rect class="lp-preview__safety" x="${n(bx.safety.x)}" y="${n(bx.safety.y)}" width="${n(bx.safety.width)}" height="${n(bx.safety.height)}" fill="none" stroke-width="${stroke}" stroke-dasharray="${n(stroke * 2)} ${n(stroke * 2)}"/>` : '';
+    const legend = [
+        `<li><span class="lp-preview__key lp-preview__key--trim" aria-hidden="true"></span>${esc(t('preview.trim', { size }))}</li>`,
+        bx.hasBleed ? `<li><span class="lp-preview__key lp-preview__key--bleed" aria-hidden="true"></span>${esc(t('preview.bleed'))}</li>` : '',
+        bx.safety ? `<li><span class="lp-preview__key lp-preview__key--safety" aria-hidden="true"></span>${esc(t('preview.safety', { mm: fmt(safetyMm, locale) }))}</li>` : '',
+    ].join('');
+    const note = url ? '' : `<p class="lp-preview__note">${esc(t(pdf ? 'preview.pdfLater' : 'preview.none'))}</p>`;
+    return `
+        <figure class="lp-preview" data-lp-preview>
+            <svg class="lp-preview__svg" viewBox="0 0 ${n(W)} ${n(H)}" role="img" aria-label="${esc(alt)}" preserveAspectRatio="xMidYMid meet">
+                ${image}${bleedMask}
+                <rect class="lp-preview__trim" x="${n(bx.trim.x)}" y="${n(bx.trim.y)}" width="${n(bx.trim.width)}" height="${n(bx.trim.height)}" fill="none" stroke-width="${stroke}"/>
+                ${safety}
+            </svg>
+            <figcaption><ul class="lp-preview__legend">${legend}</ul>${note}</figcaption>
+        </figure>`;
+}
+
+/** Detail für `ldProba:preview` (Mensura F17). */
+export function previewDetail(upload, { storefrontUrl = '', productId = null, lineItemId = null, page = 1 } = {}) {
+    const info = pageInfo(upload, page);
+    if (!info) return null;
+    return {
+        uploadId: upload.id, productId, lineItemId, page: info.page, pages: upload.pageCount || (upload.pageList || []).length || 1,
+        imageUrl: imageUrl(upload, { storefrontUrl, page }), trimMm: info.trimMm, bleedMm: info.bleedMm, mediaMm: info.mediaMm,
+    };
+}
