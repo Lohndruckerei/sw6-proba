@@ -6,6 +6,7 @@ namespace Lohndruckerei\Proba\Core\Content\Artwork;
 
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalDefinition;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileDefinition;
+use Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverDefinition;
 use Lohndruckerei\Proba\Core\Content\Log\ProbaLogDefinition;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
@@ -80,6 +81,7 @@ class ProbaArtworkDefinition extends EntityDefinition
             (new OneToManyAssociationField('logs', ProbaLogDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('messages', ProbaMessageDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('approvals', ProbaApprovalDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('handovers', ProbaHandoverDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
         ]);
     }
 }

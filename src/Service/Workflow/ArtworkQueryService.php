@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
+use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
@@ -50,7 +51,7 @@ class ArtworkQueryService
     private const LOG_LIMIT = 100;
 
     /** Aktionen, die ld_proba.editor brauchen (sonst reicht ld_proba.viewer für nichts davon) */
-    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload'];
+    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve'];
 
     /**
      * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
@@ -63,6 +64,7 @@ class ArtworkQueryService
         private readonly EntityRepository $artworkFileRepository,
         private readonly FilesystemOperator $privateFilesystem,
         private readonly Connection $connection,
+        private readonly HandoverService $handovers,
     ) {
     }
 
@@ -284,7 +286,25 @@ class ArtworkQueryService
             'messages' => $messages,
             'log' => $log,
             'allowedActions' => $this->allowedActions($artwork, $context),
-        ];
+        ] + $this->handoverInfo($artwork, $context);
+    }
+
+    /**
+     * Ziel und Übergaben für die Akte (uebergabe.md 3., Admin-API 0.2). Fehler der Partner brechen die Akte nie.
+     *
+     * @return array{target?: array<string, mixed>|null, handovers?: list<array<string, mixed>>}
+     */
+    private function handoverInfo(ProbaArtworkEntity $artwork, Context $context): array
+    {
+        try {
+            return $context->scope(Context::SYSTEM_SCOPE, fn (Context $c): array => [
+                'target' => \in_array($artwork->getStatus(), [ArtworkStatus::APPROVED, ArtworkStatus::RELEASED, ArtworkStatus::EXCHANGE_REQUESTED, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK, ArtworkStatus::AWAITING_APPROVAL], true)
+                    ? $this->handovers->target($artwork->getId(), $c) : null,
+                'handovers' => $this->handovers->forArtwork($artwork->getId(), $c),
+            ]);
+        } catch (\Throwable) {
+            return ['target' => null, 'handovers' => []];
+        }
     }
 
     /**
@@ -563,6 +583,10 @@ class ArtworkQueryService
         $source = $context->getSource();
         if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.editor')) {
             $actions = array_values(array_diff($actions, self::EDITOR_ACTIONS));
+        }
+        // Übergeben nur mit eigenem Recht (Q20)
+        if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.release')) {
+            $actions = array_values(array_diff($actions, ['release']));
         }
 
         return array_values(array_unique($actions));

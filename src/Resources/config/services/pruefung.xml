@@ -129,6 +129,25 @@
             <argument key="$userRepository" type="service" id="user.repository"/>
         </service>
 
+        <!-- Übergabe an Produktion und Lieferanten (uebergabe.md 1.4); Partner-Dienste lose (on-invalid="null") -->
+        <service id="Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_handover"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Service\Handover\HandoverService" public="true">
+            <argument key="$handoverRepository" type="service" id="ld_proba_handover.repository"/>
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+            <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
+            <argument key="$materialSupplierProvider" type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider" on-invalid="null"/>
+            <argument key="$supplierArtworkService" type="service" id="Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService" on-invalid="null"/>
+        </service>
+        <!-- öffentlich für Opus und LieferLotse (INTEGRATION.md 1) -->
+        <service id="Lohndruckerei\Proba\Service\ArtworkFileProvider" public="true"/>
+        <service id="Lohndruckerei\Proba\Controller\Store\ProbaSupplierDownloadController" public="true">
+            <tag name="controller.service_arguments"/>
+        </service>
+
         <!-- Arbeitsplatz: Zähler, Listen, Akte, Datei, Textbausteine (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
         <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService" public="true">
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>

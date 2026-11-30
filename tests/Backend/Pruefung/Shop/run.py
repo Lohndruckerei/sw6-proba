@@ -474,6 +474,92 @@ def test_approval():
     R.check('Entscheidung nach Ablauf: 410 EXPIRED', st == 410 and res['errors'][0]['code'] == 'PROBA__APPROVAL_EXPIRED', res)
 
 
+def test_handover():
+    section('Übergabe an Produktion und Lieferanten (uebergabe.md 1.4)')
+    valid = schema_validator()
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    a = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')   # intern (Wahl des Mitarbeiters ohne Ordo)
+    b = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')   # Ziel wie es kommt (Standard des Materials)
+    c = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')   # offener Fehler in der Checkliste
+    for li, data in ((a, pdf(1000, 1000, bleed=2)), (b, pdf(1000, 1000, bleed=2)), (c, pdf(1000, 1000, trim=False))):
+        st, up = s.upload('datei.pdf', data, {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    pa, pb, pc = arts[a], arts[b], arts[c]
+    names = lambda r, n: [ev for ev in r['events'] if ev['name'] == n]
+
+    # Freigeben (Mitarbeiter, ld_proba.editor)
+    r = kernel({'action': 'release', 'artworkId': pa['id'], 'versionId': pa['versionId']})
+    R.check('übergeben vor der Freigabe: 409 STATUS_NOT_ALLOWED', r.get('code') == 'PROBA__STATUS_NOT_ALLOWED', r)
+    r = kernel({'action': 'approve', 'artworkId': pc['id'], 'versionId': pc['versionId']})
+    R.check('freigeben mit offenem Fehler: 409 CHECKLIST_OPEN mit Punkten', r.get('code') == 'PROBA__CHECKLIST_OPEN', r)
+    akte = kernel({'action': 'artwork', 'artworkId': pc['id']})['result']
+    for item in [i for i in akte['checklist'] if i['result'] == 'error' and not i['done']]:
+        kernel({'action': 'checkItem', 'artworkId': pc['id'], 'itemId': item['id'], 'versionId': pc['versionId'], 'done': True, 'note': 'Beschnitt ergänzen wir'})
+    r = kernel({'action': 'approve', 'artworkId': pc['id'], 'versionId': pc['versionId'], 'note': 'geklärt'})
+    R.check('nach dem Abhaken: freigegeben, approved (automatic false)', r['ok'] and any(ev['automatic'] is False for ev in names(r, 'approved')), r)
+    for p in (pa, pb):
+        kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
+    akte = kernel({'action': 'artwork', 'artworkId': pa['id']})['result']
+    R.check('Akte: approved, release erlaubt, Ziel und leere Übergaben', akte['status'] == 'approved' and 'release' in akte['allowedActions']
+            and isinstance(akte.get('target'), dict) and akte.get('handovers') == [], (akte['status'], akte['allowedActions'], akte.get('target')))
+    viewer = kernel({'action': 'artwork', 'artworkId': pa['id'], 'asViewer': True})['result']
+    R.check('ohne Recht ld_proba.release kein release', 'release' not in viewer['allowedActions'], viewer['allowedActions'])
+
+    # interne Produktion (ohne Ordo: Wahl des Mitarbeiters)
+    r = kernel({'action': 'release', 'artworkId': pa['id'], 'versionId': pa['versionId'], 'manual': {'target': 'opus'}})
+    rel = names(r, 'released')
+    R.check('an Opus: released mit Datei (Name, Pfad, sha256), status_changed approved → released',
+            r['ok'] and rel and rel[0]['target'] == 'opus' and rel[0]['files'] and rel[0]['files'][0]['name'].startswith(o['orderNumber'] + '_')
+            and rel[0]['files'][0]['path'].startswith('ld-proba/handover/') and any(ev['previousStatus'] == 'approved' and ev['status'] == 'released' for ev in names(r, 'status_changed')), r)
+    if r['ok']:
+        h = r['result']
+        R.check('Übergabe intern: sent, Weg event, kein Link', h['status'] == 'sent' and h['channel'] == 'event' and h['downloadUrl'] is None and not h['linkActive'], h)
+        files = kernel({'action': 'releasedFiles', 'lineItemId': a})['result']
+        R.check('ArtworkFileProvider::releasedFiles liefert die Datei', len(files) == 1 and files[0]['target'] == 'opus' and files[0]['sha256'], files)
+        r2 = kernel({'action': 'resend', 'handoverId': h['id']})
+        R.check('intern erneut senden: 409 NOT_RESENDABLE', r2.get('code') == 'PROBA__HANDOVER_NOT_RESENDABLE', r2)
+        akte = kernel({'action': 'artwork', 'artworkId': pa['id']})['result']
+        R.check('Akte: released mit einer Übergabe', akte['status'] == 'released' and len(akte['handovers']) == 1, (akte['status'], akte.get('handovers')))
+        if valid:
+            R.check('Schema Akte mit Übergabe', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+
+    # Ziel wie es kommt (LieferLotse: Standard des Materials, sonst keine Übergabe)
+    t = kernel({'action': 'target', 'artworkId': pb['id']})['result']
+    R.check('Ziel ohne Ordo aus dem LieferLotse bzw. Rückfall', t['source'] in ('lieferlotse', 'fallback', None) and t['canChoose'] is True, t)
+    if not t['available']:
+        r = kernel({'action': 'release', 'artworkId': pb['id'], 'versionId': pb['versionId']})
+        R.check('kein Standard-Lieferant: 409 TARGET_MISSING mit Auswahl', r.get('code') == 'PROBA__TARGET_MISSING', r)
+    suppliers = [x for x in t.get('choices', []) if not x['internal']]
+    manual = {'supplierId': suppliers[0]['id']} if suppliers else None
+    if manual is None and not t['available']:
+        print('  (Material ohne externen Lieferanten – Weg zum Lieferanten übersprungen)')
+        return
+    r = kernel({'action': 'release', 'artworkId': pb['id'], 'versionId': pb['versionId'], 'manual': manual})
+    R.check('übergeben (Ziel ' + ('Lieferant' if manual else t['target']) + ')', r['ok'], r)
+    if not r['ok'] or r['result']['target'] != 'supplier':
+        return
+    h = r['result']
+    R.check('Lieferant: Link aktiv, Versand über den LieferLotse sent oder failed (mit Text)',
+            h['linkActive'] and h['downloadUrl'] and h['status'] in ('sent', 'failed') and (h['status'] == 'sent' or h['message']), h)
+    R.check('Ereignis handover_sent bzw. handover_failed', len(names(r, 'handover_sent') + names(r, 'handover_failed')) == 1, r['events'])
+    path = '/' + h['downloadUrl'].split('/', 3)[3]
+    st, data, hdr = _http(SHOP + path)
+    R.check('Download-Link: Datei, noindex', st == 200 and isinstance(data, bytes) and data.startswith(b'%PDF') and 'noindex' in (hdr.get('X-Robots-Tag') or ''), st)
+    st, data, hdr = _http(SHOP + path + '/' + h['files'][0]['name'])
+    R.check('Download einzelne Datei', st == 200 and data.startswith(b'%PDF'), st)
+    hs = kernel({'action': 'handovers', 'artworkId': pb['id']})['result']
+    R.check('Abruf protokolliert: downloaded, 2 Abrufe', hs[0]['status'] == 'downloaded' and hs[0]['downloadCount'] == 2, hs[0])
+    r = kernel({'action': 'resend', 'handoverId': h['id']})
+    R.check('erneut senden: neuer Link', r['ok'] and r['result']['downloadUrl'] and r['result']['downloadUrl'] != h['downloadUrl'], r)
+    st, _, _ = _http(SHOP + path)
+    R.check('alter Link nach erneutem Senden gesperrt: 404', st == 404, st)
+
+
 def cleanup():
     section('Aufräumen')
     st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
@@ -518,6 +604,7 @@ if __name__ == '__main__':
             test_query(o)
         test_reminders()
         test_approval()
+        test_handover()
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')

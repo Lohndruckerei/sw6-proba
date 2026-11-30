@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
+use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkReminderService;
@@ -37,12 +38,15 @@ $adminSource = new AdminApiSource($user->getId());
 $adminSource->setIsAdmin(true);
 $admin = new Context($adminSource);
 $events = [];
-foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted', 'status_changed', 'approval_requested', 'approval_declined'] as $name) {
+foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted', 'status_changed', 'approval_requested', 'approval_declined',
+    'released', 'handover_sent', 'handover_failed', 'handover_downloaded'] as $name) {
     $c->get('event_dispatcher')->addListener('proba.artwork.' . $name, static function ($e) use (&$events, $name): void {
         $v = $e->getValues()['artwork'];
         $events[] = ['name' => $name, 'orderId' => $e->getOrderId(), 'status' => $v['status'] ?? null, 'versionNumber' => $v['versionNumber'] ?? null,
             'previousStatus' => $v['previousStatus'] ?? null, 'actor' => $v['actor'] ?? null, 'artworkId' => $v['id'] ?? null,
-            'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'approvalUrl' => $v['approvalUrl'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
+            'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'approvalUrl' => $v['approvalUrl'] ?? null,
+            'target' => $v['target'] ?? null, 'handoverId' => $v['handoverId'] ?? null, 'downloadUrl' => $v['downloadUrl'] ?? null, 'files' => $v['files'] ?? null,
+            'automatic' => $v['automatic'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
     });
 }
 $artworks = static function (string $orderId) use ($c, $sys): array {
@@ -84,6 +88,12 @@ try {
         'messageBlocks' => $c->get(ArtworkQueryService::class)->messageBlocks($admin),
         'reminderRun' => $c->get(ArtworkReminderService::class)->run($sys, new DateTimeImmutable($cmd['at'], new DateTimeZone('Europe/Berlin'))),
         'reminderRestart' => $c->get(ArtworkReminderService::class)->restart($cmd['artworkId'], 'Test', $editor),
+        'approve' => $wf->approve($cmd['artworkId'], $cmd['versionId'], $cmd['note'] ?? null, $editor),
+        'target' => $c->get(HandoverService::class)->target($cmd['artworkId'], $sys, $cmd['manual'] ?? null),
+        'release' => $c->get(HandoverService::class)->release($cmd['artworkId'], $cmd['versionId'], $cmd['interfaceId'] ?? null, $cmd['manual'] ?? null, $editor),
+        'resend' => $c->get(HandoverService::class)->resend($cmd['handoverId'], $cmd['interfaceId'] ?? null, $editor),
+        'handovers' => $c->get(HandoverService::class)->forArtwork($cmd['artworkId'], $sys),
+        'releasedFiles' => $c->get(\Lohndruckerei\Proba\Service\ArtworkFileProvider::class)->releasedFiles($cmd['lineItemId']),
         'approvalRequest' => $c->get(ApprovalService::class)->request($cmd['artworkId'], $cmd['versionId'], $cmd['text'] ?? null, $editor),
         'deepCheck' => $c->get(DeepCheckService::class)->run($cmd['fileId'], $sys, $cmd['force'] ?? false),
         'fileReport' => (function () use ($c, $cmd, $sys) {

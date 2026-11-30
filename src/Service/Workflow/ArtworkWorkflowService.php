@@ -9,11 +9,13 @@ use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileStatus;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkQuestionEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRejectedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent;
@@ -50,6 +52,9 @@ class ArtworkWorkflowService
         'reject' => [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK, ArtworkStatus::QUESTION],
         'question' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
         'resume' => [ArtworkStatus::QUESTION, ArtworkStatus::CUSTOMER_ACTION],
+        // Übergabe 1.4: Freigeben (ld_proba.editor) und Übergeben (ld_proba.release, HandoverService)
+        'approve' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
+        'release' => [ArtworkStatus::APPROVED],
     ];
 
     /**
@@ -203,6 +208,34 @@ class ArtworkWorkflowService
         }
         $target = $artwork->getCheckOption() === CheckOption::TAKEOVER ? ArtworkStatus::IN_WORK : ArtworkStatus::MANUAL_REVIEW;
         $this->setStatus($artwork, $target, $note !== null && trim($note) !== '' ? trim($note) : 'Bearbeitung fortgesetzt', $context);
+    }
+
+    /**
+     * Druckfreigabe durch den Mitarbeiter (uebergabe.md 3.): `manual_review`/`in_work` → `approved`. Offene Fehler in
+     * der Checkliste der aktuellen Version verhindern die Freigabe (409 PROBA__CHECKLIST_OPEN mit den Punkten).
+     */
+    public function approve(string $artworkId, ?string $versionId, ?string $note, Context $context): void
+    {
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $scoped) use ($artworkId, $versionId, $note): void {
+            $artwork = $this->guard($artworkId, $versionId, 'approve', $scoped);
+            $open = [];
+            foreach ($artwork->getCurrentFile()?->getCheckItems() ?? [] as $item) {
+                /** @var ProbaCheckItemEntity $item */
+                if ($item->getResult() === CheckResult::ERROR && !$item->getDone()) {
+                    $open[] = ['id' => $item->getId(), 'ruleKey' => $item->getRuleKey(), 'message' => $item->getMessage()];
+                }
+            }
+            if ($open !== []) {
+                throw new WorkflowException(409, 'PROBA__CHECKLIST_OPEN', 'workflow.checklist_open', ['count' => \count($open)], ['artworkId' => $artworkId, 'items' => $open]);
+            }
+            if ($note !== null && trim($note) !== '') {
+                $this->addNote($artwork, $note, $scoped);
+            }
+            $this->setStatus($artwork, ArtworkStatus::APPROVED, $note !== null && trim($note) !== '' ? 'Freigegeben: ' . trim($note) : 'Freigegeben durch Mitarbeiter', $scoped);
+            if ($artwork->getOrder() !== null) {
+                $this->dispatch(new ArtworkApprovedEvent($artwork->getOrder(), $this->values($artwork, ArtworkStatus::APPROVED) + ['automatic' => false, 'source' => 'staff'], $scoped));
+            }
+        });
     }
 
     /**
