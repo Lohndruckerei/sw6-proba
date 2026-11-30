@@ -19,6 +19,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
 use Lohndruckerei\Proba\Service\Order\OrderArtworkService;
+use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
@@ -68,6 +69,7 @@ class ArtworkVersionService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
         private readonly DeepCheckService $deepCheck,
+        private readonly HandoverService $handovers,
     ) {
     }
 
@@ -226,6 +228,8 @@ class ArtworkVersionService
         $this->events($artwork, $previous, $previousStatus, $newStatus, $versionNumber, $upload, $context);
         // Tiefenprüfung bei „Mit Datencheck“ bzw. für das Druck-PDF des Mitarbeiters bei „Übernahme“ (asynchron)
         $this->deepCheck->scheduleFile($fileId, $context);
+        // Übergaben der alten Version gelten nicht mehr, ihre Links sind gesperrt (L6)
+        $this->handovers->supersedeForArtwork($artwork->getId(), $context);
 
         return $fileId;
     }
