@@ -15,6 +15,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverDownloadedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverFailedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverSentEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReleasedEvent;
+use Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetData;
+use Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
 use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
@@ -67,6 +69,7 @@ class HandoverService
         private readonly ?object $positionTargetProvider = null,
         private readonly ?object $materialSupplierProvider = null,
         private readonly ?object $supplierArtworkService = null,
+        private readonly ?JobSheetService $jobSheets = null,
     ) {
     }
 
@@ -152,6 +155,9 @@ class HandoverService
                 'userId' => $userId,
             ]], $c);
 
+            // Auftragsblatt (uebergabe.md 4.1): ein PDF je Übergabe, kommt mit ins Paket; Fehler halten die Übergabe nicht auf
+            $files = $this->addJobSheet($handoverId, $artwork, $files, $userId, $c);
+
             $reason = $supplier ? 'An Lieferant übergeben: ' . ($target['supplierName'] ?? '?') : 'An die interne Produktion übergeben';
             $this->workflow->setStatus($artwork, ArtworkStatus::RELEASED, $reason, $c);
             $this->log($artwork, 'handover.released', ['handoverId' => $handoverId, 'target' => $target['target'], 'supplierId' => $target['supplierId'],
@@ -162,11 +168,13 @@ class HandoverService
                 'handoverId' => $handoverId,
                 'target' => $target['target'], 'supplierId' => $target['supplierId'], 'supplierName' => $target['supplierName'],
                 'internal' => !$supplier, 'artworkId' => $artworkId, 'versionId' => $file->getId(), 'versionNumber' => $file->getVersionNumber(),
-                'files' => array_map(static fn (array $f): array => [
-                    'name' => $f['name'], 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'],
-                    'pageCount' => $file->getPageCount(), 'distribution' => $file->getDistribution() ?? [], 'answers' => $file->getAnswers() ?? [],
-                    'preview' => null,
-                ], $files),
+                'files' => array_map(static fn (array $f): array => ($f['kind'] ?? 'artwork') === 'job_sheet'
+                    ? ['name' => $f['name'], 'kind' => 'job_sheet', 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'], 'documentId' => $f['documentId'] ?? null]
+                    : [
+                        'name' => $f['name'], 'kind' => 'artwork', 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'],
+                        'pageCount' => $file->getPageCount(), 'distribution' => $file->getDistribution() ?? [], 'answers' => $file->getAnswers() ?? [],
+                        'preview' => null,
+                    ], $files),
                 'downloadUrl' => $downloadUrl,
             ], $c));
 
@@ -314,8 +322,11 @@ class HandoverService
         $version = $artwork->getFiles()?->get($handover->getArtworkFileId());
 
         return array_map(static fn (array $f): array => [
-            'name' => $f['name'], 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'] ?? null,
-            'pageCount' => $version?->getPageCount(), 'distribution' => $version?->getDistribution() ?? [], 'answers' => $version?->getAnswers() ?? [],
+            'name' => $f['name'], 'kind' => $f['kind'] ?? 'artwork', 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'] ?? null,
+            'documentId' => $f['documentId'] ?? null,
+            'pageCount' => ($f['kind'] ?? 'artwork') === 'artwork' ? $version?->getPageCount() : null,
+            'distribution' => ($f['kind'] ?? 'artwork') === 'artwork' ? ($version?->getDistribution() ?? []) : [],
+            'answers' => ($f['kind'] ?? 'artwork') === 'artwork' ? ($version?->getAnswers() ?? []) : [],
             'preview' => null, 'handoverId' => $handover->getId(), 'versionId' => $handover->getArtworkFileId(),
             'versionNumber' => $version?->getVersionNumber(), 'target' => $handover->getTarget(),
         ], $handover->getFiles() ?? []);
@@ -372,6 +383,39 @@ class HandoverService
 
         $values = $this->values($artwork) + ['handoverId' => $handoverId, 'supplierId' => $supplierId, 'channel' => $channel, 'message' => $result['message'], 'downloadUrl' => $downloadUrl];
         $this->dispatch($result['success'] ? new ArtworkHandoverSentEvent($order, $values, $context) : new ArtworkHandoverFailedEvent($order, $values, $context));
+    }
+
+    /**
+     * Auftragsblatt erzeugen (Shopware-Dokument), ins Übergabe-Verzeichnis legen und als Datei `job_sheet` anhängen.
+     *
+     * @param list<array<string, mixed>> $files
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function addJobSheet(string $handoverId, ProbaArtworkEntity $artwork, array $files, ?string $userId, Context $context): array
+    {
+        if ($this->jobSheets === null) {
+            return $files;
+        }
+        $name = JobSheetData::fileName((string) $artwork->getOrder()?->getOrderNumber(), (int) $artwork->getOrderLineItem()?->getPosition());
+        try {
+            $sheet = $this->jobSheets->generate($handoverId, $artwork->getOrderId(), $context);
+            $path = self::DIR . $handoverId . '/' . $name;
+            $this->privateFilesystem->write($path, $sheet['content']);
+            $files[] = [
+                'name' => $name, 'path' => $path, 'sha256' => hash('sha256', $sheet['content']), 'size' => \strlen($sheet['content']),
+                'mimeType' => 'application/pdf', 'kind' => 'job_sheet', 'archiveFileId' => null, 'documentId' => $sheet['documentId'],
+            ];
+            $jobSheet = ['documentId' => $sheet['documentId'], 'documentNumber' => $sheet['documentNumber'], 'deepLinkCode' => $sheet['deepLinkCode'], 'fileName' => $name, 'error' => null];
+            $this->log($artwork, 'handover.job_sheet', ['handoverId' => $handoverId, 'documentId' => $sheet['documentId'], 'documentNumber' => $sheet['documentNumber']], null, $userId, $context);
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Auftragsblatt nicht erzeugt', ['handoverId' => $handoverId, 'error' => $e->getMessage()]);
+            $jobSheet = ['documentId' => null, 'documentNumber' => null, 'deepLinkCode' => null, 'fileName' => null, 'error' => mb_substr($e->getMessage(), 0, 500)];
+            $this->log($artwork, 'handover.job_sheet_failed', ['handoverId' => $handoverId], mb_substr($e->getMessage(), 0, 500), $userId, $context);
+        }
+        $this->handoverRepository->update([['id' => $handoverId, 'files' => $files, 'jobSheet' => $jobSheet]], $context);
+
+        return $files;
     }
 
     /**
@@ -554,9 +598,10 @@ class HandoverService
             'linkActive' => $linkActive,
             'downloadCount' => $handover->getDownloadCount(),
             'files' => array_map(static fn (array $f): array => [
-                'name' => (string) ($f['name'] ?? ''), 'sha256' => (string) ($f['sha256'] ?? ''),
+                'name' => (string) ($f['name'] ?? ''), 'sha256' => (string) ($f['sha256'] ?? ''), 'kind' => (string) ($f['kind'] ?? 'artwork'),
                 'archiveFileId' => $f['archiveFileId'] ?? null, 'archiveDeleted' => (bool) ($f['archiveDeleted'] ?? false),
             ], $handover->getFiles() ?? []),
+            'jobSheet' => $handover->getJobSheet(),
             'user' => $this->firstName($handover->getUserId(), $context),
             'createdAt' => $handover->getCreatedAt()?->format(\DATE_ATOM),
             'sentAt' => $handover->getSentAt()?->format(\DATE_ATOM),

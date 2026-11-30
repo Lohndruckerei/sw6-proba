@@ -1,0 +1,110 @@
+{#
+Auftragsblatt Druckdaten (Proba, Dokumenttyp ld_proba_job_sheet, uebergabe.md 4.1).
+
+Anpassen: im eigenen Theme bzw. Plugin diese Datei mit sw_extends erweitern und einzelne Blöcke
+ld_proba_job_sheet_* überschreiben. Daten stehen in `ldProba` (Labels in der Sprache der Bestellung unter
+`ldProba.labels`), dazu wie bei allen Dokumenten `order` und `config`.
+#}
+{% sw_extends '@Framework/documents/base.html.twig' %}
+
+{% block document_title_tag %}{{ ldProba.title }} {{ config.documentNumber }} – {{ ldProba.order.number }}{% endblock %}
+
+{% block document_headline %}
+    <h1 class="headline">{{ ldProba.title }} {{ config.documentNumber }}</h1>
+{% endblock %}
+
+{% block document_body %}
+    {% set l = ldProba.labels %}
+    <style>
+        .lp-sheet table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+        .lp-sheet th, .lp-sheet td { text-align: left; vertical-align: top; padding: 1mm 1.5mm; border-bottom: 0.2mm solid #ccc; font-size: 9pt; }
+        .lp-sheet th { width: 35%; font-weight: bold; }
+        .lp-sheet h2 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+        .lp-sheet .lp-error { font-weight: bold; }
+    </style>
+    <div class="lp-sheet">
+        {% block ld_proba_job_sheet_order %}
+            <table>
+                <tr><th>{{ l.order }}</th><td>{{ ldProba.order.number }}{% if ldProba.order.date %} · {{ l.order_date }} {{ ldProba.order.date }}{% endif %}</td></tr>
+                <tr><th>{{ l.customer }}</th><td>{{ ldProba.order.customer }}</td></tr>
+                <tr><th>{{ l.position }}</th><td>{{ ldProba.position.number }} – {{ ldProba.position.label }}</td></tr>
+                <tr><th>{{ l.quantity }}</th><td>{{ ldProba.position.quantity }}</td></tr>
+                <tr><th>{{ l.destination }}</th><td>{{ ldProba.destination }}</td></tr>
+                {% if ldProba.supplier %}
+                    <tr><th>{{ l.delivery_date }}</th><td>{{ ldProba.supplier.deliveryDate }}</td></tr>
+                    <tr><th>{{ l.shipping_method }}</th><td>{{ ldProba.supplier.shippingMethod }}</td></tr>
+                {% endif %}
+            </table>
+        {% endblock %}
+
+        {% block ld_proba_job_sheet_configuration %}
+            {% if ldProba.configuration is not empty %}
+                <h2>{{ l.configuration }}</h2>
+                <table>
+                    {% for row in ldProba.configuration %}
+                        <tr><th>{{ row.label }}</th><td>{{ row.value }}</td></tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_proba_job_sheet_file %}
+            <h2>{{ l.file }}</h2>
+            <table>
+                <tr><th>{{ l.version }}</th><td>V{{ ldProba.version.number }} · {{ ldProba.version.fileName }} · {{ ldProba.version.pageCount }} {{ l.pages }}</td></tr>
+                {% if ldProba.cutContourColor %}
+                    <tr><th>{{ l.contour }}</th><td>{{ ldProba.cutContourColor }}</td></tr>
+                {% endif %}
+            </table>
+            {% if ldProba.pages is not empty %}
+                <table>
+                    <tr><th>{{ l.page }}</th><th>{{ l.trim }}</th><th>{{ l.bleed }}</th></tr>
+                    {% for page in ldProba.pages %}
+                        <tr><td>{{ page.page }}</td><td>{{ page.trim }}</td><td>{{ page.bleed }}</td></tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_proba_job_sheet_distribution %}
+            {% if ldProba.distribution is not empty or ldProba.answers is not empty %}
+                <h2>{{ l.distribution }}</h2>
+                <table>
+                    {% for row in ldProba.distribution %}
+                        <tr><th>{{ l.page }} {{ row.page }}</th><td>{{ row.quantity }} {{ l.pieces }}</td></tr>
+                    {% endfor %}
+                    {% for row in ldProba.answers %}
+                        <tr><th>{{ row.question }}</th><td>{{ row.answer }}</td></tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        {% endblock %}
+
+        {% block ld_proba_job_sheet_checklist %}
+            <h2>{{ l.checklist }}</h2>
+            <table>
+                {% for item in ldProba.checklist %}
+                    <tr>
+                        <th>{{ item.label }}</th>
+                        <td class="{{ item.status == 'error' ? 'lp-error' : '' }}">
+                            {{ item.result }}{% if item.done %} ✓{% endif %}{% if item.doneBy %} · {{ l.done_by }} {{ item.doneBy }}{% endif %}{% if item.note %} · {{ l.note }}: {{ item.note }}{% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td>{{ l.none }}</td></tr>
+                {% endfor %}
+            </table>
+        {% endblock %}
+
+        {% block ld_proba_job_sheet_acknowledgements %}
+            <h2>{{ l.acknowledgements }}</h2>
+            <table>
+                {% for ack in ldProba.acknowledgements %}
+                    <tr><th>{{ ack.label }}</th><td>{{ ack.wording }}<br>{{ l.acknowledged_at }} {{ ack.at }} · {{ l.source }} {{ ack.source }}</td></tr>
+                {% else %}
+                    <tr><td>{{ l.none }}</td></tr>
+                {% endfor %}
+            </table>
+        {% endblock %}
+    </div>
+{% endblock %}
