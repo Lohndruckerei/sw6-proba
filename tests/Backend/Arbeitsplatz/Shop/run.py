@@ -237,7 +237,9 @@ def test_approval_request(ed, viewer, art, more):
     R.check('Leser: Korrekturabzug 403', st == 403, (st, res))
     st, res = ed('POST', f"/artwork/{pos['id']}/approval", {'versionId': version, 'text': 'Bitte Farben prüfen.'})
     R.check('Korrekturabzug: awaiting_approval, approval offen, Schema', st == 200 and res['status'] == 'awaiting_approval' and (res.get('approval') or {}).get('state') == 'open'
-            and 'approval_reminders_restart' in res['allowedActions'] and not VALID(res, 'admin-artwork.schema.json'),
+            # neu starten bietet die Akte erst nach der dritten Erinnerung an (remindersStoppedAt), neu senden sofort
+            and 'approval_request' in res['allowedActions'] and 'approval_reminders_restart' not in res['allowedActions']
+            and not VALID(res, 'admin-artwork.schema.json'),
             (st, VALID(res, 'admin-artwork.schema.json') if st == 200 else res, res.get('approval') if isinstance(res, dict) else None))
     first = (res.get('approval') or {}).get('id') if st == 200 else None
     st, res = ed('POST', f"/artwork/{pos['id']}/approval", {'versionId': version})
