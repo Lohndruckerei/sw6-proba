@@ -102,6 +102,9 @@ def test_quick_check():
     cfg = {'schema': 1, 'productId': ALU['productId'], 'materialId': ALU['materialId'], 'format': {'width': 1200, 'height': 800}, 'motifs': 1, 'perMotif': 2, 'options': ALU['options']}
     st, qc = s('POST', '/ld-proba/quick-check', {'uploadIds': [ok['id'], rgb['id']], 'target': {'productId': ALU['productId'], 'configuration': cfg}})
     R.check('quick-check mit neuem Format: Formatfehler, Seiten über beide Dateien', st == 200 and qc['status'] == 'error' and qc['pages']['total'] == 2, qc)
+    li_k = s.mensura(ALU, 1000, 700, per=5, schnitt='kontur')
+    st, spot = s.upload('kontur.pdf', pdf(bleed=2, spots=('PANTONE 485 C', 'Linie')), {'lineItemId': li_k})
+    R.check('Volltonfarben mit Ersatzfarbe (CMYK aus dem PDF)', st == 200 and [x.get('alternate') for x in spot['spotColors']] == [{'space': 'cmyk', 'values': [0.0, 1.0, 0.0, 0.0]}] * 2, spot.get('spotColors'))
     st, res = s('POST', f"/ld-proba/upload/{ok['id']}/complete", {'lineItemId': 'gibt-es-nicht'})
     R.check('erneut abschließen ist idempotent', st == 200, res)
     s('DELETE', '/checkout/cart')
