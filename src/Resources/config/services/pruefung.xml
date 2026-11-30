@@ -28,6 +28,15 @@
         <service id="Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemDefinition">
             <tag name="shopware.entity.definition" entity="ld_proba_check_item"/>
         </service>
+        <service id="Lohndruckerei\Proba\Core\Content\Message\ProbaMessageDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_message"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_message_block"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Core\Content\MessageBlock\Aggregate\MessageBlockTranslation\ProbaMessageBlockTranslationDefinition">
+            <tag name="shopware.entity.definition" entity="ld_proba_message_block_translation"/>
+        </service>
 
         <!-- Rückverweis an der Bestellposition -->
         <service id="Lohndruckerei\Proba\Extension\OrderLineItemExtension"/>
@@ -78,6 +87,18 @@
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
+
+        <!-- Arbeitsplatz: Aktionen an einer Position (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
+        <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$artworkFileRepository" type="service" id="ld_proba_artwork_file.repository"/>
+            <argument key="$checkItemRepository" type="service" id="ld_proba_check_item.repository"/>
+            <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
+            <argument key="$messageBlockRepository" type="service" id="ld_proba_message_block.repository"/>
+            <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
+            <argument key="$salesChannelDomainRepository" type="service" id="sales_channel_domain.repository"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
+        </service>
 
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>

@@ -6,6 +6,7 @@ namespace Lohndruckerei\Proba\Core\Content\Artwork;
 
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileDefinition;
 use Lohndruckerei\Proba\Core\Content\Log\ProbaLogDefinition;
+use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageDefinition;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemDefinition;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -76,6 +77,7 @@ class ProbaArtworkDefinition extends EntityDefinition
             new ManyToOneAssociationField('currentFile', 'current_file_id', ProbaArtworkFileDefinition::class, 'id', false),
             (new OneToManyAssociationField('files', ProbaArtworkFileDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('logs', ProbaLogDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('messages', ProbaMessageDefinition::class, 'artwork_id'))->addFlags(new CascadeDelete()),
         ]);
     }
 }
