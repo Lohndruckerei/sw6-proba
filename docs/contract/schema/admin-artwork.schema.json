@@ -451,6 +451,21 @@
               "type": "boolean"
             }
           }
+        },
+        "answers": {
+          "type": "array",
+          "description": "ab 0.4: Antworten des Kunden auf Fragen zu den Seiten dieser Version (z. B. pages.sides: back_same)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "answer": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

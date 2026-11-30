@@ -86,6 +86,13 @@
               "number",
               "null"
             ]
+          },
+          "safetyMm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "ab 0.4: Sicherheitsabstand vom Endformat nach innen in mm (Prüfprofil, Standard 3) für die Vorschau-Linie; wichtige Inhalte innerhalb halten"
           }
         }
       }
