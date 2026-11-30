@@ -17,6 +17,8 @@
  *   quickCheck({ uploadIds, target }) → Schnellprüfung gegen neue Sollwerte (quick-check.schema.json)
  *   artworkLink(token) → Stand des Links aus der Fehlermeldung (artwork-link.schema.json)
  *   attachArtworkLink(token, { uploadId, acknowledgements }) → neuer Stand (state used)
+ *   approval(token) → Korrekturabzug zur Druckfreigabe (approval.schema.json, Vertrag 0.5)
+ *   decideApproval(token, { decision, versionId, … }) → neuer Stand (state approved/rejected)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
 import { extensionOf, validateFile } from './validate.js';
@@ -117,7 +119,21 @@ export class StorefrontClient {
     attachArtworkLink(token, payload) {
         return this.request('POST', `/ld-proba/artwork-link/${enc(token)}/attach`, payload);
     }
+
+    approval(token) {
+        return this.request('GET', `/ld-proba/approval/${enc(token)}`);
+    }
+
+    decideApproval(token, payload) {
+        return this.request('POST', `/ld-proba/approval/${enc(token)}/decide`, payload);
+    }
 }
+
+/** Token im Testbetrieb → Beispielfall der Druckfreigabe (fixtures/approval); sonst „offen“. */
+export const FAKE_APPROVALS = {
+    hinweis: 'offenMitHinweis', freigegeben: 'freigegeben', abgelehnt: 'abgelehntMitNeuenDaten',
+    abgelaufen: 'abgelaufen', ueberholt: 'ueberholt',
+};
 
 /**
  * Beispielfall für den Testbetrieb nach Dateiname bzw. Endung, damit sich jeder Fall im Shop ausprobieren lässt
@@ -332,6 +348,58 @@ export class FakeClient {
         this.usedLinks = this.usedLinks || new Set();
         this.usedLinks.add(token);
         return { ...link, state: 'used', canUpload: false, uploads: [upload] };
+    }
+
+    /**
+     * Druckfreigabe (Vertrag 0.5): Token wählt den Beispielfall (FAKE_APPROVALS), „unbekannt“ → 404.
+     * Entschiedene Links merkt sich der Client im Arbeitsspeicher.
+     */
+    async approval(token) {
+        await this.wait(this.delayMs);
+        const all = this.fixtures.approval || {};
+        if (!all.offen || token === 'unbekannt') throw new ProbaApiError(404, [{ code: 'PROBA__APPROVAL_INVALID', detail: 'Unbekannter Link' }]);
+        this.decided = this.decided || new Map();
+        if (this.decided.has(token)) return structuredClone(this.decided.get(token));
+        return structuredClone(all[FAKE_APPROVALS[token]] || all.offen);
+    }
+
+    async decideApproval(token, body = {}) {
+        await this.wait(this.delayMs);
+        this.load();
+        const a = await this.approval(token);
+        if (a.state === 'expired') throw new ProbaApiError(410, [{ code: 'PROBA__APPROVAL_EXPIRED', detail: 'Link abgelaufen' }]);
+        if (a.state !== 'open') {
+            const code = a.state === 'superseded' ? 'PROBA__APPROVAL_SUPERSEDED' : 'PROBA__APPROVAL_DECIDED';
+            throw new ProbaApiError(a.state === 'superseded' ? 409 : 410, [{ code, detail: 'Schon entschieden oder überholt', meta: { approval: a } }]);
+        }
+        if (body.versionId !== a.proof.versionId) throw new ProbaApiError(409, [{ code: 'PROBA__APPROVAL_SUPERSEDED', detail: 'Es gibt einen neueren Korrekturabzug.', meta: { approval: a } }]);
+        const name = body.name || null;
+        const decidedAt = new Date().toISOString();
+        let next;
+        if (body.decision === 'approve') {
+            if (body.approvalTextHash !== a.approvalText.hash) throw new ProbaApiError(409, [{ code: 'PROBA__APPROVAL_TEXT_CHANGED', detail: 'Der Wortlaut der Freigabe hat sich geändert.', meta: { approval: a } }]);
+            const open = (a.acknowledgements || []).filter((x) => !(body.acknowledgements || []).some((k) => k.key === x.key));
+            if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise.' }]);
+            next = { ...a, state: 'approved', decision: { result: 'approved', decidedAt, name, comment: null, newVersion: false } };
+        } else if (body.decision === 'reject') {
+            if (body.uploadId) {
+                if (!a.canUpload) throw new ProbaApiError(422, [{ code: 'PROBA__UPLOAD_NOT_ALLOWED', detail: 'Neue Daten sind hier nicht möglich.' }]);
+                const upload = this.fakeUpload(body.uploadId);
+                if (!upload) throw new ProbaApiError(404, [{ code: 'PROBA__APPROVAL_INVALID', detail: 'Upload unbekannt' }]);
+                const openAcks = upload.quickCheck.results.filter((r) => r.customerApproval && !(body.acknowledgements || []).some((k) => k.key === r.key));
+                if (openAcks.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
+                const q = upload.pages?.question;
+                if (q && !(body.answers || []).some((x) => x.key === q.key)) throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
+            } else if (!String(body.comment || '').trim()) {
+                throw new ProbaApiError(422, [{ code: 'PROBA__COMMENT_REQUIRED', detail: 'Bitte beschreiben Sie, was wir ändern sollen.' }]);
+            }
+            next = { ...a, state: 'rejected', decision: { result: 'rejected', decidedAt, name, comment: body.comment || null, newVersion: !!body.uploadId } };
+        } else {
+            throw new ProbaApiError(422, [{ code: 'PROBA__DECISION_INVALID', detail: 'Entscheidung fehlt.' }]);
+        }
+        Object.assign(next, { canDecide: false, canUpload: false });
+        this.decided.set(token, next);
+        return structuredClone(next);
     }
 
     async cartArtwork() {
