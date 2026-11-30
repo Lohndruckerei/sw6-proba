@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Subscriber;
 
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkQuestionEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
@@ -24,6 +25,7 @@ class FlowEventCollectorSubscriber implements EventSubscriberInterface
         ArtworkRejectedEvent::class,
         ArtworkQuestionEvent::class,
         ArtworkSupersededEvent::class,
+        ArtworkApprovedEvent::class,
     ];
 
     public function __construct(private readonly BusinessEventCollector $collector)
