@@ -400,6 +400,9 @@ def test_approval():
     R.check('Freigabe-Stand: open, canDecide, Begleittext, Vorschau im Browser',
             st == 200 and view['state'] == 'open' and view['canDecide'] and view['message']['text'] == 'Bitte prüfen Sie den Abzug.'
             and view['proof']['preview'] == {'server': False, 'browser': True, 'fileUrl': f'/store-api/ld-proba/approval/{t1}/file'}, view)
+    first = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', "SELECT TRIM(first_name) FROM user WHERE username = 'admin'").stdout.strip() or None
+    R.check('Begleittext mit Vorname des Mitarbeiters (nicht Benutzername), Name aus der Bestellung (0.5.2)',
+            view['message']['author'] == first and view.get('customerName') == 'Proba Shoptest', (view['message'], view.get('customerName'), first))
     if valid:
         R.check('Schema approval (open)', not valid(view, 'approval.schema.json'), valid(view, 'approval.schema.json'))
     st, _ = s('GET', '/ld-proba/approval/' + 'x' * 43)
