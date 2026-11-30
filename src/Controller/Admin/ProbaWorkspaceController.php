@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Controller\Admin;
 
+use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkVersionService;
@@ -186,8 +188,17 @@ class ProbaWorkspaceController
             if (!\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
                 throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), 'upload');
             }
+            $body = $this->body($request);
+            // Offene Formate (ZIP, INDD, DOCX …) nur bei Übernahme offener Daten in Bearbeitung (Vertrag: takeoverFormats bei in_work)
+            $extension = strtolower(pathinfo(\is_string($body['fileName'] ?? null) ? $body['fileName'] : '', \PATHINFO_EXTENSION));
+            if (UploadOptions::isTakeoverExtension($extension) && $artwork->getStatus() !== ArtworkStatus::IN_WORK) {
+                throw new UploadException(415, 'PROBA__FORMAT_NOT_ALLOWED', 'error.format_not_allowed', [
+                    'ext' => $extension,
+                    'list' => implode(', ', array_merge(...array_values(UploadOptions::FORMATS))),
+                ]);
+            }
 
-            return new JsonResponse($this->uploads->startStaff($this->body($request), $context), 201);
+            return new JsonResponse($this->uploads->startStaff($body, $context), 201);
         });
     }
 

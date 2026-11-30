@@ -19,6 +19,17 @@ KEY = access_key()
 ADMIN = Admin()
 ORDERS, CUSTOMERS, USERS, ROLES = [], [], [], []
 
+
+def verified_admin():
+    """Benutzer und Rollen anlegen verlangt den Scope user-verified (wie die Passwort-Bestätigung im Admin)."""
+    st, tok, _ = _http(SHOP + '/api/oauth/token', 'POST', {'grant_type': 'password', 'client_id': 'administration', 'username': 'admin', 'password': 'shopware',
+                                                          'scope': 'write user-verified'}, headers={'Content-Type': 'application/json'})
+    h = {'Authorization': 'Bearer ' + tok['access_token'], 'Accept': 'application/json', 'Content-Type': 'application/json'}
+    return lambda method, path, body=None: _http(SHOP + '/api' + path, method, body, headers=h)[:2]
+
+
+USER_ADMIN = verified_admin()
+
 # Entity-Rechte wie in module/ld-proba/acl/index.js
 READ = ['ld_proba_artwork:read', 'ld_proba_artwork_file:read', 'ld_proba_check_item:read', 'ld_proba_acknowledgement:read',
         'ld_proba_message:read', 'ld_proba_message_block:read', 'ld_proba_log:read', 'order:read', 'order_customer:read', 'order_line_item:read']
@@ -59,10 +70,10 @@ class User:
         role, user = uuid.uuid4().hex, uuid.uuid4().hex
         st, loc = ADMIN('POST', '/search/locale', {'limit': 1, 'filter': [{'type': 'equals', 'field': 'code', 'value': 'de-DE'}]})
         if privileges is not None:
-            st, res = ADMIN('POST', '/acl-role', {'id': role, 'name': 'Proba-Arbeitsplatztest ' + name, 'privileges': privileges})
+            st, res = USER_ADMIN('POST', '/acl-role', {'id': role, 'name': 'Proba-Arbeitsplatztest ' + name, 'privileges': privileges})
             R.check(f'Rolle {name} angelegt', st in (200, 204), res)
             ROLES.append(role)
-        st, res = ADMIN('POST', '/user', {'id': user, 'username': self.username, 'password': self.password, 'firstName': 'Proba', 'lastName': 'Arbeitsplatztest ' + name,
+        st, res = USER_ADMIN('POST', '/user',{'id': user, 'username': self.username, 'password': self.password, 'firstName': 'Proba', 'lastName': 'Arbeitsplatztest ' + name,
                                          'email': self.username + '@example.com', 'localeId': loc['data'][0]['id'], 'admin': False,
                                          'aclRoles': [{'id': role}] if privileges is not None else []})
         R.check(f'Benutzer {name} angelegt', st in (200, 204), res)
@@ -167,7 +178,9 @@ def test_staff_upload(ed, art):
     st, start = ed('POST', f"/artwork/{art['id']}/upload", {'fileName': 'korrigiert.pdf', 'size': len(data)})
     R.check('anmelden: 201 mit Teilstücken', st == 201 and start['chunks'] == 1, (st, start))
     st, res = ed('POST', f"/artwork/{art['id']}/upload", {'fileName': 'brief.docx', 'size': 10})
-    R.check('falsches Format: 415', st == 415 and code(res) == 'PROBA__FORMAT_NOT_ALLOWED', (st, res))
+    R.check('offenes Format (DOCX) außerhalb von in_work: 415', st == 415 and code(res) == 'PROBA__FORMAT_NOT_ALLOWED', (st, res))
+    st, res = ed('POST', f"/artwork/{art['id']}/upload", {'fileName': 'notiz.txt', 'size': 10})
+    R.check('unbekanntes Format: 415', st == 415 and code(res) == 'PROBA__FORMAT_NOT_ALLOWED', (st, res))
     st, res = ed('PUT', f"/upload/{start['uploadId']}/chunk/0", raw=data, ctype='application/octet-stream')
     R.check('Teilstück angenommen', st == 200 and res['received'] == 1 and res['missing'] == [], (st, res))
     st, res = ed('POST', f"/upload/{start['uploadId']}/complete", {'artworkId': art['id'], 'versionId': '0' * 32, 'reason': 'staff_correction'})
@@ -207,9 +220,9 @@ def cleanup():
         if cu:
             ADMIN('DELETE', f'/customer/{cu}')
     for u in USERS:
-        ADMIN('DELETE', f'/user/{u}')
+        USER_ADMIN('DELETE', f'/user/{u}')
     for r in ROLES:
-        ADMIN('DELETE', f'/acl-role/{r}')
+        USER_ADMIN('DELETE', f'/acl-role/{r}')
     sh('bash', '-c', 'cd /var/www/html && bin/console proba:upload:cleanup >/dev/null')
     sh('rm', '-f', '/tmp/proba-shoptest-kernel.php')
     print('  Testbestellung, Kunde, Benutzer, Rollen und Uploads dieses Laufs entfernt')
@@ -220,7 +233,7 @@ if __name__ == '__main__':
         editor = User('editor', ['ld_proba.viewer', 'ld_proba.editor'] + READ + EDIT)
         viewer = User('viewer', ['ld_proba.viewer'] + READ)
         nobody = User('ohne', ['order:read'])
-        o, art, later = setup_order()
+        o, art, later = setup_order() if R.failed == 0 else (None, None, None)
         if o:
             akte = test_read(editor, o, art, later)
             test_actions(editor, art, later, akte)
