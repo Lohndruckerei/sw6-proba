@@ -1,0 +1,21 @@
+{% sw_extends '@Storefront/storefront/component/line-item/type/product.html.twig' %}
+
+{#
+    Druckdaten je Position (FRONTEND.md Stufe 1): Lieferweg und Upload im Warenkorb und auf der Bestellbestätigung.
+    Der Anker lp-line-<id> ist das Sprungziel der Bestellsperre (order-guard.plugin.js).
+    Positionen ohne Druck (requiresArtwork: false laut /ld-proba/cart/artwork) blendet das JS-Plugin aus.
+#}
+{% block component_line_item_type_product_row %}
+    {{ parent() }}
+    {% if displayMode == 'default' and app.request.attributes.get('_route') in ['frontend.checkout.cart.page', 'frontend.checkout.confirm.page'] %}
+        {% block ld_proba_line_item_artwork %}
+            <div class="lp-line-artwork" id="lp-line-{{ lineItem.id }}" tabindex="-1">
+                <p class="lp-line-artwork__title">{{ 'ldProba.lineItem.title'|trans|sw_sanitize }}</p>
+                {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
+                    lpTarget: { lineItemId: lineItem.id },
+                    lpDataOption: null
+                } %}
+            </div>
+        {% endblock %}
+    {% endif %}
+{% endblock %}

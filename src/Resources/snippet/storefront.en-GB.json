@@ -1,0 +1,209 @@
+{
+    "ldProba": {
+        "lineItem": {
+            "title": "Print file"
+        },
+        "upload": {
+            "loading": "Preparing upload …",
+            "loadError": "The upload is not available right now. Please reload the page.",
+            "fake": "Test mode: the file is not really transferred.",
+            "drop": "Drag your print file here or",
+            "choose": "Choose file",
+            "chooseOther": "Choose another file",
+            "formats": "Allowed: %formats%",
+            "maxSize": "up to %size%",
+            "single": "One file per item. Please put several pages or designs into one multi-page PDF.",
+            "preferred": "recommended",
+            "takeoverFormats": "Also allowed: %formats%.",
+            "takeoverNoCheck": "Artwork service: we do not check your file automatically; we prepare it for you.",
+            "listLabel": "Your file",
+            "status": {
+                "queued": "Waiting to upload …",
+                "uploading": "Uploading …",
+                "done": "Uploaded",
+                "failed": "Upload failed:",
+                "rejected": "Not possible:",
+                "interrupted": "Upload interrupted at %percent% %. Please choose the same file again to continue from there.",
+                "resumeAt": "Already transferred: %percent% %."
+            },
+            "progress": "%percent% % · %loaded% of %total%",
+            "progressLabel": "Upload of %name%",
+            "error": {
+                "format": "We cannot process this file format. Allowed: %formats%.",
+                "empty": "The file is empty. Please check the file and choose it again.",
+                "tooLarge": "The file is larger than %maxSize%. Please send it another way, for example via WeTransfer to %mail%.",
+                "multiple": "Please choose only one file. Put several pages or designs into one multi-page PDF.",
+                "network": "The connection was interrupted. Please try again.",
+                "server": "The file could not be accepted. Please try again.",
+                "generic": "We cannot accept this file."
+            },
+            "remove": "Remove",
+            "removeLabel": "Remove %name%",
+            "cancel": "Cancel",
+            "cancelLabel": "Cancel upload of %name%",
+            "retry": "Try again",
+            "retryLabel": "Upload %name% again",
+            "live": {
+                "started": "Upload of %name% started.",
+                "done": "%name% uploaded.",
+                "failed": "%name%: %reason%",
+                "rejected": "%name%: %reason%",
+                "removed": "%name% removed.",
+                "cancelled": "Upload of %name% cancelled.",
+                "replaced": "%old% is replaced by %name%.",
+                "resumed": "Upload of %name% continues at %percent% %.",
+                "acked": "Note confirmed.",
+                "unacked": "Confirmation withdrawn.",
+                "delivery": "Delivery of files: %choice%."
+            },
+            "chooseAgain": "Choose file again",
+            "chooseAgainLabel": "Choose %name% again and continue the upload",
+            "discard": "Discard",
+            "discardLabel": "Discard the interrupted upload of %name%",
+            "check": {
+                "title": "Quick check",
+                "summary": {
+                    "ok": "Everything is fine.",
+                    "warning": "Please read the notes.",
+                    "error": "The file has errors. Please correct it and upload it again.",
+                    "not_checked": "We will check some points after you order.",
+                    "skipped": "Artwork service: we check and prepare your file after you order."
+                },
+                "approvalsOpen": "Please confirm %count% note(s).",
+                "status": {
+                    "ok": "Fine",
+                    "warning": "Note",
+                    "error": "Error",
+                    "not_checked": "Checked later",
+                    "skipped": "Not checked"
+                },
+                "fix": "What to do?",
+                "pages": "page %pages%",
+                "okCount": "%count% points fine",
+                "approve": "I have read the note and want it printed like this.",
+                "ackError": "Your confirmation could not be saved. Please try again."
+            },
+            "delivery": {
+                "legend": "How will your print files reach us?",
+                "required": "(required)",
+                "upload": "Upload now",
+                "later": "Upload later",
+                "external": "Send another way",
+                "laterText": "You can upload the print files after ordering in your account or via the link in our e-mail. We will remind you daily until they arrive.",
+                "dateNote": "The delivery date counts from the day we receive the print files.",
+                "channel": "How will you send the files?",
+                "channelChoose": "Please choose …",
+                "note": "Note for us (optional)",
+                "notePlaceholder": "e.g. link or sender",
+                "externalText": "Please send the print files to",
+                "missing": {
+                    "choose": "Please choose how the print files will reach us.",
+                    "channel": "Please choose how you will send the files."
+                },
+                "suggestExternal": "Send another way",
+                "saveError": "Your choice could not be saved. Please try again."
+            },
+            "guard": {
+                "titleBlock": "Please complete the print file details before ordering:",
+                "titleRemind": "Print file details are still missing for %count% item(s):",
+                "position": "Item",
+                "reason": {
+                    "choice": "Please choose how the print files will reach us.",
+                    "approval": "Please confirm the notes on your file.",
+                    "question": "Please answer the question about your file.",
+                    "other": "Some print file details are missing. Please check your items.",
+                    "contour": "Please choose which colour your cut line is."
+                }
+            },
+            "configurator": {
+                "hint": "Optional: you can upload your print file here – or later in the cart.",
+                "rechecked": "Quick check with the new configuration:",
+                "attached": "“%name%” has been added to the cart.",
+                "attachError": "The file could not be added to the cart. Please upload it again in the cart."
+            },
+            "link": {
+                "title": "Upload new print files",
+                "order": "Order %number%",
+                "position": "Item %position%",
+                "problemTitle": "What needs to change in your file",
+                "messageDate": "Our message from %date%",
+                "rejectedFile": "Previous file: %name%",
+                "targetTitle": "What the new file needs",
+                "targetFormat": "Final size",
+                "targetBleed": "Bleed",
+                "targetBleedValue": "%mm% mm per side (file %width% × %height% mm)",
+                "targetQuantity": "Quantity",
+                "targetSides": "Sides",
+                "sidesOne": "single-sided",
+                "sidesBoth": "double-sided",
+                "uploadTitle": "Upload new file",
+                "attach": "Send new files",
+                "attaching": "Sending …",
+                "attachHint": "The new file replaces the previous one. We will check it and get in touch if anything is still missing.",
+                "attachError": "The new files could not be sent. Please try again.",
+                "attachBlocked": {
+                    "noFile": "Please upload the new file first.",
+                    "uploading": "Please wait until the file has been uploaded.",
+                    "approval": "Please confirm the notes on your file first.",
+                    "question": "Please answer the question about your file first."
+                },
+                "validUntil": "This link is valid until %date%.",
+                "invalid": "This link is invalid.",
+                "expired": "This link has expired.",
+                "expiredAt": "It was valid until %date%.",
+                "used": "Thank you! Your new print files have arrived. We will check them and get in touch if anything is still missing.",
+                "closed": "You cannot upload new files for this item here at the moment.",
+                "contact": "Please send the print files to %mail% and quote your order number.",
+                "targetSafety": "Safety margin",
+                "targetSafetyValue": "%mm% mm from the edge – keep important content inside"
+            },
+            "preview": {
+                "show": "Show preview",
+                "alt": "Preview of %name%, page %page%, final size %size%",
+                "trim": "Final size %size% (cut here)",
+                "bleed": "Bleed (trimmed off)",
+                "safety": "Safety margin %mm% mm – keep important content inside",
+                "none": "We show no preview for this format, only the dimensions.",
+                "pdfLoading": "Creating the PDF preview …",
+                "pdfError": "The PDF preview could not be created; here you see the dimensions."
+            },
+            "pages": {
+                "title": "Splitting the quantity",
+                "introEven": "Your file has %total% pages. We print each page %each% times (%quantity% pieces in total). You can change the split.",
+                "introManual": "Your file has %total% pages. Please split the %quantity% pieces across the pages.",
+                "page": "Page %page%",
+                "pieces": "pcs",
+                "sumEmpty": "Please enter a quantity for every page (%quantity% in total).",
+                "sumOk": "Total %sum% of %quantity% pieces – fine.",
+                "sumMissing": "Total %sum% of %quantity% pieces – %diff% missing.",
+                "sumOver": "Total %sum% of %quantity% pieces – %diff% too many.",
+                "save": "Save split",
+                "saved": "Split saved.",
+                "saveError": "Your entry could not be saved. Please try again.",
+                "questionOpen": "Please choose an answer – you cannot order before that.",
+                "uploadMore": "Please use “Choose another file” to upload a file with front and back.",
+                "questionOpenLink": "Please choose an answer – you cannot send the new files before that.",
+                "introEvenSides": "Your file has %total% pages, i.e. %motifs% designs with front and back. We print each design %each% times (%quantity% pieces in total). You can change the split.",
+                "introManualSides": "Your file has %total% pages, i.e. %motifs% designs with front and back. Please split the %quantity% pieces across the designs.",
+                "motifBoth": "Design %motif% (page %front% + %back%)",
+                "motifFront": "Design %motif% (page %front%)"
+            },
+            "contour": {
+                "question": "Which colour is your cut line?",
+                "intro": "We found several spot colours in your file and are not sure which one is the line for contour cutting.",
+                "none": "None of them – the cut line is missing",
+                "noneHint": "Then the cut line is missing. Please create it as a separate spot colour and upload the file again via “Choose another file”.",
+                "open": "Please choose a colour – you cannot order before that.",
+                "chosen": "Cut line: %color%.",
+                "howTo": "How to create a cut line",
+                "step1": "Draw the contour as a path (stroke without fill) exactly where the cut should be.",
+                "step2": "Give the stroke its own spot colour named “CutContour” (e.g. 100 % magenta).",
+                "step3": "Set the stroke to “overprint”, so the design underneath stays complete.",
+                "step4": "Save as PDF without converting the spot colour to CMYK and upload the file again."
+            }
+        }
+    },
+    "checkout": {
+        "ld-proba-artwork-missing": "Print file details are missing for “%name%”. Please choose how the files will reach us, confirm open notes or answer the question about the file."
+    }
+}

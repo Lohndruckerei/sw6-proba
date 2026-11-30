@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Proba Upload – Testseite</title>
+    <!-- Bootstrap wie im Shopware-Theme (nur für die Testseite) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/src/Resources/app/storefront/src/scss/base.scss">
+</head>
+<body class="p-3">
+<main class="container" style="max-width: 960px">
+    <h1 class="h4">Proba Upload – Testseite</h1>
+    <p class="text-secondary small">
+        Ohne Shop, Testbetrieb mit den Beispielfällen aus <code>docs/contract/fixtures</code>.
+        <a href="?">Standard</a> · <a href="?dataOption=takeover">Übernahme offener Daten</a> · <a href="?locale=en-GB">English</a>
+        · <a href="?context=configurator">Konfigurator (Mensura nachgespielt)</a>
+    </p>
+    <div class="mb-2" data-lp-mensura-sim hidden>
+        <span class="small text-secondary">Mensura nachspielen:</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-sim-format="1000x700">Format 1000 × 700</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-sim-format="1200x800">Format 1200 × 800</button>
+        <button type="button" class="btn btn-sm btn-primary" data-sim-cart>In den Warenkorb</button>
+    </div>
+    <div class="card"><div class="card-body">
+        <p class="lp-line-artwork__title">Aluverbund 3 mm, 600 × 400 mm</p>
+        <div data-ld-proba-upload></div>
+    </div></div>
+</main>
+<script type="module">
+    // Ersatz für Shopwares PluginBaseClass (nur was der Baustein braucht)
+    window.PluginBaseClass = class {
+        constructor(el, options = {}) {
+            this.el = el;
+            this.options = { ...this.constructor.options, ...options };
+            this.$emitter = { publish: (name, detail) => console.log('[event]', name, detail) };
+            this.init();
+        }
+    };
+    const params = new URLSearchParams(location.search);
+    const locale = params.get('locale') || 'de-DE';
+    const flatten = (obj, prefix = '') => Object.entries(obj).reduce((acc, [k, v]) => (v && typeof v === 'object' ? { ...acc, ...flatten(v, prefix ? `${prefix}.${k}` : k) } : { ...acc, [prefix ? `${prefix}.${k}` : k]: v }), {});
+    const snippets = await (await fetch(`/src/Resources/snippet/storefront.${locale}.json`)).json();
+    const { default: Plugin } = await import('/src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
+    const { FakeClient } = await import('/src/Resources/app/storefront/src/ld-proba-upload/api-client.js');
+    const F = '/docs/contract/fixtures';
+    const get = async (p) => (await fetch(`${F}/${p}.json`)).json();
+    const names = { pdfOk: 'pdf-ok', ohneBeschnittRgb: 'pdf-ohne-beschnitt-rgb', dreiSeiten: 'pdf-3-seiten-30-stueck', konturUnklar: 'pdf-freiform-konturfarbe-unklar', freiformOhneKontur: 'pdf-freiform-ohne-kontur', jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite', zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau' };
+    const uploads = {};
+    for (const [k, f] of Object.entries(names)) uploads[k] = await get(`upload/${f}`);
+    const fixtures = { options: await get('options'), uploads, quickCheck: { formatGeaendert: await get('quick-check/format-geaendert') } };
+    // Wie im Shop mit fake: true, nur die Fixtures kommen per fetch statt aus dem Bundle
+    class TestPlugin extends Plugin {
+        async createClient() { return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption }); }
+        resolveDataOption() { return this.options.dataOption; }
+    }
+    const el = document.querySelector('[data-ld-proba-upload]');
+    const configurator = params.get('context') === 'configurator';
+    window.lpPlugin = new TestPlugin(el, {
+        storefrontUrl: '', target: configurator ? { productId: 'demo' } : { lineItemId: 'test' }, dataOption: params.get('dataOption'), locale,
+        texts: flatten(snippets.ldProba.upload), fake: true, context: configurator ? 'configurator' : 'cart', productId: configurator ? 'demo' : null,
+    });
+    if (configurator) {
+        const sim = document.querySelector('[data-lp-mensura-sim]');
+        sim.hidden = false;
+        const fire = (name, detail) => document.dispatchEvent(new CustomEvent(name, { detail }));
+        const format = (f) => { const [width, height] = f.split('x').map(Number); fire('ldMensura:configurationChange', { productId: 'demo', configuration: { materialId: 'alu-3mm', format: { width, height }, motifs: 1, perMotif: 1 } }); };
+        sim.addEventListener('click', (e) => {
+            const f = e.target.closest('[data-sim-format]');
+            if (f) format(f.getAttribute('data-sim-format'));
+            if (e.target.closest('[data-sim-cart]')) fire('ldMensura:cartAdded', { ok: true, lineItemId: 'neue-position' });
+        });
+        document.addEventListener('ldProba:configuratorArtwork', (e) => console.log('[an Mensura]', e.detail));
+        await window.lpPlugin.ready;
+        format('1000x700');
+    }
+</script>
+</body>
+</html>
