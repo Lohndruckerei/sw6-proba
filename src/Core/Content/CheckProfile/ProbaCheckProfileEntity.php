@@ -19,6 +19,7 @@ class ProbaCheckProfileEntity extends Entity
     protected ?string $materialId = null;
     protected ?string $checkOption = null;
     protected ?float $bleedMm = null;
+    protected ?float $safetyMm = null;
     protected bool $alwaysManual = false;
     protected ?int $minDpi = null;
     protected ?int $warnDpi = null;
@@ -42,6 +43,8 @@ class ProbaCheckProfileEntity extends Entity
     public function setCheckOption(?string $checkOption): void { $this->checkOption = $checkOption; }
     public function getBleedMm(): ?float { return $this->bleedMm; }
     public function setBleedMm(?float $bleedMm): void { $this->bleedMm = $bleedMm; }
+    public function getSafetyMm(): ?float { return $this->safetyMm; }
+    public function setSafetyMm(?float $safetyMm): void { $this->safetyMm = $safetyMm; }
     public function getAlwaysManual(): bool { return $this->alwaysManual; }
     public function setAlwaysManual(bool $alwaysManual): void { $this->alwaysManual = $alwaysManual; }
     public function getMinDpi(): ?int { return $this->minDpi; }

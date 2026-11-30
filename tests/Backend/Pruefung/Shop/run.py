@@ -154,6 +154,13 @@ def test_order_and_workflow():
     c = s.mensura(ALU, 1000, 700, per=5)
     d = s.mensura(ALU, 1000, 700, per=5)
     e = s.mensura(ALU, 1000, 700, per=5)
+    f = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')   # Antwort im Warenkorb, bleibt nach der Bestellung
+    g = s.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')   # später; Link mit Frage zur Rückseite
+    h = s.mensura(ALU, 100, 100, per=5)                      # später; Link mit dreiseitiger Datei und Aufteilung
+    st, flyer = s.upload('flyer.pdf', pdf(148, 210, bleed=2), {'lineItemId': f})
+    s('PATCH', f'/ld-proba/cart/line-item/{f}/artwork', {'uploadIds': [flyer['id']], 'answers': [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}]})
+    s('PATCH', f'/ld-proba/cart/line-item/{g}/artwork', {'delivery': 'later'})
+    s('PATCH', f'/ld-proba/cart/line-item/{h}/artwork', {'delivery': 'later'})
     for li, data in ((a, pdf(1000, 1000, bleed=2)), (b, pdf(1000, 1000, bleed=2)), (c, pdf(trim=False))):
         st, up = s.upload('datei.pdf', data, {'lineItemId': li})
         s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
@@ -168,6 +175,33 @@ def test_order_and_workflow():
     R.check('ohne Daten-Option, Beschnitt fehlt: manual_review', arts[c]['status'] == 'manual_review', arts[c])
     R.check('später: missing; anderer Weg: external_pending', arts[d]['status'] == 'missing' and arts[e]['status'] == 'external_pending', (arts[d], arts[e]))
     st, ord_ = ADMIN('POST', '/search/order', {'ids': [o['id']], 'associations': {'tags': {}}})
+    akte_f = kernel({'action': 'artwork', 'artworkId': arts[f]['id']})['result']
+    R.check('Antwort aus dem Warenkorb bleibt nach der Bestellung (back_same)', akte_f['files'][0]['answers'] == [{'uploadId': flyer['id'], 'key': 'pages.sides', 'answer': 'back_same'}], akte_f['files'][0].get('answers'))
+    R.check('Sicherheitsabstand in der Akte (3 mm)', akte_f['files'][0]['pageList'][0].get('safetyMm') == 3.0, akte_f['files'][0]['pageList'])
+
+    # Link mit Frage zur Rückseite (Store-API 0.4)
+    r = kernel({'action': 'reject', 'artworkId': arts[g]['id'], 'versionId': None, 'text': 'Bitte Druckdaten senden.'})
+    tok_g = r['result']['token']
+    st, view = s('GET', f'/ld-proba/artwork-link/{tok_g}')
+    R.check('Link-Stand mit Sicherheitsabstand', st == 200 and view['target'].get('safetyMm') == 3.0, view.get('target'))
+    st, up = s.upload('flyer-vorne.pdf', pdf(148, 210, bleed=2), {'linkToken': tok_g})
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_g}/attach', {'uploadId': up['id']})
+    R.check('attach ohne Antwort auf die Rückseiten-Frage: 422 ANSWER_MISSING', st == 422 and res['errors'][0]['code'] == 'PROBA__ANSWER_MISSING', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_g}/attach', {'uploadId': up['id'], 'answers': [{'key': 'pages.sides', 'answer': 'egal'}]})
+    R.check('ungültige Antwort: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__ANSWER_INVALID', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_g}/attach', {'uploadId': up['id'], 'answers': [{'key': 'pages.sides', 'answer': 'back_blank'}]})
+    akte_g = kernel({'action': 'artwork', 'artworkId': arts[g]['id']})['result']
+    R.check('attach mit Antwort: used, Antwort an der Version', st == 200 and res['state'] == 'used' and akte_g['files'][0]['answers'] == [{'uploadId': up['id'], 'key': 'pages.sides', 'answer': 'back_blank'}], (st, res, akte_g['files'][0].get('answers')))
+
+    # Link mit dreiseitiger Datei und Aufteilung
+    r = kernel({'action': 'reject', 'artworkId': arts[h]['id'], 'versionId': None, 'text': 'Bitte Druckdaten senden.'})
+    tok_h = r['result']['token']
+    st, up = s.upload('drei-motive.pdf', pdf(100, 100, bleed=2, pages=3), {'linkToken': tok_h})
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_h}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 2}, {'page': 2, 'quantity': 2}]})
+    R.check('Aufteilung ≠ Stückzahl: 422', st == 422 and res['errors'][0]['code'] == 'PROBA__DISTRIBUTION_SUM', res)
+    st, res = s('POST', f'/ld-proba/artwork-link/{tok_h}/attach', {'uploadId': up['id'], 'distribution': [{'page': 1, 'quantity': 2}, {'page': 2, 'quantity': 2}, {'page': 3, 'quantity': 1}]})
+    akte_h = kernel({'action': 'artwork', 'artworkId': arts[h]['id']})['result']
+    R.check('attach mit Aufteilung: used, Aufteilung an der Version', st == 200 and [d['quantity'] for d in akte_h['files'][0]['distribution']] == [2, 2, 1], (st, res, akte_h['files'][0].get('distribution')))
     R.check('Flow auf proba.artwork.approved ausgelöst', any(t['id'] == tag for t in ord_['data'][0]['tags']), ord_['data'][0]['tags'])
 
     art = arts[c]
@@ -212,7 +246,7 @@ def test_query(o):
     lists = {area: kernel({'action': 'list', 'area': area, 'request': {'limit': 100}})['result'] for area in ('eingang', 'pruefung', 'ausgang', 'freigabe')}
     R.check('Zähler passen zu den Listen', all(counts['areas'][a]['total'] == lists[a]['total'] for a in lists), (counts, {a: lists[a]['total'] for a in lists}))
     archiv = kernel({'action': 'list', 'area': 'archiv', 'request': {'term': o['orderNumber']}})['result']
-    R.check('Archiv: Suche nach Bestellnummer findet 5 Positionen', archiv['total'] == 5, archiv['total'])
+    R.check('Archiv: Suche nach Bestellnummer findet 8 Positionen', archiv['total'] == 8, archiv['total'])
     one = next(i for i in archiv['items'] if i['status'] == 'manual_review')
     akte = kernel({'action': 'artwork', 'artworkId': one['artworkId']})['result']
     viewer = kernel({'action': 'artwork', 'artworkId': one['artworkId'], 'asViewer': True})['result']

@@ -206,7 +206,7 @@ class QuickCheckService
                     }
                 }
             }
-            $pageList[] = ['page' => $page['page'], 'trimMm' => $trim, 'bleedMm' => $sides, 'effectiveDpi' => null];
+            $pageList[] = ['page' => $page['page'], 'trimMm' => $trim, 'bleedMm' => $sides, 'effectiveDpi' => null, 'safetyMm' => (float) ($profile['safetyMm'] ?? 3.0)];
             if ($width !== null && $height !== null && !self::fits($trim['width'], $trim['height'], $width, $height)) {
                 $wrong[] = $page['page'];
                 $first ??= $trim;
@@ -310,6 +310,7 @@ class QuickCheckService
             'trimMm' => $trim,
             'bleedMm' => ['top' => 0, 'right' => 0, 'bottom' => 0, 'left' => 0],
             'effectiveDpi' => $dpi,
+            'safetyMm' => (float) ($profile['safetyMm'] ?? 3.0),
         ]] : [];
 
         if ($bleed > 0) {

@@ -113,7 +113,7 @@ class OrderArtworkService
     {
         $payload = $lineItem->getPayload() ?? [];
         $artwork = (\is_array($payload[CartArtworkService::PAYLOAD_KEY] ?? null) ? $payload[CartArtworkService::PAYLOAD_KEY] : []) + [
-            'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [], 'cutContourColor' => null,
+            'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [], 'cutContourColor' => null, 'answers' => [],
         ];
         $configuration = $payload[CartArtworkService::MENSURA_KEY]['configuration'] ?? null;
         $target = \is_array($configuration) ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity()) : null;
@@ -162,6 +162,7 @@ class OrderArtworkService
                 'quickCheck' => $quickCheck,
                 'quickCheckStatus' => $upload->getQuickCheckStatus(),
                 'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
+                'answers' => array_values(array_filter((array) ($artwork['answers'] ?? []), static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
                 'checkItems' => self::checkItems($quickCheck),
             ];
         }
