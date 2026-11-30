@@ -363,6 +363,51 @@ paths:
         '404': { description: unbekannt }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /_action/ld-proba/artwork/{artworkId}/approval:
+    post:
+      summary: Korrekturabzug senden bzw. neu senden (0.4, K2, Q24)
+      description: |
+        Sendet den Korrekturabzug der aktuellen Version (`ApprovalService::request()`): Status → `awaiting_approval`,
+        Ereignisse `proba.artwork.approval_requested` (Link `/ld-proba/freigabe/{token}`, Mail per Flow) und
+        `proba.artwork.status_changed`. Ein offener älterer Abzug wird `superseded`, die Erinnerungen beginnen neu.
+        Erlaubt in `checking`, `manual_review`, `in_work`, `awaiting_approval` (neu senden), `approved`.
+        409 `PROBA__VERSION_OUTDATED` (versionId nicht aktuell) bzw. `PROBA__STATUS_NOT_ALLOWED` (anderer Status),
+        jeweils mit der Akte in `meta.artwork`.
+      operationId: probaArtworkApprovalRequest
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: 'schema/admin-action.schema.json#/$defs/approvalRequest' }
+      responses:
+        '200': { description: neue Akte (approval mit state open), content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '404': { description: unbekannte Position }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/artwork/{artworkId}/approval/reminders/restart:
+    post:
+      summary: Erinnerungen an den offenen Korrekturabzug neu starten (0.4, Q24)
+      description: |
+        Nach der dritten Erinnerung (`approval.remindersStoppedAt`) bzw. jederzeit bei offenem Abzug: Zähler auf 0,
+        die nächste Erinnerung kommt am nächsten Werktag ab 8 Uhr (`ApprovalReminderService::restart()`, protokolliert).
+        Kein offener Korrekturabzug: 409 `PROBA__APPROVAL_NOT_OPEN` mit der Akte in `meta.artwork`.
+      operationId: probaArtworkApprovalRemindersRestart
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { reason: { type: [string, 'null'], maxLength: 1000 } } }
+      responses:
+        '200': { description: neue Akte (approval.reminderCount 0), content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '404': { description: unbekannte Position }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /_action/ld-proba/message-blocks:
     get:
       summary: Aktive Textbausteine für Fehlermeldungen und Rückfragen (Sprache des Benutzers)
