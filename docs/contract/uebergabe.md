@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.4
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.5 (Entwurf)
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -67,6 +67,30 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
   verlängern bzw. neu senden;
   Storefront-Route `GET /ld-proba/supplier-download/{token}` (und `/{token}/{datei}`); jeder Abruf wird protokolliert
   (`proba.artwork.handover_downloaded`). Neue Version oder Datentausch sperrt den alten Link (L6).
+
+### 4.1 Auftragsblatt technisch (1.5, Entwurf 2026-11-30, Zuschnitt vom Benutzer freigegeben)
+
+- **Dokumenttyp** `ld_proba_job_sheet` („Auftragsblatt Druckdaten“ / „Job sheet artwork“), eigener Nummernkreis
+  `document_ld_proba_job_sheet` (Vorgabe `AB-{n}`), Grundeinstellungen unter Einstellungen → Dokumente (Dateipräfix
+  `auftragsblatt_`, Logo und Absender wie bei den Shopware-Dokumenten). Vorlage
+  `@LdProba/documents/job_sheet.html.twig` auf Basis von `@Framework/documents/base.html.twig`, in Blöcke geteilt
+  (`ld_proba_job_sheet_*`), im Theme überschreibbar. Das Dokument erscheint bei den Dokumenten der Bestellung.
+- **Erzeugt** bei jeder Übergabe (`release`, ein PDF je Übergabe) über den Shopware-`DocumentGenerator` mit
+  `config.ldProba.handoverId`. Erneutes Senden nutzt dasselbe Blatt. Schlägt das Erzeugen fehl, läuft die Übergabe
+  ohne Blatt weiter (`handovers[].jobSheet.error`, Protokoll `handover.job_sheet_failed`).
+- **Inhalt**: Bestellung (Nummer, Datum, Kunde), Position (Nummer, Bezeichnung, Stückzahl), Konfiguration (Sollwerte
+  und Optionen aus dem Mensura-Schnappschuss), Version und Dateiname, Seiten mit Endformat und Beschnitt, Aufteilung je
+  Seite, Antworten (z. B. Rückseite gleich), Konturfarbe, Prüfergebnis (Checkliste der Version mit Ergebnis und wer
+  abgehakt hat), Kundenfreigaben (Regel, Wortlaut, Zeitpunkt, Quelle), Ziel. Vorschau erst, wenn es Vorschaubilder vom
+  Server gibt. **Nur bei Lieferanten** zusätzlich Liefertermin (Lieferung der Bestellung `shippingDateLatest`, sonst
+  `deliveryDate` aus dem Mensura-Schnappschuss) und Versandart (Versandart der Lieferung; Vectura lose, nur was an der
+  Bestellung steht). Bei intern keine Station und Maschine (Opus-Laufzettel, Q30).
+- **Im Paket** als eigener Eintrag in `ld_proba_handover.files` mit `kind: job_sheet` (Name
+  `{Bestellnummer}_{Position}_auftragsblatt.pdf`), damit auch im Lieferanten-Download (einzeln und im ZIP), in den
+  Dateien für `SupplierArtworkService::send`, im Ereignis `proba.artwork.released` (`files[]`, dort ebenfalls mit
+  `kind`) und in `ArtworkFileProvider::releasedFiles()`. Druckdateien haben `kind: artwork`.
+- **Akte** (Admin-API 0.3): `handovers[].jobSheet` {documentId, documentNumber, deepLinkCode, fileName, error} und
+  `handovers[].files[].kind`.
 
 ## 5. Wege der Übergabe
 

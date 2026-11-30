@@ -565,6 +565,13 @@
               },
               "archiveDeleted": {
                 "type": "boolean"
+              },
+              "kind": {
+                "enum": [
+                  "artwork",
+                  "job_sheet"
+                ],
+                "description": "artwork = Druckdatei der Version, job_sheet = Auftragsblatt (PDF, ab 0.3)"
               }
             }
           }
@@ -593,6 +600,48 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "jobSheet": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Auftragsblatt dieser Übergabe (Shopware-Dokumenttyp ld_proba_job_sheet, ab 0.3). Öffnen über die Shopware-Route GET /api/_action/document/{documentId}/{deepLinkCode}. null = noch keins bzw. Erzeugen fehlgeschlagen (dann error)",
+          "properties": {
+            "documentId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "documentNumber": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "deepLinkCode": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fileName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Name im Paket, z. B. 10064_2_auftragsblatt.pdf"
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Fehlertext, wenn das Auftragsblatt nicht erzeugt werden konnte (die Übergabe läuft trotzdem)"
+            }
+          }
         }
       }
     },

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -9,6 +9,9 @@ info:
     **0.2 (Stufe 5, Übergabe, docs/contract/uebergabe.md 3.)**: approve, release, resend; Akte mit `destination`
     (Ziel der Übergabe, nicht zu verwechseln mit `target` = Sollwerte) und `handovers`; `allowedActions` um `resend`.
     `reject.linkValidDays` ohne Angabe = Einstellung `customerLinkDays` (Grenze 365). Nur Ergänzungen. Dienste der Prüfung: `ArtworkWorkflowService::approve`, `HandoverService::target/release/resend/forArtwork`.
+    **0.3 (Entwurf, Auftragsblatt, uebergabe.md 4.1)**: `handovers[].jobSheet` {documentId, documentNumber, deepLinkCode,
+    fileName, error} und `handovers[].files[].kind` (`artwork` | `job_sheet`). Das PDF öffnet der Arbeitsplatz über die
+    Shopware-Route `GET /api/_action/document/{documentId}/{deepLinkCode}`. Nur Ergänzungen.
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
