@@ -340,8 +340,30 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
 | Q17 | Pflicht-Sichtung (Roll-up u. Ä.) | **im Proba-Prüfprofil** („immer manuell prüfen“) |
 | Q18 | Beschnitt je Material | **im Proba-Prüfprofil** (ohne Angabe 2 mm) |
 
+### Entscheidungen vom 2026-11-30
+
+Druckfreigabe des Korrekturabzugs (Store-API 0.5.1, `docs/contract/README.md` „Druckfreigabe“):
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q24 | Gültigkeit des Freigabe-Links | **14 Tage** (einstellbar, siehe Q21); Erinnerung wie bei fehlenden Daten (täglich, Werktage, Q16); Mitarbeiter kann neu senden |
+| Q25 | Status nach „Ändern“ | nur **mit Kommentar**; zurück nach `manual_review`, bei „Übernahme offener Daten“ nach `in_work`; Ereignis `proba.artwork.approval_declined` |
+| Q26 | Name des Freigebenden | **optional**, vorbelegt mit dem Namen aus der Bestellung; Zeitpunkt, IP und Version sind der Nachweis |
+| Q27 | Teilfreigabe einzelner Seiten | **nein**, immer der ganze Korrekturabzug |
+
+Übergabe an Produktion und Lieferanten (Entwurf `contract/uebergabe` 0.2, Abschnitt 8; noch mit Ordo, LieferLotse
+und Opus abzustimmen):
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q19 | Ziel je Position | je Material **mehrere Lieferanten mit einem Standard**, gepflegt im **LieferLotse**; interne Produktion ist der Lieferant **„INTERN“**; Umleitung wählt der Mitarbeiter **in Ordo**, Proba übernimmt das Ziel |
+| Q20 | Rechte | **zwei Rechte**: Freigeben `ld_proba.editor`, Übergeben `ld_proba.release` |
+| Q21 | Gültigkeit der Links, Archiv | Dauer **einstellbar** (Lieferant und Kunde getrennt, Vorgabe 14 Tage); Druckdaten-**Archiv als Modul „Ordo Archiv“** in Ordo, für Ordo, Proba, Opus und die Leitung **immer** zugänglich (ersetzt E4 „Netzlaufwerk“ als Ablageort, sobald umgesetzt) |
+| Q22 | Automatische Übergabe | **erst per Klick**, später optional automatisch |
+| Q23 | Auftragsblatt | **Shopware-Dokument**, vom Benutzer anpassbar |
+
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q19.
+Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q28.

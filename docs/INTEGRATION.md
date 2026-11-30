@@ -5,14 +5,15 @@ Namen und Migrationsbereiche stehen zentral in `../sw6-ordo/docs/INTEGRATION.md`
 anbietet und von den anderen braucht. Alles ist lose gekoppelt: IDs ohne Fremdschlüssel, Events, Payload.
 Jedes Plugin läuft auch allein. Fehlt ein Partner, blendet Proba die Funktion aus.
 
-Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abgestimmt und erst dann umgesetzt.
+Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abgestimmt und erst dann umgesetzt.
 
 ## 1. Proba bietet an
 
 | Was | Form | Für |
 |---|---|---|
 | Status je Position | Service `ArtworkStatusProvider::forOrder($orderId)` / `forLineItem($id)` → Status (KONZEPT 3.3), aktuelle Version, Checkliste kurz, offene Aktion für den Kunden | Ordo, Partnerportal, Opus |
-| Ereignisse | Flow/Events `proba.artwork.uploaded`, `.quick_checked`, `.checked`, `.rejected`, `.question`, `.approval_requested`, `.awaiting`, `.received`, `.reminded`, `.reminders_exhausted`, `.approved`, `.released`, `.handover_sent`, `.handover_failed`, `.handover_downloaded`, `.exchange_requested`, `.exchange_decided`, `.superseded` | alle, Mails |
+| Ereignisse | Flow/Events `proba.artwork.uploaded`, `.quick_checked`, `.checked`, `.rejected`, `.question`, `.approval_requested`, `.awaiting`, `.received`, `.reminded`, `.reminders_exhausted`, `.approved`, `.approval_declined` (Kunde will beim Korrekturabzug Änderungen, Q25), `.released`, `.handover_sent`, `.handover_failed`, `.handover_downloaded`, `.exchange_requested`, `.exchange_decided`, `.superseded` | alle, Mails |
+| Statuswechsel (allgemein) | Flow-Ereignis `proba.artwork.status_changed` bei **jedem** echten Statuswechsel, auch ohne Kundenmail (`checking`, `manual_review`, manuelles `approved`, `released` …) und beim ersten Status nach dem Anlegen. Erst nach dem Speichern ausgelöst, zusätzlich zu den Ereignissen oben (Reihenfolge nicht garantiert). `getArtwork()`: `id`, `lineItemId`, `lineItemLabel`, `orderId`, `status`, `previousStatus` (null beim Anlegen), `reason`, `actor` (Benutzer-ID oder `system`), `actorType` (`user`/`customer`/`system`). Klasse `Core\Event\Flow\ArtworkStatusChangedEvent`, seit e26727a | Ordo (Freigabe-Tor), alle |
 | Store-API | `docs/contract/store-api.yaml` (Upload, Schnellprüfung, Lieferweg, Aufteilung, Konturfarbe, Status) | Storefront, Partnerportal |
 | Datei der freigegebenen Version | Service `ArtworkFileProvider::releasedFiles($lineItemId)` (Pfad im privaten Dateisystem, Prüfsumme, Aufteilung) | Opus, LieferLotse |
 | Druckdatenpaket für Lieferanten | Service `SupplierPackageProvider::forOrder($orderId, $supplierId)` (Lieferdateien, Auftragsblatt, Download-Link) und Storefront-Route `GET /ld-proba/supplier-download/{token}` (signiert, ohne Login, begrenzt gültig) | LieferLotse, Lieferanten |
@@ -22,7 +23,8 @@ Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 
 | Thema | Vorschlag | Änderung in Mensura |
 |---|---|---|
-| Upload im Konfigurator (V1) | Proba hängt sich als eigener Block in die Konfigurator-Vorlage ein (Twig-Block `ld_mensura_configurator_artwork`, leer, wenn Proba fehlt) und schickt die `uploadIds` beim „In den Warenkorb“ mit | Block in `configurator.html.twig` vorsehen; Formularfeld `ldProba[...]` an die Position durchreichen |
+| Upload im Konfigurator (V1) | Proba füllt den Twig-Block `ld_mensura_configurator_artwork` (leer, wenn Proba fehlt). Nach `ldMensura:cartAdded` hängt Proba die Datei selbst an die neue Position (PATCH); die Position findet Proba als letzte mit `referencedId == productId`. Kein Formularfeld `ldProba[...]` nötig | **umgesetzt** in sw6-mensura 15aa2f0 (Block nach `#lm-configurator`). `detail.lineItemId` in `cartAdded` zurückgestellt (bräuchte Vertrag und Backend in Mensura) |
+| Schnellprüfung im Konfigurator | Proba hört auf `ldMensura:configurationChange` am `#lm-configurator` (bubbles, `detail {productId, configuration}`, Body wie `calculate`/`cart/add`) nach jedem frischen Berechnungsergebnis bei geänderter Konfiguration, auch bei Ergebnissen mit Fehlern; Proba vergleicht selbst und ignoriert Wiederholungen | **umgesetzt** in sw6-mensura 15aa2f0 (dort INTEGRATION.md 8) |
 | Vorschau / Teilung (V2) | Proba liefert Vorschaubild-URL, TrimBox/BleedBox in mm; Mensura zeichnet in F17 das Motiv als Hintergrund | JS-Ereignis `ldProba:preview` im Konfigurator empfangen |
 | Sollwerte | `ConfigurationReader::fromLineItem()` bzw. Schnappschuss: Endformat (mm), Schnittart (`cutType`: rechteckig, Freiform …), Motive, `perMotif`, Seiten je Motiv, Kalkulations- und Material-ID (für die Zuordnung des Proba-Prüfprofils), Teilung, max. Druckmaß, Daten-Option | Felder `cutType`, `sides`, `checkOption` im Payload ergänzen, falls noch nicht vorhanden (F16) |
 | Beschnitt je Material (Q10, Q18) | wird **in Proba** am Prüfprofil gepflegt (Platten 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm) | nichts |
@@ -55,6 +57,13 @@ Stand: 2026-11-29 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 
 ## 5. Ordo
 - Ordo-Status `artwork_check` liest `ArtworkStatusProvider`; Proba-Ereignisse bewegen den Ordo-Status.
+- **Freigabe-Tor (Ordo Schritt 6a, `sw6-ordo/docs/INTEGRATION.md` „Proba (Schritt 6a)“)**: Ordo liest den Stand nur
+  über `ArtworkStatusProvider::forLineItem()`. Ereignisse `proba.artwork.*` sind nur der Anlass zum Neulesen, vor allem
+  `proba.artwork.status_changed` (1.). Die Druckdaten-Hälfte des Tors öffnet bei `approved`. Rückfall ist der Abgleich
+  `ordo:order:sync`.
+- **Ziel und Umleitung (Übergabe, Q19)**: Ordo bestimmt den Lieferanten je Position (Standard aus dem LieferLotse oder
+  umgeleitet) und bietet ihn lesend an (Vorschlag `PositionTargetProvider`, `contract/uebergabe` 2.). In Abstimmung.
+- **Archiv (Q21)**: Druckdaten-Archiv als Modul „Ordo Archiv“ in Ordo, auch für Proba und Opus zugänglich. In Abstimmung.
 - **Neuer Ordo-Status „Warten auf Druckdaten“** (Q1): bei `proba.artwork.awaiting`; verlassen bei `proba.artwork.received`.
   Der Liefertermin der Position wird dann aus dem Dateneingang neu berechnet (Mensura) und in Ordo aktualisiert.
 - **Kundenservice-Aufgabe** bei `proba.artwork.reminders_exhausted` (nach drei täglichen Erinnerungen): „Kunden wegen
@@ -83,3 +92,4 @@ Vorhanden im LieferLotse:
 | Ergebnis | Proba hört auf ein Ereignis (`lieferlotse.artwork.sent` / `.failed`) und protokolliert in `ld_proba_handover` | Ereignisse ergänzen |
 | Vorgaben je Lieferant (Q14) | Benennung, PDF/X, Beschnitt, Kontur separat, Aufteilung in Dateien | Felder am Lieferanten bzw. an der Schnittstelle `artwork_out` (`config`) |
 | Bestellung mit Druckdaten | Ist die Position bei Bestellversand schon freigegeben, hängt Proba die Links über `SupplierOrderBuiltEvent` gleich an die Bestellung (`addArtworkFile`) | nichts, besteht |
+| Lieferanten je Material (Q19) | Je Material (Mensura-ID, lose) mehrere mögliche Lieferanten mit einem Standard; interne Produktion als Lieferant „INTERN“ (Kennzeichen intern) | Zuordnung und lesender Dienst (Vorschlag `MaterialSupplierProvider`), in Abstimmung |
