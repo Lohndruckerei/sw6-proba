@@ -10,6 +10,10 @@ ZIP in `formats`) sind umgesetzt; 0.4 ergänzt `distribution`/`answers` beim `at
 Stufe 3 (Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung, Datei zuordnen).
 Routen für Kundenkonto, Korrekturabzug/Freigabe und Datentausch kommen mit Stufe 5/6.
 
+## Übergabe an Produktion und Lieferanten (Stufe 5)
+**Entwurf 0.1** zur Abstimmung: [uebergabe.md](uebergabe.md) – Freigeben, Übergeben, Paket mit Auftragsblatt und
+Download-Link, Wege über Opus und LieferLotse, Datenmodell `ld_proba_handover`, Ereignisse, offene Fragen Q19–Q23.
+
 ## Admin-API (Prüfung ↔ Arbeitsplatz)
 Die Prüfung liefert Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten, signierte Links,
 Ereignisse), der Arbeitsplatz stellt die Routen unter `/api/_action/ld-proba/…` bereit, prüft die Rechte `ld_proba.*`
