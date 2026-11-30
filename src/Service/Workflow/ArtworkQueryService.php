@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Service\Workflow;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
+use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
@@ -104,7 +105,55 @@ class ArtworkQueryService
             }
         }
 
-        return ['areas' => $areas];
+        // Kundenservice-Fälle (Admin-API 0.5): nach drei Erinnerungen bzw. Freigabe-Link abgelaufen
+        foreach ($areas as $area => $values) {
+            $areas[$area]['customerService'] = 0;
+        }
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsAnyFilter('status', [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::AWAITING_APPROVAL]))
+            ->addAssociation('approvals')
+            ->setLimit(self::MAX_LIST * 4);
+        $reasons = [];
+        foreach ($context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkRepository->search($criteria, $c)->getEntities()) as $artwork) {
+            $case = $this->customerService($artwork);
+            if ($case !== null) {
+                $reasons[] = $case['reason'];
+                ++$areas[self::areaOf($artwork->getStatus())]['customerService'];
+            }
+        }
+
+        return ['areas' => $areas, 'customerService' => CustomerServiceRules::counts($reasons)];
+    }
+
+    /**
+     * Fall für den Kundenservice (CustomerServiceRules) oder null.
+     *
+     * @return array{reason: string, since: string|null}|null
+     */
+    private function customerService(ProbaArtworkEntity $artwork): ?array
+    {
+        $latest = $this->latestApproval($artwork);
+
+        return CustomerServiceRules::reason(
+            $artwork->getStatus(),
+            $artwork->getRemindersStoppedAt(),
+            $latest !== null ? ApprovalRules::state($latest->getResult(), $latest->getSupersededAt(), $latest->getExpiresAt(),
+                $artwork->getStatus(), $artwork->getCurrentFileId(), $latest->getArtworkFileId()) : null,
+            $latest?->getRemindersStoppedAt(),
+            $latest?->getExpiresAt(),
+        );
+    }
+
+    private function latestApproval(ProbaArtworkEntity $artwork): ?ProbaApprovalEntity
+    {
+        $latest = null;
+        foreach ($artwork->getApprovals() ?? [] as $approval) {
+            if ($latest === null || $approval->getCreatedAt() > $latest->getCreatedAt()) {
+                $latest = $approval;
+            }
+        }
+
+        return $latest;
     }
 
     /**
@@ -174,7 +223,7 @@ class ArtworkQueryService
         return ['total' => \count($items), 'page' => $page, 'limit' => $limit, 'items' => \array_slice($items, ($page - 1) * $limit, $limit)];
     }
 
-    private const RANK = ['overdue' => 0, 'today' => 1, 'normal' => 2];
+    private const RANK = [CustomerServiceRules::URGENCY => -1, 'overdue' => 0, 'today' => 1, 'normal' => 2];
 
     /**
      * Akte einer Position (Vertrag admin-artwork.schema.json).
@@ -389,26 +438,13 @@ class ArtworkQueryService
     }
 
     /**
-     * Freigabe-Link abgelaufen, ohne Entscheidung (Aufgabe im Arbeitsplatz: Korrekturabzug neu senden).
-     */
-    private function approvalExpired(ProbaArtworkEntity $artwork): bool
-    {
-        return $artwork->getStatus() === ArtworkStatus::AWAITING_APPROVAL && ($this->approval($artwork)['state'] ?? null) === ApprovalRules::STATE_EXPIRED;
-    }
-
-    /**
      * Aktueller bzw. letzter Korrekturabzug (Admin-API 0.4 `approval`), null, wenn nie gesendet.
      *
      * @return array<string, mixed>|null
      */
     private function approval(ProbaArtworkEntity $artwork): ?array
     {
-        $latest = null;
-        foreach ($artwork->getApprovals() ?? [] as $approval) {
-            if ($latest === null || $approval->getCreatedAt() > $latest->getCreatedAt()) {
-                $latest = $approval;
-            }
-        }
+        $latest = $this->latestApproval($artwork);
         if ($latest === null) {
             return null;
         }
@@ -437,6 +473,7 @@ class ArtworkQueryService
         $file = $artwork->getCurrentFile();
         $due = $this->dueDate($artwork);
         $order = $artwork->getOrder();
+        $case = $this->customerService($artwork);
 
         return [
             'artworkId' => $artwork->getId(),
@@ -466,9 +503,10 @@ class ArtworkQueryService
             'dueDate' => $due,
             'waitingSince' => $this->waitingSince($artwork),
             'reminderCount' => $artwork->getReminderCount(),
-            'urgency' => $this->approvalExpired($artwork) ? 'overdue' : self::urgency($due),
-            'nextAction' => $this->approvalExpired($artwork)
-                ? ProbaTexts::get('next.approval_expired', $locale)
+            'urgency' => $case !== null ? CustomerServiceRules::URGENCY : self::urgency($due),
+            'customerService' => $case,
+            'nextAction' => $case !== null
+                ? ProbaTexts::get(CustomerServiceRules::nextActionKey($case['reason']), $locale)
                 : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale)),
         ];
     }
