@@ -9,6 +9,7 @@ use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileEntity;
 use Lohndruckerei\Proba\Core\Content\Log\ProbaLogCollection;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageCollection;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalCollection;
+use Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -42,6 +43,7 @@ class ProbaArtworkEntity extends Entity
     protected ?ProbaLogCollection $logs = null;
     protected ?ProbaMessageCollection $messages = null;
     protected ?ProbaApprovalCollection $approvals = null;
+    protected ?ProbaHandoverCollection $handovers = null;
 
     public function getOrderId(): string { return $this->orderId; }
     public function setOrderId(string $orderId): void { $this->orderId = $orderId; }
@@ -91,4 +93,6 @@ class ProbaArtworkEntity extends Entity
     public function setMessages(?ProbaMessageCollection $messages): void { $this->messages = $messages; }
     public function getApprovals(): ?ProbaApprovalCollection { return $this->approvals; }
     public function setApprovals(?ProbaApprovalCollection $approvals): void { $this->approvals = $approvals; }
+    public function getHandovers(): ?ProbaHandoverCollection { return $this->handovers; }
+    public function setHandovers(?ProbaHandoverCollection $handovers): void { $this->handovers = $handovers; }
 }
