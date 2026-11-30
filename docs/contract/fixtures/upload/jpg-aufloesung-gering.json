@@ -17,7 +17,8 @@
         "bottom": 0,
         "left": 0
       },
-      "effectiveDpi": 30.5
+      "effectiveDpi": 30.5,
+      "safetyMm": 3
     }
   ],
   "colorSpace": "rgb",

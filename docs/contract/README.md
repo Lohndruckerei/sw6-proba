@@ -5,8 +5,8 @@ reden **nur** über die hier beschriebene Store-API und das Payload `ldProba` mi
 Vertrag erfüllen, können sie unabhängig entwickelt werden. Vertragsänderungen gehen zuerst auf einem Branch
 `contract/<thema>` nach `main`, dann wird umgesetzt. Nur erweitern, nie brechen.
 
-Stand: 2026-11-30 · Store-API **0.3 (Entwurf)**: 0.2 für Stufe 1–2 (umgesetzt, auf `main`) plus Link „Neue Daten
-hochladen“ aus der Fehlermeldung, eine Datei je Position, ZIP in `formats`. · Admin-API **0.1 (Entwurf)** für
+Stand: 2026-11-30 · Store-API **0.4**: 0.2 für Stufe 1–2 und 0.3 (Link „Neue Daten hochladen“, eine Datei je Position,
+ZIP in `formats`) sind umgesetzt; 0.4 ergänzt `distribution`/`answers` beim `attach` und den Sicherheitsabstand `safetyMm`. · Admin-API **0.1 (Entwurf)** für
 Stufe 3 (Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung, Datei zuordnen).
 Routen für Kundenkonto, Korrekturabzug/Freigabe und Datentausch kommen mit Stufe 5/6.
 
