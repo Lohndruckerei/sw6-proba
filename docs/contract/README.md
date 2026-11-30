@@ -40,7 +40,7 @@ und der aktuellen Akte (W5).
 | `schema/line-item-artwork.schema.json` | Payload `ldProba` einer Position (Lieferweg, Uploads, externer Weg, Aufteilung, Konturfarbe) |
 | `schema/cart-artwork.schema.json` | Stand aller Warenkorbpositionen, `canOrder` |
 | `schema/artwork-link.schema.json` | Link „Neue Daten hochladen“ aus der Fehlermeldung (0.3) |
-| `schema/approval.schema.json` | Korrekturabzug zur Druckfreigabe: Version, Vorschau, was gedruckt wird, Hinweise, Wortlaut, Entscheidung (0.5 Entwurf) |
+| `schema/approval.schema.json` | Korrekturabzug zur Druckfreigabe: Version, Vorschau, was gedruckt wird, Hinweise, Wortlaut, Entscheidung (0.5); `customerName` zum Vorbelegen des Namens (0.5.2 Entwurf) |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Das Backend muss sie liefern, das Frontend nutzt sie als Testdaten, solange das Backend fehlt |
 
 ## Storefront-Routen (Aufruf aus dem Shop)

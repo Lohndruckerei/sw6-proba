@@ -2,7 +2,7 @@
     "name": "lohndruckerei/ld-proba",
     "description": "Proba – Druckdaten-Upload, automatische Prüfung (Preflight), Korrekturabzug und Kundenfreigabe. (in Entwicklung)",
     "type": "shopware-platform-plugin",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "license": "proprietary",
     "authors": [
         {

@@ -11,6 +11,13 @@ in `contract/fixtures/` (Fake-Antworten im JS, abschaltbar).
 - Barrierefrei: per Tastatur bedienbar, Status nie nur als Farbe (Symbol + Text), Fortschritt mit `aria-live`.
 - Optik aus LdTheme (Storefront-Theme); keine eigenen Farben außerhalb der Theme-Variablen.
 
+## Stand (2026-11-30, Version 0.2.0)
+Erledigt und im Shop getestet: F1–F8, die Link-Seite „Neue Daten hochladen“ (K1) und die Freigabeseite des
+Korrekturabzugs (K2, Store-API 0.5.1, Desktop und Handy-Breite). F5 läuft mit Mensura ab sw6-mensura 15aa2f0
+(Block `ld_mensura_configurator_artwork`, Ereignis `ldMensura:configurationChange`).
+Offen: Vorbelegung des Namens auf der Freigabeseite (Q26) braucht ein Vertragsfeld (z. B. `customerName` in der
+Antwort von `approval`), bis dahin bleibt das Feld leer.
+
 ## Stufe 1 – Warenkorb und Checkout
 | Schritt | Inhalt | Anforderungen |
 |---|---|---|
@@ -30,9 +37,9 @@ in `contract/fixtures/` (Fake-Antworten im JS, abschaltbar).
 ## Später
 - Partnerportal: Status „Warten auf Druckdaten“ mit Upload, Kundenfreigabe von Hinweisen und Korrekturabzügen (Übernahme offener Daten) – mit dem Partnerportal abstimmen
 - Kundenkonto: Druckdaten je Bestellung, neue Daten senden, Datentausch anfragen (U8, U9) – Stufe 6
-- Link-Seite aus Fehlermeldung (ohne Login) und Korrekturabzug Freigeben/Ablehnen (K1, K2) – Stufe 5
 - Kontur als Linie in der Vorschau (V4) – nach der Tiefenprüfung (Stufe 4)
 
 ## Prüfen
 - Jeder Schritt im Shop getestet (Desktop und Handy-Breite), Beispielfälle aus `contract/fixtures/` einzeln durchspielen.
-- `tests/Frontend/`: Unit-Tests für Aufteilung, Größengrenze, Teilstück-Logik (Jest im Storefront-Build).
+- `tests/Frontend/`: Unit-Tests mit `node --test tests/Frontend/` im Container (Aufteilung, Größengrenze,
+  Teilstück-Logik, Link- und Freigabeseite, Snippets).
