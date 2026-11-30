@@ -102,7 +102,21 @@
                 },
                 "suggestExternal": "Send another way",
                 "saveError": "Your choice could not be saved. Please try again."
+            },
+            "guard": {
+                "titleBlock": "Please complete the print file details before ordering:",
+                "titleRemind": "Print file details are still missing for %count% item(s):",
+                "position": "Item",
+                "reason": {
+                    "choice": "Please choose how the print files will reach us.",
+                    "approval": "Please confirm the notes on your file.",
+                    "question": "Please answer the question about your file.",
+                    "other": "Some print file details are missing. Please check your items."
+                }
             }
         }
+    },
+    "checkout": {
+        "ld-proba-artwork-missing": "Print file details are missing for “%name%”. Please choose how the files will reach us, confirm open notes or answer the question about the file."
     }
 }

@@ -96,3 +96,11 @@
     .lp-delivery__choices { flex-direction: column; }
     .lp-delivery__external { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Bestellsperre / Erinnerung (F4) */
+.lp-guard { margin-bottom: 1rem; }
+.lp-guard:focus { outline: 2px solid currentColor; outline-offset: 2px; }
+.lp-guard__title { margin: 0 0 .25rem; }
+.lp-guard__list { margin: 0; padding-left: 1.125rem; }
+.lp-guard__list a { font-weight: 700; }
+.lp-line-artwork:focus { outline: 2px solid var(--bs-primary); outline-offset: 4px; }

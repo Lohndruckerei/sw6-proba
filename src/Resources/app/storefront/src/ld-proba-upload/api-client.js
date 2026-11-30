@@ -253,18 +253,42 @@ export class FakeClient {
     async cartArtwork() {
         await this.wait(this.delayMs);
         const items = Object.entries(this.loadLineItems()).map(([id, a]) => this.cartItem(id, a));
-        return { canOrder: items.every((i) => i.state !== 'choice_missing'), items };
+        const blocks = (i) => i.state === 'choice_missing' || i.state === 'approval_missing' || (i.reminder && i.uploads.some((u) => u.pages?.question));
+        return { canOrder: !items.some(blocks), items };
     }
 
-    /** Stand einer Position wie /cart/artwork (vereinfacht: Lieferweg und Liefertermin-Hinweis). */
+    /**
+     * Stand einer Position wie /cart/artwork (vereinfacht): Lieferweg, Liefertermin-Hinweis, Uploads aus den
+     * Beispielfällen, offene Kundenfreigaben (approval_missing) und Fragen zu den Seiten (reminder).
+     */
     cartItem(lineItemId, artwork) {
         const delivery = artwork.delivery || null;
         const later = delivery === 'later' || delivery === 'external';
+        const uploads = delivery === 'upload' ? (artwork.uploadIds || []).map((id) => this.fakeUpload(id)).filter(Boolean) : [];
+        const acks = artwork.acknowledgements || [];
+        const openApprovals = uploads.flatMap((u) => u.quickCheck.results.filter((r) => r.customerApproval && !acks.some((a) => a.uploadId === u.id && a.key === r.key))
+            .map((r) => ({ uploadId: u.id, key: r.key, message: r.message })));
+        const question = uploads.find((u) => u.pages?.question && !(artwork.answers || []).some((a) => a.uploadId === u.id));
+        const worst = uploads.map((u) => u.quickCheck.status).includes('error') ? 'upload_error' : uploads.some((u) => u.quickCheck.status === 'warning') ? 'upload_warning' : 'upload_ok';
+        let state = 'choice_missing';
+        if (delivery === 'later') state = 'later';
+        else if (delivery === 'external') state = 'external';
+        else if (delivery === 'upload') state = openApprovals.length ? 'approval_missing' : worst;
+        let reminder = null;
+        if (openApprovals.length) reminder = 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei oder laden Sie eine bessere Datei hoch.';
+        else if (question) reminder = `Bitte beantworten Sie die Frage zu Ihrer Datei: ${question.pages.question.text}`;
         return {
-            lineItemId, requiresArtwork: true, artwork: structuredClone(artwork),
-            state: delivery === 'later' ? 'later' : delivery === 'external' ? 'external' : delivery === 'upload' ? 'upload_ok' : 'choice_missing',
+            lineItemId, requiresArtwork: true, artwork: structuredClone(artwork), state, uploads, openApprovals, reminder,
             deliveryNote: later ? 'Der Liefertermin gilt ab Eingang der Druckdaten.' : null,
         };
+    }
+
+    /** Upload mit Schnellprüfung aus dem gemerkten Stand (Beispielfall nach Dateiname). */
+    fakeUpload(uploadId) {
+        const u = this.uploads.get(uploadId);
+        if (!u) return null;
+        const base = this.fixtures.uploads?.[fakeFixtureFor(u.fileName, { takeover: u.takeover })] || this.fixtures.uploads?.pdfOk;
+        return base ? { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size } : null;
     }
 
     static LINE_ITEMS_KEY = 'ldProbaFakeLineItems';

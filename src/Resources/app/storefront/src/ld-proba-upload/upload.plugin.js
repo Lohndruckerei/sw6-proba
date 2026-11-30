@@ -67,6 +67,11 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.formats = allowedFormats(this.settings, { dataOption: this.dataOption });
         this.inputId = `lp-upload-${Math.random().toString(36).slice(2, 9)}`;
         await this.loadDelivery();
+        if (this.notRequired) {
+            // Position ohne Druck (z. B. Zubehör): kein Druckdaten-Block
+            (this.el.closest('.lp-line-artwork') || this.el).hidden = true;
+            return;
+        }
         const shell = renderShell({ ...this.ctx(), dataOption: this.dataOption, fake: !!this.client.isFake, inputId: this.inputId });
         this.el.innerHTML = `<div class="lp-artwork">${renderDeliveryFieldset(this.delivery, this.ctx(), this.inputId)}<div class="lp-artwork__upload" data-lp-upload-area>${shell}</div></div>`;
         // Ansagen dürfen nicht mit der Ablagefläche verschwinden
@@ -104,6 +109,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             const cart = await this.client.cartArtwork();
             const item = (cart?.items || []).find((i) => i.lineItemId === lineItemId);
             if (item) this.delivery = deliveryFromItem(item);
+            this.notRequired = item?.requiresArtwork === false;
         } catch (e) {
             console.warn('[LdProbaUpload] Lieferweg laden', e);
         }
@@ -140,12 +146,14 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         }
     }
 
-    /** PATCH an der Warenkorbposition; Fehler → Hinweis, null. */
+    /** PATCH an der Warenkorbposition; Fehler → Hinweis, null. Erfolg meldet `ldProba:artworkChanged` (Bestellsperre). */
     async saveArtwork(payload) {
         const lineItemId = this.options.target?.lineItemId;
         if (!lineItemId) return null;
         try {
-            return await this.client.updateLineItemArtwork(lineItemId, payload);
+            const item = await this.client.updateLineItemArtwork(lineItemId, payload);
+            document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
+            return item;
         } catch (err) {
             console.warn('[LdProbaUpload] speichern', err);
             this.notice(this.t('delivery.saveError'));
@@ -307,7 +315,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const lineItemId = this.options.target?.lineItemId;
         if (!lineItemId) return;
         try {
-            await this.client.updateLineItemArtwork(lineItemId, { uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            const item = await this.client.updateLineItemArtwork(lineItemId, { uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
         } catch (err) {
             console.warn('[LdProbaUpload] Bestätigung', err);
             if (!this.entries.some((e) => e.id === id)) return;

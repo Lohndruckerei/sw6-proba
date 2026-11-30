@@ -102,7 +102,21 @@
                 },
                 "suggestExternal": "Auf anderem Weg senden",
                 "saveError": "Ihre Auswahl konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+            },
+            "guard": {
+                "titleBlock": "Bitte vervollständigen Sie die Angaben zu den Druckdaten, bevor Sie bestellen:",
+                "titleRemind": "Bei %count% Position(en) fehlen noch Angaben zu den Druckdaten:",
+                "position": "Position",
+                "reason": {
+                    "choice": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
+                    "approval": "Bitte bestätigen Sie die Hinweise zu Ihrer Datei.",
+                    "question": "Bitte beantworten Sie die Frage zu Ihrer Datei.",
+                    "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen."
+                }
             }
         }
+    },
+    "checkout": {
+        "ld-proba-artwork-missing": "Für „%name%“ fehlen noch Angaben zu den Druckdaten. Bitte wählen Sie den Lieferweg, bestätigen Sie offene Hinweise oder beantworten Sie die Frage zur Datei."
     }
 }
