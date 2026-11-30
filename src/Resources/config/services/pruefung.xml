@@ -63,7 +63,8 @@
         </service>
         <service id="Lohndruckerei\Proba\Service\Analysis\ImageAnalyzer"/>
         <service id="Lohndruckerei\Proba\Service\Analysis\FileAnalyzer"/>
-        <service id="Lohndruckerei\Proba\Service\Upload\UploadService">
+        <!-- öffentlich: Admin-Controller des Arbeitsplatzes (Mitarbeiter-Upload startStaff/chunkStaff) -->
+        <service id="Lohndruckerei\Proba\Service\Upload\UploadService" public="true">
             <argument type="service" id="ld_proba_upload.repository"/>
             <argument type="service" id="shopware.filesystem.private"/>
             <argument type="service" id="Lohndruckerei\Proba\Service\Upload\UploadOptions"/>
