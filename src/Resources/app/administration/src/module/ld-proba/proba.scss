@@ -21,7 +21,7 @@
     }
 
     &__summary-line {
-        margin: 0;
+        margin: 0 0 16px;
         font-size: 14px;
         font-variant-numeric: tabular-nums;
     }
@@ -40,6 +40,122 @@
         dd {
             margin: 0;
         }
+    }
+}
+
+// Liste eines Bereichs (B2)
+.lp-queue {
+    &__tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 16px 24px;
+        margin-bottom: 8px;
+    }
+
+    &__search {
+        flex: 1 1 320px;
+        max-width: 480px;
+        margin-bottom: 0;
+    }
+
+    &__sort {
+        margin-bottom: 8px;
+    }
+
+    &__group-label {
+        align-self: center;
+        min-width: 96px;
+        color: var(--color-text-secondary-default);
+        font-size: 13px;
+    }
+
+    &__error {
+        margin-bottom: 16px;
+    }
+
+    &__table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--color-border-primary-default);
+        border-radius: 8px;
+        background: var(--color-elevation-surface-raised);
+    }
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+
+        &.is--loading {
+            opacity: 0.6;
+        }
+
+        th {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--color-border-primary-default);
+            color: var(--color-text-secondary-default);
+            font-size: 13px;
+            font-weight: 600;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--color-border-primary-default);
+            vertical-align: top;
+        }
+
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        // Kundenservice-Fälle: Markenbalken links, zusätzlich zum Chip (nie nur Farbe)
+        tr.is--service td:first-child {
+            box-shadow: inset 3px 0 0 var(--lp-c2);
+        }
+
+        .lp-status,
+        .lp-chip {
+            margin-top: 4px;
+        }
+    }
+
+    &__file {
+        max-width: 240px;
+        overflow-wrap: anywhere;
+    }
+
+    &__next {
+        margin-top: 4px;
+        font-size: 13px;
+    }
+
+    &__due {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    &__actions {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    &__pages {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin-top: 16px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
     }
 }
 

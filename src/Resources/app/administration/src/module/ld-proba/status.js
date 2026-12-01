@@ -17,3 +17,12 @@ export const STATUS_STATE = {
 };
 
 export const STATUSES = Object.keys(STATUS_STATE);
+
+/** Ergebnis der Schnellprüfung (quickCheckStatus) → lp-status */
+export const CHECK_STATE = {
+    ok: 'ok',
+    warning: 'warn',
+    error: 'err',
+    not_checked: 'off',
+    skipped: 'off',
+};

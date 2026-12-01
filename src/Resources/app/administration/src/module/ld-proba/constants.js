@@ -15,5 +15,29 @@ export const DEFAULT_AREA = 'pruefung';
 export const WORKSPACE_ROUTE = 'ld.proba.workspace';
 export const FILE_ROUTE = 'ld.proba.workspaceFile';
 
-/** Zähler neu laden (nur wenn das Fenster sichtbar ist). */
+/** Zähler und Liste neu laden (nur wenn das Fenster sichtbar ist). */
 export const COUNTS_REFRESH_MS = 60000;
+
+/** Stände je Bereich (Admin-API workspace/{area}); Archiv: alle */
+export const AREA_STATUSES = {
+    eingang: ['missing', 'external_pending'],
+    pruefung: ['checking', 'manual_review', 'in_work'],
+    ausgang: ['customer_action', 'question', 'awaiting_approval'],
+    freigabe: ['approved', 'exchange_requested', 'released'],
+    archiv: [],
+};
+
+/** Mensura-Option „Daten“ (KONZEPT 3.8) */
+export const CHECK_OPTIONS = ['none', 'check', 'takeover'];
+
+/** Dringlichkeit (Admin-API 0.5): Kundenservice-Fälle ganz oben */
+export const URGENCIES = ['customer_service', 'overdue', 'today'];
+
+/** Sortierung der Liste; Vorgabe urgency */
+export const SORTS = ['urgency', 'orderDate', 'waitingSince'];
+
+/** Einträge je Seite */
+export const PAGE_LIMIT = 25;
+
+/** Diese Adressparameter gehören zur Liste (Zurück aus der Akte behält sie) */
+export const QUERY_KEYS = ['status', 'option', 'urgency', 'term', 'sort', 'page'];

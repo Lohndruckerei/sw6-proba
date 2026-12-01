@@ -72,7 +72,7 @@
                     "title": "Archive",
                     "info": "All items and versions. Search by order number, customer, company or file name, e.g. “10057” or “Miller Ltd”.",
                     "emptyTitle": "Search for an item",
-                    "emptyText": "Search across all items comes with the lists. Until then, find items in their area."
+                    "emptyText": "Enter an order number, customer or file name above or choose a filter, e.g. “Overdue”."
                 }
             }
         },
@@ -88,6 +88,75 @@
             "approved": "Approved",
             "released": "Released",
             "exchange_requested": "File exchange requested"
+        },
+        "queue": {
+            "search": "Search",
+            "searchPlaceholder": "Order number, customer, company, e-mail or file name …",
+            "searchHelp": "Searches order number, customer name, company, e-mail and file names of all versions, e.g. “10057” or “Miller Ltd”.",
+            "sortLabel": "Sort",
+            "sort": {
+                "urgency": "Urgency",
+                "orderDate": "Newest order",
+                "waitingSince": "Waiting longest"
+            },
+            "all": "All",
+            "filter": {
+                "status": "Status",
+                "option": "Data option",
+                "urgency": "Urgency"
+            },
+            "checkOption": {
+                "none": "No data check",
+                "check": "With data check",
+                "takeover": "Open file takeover"
+            },
+            "urgency": {
+                "customer_service": "Customer service",
+                "overdue": "Overdue",
+                "today": "Due today"
+            },
+            "loadError": "The list could not be loaded: {detail}",
+            "column": {
+                "order": "Order",
+                "product": "Product",
+                "file": "File",
+                "status": "Status and next step",
+                "due": "Due",
+                "actions": "Actions"
+            },
+            "orderPosition": "{orderNumber} · item {position}",
+            "orderedAt": "ordered on {date}",
+            "version": "Version {number}",
+            "quickCheck": {
+                "ok": "Quick check ok",
+                "warning": "Quick check: notes",
+                "error": "Quick check: errors",
+                "not_checked": "Not checkable automatically",
+                "skipped": "Not pre-checked"
+            },
+            "checklist": "Checklist: {open} open, {errors} of them errors",
+            "external": "Coming via {channel}",
+            "channel": {
+                "wetransfer": "WeTransfer",
+                "mail": "e-mail",
+                "link": "download link",
+                "other": "other way"
+            },
+            "service": {
+                "reminders_exhausted": "Customer service: files missing after 3 reminders (since {since})",
+                "approval_reminders_exhausted": "Customer service: proof open after 3 reminders (since {since})",
+                "approval_expired": "Customer service: approval link expired (since {since})"
+            },
+            "reminders": "{count} reminder sent | {count} reminders sent",
+            "noDue": "no due date",
+            "waitingToday": "waiting since today",
+            "waitingDays": "waiting for {count} day | waiting for {count} days",
+            "openFile": "Open file",
+            "noMatchTitle": "Nothing found",
+            "noMatchText": "No item matches search and filters. Set the filters to “All” or shorten the search term.",
+            "previous": "Previous",
+            "next": "Next",
+            "pageOf": "Page {page} of {pages} · {total} items"
         }
     },
     "sw-flow": {

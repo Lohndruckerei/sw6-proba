@@ -72,7 +72,7 @@
                     "title": "Archiv",
                     "info": "Alle Positionen und Versionen. Suchen Sie nach Bestellnummer, Kunde, Firma oder Dateiname, z. B. „10057“ oder „Müller GmbH“.",
                     "emptyTitle": "Suchen Sie eine Position",
-                    "emptyText": "Die Suche über alle Positionen kommt mit den Listen. Bis dahin finden Sie Positionen über ihren Bereich."
+                    "emptyText": "Geben Sie oben eine Bestellnummer, einen Kunden oder einen Dateinamen ein oder wählen Sie einen Filter, z. B. „Überfällig“."
                 }
             }
         },
@@ -88,6 +88,75 @@
             "approved": "Freigegeben",
             "released": "Übergeben",
             "exchange_requested": "Datentausch angefragt"
+        },
+        "queue": {
+            "search": "Suchen",
+            "searchPlaceholder": "Bestellnummer, Kunde, Firma, E-Mail oder Dateiname …",
+            "searchHelp": "Sucht in Bestellnummer, Kundenname, Firma, E-Mail und Dateinamen aller Versionen, z. B. „10057“ oder „Müller GmbH“.",
+            "sortLabel": "Sortierung",
+            "sort": {
+                "urgency": "Dringlichkeit",
+                "orderDate": "Neueste Bestellung",
+                "waitingSince": "Wartet am längsten"
+            },
+            "all": "Alle",
+            "filter": {
+                "status": "Stand",
+                "option": "Daten-Option",
+                "urgency": "Dringlichkeit"
+            },
+            "checkOption": {
+                "none": "Kein Datencheck",
+                "check": "Mit Datencheck",
+                "takeover": "Übernahme offener Daten"
+            },
+            "urgency": {
+                "customer_service": "Kundenservice",
+                "overdue": "Überfällig",
+                "today": "Heute fällig"
+            },
+            "loadError": "Die Liste konnte nicht geladen werden: {detail}",
+            "column": {
+                "order": "Bestellung",
+                "product": "Produkt",
+                "file": "Datei",
+                "status": "Stand und nächster Schritt",
+                "due": "Termin",
+                "actions": "Aktionen"
+            },
+            "orderPosition": "{orderNumber} · Pos. {position}",
+            "orderedAt": "bestellt am {date}",
+            "version": "Version {number}",
+            "quickCheck": {
+                "ok": "Schnellprüfung ok",
+                "warning": "Schnellprüfung: Hinweise",
+                "error": "Schnellprüfung: Fehler",
+                "not_checked": "Nicht automatisch prüfbar",
+                "skipped": "Ohne Vorprüfung"
+            },
+            "checklist": "Checkliste: {open} offen, davon {errors} Fehler",
+            "external": "Kommt per {channel}",
+            "channel": {
+                "wetransfer": "WeTransfer",
+                "mail": "E-Mail",
+                "link": "Download-Link",
+                "other": "anderem Weg"
+            },
+            "service": {
+                "reminders_exhausted": "Kundenservice: Daten fehlen nach 3 Erinnerungen (seit {since})",
+                "approval_reminders_exhausted": "Kundenservice: Druckfreigabe offen nach 3 Erinnerungen (seit {since})",
+                "approval_expired": "Kundenservice: Freigabe-Link abgelaufen (seit {since})"
+            },
+            "reminders": "{count} Erinnerung gesendet | {count} Erinnerungen gesendet",
+            "noDue": "kein Termin",
+            "waitingToday": "wartet seit heute",
+            "waitingDays": "wartet seit {count} Tag | wartet seit {count} Tagen",
+            "openFile": "Akte öffnen",
+            "noMatchTitle": "Nichts gefunden",
+            "noMatchText": "Keine Position passt zu Suche und Filtern. Filter auf „Alle“ stellen oder den Suchbegriff kürzen.",
+            "previous": "Zurück",
+            "next": "Weiter",
+            "pageOf": "Seite {page} von {pages} · {total} Positionen"
         }
     },
     "sw-flow": {

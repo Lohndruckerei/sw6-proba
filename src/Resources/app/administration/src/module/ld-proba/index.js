@@ -3,6 +3,7 @@ import './proba.scss';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
 import { WORKSPACE_ROUTE, FILE_ROUTE } from './constants';
 
+Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
 Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspace-page'));
 Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
 

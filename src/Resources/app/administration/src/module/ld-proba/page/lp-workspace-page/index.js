@@ -1,5 +1,5 @@
 import { apiError, probaApi } from '../../api';
-import { AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_ROUTE, WORKSPACE_ROUTE } from '../../constants';
+import { AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
 import { STATUS_STATE } from '../../status';
 
 /**
@@ -8,7 +8,8 @@ import { STATUS_STATE } from '../../status';
  * B1: Kopfleiste mit den fünf Bereichen und ihren Zählern (GET workspace/counts: Anzahl, „dringend“ =
  * Kundenservice-Fälle, Warnung bei Überfälligen), Hinweis auf Kundenservice-Fälle rechts (Admin-API 0.5, Q34),
  * Erklärkarte und Kurzstand je Bereich; die Akte `#/proba/<bereich>/akte/<id>` zeigt vorerst Kopfdaten.
- * Listen (B2), Akte (B3) und Aktionen (B4 ff.) folgen.
+ * B2: Liste je Bereich (lp-queue) mit Filtern, Suche, Sortierung und Seiten; der Zustand steht in der Adresse.
+ * Akte (B3) und Aktionen (B4 ff.) folgen.
  */
 export default {
     template: `
@@ -65,27 +66,20 @@ export default {
     </template>
 
     <template v-else>
-        <mt-loader v-if="countsLoading && !counts" />
-        <mt-empty-state
-            v-else-if="activeArea === 'archiv'"
-            icon="regular-archive"
-            :headline="$tc('ld-proba.workspace.areas.archiv.emptyTitle')"
-            :description="$tc('ld-proba.workspace.areas.archiv.emptyText')"
+        <p v-if="counts && activeArea !== 'archiv'" class="lp-workspace-page__summary-line">
+            <strong>{{ $tc('ld-proba.workspace.summary.total', areaCount.total, { count: areaCount.total }) }}</strong>
+            <span v-if="areaCount.overdue"> · {{ $tc('ld-proba.workspace.summary.overdue', areaCount.overdue, { count: areaCount.overdue }) }}</span>
+            <span v-if="areaCount.dueToday"> · {{ $tc('ld-proba.workspace.summary.dueToday', areaCount.dueToday, { count: areaCount.dueToday }) }}</span>
+            <span v-if="areaCount.customerService"> · {{ $tc('ld-proba.workspace.summary.customerService', areaCount.customerService, { count: areaCount.customerService }) }}</span>
+        </p>
+        <lp-queue
+            :key="activeArea"
+            :area="activeArea"
+            :query="listQuery"
+            :refresh-key="refreshKey"
+            @update-query="setListQuery"
+            @open="openFile"
         />
-        <mt-empty-state
-            v-else-if="counts && !areaCount.total"
-            icon="regular-checkmark"
-            :headline="$tc('ld-proba.workspace.areas.' + activeArea + '.emptyTitle')"
-            :description="$tc('ld-proba.workspace.areas.' + activeArea + '.emptyText')"
-        />
-        <mt-card v-else-if="counts" class="lp-workspace-page__summary">
-            <p class="lp-workspace-page__summary-line">
-                <strong>{{ $tc('ld-proba.workspace.summary.total', areaCount.total, { count: areaCount.total }) }}</strong>
-                <span v-if="areaCount.overdue"> · {{ $tc('ld-proba.workspace.summary.overdue', areaCount.overdue, { count: areaCount.overdue }) }}</span>
-                <span v-if="areaCount.dueToday"> · {{ $tc('ld-proba.workspace.summary.dueToday', areaCount.dueToday, { count: areaCount.dueToday }) }}</span>
-                <span v-if="areaCount.customerService"> · {{ $tc('ld-proba.workspace.summary.customerService', areaCount.customerService, { count: areaCount.customerService }) }}</span>
-            </p>
-        </mt-card>
     </template>
 </lp-workspace-frame>`,
 
@@ -103,12 +97,26 @@ export default {
             artwork: null,
             fileLoading: false,
             fileError: null,
+            refreshKey: 0,
         };
     },
 
     computed: {
         activeArea() {
             return AREA_NAMES.includes(this.area) ? this.area : DEFAULT_AREA;
+        },
+
+        /** Zustand der Liste aus der Adresse (nur bekannte Schlüssel, nur Text) */
+        listQuery() {
+            const query = {};
+            QUERY_KEYS.forEach((key) => {
+                const value = this.$route.query[key];
+                if (typeof value === 'string' && value !== '') {
+                    query[key] = value;
+                }
+            });
+
+            return query;
         },
 
         areaItems() {
@@ -186,16 +194,21 @@ export default {
                 }
             },
         },
+        // Auch beim Wechsel innerhalb des Arbeitsplatzes (#/proba ohne Bereich) die Adresse ergänzen
+        area() {
+            this.normalizeArea();
+        },
     },
 
     created() {
-        if (this.area !== this.activeArea && !this.fileId) {
-            this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea } });
-        }
+        this.normalizeArea();
         this.loadCounts();
         this.timer = window.setInterval(() => {
             if (document.visibilityState === 'visible') {
                 this.loadCounts();
+                if (!this.fileId) {
+                    this.refreshKey += 1;
+                }
             }
         }, COUNTS_REFRESH_MS);
     },
@@ -231,16 +244,28 @@ export default {
             }
         },
 
+        normalizeArea() {
+            if (this.area !== this.activeArea && !this.fileId) {
+                this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: this.listQuery });
+            }
+        },
+
         selectArea(name) {
+            // Filter gelten je Bereich: beim Wechsel ohne Filter beginnen
             this.$router.push({ name: WORKSPACE_ROUTE, params: { area: name } });
         },
 
+        setListQuery(query) {
+            this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query });
+        },
+
+        /** Zurück zur Liste mit denselben Filtern, Suche und Seite (stehen in der Adresse der Akte) */
         closeFile() {
-            this.$router.push({ name: WORKSPACE_ROUTE, params: { area: this.activeArea } });
+            this.$router.push({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: this.listQuery });
         },
 
         openFile(artworkId, area = this.activeArea) {
-            this.$router.push({ name: FILE_ROUTE, params: { area, id: artworkId } });
+            this.$router.push({ name: FILE_ROUTE, params: { area, id: artworkId }, query: this.listQuery });
         },
 
         /** Fehlende Daten liegen im Eingang, Druckfreigaben im Ausgang (Admin-API 0.5). */
