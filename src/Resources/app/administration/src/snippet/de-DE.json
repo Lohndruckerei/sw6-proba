@@ -1,7 +1,93 @@
 {
     "ld-proba": {
         "general": {
-            "name": "Proba"
+            "name": "Proba",
+            "mainMenuItem": "Druckdaten (Proba)",
+            "description": "Druckdaten prüfen, Fehlermeldungen, Korrekturabzug und Freigabe"
+        },
+        "index": {
+            "infoTitle": "Druckdaten prüfen im Arbeitsplatz",
+            "info": "Die Datenprüfung arbeitet im Vollbild-Arbeitsplatz ohne Shopware-Menü. Öffnen Sie ihn am besten in einem eigenen Fenster, z. B. auf dem zweiten Bildschirm.",
+            "workspaceText": "Eingang, Prüfung, Ausgang, Freigabe und Archiv mit Zählern und Akte je Position.",
+            "openHere": "Arbeitsplatz öffnen",
+            "openWindow": "In eigenem Fenster öffnen"
+        },
+        "workspace": {
+            "title": "Datenprüfung",
+            "backToArea": "Zurück zu {area}",
+            "urgentLabel": "Kundenservice",
+            "overdueWarn": "{count} Position überfällig | {count} Positionen überfällig",
+            "loadError": "Der Stand konnte nicht geladen werden: {detail}",
+            "unknownError": "Unbekannter Fehler – bitte die Seite neu laden.",
+            "fileMissingTitle": "Position nicht gefunden",
+            "customerService": {
+                "open": "Kundenservice: {count} offen | Kundenservice: {count} offen",
+                "none": "Kundenservice: nichts offen",
+                "help": "Fälle für den Kundenservice: {missingData} × Druckdaten fehlen nach drei Erinnerungen, {approval} × Druckfreigabe offen nach drei Erinnerungen, {approvalExpired} × Freigabe-Link abgelaufen. Klick öffnet die Liste."
+            },
+            "summary": {
+                "total": "{count} Position | {count} Positionen",
+                "overdue": "{count} überfällig | {count} überfällig",
+                "dueToday": "{count} heute fällig | {count} heute fällig",
+                "customerService": "{count} für den Kundenservice | {count} für den Kundenservice"
+            },
+            "file": {
+                "loading": "Akte wird geladen …",
+                "title": "Bestellung {orderNumber} · Position {position}",
+                "summary": "Überblick",
+                "status": "Stand",
+                "customer": "Kunde",
+                "product": "Produkt",
+                "quantity": "{quantity} Stück",
+                "version": "Aktuelle Version",
+                "versionLabel": "Version {number}: {name}",
+                "noVersion": "Noch keine Datei"
+            },
+            "areas": {
+                "eingang": {
+                    "title": "Eingang",
+                    "info": "Positionen, für die noch Druckdaten fehlen oder angekündigt sind, z. B. „kommt per WeTransfer“. Kommt eine Datei per Mail, ordnen Sie sie hier der Position zu.",
+                    "emptyTitle": "Keine fehlenden Druckdaten",
+                    "emptyText": "Hier erscheinen Positionen, für die noch Daten kommen, z. B. per WeTransfer angekündigt."
+                },
+                "pruefung": {
+                    "title": "Prüfung",
+                    "info": "Warteschlange der manuellen Prüfung, dringendste zuerst. Beispiel: Bei „Mit Datencheck“ sichten Sie Datei und Prüfbericht, haken die Checkliste ab und geben frei oder senden eine Fehlermeldung.",
+                    "emptyTitle": "Nichts zu prüfen",
+                    "emptyText": "Neue Uploads mit Datencheck oder mit Fehlern in der Schnellprüfung landen hier."
+                },
+                "ausgang": {
+                    "title": "Ausgang",
+                    "info": "Positionen, bei denen der Kunde etwas tun muss: Fehlermeldung, Rückfrage oder Korrekturabzug. Beispiel: Nach drei Erinnerungen zur Druckfreigabe erscheint die Position als Kundenservice-Fall.",
+                    "emptyTitle": "Kein Kunde muss etwas tun",
+                    "emptyText": "Hier erscheinen Fehlermeldungen, Rückfragen und Korrekturabzüge, bis der Kunde antwortet."
+                },
+                "freigabe": {
+                    "title": "Freigabe",
+                    "info": "Druckfertige Positionen: an die Produktion (Opus) oder einen Lieferanten übergeben und Datentausch entscheiden. Beispiel: Kommt nach der Übergabe neue Daten, entscheiden Sie hier, ob getauscht wird.",
+                    "emptyTitle": "Nichts freizugeben",
+                    "emptyText": "Freigegebene Druckdaten und Übergaben der letzten 14 Tage erscheinen hier."
+                },
+                "archiv": {
+                    "title": "Archiv",
+                    "info": "Alle Positionen und Versionen. Suchen Sie nach Bestellnummer, Kunde, Firma oder Dateiname, z. B. „10057“ oder „Müller GmbH“.",
+                    "emptyTitle": "Suchen Sie eine Position",
+                    "emptyText": "Die Suche über alle Positionen kommt mit den Listen. Bis dahin finden Sie Positionen über ihren Bereich."
+                }
+            }
+        },
+        "status": {
+            "missing": "Daten fehlen",
+            "external_pending": "Daten angekündigt",
+            "checking": "Wird automatisch geprüft",
+            "manual_review": "Manuelle Prüfung",
+            "in_work": "In Bearbeitung",
+            "customer_action": "Neue Daten nötig",
+            "question": "Rückfrage beim Kunden",
+            "awaiting_approval": "Wartet auf Druckfreigabe",
+            "approved": "Freigegeben",
+            "released": "Übergeben",
+            "exchange_requested": "Datentausch angefragt"
         }
     },
     "sw-flow": {

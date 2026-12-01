@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Lohndruckerei\Proba;
 
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Proba\Controller\Admin\ProbaAcl;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 
@@ -41,7 +43,8 @@ class LdProba extends Plugin
 
     /**
      * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt, dazu Dokumenttyp und Nummernkreis des
-     * Auftragsblatts, solange keine Dokumente daran hängen (erzeugte Auftragsblätter bleiben sonst erhalten).
+     * Auftragsblatts, solange keine Dokumente daran hängen (erzeugte Auftragsblätter bleiben sonst erhalten), und die
+     * Rollenvorschläge aus ProbaAcl::ROLES, solange sie keinem Benutzer und keiner Integration zugeordnet sind.
      */
     public function uninstall(UninstallContext $uninstallContext): void
     {
@@ -59,6 +62,44 @@ class LdProba extends Plugin
         }
 
         $this->removeJobSheetDocumentType($connection);
+        $this->removeSuggestedRoles($connection);
+    }
+
+    /**
+     * Rollen, die Migration1795550000ProbaRole angelegt hat (Name aus ProbaAcl::ROLES). Eine Rolle, die noch einem
+     * Benutzer oder einer Integration zugeordnet ist, bleibt stehen (nur Log-Eintrag); ihre ld_proba.*-Rechte sind ohne
+     * Plugin wirkungslos. Rollen mit anderem Namen fasst die Deinstallation nie an.
+     */
+    private function removeSuggestedRoles(Connection $connection): void
+    {
+        foreach (array_keys(ProbaAcl::ROLES) as $name) {
+            $roleIds = $connection->fetchFirstColumn('SELECT `id` FROM `acl_role` WHERE `name` = :name', ['name' => $name]);
+            foreach ($roleIds as $roleId) {
+                $users = (int) $connection->fetchOne('SELECT COUNT(*) FROM `acl_user_role` WHERE `acl_role_id` = :id', ['id' => $roleId]);
+                $integrations = (int) $connection->fetchOne('SELECT COUNT(*) FROM `integration_role` WHERE `acl_role_id` = :id', ['id' => $roleId]);
+                if ($users > 0 || $integrations > 0) {
+                    $this->logInfo(sprintf(
+                        'LdProba: Rolle „%s“ bleibt bestehen, sie ist noch %d Benutzer(n) und %d Integration(en) zugeordnet.',
+                        $name,
+                        $users,
+                        $integrations
+                    ));
+
+                    continue;
+                }
+                $connection->executeStatement('DELETE FROM `acl_role` WHERE `id` = :id', ['id' => $roleId]);
+            }
+        }
+    }
+
+    private function logInfo(string $message): void
+    {
+        if ($this->container->has('logger')) {
+            $logger = $this->container->get('logger');
+            if ($logger instanceof LoggerInterface) {
+                $logger->info($message);
+            }
+        }
     }
 
     private function removeJobSheetDocumentType(Connection $connection): void
