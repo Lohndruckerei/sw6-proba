@@ -141,6 +141,8 @@ final class ProbaTexts
             'handover.link_invalid' => 'Dieser Link ist ungültig oder abgelaufen. Bitte fragen Sie bei uns einen neuen Link an.',
             'handover.no_lieferlotse' => 'Ohne LieferLotse: Bitte das Paket herunterladen oder den Download-Link an den Lieferanten senden.',
             'handover.opus' => 'An die interne Produktion übergeben.',
+            'handover.order_pending' => 'Druckdaten für Position %position% (%label%) folgen separat.',
+            'handover.order_attached' => 'Mit der Lieferantenbestellung %number% gesendet.',
             // Auftragsblatt (Dokumenttyp ld_proba_job_sheet)
             'sheet.title' => 'Auftragsblatt Druckdaten',
             'sheet.label.order' => 'Bestellung', 'sheet.label.order_date' => 'Bestelldatum', 'sheet.label.customer' => 'Kunde',
@@ -343,6 +345,8 @@ final class ProbaTexts
             'handover.link_invalid' => 'This link is invalid or has expired. Please ask us for a new link.',
             'handover.no_lieferlotse' => 'Without LieferLotse: please download the package or send the download link to the supplier.',
             'handover.opus' => 'Handed over to internal production.',
+            'handover.order_pending' => 'Print files for position %position% (%label%) will follow separately.',
+            'handover.order_attached' => 'Sent with supplier order %number%.',
             'sheet.title' => 'Job sheet artwork',
             'sheet.label.order' => 'Order', 'sheet.label.order_date' => 'Order date', 'sheet.label.customer' => 'Customer',
             'sheet.label.position' => 'Position', 'sheet.label.quantity' => 'Quantity', 'sheet.label.configuration' => 'Configuration',

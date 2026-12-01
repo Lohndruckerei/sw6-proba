@@ -568,22 +568,36 @@ def test_approval_reminders():
 
 
 SM_IDS = ['5052' + 'f' * 28, '5052' + 'e' * 28]   # Test-Zeilen in ld_supplier_material
+TEST_SUPPLIER = '5052' + 'd' * 28                  # eigener Test-Lieferant ohne Schnittstelle, nie ein echter
+INTERN_ID = 'FB8D3CD2C98A7E4DBDBD07537038621A'
+
+
+def supplier_setup():
+    """Material „Folie“: INTERN als Standard (nur wenn das Material sonst keine Lieferanten hat) und der
+    Test-Lieferant PROBA-SHOPTEST ohne Schnittstelle zur Wahl – so geht nie etwas an einen echten Lieferanten.
+    Aufräumen entfernt genau diese Zeilen, auch bei Abbruch."""
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    mysql(f"INSERT IGNORE INTO ld_supplier (id, supplier_number, name, active, internal, created_at) VALUES "
+          f"(UNHEX('{TEST_SUPPLIER}'), 'PROBA-SHOPTEST', 'Proba Shoptest Lieferant (ohne Schnittstelle)', 1, 0, NOW(3))")
+    ids = ', '.join(f"UNHEX('{i}')" for i in SM_IDS)
+    others = mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}') AND id NOT IN ({ids})").stdout.strip()
+    rows = ([(SM_IDS[0], INTERN_ID, 1, 0)] if others == '0' else []) + [(SM_IDS[1], TEST_SUPPLIER, 0, 1)]
+    mysql('INSERT IGNORE INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
+          + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
+    if others != '0':
+        print('  (Material „Folie“ hat schon Lieferanten im LieferLotse – Test nimmt trotzdem nur PROBA-SHOPTEST)')
+    return TEST_SUPPLIER.lower()
+
+
+def supplier_cleanup():
+    sh('mysql', '-uroot', '-proot', 'shopware', '-e', 'DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + ')'
+       f"; DELETE FROM ld_supplier WHERE id = UNHEX('{TEST_SUPPLIER}')")
 
 
 def test_handover():
     section('Übergabe an Produktion und Lieferanten (uebergabe.md 1.4)')
     valid = schema_validator()
-    # Lieferanten des Materials „Folie“ im LieferLotse: INTERN als Standard, ein Test-Lieferant zur Wahl.
-    # Nur wenn das Material noch keine hat; Aufräumen entfernt genau diese Zeilen.
-    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
-    has = mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}')").stdout.strip()
-    external = mysql("SELECT HEX(id) FROM ld_supplier WHERE internal = 0 AND active = 1 ORDER BY name LIMIT 1").stdout.strip()
-    if has == '0':
-        rows = [(SM_IDS[0], 'FB8D3CD2C98A7E4DBDBD07537038621A', 1, 0)] + ([(SM_IDS[1], external, 0, 1)] if external else [])
-        mysql('INSERT INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
-              + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
-    else:
-        print('  (Material „Folie“ hat schon Lieferanten im LieferLotse – Test nutzt sie)')
+    test_supplier = supplier_setup()
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     a = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')   # intern (Wahl des Mitarbeiters ohne Ordo)
@@ -667,8 +681,7 @@ def test_handover():
     if not t['available']:
         r = kernel({'action': 'release', 'artworkId': pb['id'], 'versionId': pb['versionId']})
         R.check('kein Standard-Lieferant: 409 TARGET_OPEN mit Auswahl', r.get('code') == 'PROBA__TARGET_OPEN', r)
-    suppliers = [x for x in t.get('choices', []) if not x['internal']]
-    manual = suppliers[0]['id'] if suppliers else None
+    manual = next((x['id'] for x in t.get('choices', []) if x['id'] == test_supplier), None)
     if manual is None and not t['available']:
         print('  (Material ohne externen Lieferanten – Weg zum Lieferanten übersprungen)')
         return
@@ -710,11 +723,7 @@ def test_exchange():
     section('Datentausch nach der Übergabe (uebergabe.md 5.1)')
     valid = schema_validator()
     mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
-    external = mysql("SELECT HEX(id) FROM ld_supplier WHERE internal = 0 AND active = 1 ORDER BY name LIMIT 1").stdout.strip()
-    if mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}')").stdout.strip() == '0':
-        rows = [(SM_IDS[0], 'FB8D3CD2C98A7E4DBDBD07537038621A', 1, 0)] + ([(SM_IDS[1], external, 0, 1)] if external else [])
-        mysql('INSERT IGNORE INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
-              + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
+    test_supplier = supplier_setup()
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     items = [s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check') for _ in range(3)]
@@ -728,7 +737,7 @@ def test_exchange():
     pi, ps, pl = (arts[li] for li in items)     # intern, Lieferant, Lieferant mit Link
     names = lambda r, n: [ev for ev in r['events'] if ev['name'] == n]
     t = kernel({'action': 'target', 'artworkId': ps['id']})['result']
-    supplier = next((x['id'] for x in t.get('choices', []) if not x['internal']), None)
+    supplier = next((x['id'] for x in t.get('choices', []) if x['id'] == test_supplier), None)
     intern = next((x['id'] for x in t.get('choices', []) if x['internal']), None)
     if supplier is None:
         print('  (kein externer Lieferant am Testmaterial – Datentausch übersprungen)')
@@ -790,11 +799,105 @@ def test_exchange():
     # Link nach der Übergabe: wird zur Anfrage
     st, view = s('GET', f'/ld-proba/artwork-link/{token}')
     R.check('Link nach der Übergabe: open mit exchange true', st == 200 and view['state'] == 'open' and view.get('exchange') is True, view.get('state'))
+    if valid:
+        R.check('Schema Link mit exchange', not valid(view, 'artwork-link.schema.json'), valid(view, 'artwork-link.schema.json'))
+    with open('/tmp/proba-shoptest-link-exchange.json', 'w') as fh:   # Vorlage für fixtures/link/datentausch.json
+        json.dump(view, fh, ensure_ascii=False, indent=2)
     st, up = s.upload('vom-kunden.pdf', pdf(1000, 1000, bleed=2), {'linkToken': token})
     st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id']})
     akte = kernel({'action': 'artwork', 'artworkId': pl['id']})['result']
     R.check('attach nach der Übergabe: Anfrage zum Datentausch (Quelle link)', st == 200 and res['state'] == 'used'
             and akte['status'] == 'exchange_requested' and akte['exchange'] and akte['exchange']['source'] == 'link', (st, akte['status'], akte.get('exchange')))
+
+
+def test_supplier_order():
+    section('Druckdaten an der Lieferantenbestellung (uebergabe.md 1.7)')
+    valid = schema_validator()
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    test_supplier = supplier_setup()
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    items = [s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check') for _ in range(3)]
+    for li in items:
+        st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    pr, pw, pi = (arts[li] for li in items)     # an den Lieferanten übergeben, noch nicht übergeben, intern übergeben
+    t = kernel({'action': 'target', 'artworkId': pr['id']})['result']
+    supplier = next((x['id'] for x in t.get('choices', []) if x['id'] == test_supplier), None)
+    intern = next((x['id'] for x in t.get('choices', []) if x['internal']), None)
+    if supplier is None:
+        print('  (kein externer Lieferant am Testmaterial – Lieferantenbestellung übersprungen)')
+        return
+    for p in (pr, pw, pi):
+        kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
+    h = kernel({'action': 'release', 'artworkId': pr['id'], 'versionId': pr['versionId'], 'supplierId': supplier})['result']
+    kernel({'action': 'release', 'artworkId': pi['id'], 'versionId': pi['versionId'], 'supplierId': intern})
+    lines = [pr['lineItemId'], pw['lineItemId'], pi['lineItemId']]
+    log = lambda art, action: mysql(f"SELECT COALESCE(JSON_EXTRACT(new_value, '$.replacesPrevious'), 'null') FROM ld_proba_log WHERE artwork_id = UNHEX('{art}') AND action = '{action}' ORDER BY created_at").stdout.split()
+    # Versand: ohne Schnittstelle beim Test-Lieferanten meldet der LieferLotse failed – replacesPrevious steht in beiden
+    sends = lambda art: mysql(f"SELECT COALESCE(JSON_EXTRACT(new_value, '$.replacesPrevious'), 'null') FROM ld_proba_log WHERE artwork_id = UNHEX('{art}') AND action IN ('handover.sent', 'handover.failed') ORDER BY created_at").stdout.split()
+
+    # Bestellung bilden (wie die Vorschau): Links der Übergabe, Hinweise für die anderen, nichts vermerkt
+    r = kernel({'action': 'supplierOrder', 'orderId': o['id'], 'supplierId': supplier, 'lineItemIds': lines})
+    R.check('Bestellung gebildet (alle drei Positionen)', r['ok'] and len(r['result']['items']) == 3, r.get('message') or r.get('result'))
+    if not r['ok']:
+        return
+    so = r['result']
+    files = so['artworkFiles']
+    R.check('Druckdateien und Auftragsblatt der Übergabe mit ihrem Link angehängt',
+            [f['name'] for f in files] == [f['name'] for f in h['files']] and len(files) == 2
+            and all(f['url'].startswith(h['downloadUrl'] + '/') for f in files), (files, h['downloadUrl']))
+    notes = so['notes'] or ''
+    R.check('Hinweis „folgen separat“ für die zwei nicht an diesen Lieferanten übergebenen Positionen',
+            notes.count('folgen separat.') == 2 and notes.count('Druckdaten für Position ') == 2, notes)
+    st, data, _ = _http(files[0]['url'])
+    R.check('Link aus der Bestellung lädt die Druckdatei', st == 200 and isinstance(data, bytes) and data.startswith(b'%PDF'), st)
+    akte = kernel({'action': 'artwork', 'artworkId': pr['id']})['result']
+    R.check('Vorschau vermerkt nichts (orderAttachment null, kein Protokoll)',
+            akte['handovers'][0]['orderAttachment'] is None and log(pr['id'], 'handover.order_attached') == [], akte['handovers'][0].get('orderAttachment'))
+    R.check('erste Übergabe an den Lieferanten: replacesPrevious false', sends(pr['id']) == ['false'], sends(pr['id']))
+
+    # wirklich gesendet: Vermerk an der Übergabe
+    r = kernel({'action': 'supplierOrder', 'orderId': o['id'], 'supplierId': supplier, 'lineItemIds': lines, 'send': True})
+    akte = kernel({'action': 'artwork', 'artworkId': pr['id']})['result']
+    att = akte['handovers'][0]['orderAttachment']
+    R.check('gesendet: orderAttachment {supplierOrderNumber, sentAt}, Protokoll handover.order_attached',
+            r['ok'] and isinstance(att, dict) and att['supplierOrderNumber'] == so['number'] and att['sentAt']
+            and len(log(pr['id'], 'handover.order_attached')) == 1, att)
+    R.check('andere Positionen ohne Vermerk', log(pw['id'], 'handover.order_attached') == [] and log(pi['id'], 'handover.order_attached') == []
+            and all(x['orderAttachment'] is None for x in kernel({'action': 'artwork', 'artworkId': pi['id']})['result']['handovers']))
+    if valid:
+        R.check('Schema Akte mit orderAttachment', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+
+    # erneut senden: neuer Link, Vermerk bleibt; die nächste Bestellung nimmt den neuen Link
+    r = kernel({'action': 'resend', 'handoverId': h['id']})
+    R.check('erneut senden: Vermerk bleibt', r['ok'] and r['result']['orderAttachment'] == att, r.get('result', {}).get('orderAttachment') if r['ok'] else r)
+    so2 = kernel({'action': 'supplierOrder', 'orderId': o['id'], 'supplierId': supplier, 'lineItemIds': lines})['result']
+    R.check('neue Bestellung mit dem neuen Link', r['ok'] and all(f['url'].startswith(r['result']['downloadUrl'] + '/') for f in so2['artworkFiles']), so2['artworkFiles'])
+
+    # Datentausch angenommen, neue Version an denselben Lieferanten: replacesPrevious true
+    r = kernel({'action': 'staffUpload', 'artworkId': pr['id'], 'versionId': pr['versionId'], 'fileName': 'neu.pdf',
+                'data': b64(pdf(1000, 1000, bleed=2, content='0 0 0 1 k 10 10 50 50 re f')), 'reason': 'customer_by_mail'})
+    v2 = r['result']
+    kernel({'action': 'exchangeDecide', 'artworkId': pr['id'], 'versionId': v2, 'decision': 'accept'})
+    so3 = kernel({'action': 'supplierOrder', 'orderId': o['id'], 'supplierId': supplier, 'lineItemIds': lines})['result']
+    R.check('nach dem Datentausch (Übergabe ersetzt): keine Links mehr, Hinweis für alle drei',
+            so3['artworkFiles'] == [] and (so3['notes'] or '').count('folgen separat.') == 3, so3)
+    r = kernel({'action': 'approve', 'artworkId': pr['id'], 'versionId': v2})
+    r = kernel({'action': 'release', 'artworkId': pr['id'], 'versionId': v2, 'supplierId': supplier}) if r['ok'] else r
+    details = mysql(f"SELECT JSON_EXTRACT(result, '$.details.replacesPrevious') FROM ld_proba_handover WHERE id = UNHEX('{r['result']['id']}')").stdout.strip() if r['ok'] else None
+    R.check('neue Version an denselben Lieferanten: replacesPrevious true (Protokoll, LieferLotse-Antwort)',
+            r['ok'] and sends(pr['id'])[-1] == 'true' and details in ('true', 'NULL', ''), (r.get('message'), sends(pr['id']), details))
+    so4 = kernel({'action': 'supplierOrder', 'orderId': o['id'], 'supplierId': supplier, 'lineItemIds': lines})['result']
+    R.check('Bestellung danach mit dem Link der neuen Übergabe', r['ok'] and len(so4['artworkFiles']) == 2
+            and all(f['url'].startswith(r['result']['downloadUrl'] + '/') for f in so4['artworkFiles']), so4['artworkFiles'])
+    if r['ok']:
+        rs = kernel({'action': 'resend', 'handoverId': r['result']['id']})
+        R.check('erneut senden derselben Version: replacesPrevious false', rs['ok'] and sends(pr['id'])[-1] == 'false', sends(pr['id']))
 
 
 def cleanup():
@@ -838,12 +941,16 @@ def cleanup():
         ADMIN('DELETE', f'/flow/{f}')
     for t in TAGS:
         ADMIN('DELETE', f'/tag/{t}')
-    sh('mysql', '-uroot', '-proot', 'shopware', '-e', 'DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + ')')
+    supplier_cleanup()
     sh('rm', '-f', '/tmp/proba-shoptest-kernel.php')
     print('  Testbestellungen, Kunden, Uploads, Flows und Tags dieses Laufs entfernt')
 
 
 if __name__ == '__main__':
+    import signal
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: sys.exit(130))
+    supplier_cleanup()
     # einzelne Abläufe: python3 -B run.py approval
     only = sys.argv[1:]
     if only:
@@ -867,6 +974,7 @@ if __name__ == '__main__':
         test_approval_reminders()
         test_handover()
         test_exchange()
+        test_supplier_order()
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
