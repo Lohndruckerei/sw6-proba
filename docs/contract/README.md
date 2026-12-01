@@ -31,7 +31,7 @@ und der aktuellen Akte (W5).
 | `schema/admin-queue.schema.json` | Zähler, Listenanfrage, Listeneintrag |
 | `schema/admin-artwork.schema.json` | Akte: Versionen, Checkliste, Kundenfreigaben, Nachrichten, Protokoll, erlaubte Aktionen |
 | `schema/admin-action.schema.json` | Bodies der Aktionen |
-| `fixtures/admin/` | Zähler, Liste „Prüfung“, Akte vor/nach Mitarbeiter-Korrektur, Fehlermeldung, Textbausteine, Konflikt (veraltete Version) |
+| `fixtures/admin/` | Zähler, Liste „Prüfung“, Akte vor/nach Mitarbeiter-Korrektur, Fehlermeldung, Textbausteine, Konflikt (veraltete Version), Akte mit Tiefenprüfung (`artwork-deep-check.json`, 0.8: Schrift nicht eingebettet, kein Ausgabeprofil, Gesamtfarbauftrag noch offen) |
 
 | Datei | Inhalt |
 |---|---|
