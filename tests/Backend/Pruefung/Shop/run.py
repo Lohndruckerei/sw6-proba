@@ -928,6 +928,111 @@ def test_supplier_order():
         R.check('erneut senden derselben Version: replacesPrevious false', rs['ok'] and sends(pr['id'])[-1] == 'false', sends(pr['id']))
 
 
+def test_account():
+    section('Druckdaten im Kundenkonto (Store-API 0.7, U8/U9)')
+    valid = schema_validator()
+    mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    acks = lambda up: [{'key': x['key']} for x in (up.get('quickCheck') or {}).get('results', []) if x.get('customerApproval')]
+    code = lambda r: (r.get('errors') or [{}])[0].get('code') if isinstance(r, dict) else None
+    s = Store(KEY)
+    CUSTOMERS.append(s.customer(ADMIN))
+    a = s.mensura(ALU, 1000, 700, per=5)                               # später: Daten kommen aus dem Konto
+    b = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')        # Daten im Warenkorb, später Korrekturabzug im Konto
+    s('PATCH', f'/ld-proba/cart/line-item/{a}/artwork', {'delivery': 'later'})
+    st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': b})
+    s('PATCH', f'/ld-proba/cart/line-item/{b}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], **x} for x in acks(up)]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    pa, pb = arts[a], arts[b]
+    base = '/ld-proba/account'
+
+    # Zugriff: nur angemeldet, nur eigene Bestellungen (Q35)
+    st, r = Store(KEY)('GET', f"{base}/order/{o['id']}/artwork")
+    R.check('ohne Anmeldung: 401 PROBA__LOGIN_REQUIRED', st == 401 and code(r) == 'PROBA__LOGIN_REQUIRED', (st, r))
+    other = Store(KEY)
+    CUSTOMERS.append(other.customer(ADMIN))
+    st, r = other('GET', f"{base}/order/{o['id']}/artwork")
+    R.check('fremde Bestellung: 404 PROBA__ORDER_NOT_FOUND', st == 404 and code(r) == 'PROBA__ORDER_NOT_FOUND', (st, r))
+    st, r = other('GET', f"{base}/line-item/{pb['lineItemId']}/file")
+    R.check('fremde Position: 404 (Datei)', st == 404 and code(r) == 'PROBA__LINE_ITEM_NOT_FOUND', (st, r))
+    st, r = other('GET', f"{base}/artwork?orderIds[]={o['id']}")
+    R.check('fremde Bestellung fehlt in der Übersicht', st == 200 and r == {'orders': []}, (st, r))
+
+    # Übersicht und Stand je Position
+    st, sm = s('GET', f"{base}/artwork?orderIds[]={o['id']}&orderIds[]={uuid.uuid4().hex}")
+    R.check('Übersicht: eine offene Position, nächste Aktion upload', st == 200 and sm == {'orders': [{'orderId': o['id'], 'open': 1, 'nextAction': 'upload'}]}, (st, sm))
+    st, view = s('GET', f"{base}/order/{o['id']}/artwork")
+    items = {i['orderLineItemId']: i for i in (view.get('items') or [])} if st == 200 else {}
+    ia, ib = items.get(pa['lineItemId'], {}), items.get(pb['lineItemId'], {})
+    R.check('Position ohne Daten: missing, upload, canUpload, Hinweis zum Liefertermin, keine Datei',
+            ia.get('status') == 'missing' and ia.get('nextAction') == 'upload' and ia.get('canUpload') is True and ia.get('uploadBlockedReason') is None
+            and ia.get('deliveryNote') and ia.get('currentFile') is None and ia.get('exchange') is False, ia)
+    R.check('Position mit Daten: aktuelle Datei (versionId, Quelle customer, fileUrl), keine Aktion',
+            (ib.get('currentFile') or {}).get('versionId') == pb['versionId'] and ib['currentFile']['source'] == 'customer'
+            and ib['currentFile']['fileUrl'] == f"/store-api{base}/line-item/{pb['lineItemId']}/file" and ib.get('nextAction') is None and ib.get('contactEmail'), ib)
+    R.check('Kundensicht: keine Checkliste, kein Prüfbericht, keine Notizen', not any(k in json.dumps(view) for k in ('checklist', 'deepCheck', '"note"', 'purchase')), sorted(ib))
+    if valid:
+        R.check('Schema Kundenkonto (Bestellung)', not valid(view, 'account-artwork.schema.json'), valid(view, 'account-artwork.schema.json'))
+    st, raw = s('GET', f"{base}/line-item/{pb['lineItemId']}/file")
+    R.check('aktuelle Datei herunterladen: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
+    st, r = s('GET', f"{base}/line-item/{pa['lineItemId']}/file")
+    R.check('noch keine Datei: 404 PROBA__LINE_ITEM_NOT_FOUND', st == 404 and code(r) == 'PROBA__LINE_ITEM_NOT_FOUND', (st, r))
+
+    # neue Daten aus dem Konto (U8): Upload mit Target orderLineItemId, dann attach
+    st, r = other.upload('fremd.pdf', pdf(1000, 700, bleed=5), {'orderLineItemId': pa['lineItemId']})
+    R.check('Upload mit fremder Position als Ziel: 404', st == 404 and code(r) == 'PROBA__LINE_ITEM_NOT_FOUND', (st, r))
+    st, up = s.upload('neu.pdf', pdf(1000, 700, bleed=5), {'orderLineItemId': pa['lineItemId']})
+    R.check('Upload mit Target orderLineItemId: Sollwerte der Position (1000 × 700)', st == 200 and any(x['key'] == 'format.size' and x['status'] == 'ok' for x in up['quickCheck']['results']), up)
+    st, r = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id']})
+    R.check('attach ohne currentVersionId: 422', st == 422, (st, r))
+    st, r = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': pb['versionId']})
+    R.check('attach mit veralteter Version: 409 PROBA__VERSION_OUTDATED mit meta.item', st == 409 and code(r) == 'PROBA__VERSION_OUTDATED' and 'item' in r['errors'][0].get('meta', {}), (st, r))
+    st, item = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': None, 'acknowledgements': acks(up)})
+    R.check('attach: neue Version (Quelle customer), Status aus der Einordnung, keine Aktion mehr',
+            st == 200 and (item.get('currentFile') or {}).get('fileName') == 'neu.pdf' and item['currentFile']['source'] == 'customer'
+            and item['status'] in ('checking', 'manual_review', 'approved') and item['nextAction'] is None, (st, item))
+    chan = mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{pa['id']}') AND action = 'file.added'").stdout.split()
+    R.check('Protokoll: Kunde im Konto (channel account, Akteur Kunde)', chan == ['account'], chan)
+    if valid and st == 200:
+        R.check('Schema Kundenkonto (Position nach attach)', not valid(item, 'account-artwork.schema.json#/$defs/item'), valid(item, 'account-artwork.schema.json#/$defs/item'))
+
+    # Korrekturabzug im Konto (Q37): Hochladen gesperrt, freigeben über die Position, Mail-Link danach entschieden
+    r = kernel({'action': 'approvalRequest', 'artworkId': pb['id'], 'versionId': pb['versionId'], 'text': 'Bitte prüfen Sie den Abzug.'})
+    token = (r.get('result') or {}).get('token')
+    st, view = s('GET', f"{base}/order/{o['id']}/artwork")
+    ib = next((i for i in view.get('items', []) if i['orderLineItemId'] == pb['lineItemId']), {})
+    R.check('Korrekturabzug offen: approve, canUpload false (awaiting_approval)',
+            ib.get('nextAction') == 'approve' and ib.get('canUpload') is False and ib.get('uploadBlockedReason') == 'awaiting_approval', ib)
+    st, r = s('POST', f"{base}/line-item/{pb['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': pb['versionId']})
+    R.check('attach bei offener Freigabe: 409 PROBA__UPLOAD_NOT_ALLOWED (awaiting_approval)',
+            st == 409 and code(r) == 'PROBA__UPLOAD_NOT_ALLOWED' and r['errors'][0].get('meta', {}).get('uploadBlockedReason') == 'awaiting_approval', (st, r))
+    st, ap = s('GET', f"{base}/line-item/{pb['lineItemId']}/approval")
+    R.check('Freigabe im Konto: open, Vorschau über die Konto-Route', st == 200 and ap.get('state') == 'open' and ap['proof']['versionId'] == pb['versionId']
+            and ap['proof']['preview']['fileUrl'] == f"/store-api{base}/line-item/{pb['lineItemId']}/approval/file", (st, ap))
+    if valid and st == 200:
+        R.check('Schema approval (Konto)', not valid(ap, 'approval.schema.json'), valid(ap, 'approval.schema.json'))
+    st, r = other('GET', f"{base}/line-item/{pb['lineItemId']}/approval")
+    R.check('fremde Freigabe: 404', st == 404, (st, r))
+    st, raw = s('GET', f"{base}/line-item/{pb['lineItemId']}/approval/file")
+    R.check('Datei des Korrekturabzugs im Konto: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
+    st, r = s('GET', f"{base}/line-item/{pa['lineItemId']}/approval")
+    R.check('ohne Korrekturabzug: 404 PROBA__APPROVAL_NOT_OPEN', st == 404 and code(r) == 'PROBA__APPROVAL_NOT_OPEN', (st, r))
+    if st == 404 and ap.get('state') == 'open':
+        st, res = s('POST', f"{base}/line-item/{pb['lineItemId']}/approval/decide", {'versionId': pb['versionId'], 'decision': 'approve',
+            'approvalTextHash': ap['approvalText']['hash'], 'acknowledgements': [{'key': x['key']} for x in ap.get('acknowledgements', [])], 'name': 'Proba Shoptest'})
+        R.check('freigeben im Konto: approved', st == 200 and res.get('state') == 'approved' and res['decision']['name'] == 'Proba Shoptest', (st, res))
+        R.check('Position approved, Protokoll channel account',
+                artworks(o['id'])[b]['status'] == 'approved'
+                and mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{pb['id']}') AND action = 'approval.approved'").stdout.split() == ['account'])
+        if token:
+            st, link = s('GET', f'/ld-proba/approval/{token}')
+            R.check('Mail-Link danach entschieden (approved)', st == 200 and link.get('state') == 'approved', (st, link.get('state') if isinstance(link, dict) else link))
+        st, res = s('POST', f"{base}/line-item/{pb['lineItemId']}/approval/decide", {'versionId': pb['versionId'], 'decision': 'approve', 'approvalTextHash': ap['approvalText']['hash']})
+        R.check('zweite Entscheidung: 410 PROBA__APPROVAL_DECIDED', st == 410 and code(res) == 'PROBA__APPROVAL_DECIDED', (st, res))
+
+
 def test_opus():
     section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
     mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
@@ -1134,6 +1239,7 @@ if __name__ == '__main__':
         test_handover()
         test_exchange()
         test_supplier_order()
+        test_account()
         test_opus()
     finally:
         cleanup()

@@ -129,6 +129,15 @@
             <argument key="$userRepository" type="service" id="user.repository"/>
         </service>
 
+        <!-- Druckdaten im Kundenkonto (Store-API 0.7, U8/U9); öffentlich für den Shop-Test und das Partnerportal -->
+        <service id="Lohndruckerei\Proba\Service\Account\ArtworkAccountService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$orderRepository" type="service" id="order.repository"/>
+            <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
+            <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
+        </service>
+
         <!-- Übergabe an Produktion und Lieferanten (uebergabe.md 1.4); Partner-Dienste lose (on-invalid="null") -->
         <service id="Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverDefinition">
             <tag name="shopware.entity.definition" entity="ld_proba_handover"/>

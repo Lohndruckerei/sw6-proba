@@ -90,8 +90,9 @@ class ArtworkLinkService
     }
 
     /**
-     * Geprüften Upload des Kunden als neue Version anhängen (Quelle `link`): Kundenfreigaben (S9), Aufteilung und
-     * Antworten wie im Warenkorb. Gemeinsam für den Link „Neue Daten hochladen“ und „Ändern“ beim Korrekturabzug.
+     * Geprüften Upload des Kunden als neue Version anhängen (Quelle `link`, aus dem Kundenkonto `customer` mit Weg
+     * `account`): Kundenfreigaben (S9), Aufteilung und Antworten wie im Warenkorb. Gemeinsam für den Link „Neue Daten
+     * hochladen“, „Ändern“ beim Korrekturabzug und das Kundenkonto (Store-API 0.7).
      *
      * @param list<array{key?: mixed}> $acknowledgements
      * @param list<mixed>|null         $distribution
@@ -99,8 +100,19 @@ class ArtworkLinkService
      *
      * @return string ID der neuen Version
      */
-    public function attachUpload(ProbaArtworkEntity $artwork, string $uploadId, array $acknowledgements, SalesChannelContext $context, ?string $ip, ?array $distribution, ?array $answers, string $reason): string
-    {
+    public function attachUpload(
+        ProbaArtworkEntity $artwork,
+        string $uploadId,
+        array $acknowledgements,
+        SalesChannelContext $context,
+        ?string $ip,
+        ?array $distribution,
+        ?array $answers,
+        string $reason,
+        string $source = ArtworkFileSource::LINK,
+        string $ackSource = AcknowledgementSource::LINK,
+        ?string $channel = null,
+    ): string {
         $systemContext = $context->getContext();
         $upload = $this->uploads->load($uploadId, $context);
 
@@ -124,7 +136,7 @@ class ArtworkLinkService
             $writes[] = [
                 'uploadId' => $upload->getId(), 'ruleKey' => $result['key'],
                 'wording' => $result['message'] . (isset($result['fix']) ? ' ' . $result['fix'] : ''),
-                'source' => AcknowledgementSource::LINK, 'customerId' => $artwork->getOrder()?->getOrderCustomer()?->getCustomerId(),
+                'source' => $ackSource, 'customerId' => $artwork->getOrder()?->getOrderCustomer()?->getCustomerId(),
                 'ipAddress' => $ip, 'acknowledgedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
             ];
         }
@@ -149,7 +161,7 @@ class ArtworkLinkService
 
         $customerId = $artwork->getOrder()?->getOrderCustomer()?->getCustomerId();
 
-        return $this->versions->addVersion($artwork, $upload, ArtworkFileSource::LINK, $reason, null, false, $customerId, $systemContext, $distributionRows, $answerRows);
+        return $this->versions->addVersion($artwork, $upload, $source, $reason, null, false, $customerId, $systemContext, $distributionRows, $answerRows, $channel);
     }
 
     /**

@@ -101,6 +101,16 @@ class Store:
             'billingAddress': {'street': 'Teststraße 1', 'zipcode': '12345', 'city': 'Teststadt', 'countryId': country['data'][0]['id']}})
         return reg.get('id') if isinstance(reg, dict) else None
 
+    def customer(self, admin):
+        """Angemeldeter Kunde mit Konto (kein Gast), für das Kundenkonto (Store-API 0.7). Nur Testdaten (Shoptest)."""
+        st, sal = admin('POST', '/search/salutation', {'limit': 1})
+        st, country = admin('POST', '/search/country', {'limit': 1, 'filter': [{'type': 'equals', 'field': 'iso', 'value': 'DE'}]})
+        st, reg = self('POST', '/account/register', {'guest': False, 'salutationId': sal['data'][0]['id'], 'firstName': 'Proba', 'lastName': 'Shoptest',
+            'email': f'proba-shoptest-{uuid.uuid4().hex[:6]}@example.com', 'password': 'shoptest-' + uuid.uuid4().hex[:12],
+            'storefrontUrl': SHOP, 'acceptedDataProtection': True,
+            'billingAddress': {'street': 'Teststraße 1', 'zipcode': '12345', 'city': 'Teststadt', 'countryId': country['data'][0]['id']}})
+        return reg.get('id') if isinstance(reg, dict) else None
+
     def mensura(self, product, width, height, per=5, motifs=1, **options):
         cfg = {'schema': 1, 'productId': product['productId'], 'materialId': product['materialId'], 'format': {'width': width, 'height': height},
                'motifs': motifs, 'perMotif': per, 'options': {**product['options'], **options}, 'deliveryValue': product['deliveryValue']}

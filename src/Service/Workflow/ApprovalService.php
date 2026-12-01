@@ -8,6 +8,7 @@ use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
+use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileEntity;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
@@ -27,6 +28,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -45,6 +47,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class ApprovalService
 {
     public const PAGE_PATH = '/ld-proba/freigabe/';
+
+    /** Weg der Entscheidung im Protokoll (Store-API 0.7) */
+    public const CHANNEL_LINK = 'link';
+    public const CHANNEL_ACCOUNT = 'account';
 
     /** Dateitypen, die der Browser selbst zeigen kann (PDF über pdf.js) */
     private const BROWSER_TYPES = ['pdf', 'jpg', 'png'];
@@ -136,7 +142,7 @@ class ApprovalService
     {
         [$approval, $artwork] = $this->find($token, $context->getContext());
 
-        return $this->toArray($approval, $artwork, $token, $context, $routePrefix);
+        return $this->toArray($approval, $artwork, $routePrefix . '/approval/' . $token, $context);
     }
 
     /**
@@ -146,14 +152,73 @@ class ApprovalService
      */
     public function decide(string $token, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
     {
+        [$approval, $artwork] = $this->find($token, $context->getContext());
+        $this->decideApproval($approval, $artwork, $body, $context, $routePrefix . '/approval/' . $token, $ip, false);
+
+        return $this->view($token, $context, $routePrefix);
+    }
+
+    /**
+     * Kundenkonto (Store-API 0.7, Q37): offener bzw. zuletzt entschiedener Korrekturabzug der Position. Den Besitz der
+     * Position prüft der Aufrufer (ArtworkAccountService); der Link aus der Mail ist nur als Hash gespeichert.
+     *
+     * @return array<string, mixed> approval.schema.json
+     */
+    public function viewForArtwork(ProbaArtworkEntity $artwork, SalesChannelContext $context, string $base): array
+    {
+        return $this->toArray($this->latest($artwork, $context->getContext()), $artwork, $base, $context);
+    }
+
+    /**
+     * Kundenkonto: Entscheidung wie über den Mail-Link; danach ist auch der Link entschieden (dieselbe Freigabe).
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    public function decideForArtwork(ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, string $base, ?string $ip): array
+    {
+        $approval = $this->latest($artwork, $context->getContext());
+        $this->decideApproval($approval, $artwork, $body, $context, $base, $ip, true);
+        $artwork = $this->workflow->load($artwork->getId(), $context->getContext());
+
+        return $this->toArray($this->latest($artwork, $context->getContext()), $artwork, $base, $context);
+    }
+
+    public function proofFileIdForArtwork(ProbaArtworkEntity $artwork, SalesChannelContext $context): string
+    {
+        return $this->latest($artwork, $context->getContext())->getArtworkFileId();
+    }
+
+    /**
+     * Jüngster Korrekturabzug der Position (offen oder zuletzt entschieden).
+     */
+    private function latest(ProbaArtworkEntity $artwork, Context $context): ProbaApprovalEntity
+    {
+        $criteria = (new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artwork->getId()))
+            ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING))
+            ->setLimit(1);
+        $approval = $this->approvalRepository->search($criteria, $context)->getEntities()->first();
+        if (!$approval instanceof ProbaApprovalEntity) {
+            throw new UploadException(404, 'PROBA__APPROVAL_NOT_OPEN', 'approval.not_open');
+        }
+
+        return $approval;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function decideApproval(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, string $base, ?string $ip, bool $account): void
+    {
         $system = $context->getContext();
-        [$approval, $artwork] = $this->find($token, $system);
         $state = $this->state($approval, $artwork);
         if ($state === ApprovalRules::STATE_APPROVED || $state === ApprovalRules::STATE_REJECTED) {
             throw new UploadException(410, 'PROBA__APPROVAL_DECIDED', 'approval.decided');
         }
         if ($state === ApprovalRules::STATE_SUPERSEDED || ($body['versionId'] ?? null) !== $approval->getArtworkFileId()) {
-            throw new UploadException(409, 'PROBA__APPROVAL_SUPERSEDED', 'approval.superseded', [], ['approval' => $this->toArray($approval, $artwork, $token, $context, $routePrefix)]);
+            throw new UploadException(409, 'PROBA__APPROVAL_SUPERSEDED', 'approval.superseded', [], ['approval' => $this->toArray($approval, $artwork, $base, $context)]);
         }
         if ($state === ApprovalRules::STATE_EXPIRED) {
             throw new UploadException(410, 'PROBA__APPROVAL_EXPIRED', 'approval.expired', ['mail' => $this->options->mail($context->getSalesChannelId())]);
@@ -179,7 +244,7 @@ class ApprovalService
             foreach ($required as $ack) {
                 $writes[] = [
                     'artworkFileId' => $approval->getArtworkFileId(), 'ruleKey' => $ack['key'], 'wording' => $ack['message'] . ' ' . $ack['text'],
-                    'source' => AcknowledgementSource::LINK, 'customerId' => $customerId, 'ipAddress' => $ip, 'acknowledgedAt' => $now,
+                    'source' => $account ? AcknowledgementSource::SHOP : AcknowledgementSource::LINK, 'customerId' => $customerId, 'ipAddress' => $ip, 'acknowledgedAt' => $now,
                 ];
             }
             if ($writes !== []) {
@@ -190,12 +255,14 @@ class ApprovalService
                 'name' => $name, 'approvalText' => $text['text'], 'approvalTextHash' => $text['hash'], 'customerId' => $customerId,
             ]], $system);
             $this->workflow->setStatus($artwork, ArtworkStatus::APPROVED, 'Druckfreigabe durch den Kunden (Version ' . ($file?->getVersionNumber() ?? 1) . ')', $system, $customerId);
-            $this->log($artwork, 'approval.approved', null, ['approvalId' => $approval->getId(), 'versionNumber' => $file?->getVersionNumber(), 'name' => $name, 'acknowledgements' => array_column($required, 'key')], 'Druckfreigabe über den Link', null, $customerId, $system, $ip);
+            $this->log($artwork, 'approval.approved', null, ['approvalId' => $approval->getId(), 'versionNumber' => $file?->getVersionNumber(), 'name' => $name,
+                'acknowledgements' => array_column($required, 'key'), 'channel' => $account ? self::CHANNEL_ACCOUNT : self::CHANNEL_LINK],
+                $account ? 'Druckfreigabe durch den Kunden im Konto' : 'Druckfreigabe über den Link', null, $customerId, $system, $ip);
             if ($order !== null) {
                 $this->dispatch(new ArtworkApprovedEvent($order, $this->values($artwork, ArtworkStatus::APPROVED) + ['automatic' => false, 'source' => 'customer'], $system));
             }
 
-            return $this->view($token, $context, $routePrefix);
+            return;
         }
 
         // Ändern: erst die neuen Daten anhängen (prüft Hinweise, Aufteilung, Antworten), dann die Entscheidung speichern
@@ -210,7 +277,10 @@ class ApprovalService
                 $ip,
                 \is_array($body['distribution'] ?? null) ? array_values($body['distribution']) : null,
                 \is_array($body['answers'] ?? null) ? array_values($body['answers']) : null,
-                'Neue Daten zum Korrekturabzug',
+                $account ? 'Neue Daten zum Korrekturabzug im Kundenkonto' : 'Neue Daten zum Korrekturabzug',
+                $account ? ArtworkFileSource::CUSTOMER : ArtworkFileSource::LINK,
+                $account ? AcknowledgementSource::SHOP : AcknowledgementSource::LINK,
+                $account ? self::CHANNEL_ACCOUNT : self::CHANNEL_LINK,
             );
         }
         $this->approvalRepository->update([[
@@ -230,12 +300,11 @@ class ApprovalService
         } else {
             $artwork = $this->workflow->load($artwork->getId(), $system);
         }
-        $this->log($artwork, 'approval.rejected', null, ['approvalId' => $approval->getId(), 'newVersion' => $newFileId !== null, 'name' => $name], $comment, null, $customerId, $system, $ip);
+        $this->log($artwork, 'approval.rejected', null, ['approvalId' => $approval->getId(), 'newVersion' => $newFileId !== null, 'name' => $name,
+            'channel' => $account ? self::CHANNEL_ACCOUNT : self::CHANNEL_LINK], $comment, null, $customerId, $system, $ip);
         if ($order !== null) {
             $this->dispatch(new ArtworkApprovalDeclinedEvent($order, $this->values($artwork, $artwork->getStatus()) + ['comment' => $comment, 'newVersion' => $newFileId !== null], $system));
         }
-
-        return $this->view($token, $context, $routePrefix);
     }
 
     /**
@@ -293,7 +362,10 @@ class ApprovalService
     /**
      * @return array<string, mixed>
      */
-    private function toArray(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, string $token, SalesChannelContext $context, string $routePrefix): array
+    /**
+     * @param string $base Pfad der Freigabe ohne `/file` (Mail-Link: {prefix}/approval/{token}, Konto: …/line-item/{id}/approval)
+     */
+    private function toArray(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, string $base, SalesChannelContext $context): array
     {
         $system = $context->getContext();
         $state = $this->state($approval, $artwork);
@@ -348,7 +420,7 @@ class ApprovalService
                 'preview' => [
                     'server' => false, // Vorschaubilder vom Server erst mit den freien Werkzeugen
                     'browser' => $browser,
-                    'fileUrl' => $browser ? $routePrefix . '/approval/' . $token . '/file' : null,
+                    'fileUrl' => $browser ? $base . '/file' : null,
                 ],
                 'pageList' => $pageList,
                 'createdAt' => $file?->getCreatedAt()?->format(\DATE_ATOM),
