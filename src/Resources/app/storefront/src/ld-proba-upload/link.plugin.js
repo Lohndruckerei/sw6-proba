@@ -5,7 +5,7 @@
  * Den Stand des Links liefert die Seitenroute gleich mit (Option `link`, null = unbekannt).
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
-import { attachBlocker, attachPayload, pageState, PROBA_LINK_ARTWORK, renderAttach, renderClosed, renderHead, renderProblem } from './link.js';
+import { attachBlocker, attachPayload, isExchange, pageState, PROBA_LINK_ARTWORK, renderAttach, renderClosed, renderExchangeNotice, renderHead, renderProblem } from './link.js';
 import { esc, translator } from './render.js';
 
 export default class LdProbaArtworkLinkPlugin extends window.PluginBaseClass {
@@ -67,14 +67,15 @@ export default class LdProbaArtworkLinkPlugin extends window.PluginBaseClass {
         const state = pageState(this.link);
         this.dom.head.innerHTML = renderHead(this.link, this.ctx());
         this.dom.problem.innerHTML = this.link && state !== 'used' ? renderProblem(this.link, this.ctx()) : '';
-        this.dom.status.innerHTML = state === 'open' ? '' : renderClosed(state, this.link, this.ctx(), this.options.mail);
+        // Vertrag 0.6: schon übergeben → Hinweis, dass der Upload eine Anfrage zum Datentausch wird
+        this.dom.status.innerHTML = state === 'open' ? renderExchangeNotice(this.link, this.ctx()) : renderClosed(state, this.link, this.ctx(), this.options.mail);
         this.dom.upload.hidden = state !== 'open';
         this.renderAttach();
     }
 
     renderAttach() {
         const open = pageState(this.link) === 'open';
-        this.dom.attach.innerHTML = open ? renderAttach(this.artwork, this.ctx(), this.link?.expiresAt, this.options.locale) : '';
+        this.dom.attach.innerHTML = open ? renderAttach(this.artwork, this.ctx(), this.link?.expiresAt, this.options.locale, isExchange(this.link)) : '';
     }
 
     /** Neue Daten an die Position hängen (ersetzt die abgelehnte Version, Link danach verbraucht). */
@@ -83,14 +84,17 @@ export default class LdProbaArtworkLinkPlugin extends window.PluginBaseClass {
         const button = this.el.querySelector('[data-lp-link-attach]');
         if (button) { button.disabled = true; button.textContent = this.t('link.attaching'); }
         try {
-            this.link = await this.client.attachArtworkLink(this.options.token, attachPayload(this.artwork));
+            const exchange = isExchange(this.link);
+            const res = await this.client.attachArtworkLink(this.options.token, attachPayload(this.artwork));
+            // Fehlt exchange in der Antwort, gilt der Stand vor dem Senden (für die passende Bestätigung)
+            this.link = { ...res, exchange: res?.exchange ?? exchange };
             this.render();
             this.dom.status.querySelector('.alert')?.setAttribute('tabindex', '-1');
             this.dom.status.querySelector('.alert')?.focus();
         } catch (e) {
             const code = e?.code || e?.errors?.[0]?.code;
             if (code === 'PROBA__LINK_USED' || code === 'PROBA__LINK_EXPIRED') {
-                this.link = { ...(this.link || {}), state: code === 'PROBA__LINK_USED' ? 'used' : 'expired', canUpload: false };
+                this.link = { ...(this.link || {}), exchange: false, state: code === 'PROBA__LINK_USED' ? 'used' : 'expired', canUpload: false };
                 this.render();
                 return;
             }

@@ -155,7 +155,11 @@
                 "closed": "You cannot upload new files for this item here at the moment.",
                 "contact": "Please send the print files to %mail% and quote your order number.",
                 "targetSafety": "Safety margin",
-                "targetSafetyValue": "%mm% mm from the edge – keep important content inside"
+                "targetSafetyValue": "%mm% mm from the edge – keep important content inside",
+                "exchangeNotice": "Your print data is already in production. We will send new data as a request to exchange it – we will check whether this is still possible and get back to you.",
+                "attachExchange": "Request exchange",
+                "attachHintExchange": "Until we have decided, the previous file remains valid. If the exchange is no longer possible, we will contact you.",
+                "exchangeRequested": "Thank you! Your request to exchange the print data has arrived. We will get back to you as soon as we have decided."
             },
             "preview": {
                 "show": "Show preview",

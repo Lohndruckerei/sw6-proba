@@ -16,6 +16,17 @@ export function pageState(link) {
     return link.canUpload === false ? 'closed' : 'open';
 }
 
+/** Schon übergeben (Vertrag 0.6): ein Upload wird zur Anfrage zum Datentausch, ein Mitarbeiter entscheidet. */
+export function isExchange(link) {
+    return link?.exchange === true;
+}
+
+/** Hinweis vor dem Upload, wenn die Daten schon in der Produktion sind. */
+export function renderExchangeNotice(link, { t }) {
+    if (!isExchange(link)) return '';
+    return `<div class="alert alert-info" role="status"><div class="alert-content-container">${esc(t('link.exchangeNotice'))}</div></div>`;
+}
+
 /** Darf „Neue Daten senden“? Grund, warum nicht: 'noFile' | 'uploading' | 'approval' | 'question' | null */
 export function attachBlocker(artwork) {
     if (artwork?.uploading) return 'uploading';
@@ -87,7 +98,8 @@ export function renderProblem(link, ctx) {
 
 /** Hinweis für Zustände ohne Upload. */
 export function renderClosed(state, link, { t, locale }, mail) {
-    const key = { invalid: 'link.invalid', expired: 'link.expired', used: 'link.used', closed: 'link.closed' }[state];
+    const key = state === 'used' && isExchange(link) ? 'link.exchangeRequested'
+        : { invalid: 'link.invalid', expired: 'link.expired', used: 'link.used', closed: 'link.closed' }[state];
     const type = state === 'used' ? 'success' : 'warning';
     const contact = state === 'used' ? '' : ` ${t('link.contact', { mail })}`;
     const until = state === 'expired' && link?.expiresAt ? ` ${t('link.expiredAt', { date: fmtDate(link.expiresAt, locale) })}` : '';
@@ -95,15 +107,15 @@ export function renderClosed(state, link, { t, locale }, mail) {
 }
 
 /** Bereich „Neue Daten senden“. */
-export function renderAttach(artwork, { t }, expiresAt, locale) {
+export function renderAttach(artwork, { t }, expiresAt, locale, exchange = false) {
     const blocker = attachBlocker(artwork);
     const reason = blocker ? `<p class="lp-link__attach-reason" id="lp-link-attach-reason">${esc(t(`link.attachBlocked.${blocker}`))}</p>` : '';
     const until = expiresAt ? `<p class="lp-link__until">${esc(t('link.validUntil', { date: fmtDate(expiresAt, locale) }))}</p>` : '';
     return `
         <div class="lp-link__attach">
-            <button type="button" class="btn btn-primary" data-lp-link-attach${blocker ? ' disabled aria-describedby="lp-link-attach-reason"' : ''}>${esc(t('link.attach'))}</button>
+            <button type="button" class="btn btn-primary" data-lp-link-attach${blocker ? ' disabled aria-describedby="lp-link-attach-reason"' : ''}>${esc(t(exchange ? 'link.attachExchange' : 'link.attach'))}</button>
             ${reason}
-            <p class="lp-link__attach-hint">${esc(t('link.attachHint'))}</p>
+            <p class="lp-link__attach-hint">${esc(t(exchange ? 'link.attachHintExchange' : 'link.attachHint'))}</p>
             ${until}
         </div>`;
 }
