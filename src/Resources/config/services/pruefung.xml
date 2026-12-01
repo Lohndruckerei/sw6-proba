@@ -216,6 +216,8 @@
 
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
+        <!-- Druckdaten an der Lieferantenbestellung des LieferLotse (uebergabe.md 1.7), lose über Ereignisnamen -->
+        <service id="Lohndruckerei\Proba\Subscriber\SupplierOrderSubscriber"/>
 
         <!-- Abgelaufene Uploads löschen: täglich und per Befehl proba:upload:cleanup -->
         <service id="Lohndruckerei\Proba\Message\UploadCleanupTask">

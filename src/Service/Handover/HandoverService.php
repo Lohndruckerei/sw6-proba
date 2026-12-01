@@ -21,10 +21,12 @@ use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
 use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -370,6 +372,108 @@ class HandoverService
     }
 
     /**
+     * Druckdaten für eine Lieferantenbestellung, die gerade gebildet wird (uebergabe.md 1.7, SupplierOrderBuiltEvent):
+     * Dateien der Übergaben an diesen Lieferanten (Link aktiv) und Hinweise für Positionen, deren Druckdaten noch
+     * nicht übergeben sind. Legt nichts an und ändert nichts (das Ereignis kommt auch bei der Vorschau).
+     *
+     * @param list<string> $lineItemIds Positionen der Bestellung (order_line_item.id)
+     *
+     * @return array{files: list<array{name: string, url: string}>, pending: list<string>, handoverIds: list<string>}
+     */
+    public function orderArtwork(string $supplierId, OrderEntity $order, array $lineItemIds, Context $context): array
+    {
+        $result = ['files' => [], 'pending' => [], 'handoverIds' => []];
+        $lineItemIds = array_values(array_filter($lineItemIds, static fn ($id): bool => \is_string($id) && Uuid::isValid($id)));
+        if ($lineItemIds === [] || !Uuid::isValid($supplierId)) {
+            return $result;
+        }
+        $artworks = $this->artworkRepository->search(
+            (new Criteria())->addFilter(new EqualsAnyFilter('orderLineItemId', $lineItemIds))->addAssociation('orderLineItem'),
+            $context
+        )->getEntities();
+        if ($artworks->count() === 0) {
+            return $result;
+        }
+        $handovers = $this->handoverRepository->search(
+            (new Criteria())
+                ->addFilter(new EqualsAnyFilter('artworkId', array_values($artworks->getIds())))
+                ->addFilter(new EqualsFilter('target', HandoverRules::TARGET_SUPPLIER))
+                ->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('status', HandoverRules::STATUS_SUPERSEDED)]))
+                ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING)),
+            $context
+        )->getEntities();
+
+        // Reihenfolge wie in der Bestellung
+        $byLine = [];
+        foreach ($artworks as $artwork) {
+            $byLine[$artwork->getOrderLineItemId()] = $artwork;
+        }
+        foreach ($lineItemIds as $lineItemId) {
+            $artwork = $byLine[$lineItemId] ?? null;
+            if (!$artwork instanceof ProbaArtworkEntity) {
+                continue; // Position ohne Druckdaten
+            }
+            $attached = null;
+            foreach ($handovers as $handover) {
+                if ($handover->getArtworkId() === $artwork->getId()
+                    && OrderAttachmentRules::attachable($handover->getSupplierId(), $supplierId, $handover->getStatus(), $handover->getLinkExpiresAt())) {
+                    $attached = $handover;
+                    break;
+                }
+            }
+            $token = $attached !== null ? $this->vault->decrypt($attached->getLinkToken()) : null;
+            $url = $token !== null ? $this->workflow->shopUrl($order, self::DOWNLOAD_PATH . $token, $context) : null;
+            if ($attached === null || $url === null) {
+                $result['pending'][] = OrderAttachmentRules::pendingLine((int) $artwork->getOrderLineItem()?->getPosition(), (string) $artwork->getOrderLineItem()?->getLabel());
+                continue;
+            }
+            array_push($result['files'], ...OrderAttachmentRules::files($attached->getFiles() ?? [], $url));
+            $result['handoverIds'][] = $attached->getId();
+        }
+
+        return $result;
+    }
+
+    /**
+     * Lieferantenbestellung wirklich gesendet (`lieferlotse.supplier_order.sent`): an den Übergaben, deren Links in
+     * artworkFiles stehen, `orderAttachment` vermerken und `handover.order_attached` protokollieren.
+     *
+     * @param list<string> $tokens aus OrderAttachmentRules::tokens()
+     *
+     * @return int Anzahl vermerkter Übergaben
+     */
+    public function markOrderAttached(array $tokens, string $supplierOrderNumber, Context $context): int
+    {
+        if ($tokens === []) {
+            return 0;
+        }
+
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($tokens, $supplierOrderNumber): int {
+            $handovers = $this->handoverRepository->search(
+                (new Criteria())->addFilter(new EqualsAnyFilter('linkTokenHash', array_map(static fn (string $t): string => hash('sha256', $t), $tokens))),
+                $c
+            )->getEntities();
+            $attachment = OrderAttachmentRules::attachment($supplierOrderNumber, new \DateTimeImmutable());
+            $count = 0;
+            foreach ($handovers as $handover) {
+                $result = $handover->getResult() ?? [];
+                $result['orderAttachment'] = $attachment;
+                $this->handoverRepository->update([['id' => $handover->getId(), 'result' => $result]], $c);
+                try {
+                    $artwork = $this->workflow->load($handover->getArtworkId(), $c);
+                    $this->log($artwork, 'handover.order_attached', ['handoverId' => $handover->getId(), 'supplierId' => $handover->getSupplierId()] + $attachment,
+                        ProbaTexts::get('handover.order_attached', 'de-DE', ['number' => $supplierOrderNumber]), null, $c);
+                } catch (\Throwable $e) {
+                    $this->logger->error('Proba: Lieferantenbestellung an der Übergabe nicht protokolliert', ['handoverId' => $handover->getId(), 'error' => $e->getMessage()]);
+                }
+                ++$count;
+            }
+
+            return $count;
+        });
+    }
+
+    /**
      * Neue Version bzw. Datentausch: bisherige Übergaben ersetzt, ihre Links gesperrt (L6).
      */
     public function supersedeForArtwork(string $artworkId, Context $context): int
@@ -397,8 +501,10 @@ class HandoverService
             'name' => (string) $f['name'], 'path' => $f['path'] ?? null,
             'url' => $downloadUrl !== null ? $downloadUrl . '/' . rawurlencode((string) $f['name']) : null, 'sha256' => $f['sha256'] ?? null,
         ], $files);
+        $replacesPrevious = $this->replacesPrevious($artwork->getId(), $handoverId, $supplierId, $context);
         try {
-            $transport = $this->supplierArtworkService->send($supplierId, $order->getId(), $payload, $interfaceId, $context, $handoverId);
+            // replacesPrevious ab LieferLotse 0.15.0; ältere Fassungen ignorieren das zusätzliche Argument
+            $transport = $this->supplierArtworkService->send($supplierId, $order->getId(), $payload, $interfaceId, $context, $handoverId, $replacesPrevious);
             $result = [
                 'success' => (bool) ($transport->success ?? false),
                 'message' => (string) ($transport->message ?? ''),
@@ -409,6 +515,10 @@ class HandoverService
             $result = ['success' => false, 'message' => mb_substr($e->getMessage(), 0, 500), 'details' => []];
         }
 
+        $previous = $this->loadHandover($handoverId, $context)?->getResult()['orderAttachment'] ?? null;
+        if (\is_array($previous)) {
+            $result['orderAttachment'] = $previous; // erneutes Senden: Vermerk der Lieferantenbestellung bleibt
+        }
         $status = HandoverRules::statusAfterSend($result);
         $channel = HandoverRules::channel(\is_string($result['details']['channel'] ?? null) ? $result['details']['channel'] : null);
         $usedInterface = \is_string($result['details']['interfaceId'] ?? null) && Uuid::isValid($result['details']['interfaceId']) ? $result['details']['interfaceId'] : $interfaceId;
@@ -416,10 +526,36 @@ class HandoverService
             'id' => $handoverId, 'status' => $status, 'channel' => mb_substr($channel, 0, 32), 'interfaceId' => $usedInterface,
             'result' => $result, 'sentAt' => $result['success'] ? (new \DateTimeImmutable())->format(\DATE_ATOM) : null,
         ]], $context);
-        $this->log($artwork, $result['success'] ? 'handover.sent' : 'handover.failed', ['handoverId' => $handoverId, 'channel' => $channel, 'interfaceId' => $usedInterface], $result['message'], $userId, $context);
+        $this->log($artwork, $result['success'] ? 'handover.sent' : 'handover.failed', ['handoverId' => $handoverId, 'channel' => $channel, 'interfaceId' => $usedInterface, 'replacesPrevious' => $replacesPrevious], $result['message'], $userId, $context);
 
         $values = $this->values($artwork) + ['handoverId' => $handoverId, 'supplierId' => $supplierId, 'channel' => $channel, 'message' => $result['message'], 'downloadUrl' => $downloadUrl];
         $this->dispatch($result['success'] ? new ArtworkHandoverSentEvent($order, $values, $context) : new ArtworkHandoverFailedEvent($order, $values, $context));
+    }
+
+    /**
+     * Hat die Position schon einmal eine andere Version an diesen Lieferanten übergeben (ersetzte Übergaben)?
+     */
+    private function replacesPrevious(string $artworkId, string $handoverId, string $supplierId, Context $context): bool
+    {
+        $current = $this->loadHandover($handoverId, $context);
+        if ($current === null) {
+            return false;
+        }
+        $earlier = $this->handoverRepository->search(
+            (new Criteria())
+                ->addFilter(new EqualsFilter('artworkId', $artworkId))
+                ->addFilter(new EqualsFilter('target', HandoverRules::TARGET_SUPPLIER))
+                ->addFilter(new EqualsFilter('status', HandoverRules::STATUS_SUPERSEDED)),
+            $context
+        )->getEntities();
+        $list = [];
+        foreach ($earlier as $handover) {
+            if ($handover->getId() !== $handoverId) {
+                $list[] = ['supplierId' => $handover->getSupplierId(), 'artworkFileId' => $handover->getArtworkFileId()];
+            }
+        }
+
+        return OrderAttachmentRules::replacesPrevious($list, $supplierId, $current->getArtworkFileId());
     }
 
     /**
@@ -639,6 +775,10 @@ class HandoverService
                 'archiveFileId' => $f['archiveFileId'] ?? null, 'archiveDeleted' => (bool) ($f['archiveDeleted'] ?? false),
             ], $handover->getFiles() ?? []),
             'jobSheet' => $handover->getJobSheet(),
+            'orderAttachment' => \is_array($result['orderAttachment'] ?? null) && \is_string($result['orderAttachment']['sentAt'] ?? null) ? [
+                'supplierOrderNumber' => (string) ($result['orderAttachment']['supplierOrderNumber'] ?? ''),
+                'sentAt' => $result['orderAttachment']['sentAt'],
+            ] : null,
             'user' => $this->firstName($handover->getUserId(), $context),
             'createdAt' => $handover->getCreatedAt()?->format(\DATE_ATOM),
             'sentAt' => $handover->getSentAt()?->format(\DATE_ATOM),
