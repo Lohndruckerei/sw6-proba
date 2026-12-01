@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.7.0-entwurf
+  version: 0.7.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -23,7 +23,7 @@ info:
     Vorbelegen des Namens beim Freigeben (Q26); `message.author` ist der Vorname des Mitarbeiters (nie der Benutzername).
     0.6 (Entwurf, Datentausch, uebergabe.md 5.1): `artwork-link.exchange` (true = Position schon übergeben, ein Upload wird
     zur Anfrage zum Datentausch); ein gültiger Link bleibt dann `open` statt `expired`, `attach` legt die Anfrage an.
-    0.7 (Entwurf, Stufe 6, Kundenkonto U8/U9, 2026-12-01): Routen `/ld-proba/account/…` nur für angemeldete Kunden und
+    0.7 (Stufe 6, Kundenkonto U8/U9, freigegeben 2026-12-01, Umsetzung offen): Routen `/ld-proba/account/…` nur für angemeldete Kunden und
     nur für eigene Bestellungen: Kurzstand für die Bestellübersicht, Druckdaten je Bestellung, aktuelle Datei, neue Daten
     senden (nach der Übergabe als Anfrage zum Datentausch) und Druckfreigabe je Position; Target `orderLineItemId`.
     Nur Ergänzungen, nichts Bestehendes ändert sich. Nur Kundensicht: keine EK/Marge, keine internen Notizen, keine

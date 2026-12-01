@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Druckdaten im Kundenkonto (U8, U9, Store-API 0.7 Entwurf)",
+  "title": "Druckdaten im Kundenkonto (U8, U9, Store-API 0.7)",
   "description": "Stand der Druckdaten je Bestellung für den angemeldeten Kunden. Nur eigene Bestellungen; fremde, unbekannte oder Gastbestellungen → 404 PROBA__ORDER_NOT_FOUND. Positionen ohne Druck (requiresArtwork false) fehlen in items. Nur Kundensicht: keine EK/Marge, keine internen Notizen, keine Checkliste, keine Tiefenprüfung; Mitarbeiter nur mit Vornamen.",
   "type": "object",
   "required": [
