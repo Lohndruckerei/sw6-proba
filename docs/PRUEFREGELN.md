@@ -53,7 +53,7 @@ bestätigt. Was nicht geht, bleibt `not_checked` und landet in der Checkliste de
 |---|---|---|---|---|
 | alle Regeln aus 2 | (mit genaueren Werten) | Schnellprüfung (Format, Beschnitt, Seiten) | ✔ | Ghostscript, qpdf |
 | `color.profile` | eingebettetes Ausgabe-/Farbprofil (OutputIntent, ICC) | – | ✔ | qpdf / pdfcpu |
-| `color.total_ink` | Gesamtfarbauftrag (z. B. max. 300 %) | – | ✔ | Ghostscript (`inkcov`/`tiffsep`) |
+| `color.total_ink` | Gesamtfarbauftrag (Hinweis ab 300 %, Fehler ab 340 %, 3.1) | – | ✔ | Ghostscript (`pamcmyk32`) |
 | `spot.unexpected` | Volltonfarben, die nicht gedruckt werden sollen (außer Kontur/Weiß/Lack) | – | ✔ | PHP / qpdf |
 | `spot.white` | Weiß als Volltonfarbe bei Weißdruck vorhanden | – | ✔ | PHP |
 | `cut.contour.overprint` | Kontur auf Überdrucken gestellt | – | ✔ | qpdf (Inhaltsstrom) |
@@ -69,6 +69,27 @@ bestätigt. Was nicht geht, bleibt `not_checked` und landet in der Checkliste de
 Die Spalten entsprechen der Mensura-Option „Daten“ (KONZEPT 3.8). Bei „Mit Datencheck“ sichtet ein Mitarbeiter
 immer, auch wenn alles grün ist. Bei „Übernahme offener Daten“ läuft keine Vorprüfung; der Mitarbeiter prüft das
 von ihm erzeugte Druck-PDF mit dem Profil „Mit Datencheck“, bevor der Korrekturabzug an den Kunden geht.
+
+### 3.1 Gesamtfarbauftrag (`color.total_ink`, Entwurf, Benutzer 2026-12-01)
+Wie viel Farbe an der dunkelsten Stelle übereinander liegt (C+M+Y+K in Prozent). Zu viel Farbe trocknet schlecht,
+schmiert oder bricht beim Laminieren und Falzen.
+- **Werkzeug**: Ghostscript rendert jede Seite grob in CMYK (Gerät `pamcmyk32`, Vorgabe 50 dpi; bei sehr großen
+  Seiten weniger, damit eine Seite höchstens etwa 2000 Pixel an der langen Kante hat). Proba sucht das Pixel mit der
+  höchsten Summe C+M+Y+K. Höchstens die ersten 20 Seiten; Zeitgrenze 120 s. Volltonfarben rechnet Ghostscript dabei in
+  CMYK um; Kontur, Weiß und Lack zählen damit mit und sind im Ergebnis ein bekannter Fehlalarm (Hinweis im Text).
+- **Grenzen im Prüfprofil** (`rules["color.total_ink"]`): `threshold` = Hinweis ab, Vorgabe **300 %**;
+  `errorThreshold` = Fehler ab, Vorgabe **340 %**; `enabled` false schaltet die Regel ab (`skipped`).
+- **Ergebnis** (Form der Schnellprüfung, `files[].deepCheck.results[]` und Checkliste mit origin `deep_check`):
+  - bis `threshold`: `ok`, „Höchster Farbauftrag {max} % (Seite {page}), Grenze {threshold} %.“
+  - über `threshold`: `warning`, „Farbauftrag bis {max} % auf Seite {pages}, empfohlen höchstens {threshold} %. Bitte
+    prüfen, ob dunkle Flächen mit weniger Farbe auskommen (z. B. Tiefschwarz 60/40/40/100 = 240 %).“
+  - über `errorThreshold`: `error`, gleicher Text mit „deutlich zu viel Farbe“.
+  - `value` {maxPercent, page, pages[] (Seiten über threshold), resolutionDpi}, `expected` {warning, error}.
+  - Ghostscript fehlt: `not_checked` „Nicht automatisch geprüft: gs ist auf dem Server nicht installiert“ (wie bisher).
+  - Datei nicht lesbar bzw. Zeitgrenze: `not_checked` „Bitte von Hand sichten.“
+  - nur PDF (und AI mit PDF-Inhalt); andere Typen: `not_checked`.
+- **Praxisbeispiel**: Ein Plakat mit Hintergrund in „Registrierschwarz“ (100/100/100/100 = 400 %) gibt einen Fehler
+  mit Seite 1; mit Tiefschwarz 60/40/40/100 (240 %) ist es `ok`.
 
 ## 4. Checkliste im Arbeitsplatz
 - Je Version alle Regeln des Profils mit Ergebnis, Wert, Herkunft (Schnellprüfung, Tiefenprüfung, Mitarbeiter)
