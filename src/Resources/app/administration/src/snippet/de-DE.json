@@ -4,6 +4,43 @@
             "name": "Proba"
         }
     },
+    "sw-flow": {
+        "triggers": {
+            "proba": "Proba (Druckdaten)",
+            "artwork": "Druckdaten",
+            "received": "Druckdaten eingegangen",
+            "awaiting": "Wartet auf Druckdaten",
+            "reminders_exhausted": "Erinnerungen ausgeschöpft (an Kundenservice)",
+            "remindersExhausted": "Erinnerungen ausgeschöpft (an Kundenservice)",
+            "rejected": "Fehlermeldung an den Kunden",
+            "question": "Rückfrage an den Kunden",
+            "superseded": "Neue Version ersetzt die bisherige",
+            "approved": "Freigegeben",
+            "approval_requested": "Korrekturabzug gesendet",
+            "approvalRequested": "Korrekturabzug gesendet",
+            "approval_declined": "Korrekturabzug abgelehnt",
+            "approvalDeclined": "Korrekturabzug abgelehnt",
+            "approval_reminded": "An den Korrekturabzug erinnert",
+            "approvalReminded": "An den Korrekturabzug erinnert",
+            "approval_reminders_exhausted": "Erinnerungen zum Korrekturabzug ausgeschöpft",
+            "approvalRemindersExhausted": "Erinnerungen zum Korrekturabzug ausgeschöpft",
+            "approval_expired": "Korrekturabzug abgelaufen",
+            "approvalExpired": "Korrekturabzug abgelaufen",
+            "released": "An die Produktion übergeben",
+            "handover_sent": "Übergabe gesendet",
+            "handoverSent": "Übergabe gesendet",
+            "handover_failed": "Übergabe fehlgeschlagen",
+            "handoverFailed": "Übergabe fehlgeschlagen",
+            "handover_downloaded": "Übergabe heruntergeladen",
+            "handoverDownloaded": "Übergabe heruntergeladen",
+            "exchange_requested": "Datentausch angefragt",
+            "exchangeRequested": "Datentausch angefragt",
+            "exchange_decided": "Datentausch entschieden",
+            "exchangeDecided": "Datentausch entschieden",
+            "status_changed": "Stand geändert",
+            "statusChanged": "Stand geändert"
+        }
+    },
     "sw-privileges": {
         "permissions": {
             "ld_proba": {

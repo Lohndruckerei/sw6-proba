@@ -4,6 +4,43 @@
             "name": "Proba"
         }
     },
+    "sw-flow": {
+        "triggers": {
+            "proba": "Proba (print files)",
+            "artwork": "Artwork",
+            "received": "Print files received",
+            "awaiting": "Awaiting print files",
+            "reminders_exhausted": "Reminders exhausted (to customer service)",
+            "remindersExhausted": "Reminders exhausted (to customer service)",
+            "rejected": "Rejection sent to customer",
+            "question": "Question to customer",
+            "superseded": "New version replaces the previous one",
+            "approved": "Approved",
+            "approval_requested": "Proof sent",
+            "approvalRequested": "Proof sent",
+            "approval_declined": "Proof declined",
+            "approvalDeclined": "Proof declined",
+            "approval_reminded": "Proof reminder sent",
+            "approvalReminded": "Proof reminder sent",
+            "approval_reminders_exhausted": "Proof reminders exhausted",
+            "approvalRemindersExhausted": "Proof reminders exhausted",
+            "approval_expired": "Proof expired",
+            "approvalExpired": "Proof expired",
+            "released": "Released to production",
+            "handover_sent": "Handover sent",
+            "handoverSent": "Handover sent",
+            "handover_failed": "Handover failed",
+            "handoverFailed": "Handover failed",
+            "handover_downloaded": "Handover downloaded",
+            "handoverDownloaded": "Handover downloaded",
+            "exchange_requested": "File exchange requested",
+            "exchangeRequested": "File exchange requested",
+            "exchange_decided": "File exchange decided",
+            "exchangeDecided": "File exchange decided",
+            "status_changed": "Status changed",
+            "statusChanged": "Status changed"
+        }
+    },
     "sw-privileges": {
         "permissions": {
             "ld_proba": {
