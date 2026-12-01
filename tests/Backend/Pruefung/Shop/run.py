@@ -902,7 +902,7 @@ def test_supplier_order():
 
 def test_opus():
     section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
-    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
     if mysql("SELECT active FROM plugin WHERE name = 'LdOpus'").stdout.strip() != '1':
         print('  (LdOpus nicht aktiv – Durchlauf mit Opus übersprungen)')
         return
