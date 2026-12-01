@@ -783,6 +783,26 @@
               "description": "Fehlertext, wenn das Auftragsblatt nicht erzeugt werden konnte (die Übergabe läuft trotzdem)"
             }
           }
+        },
+        "orderAttachment": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Download-Links gingen mit der Lieferantenbestellung des LieferLotse an den Lieferanten (0.7, uebergabe.md 5.); null, wenn nicht",
+          "required": [
+            "supplierOrderNumber",
+            "sentAt"
+          ],
+          "properties": {
+            "supplierOrderNumber": {
+              "type": "string"
+            },
+            "sentAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
         }
       }
     },
