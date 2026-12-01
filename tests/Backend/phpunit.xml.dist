@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Backend-Tests ohne Shopware-Kernel (Aufruf: bash .github/scripts/phpunit.sh, im Container oder in der GitHub-Prüfung).
-     Je Bereich ein Ordner (docs/ENTWICKLUNG.md): Pruefung/, später Arbeitsplatz/. -->
+     Je Bereich ein Ordner (docs/ENTWICKLUNG.md): Pruefung/, Arbeitsplatz/. Es laufen nur *Test.php; die Shop-Tests
+     (Shop/run.py) startet man getrennt. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
          bootstrap="bootstrap.php"
@@ -11,6 +12,9 @@
     <testsuites>
         <testsuite name="Proba Prüfung">
             <directory>Pruefung</directory>
+        </testsuite>
+        <testsuite name="Proba Arbeitsplatz">
+            <directory>Arbeitsplatz</directory>
         </testsuite>
     </testsuites>
     <php>
