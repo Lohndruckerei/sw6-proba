@@ -42,8 +42,9 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 | Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/warteschlange` |
 | Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/upload` |
 
-Testen im Shop: Den Branch kurz im Hauptordner auschecken, aber nur, wenn dort nichts offen ist und keine andere
-Sitzung gerade testet. Danach zurück auf `main`. Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+Testen im Shop: Den Hauptordner vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren aktuellen
+Schritt (Meldung „Hauptordner frei“). Branch dann mit `git checkout --detach <commit>` auschecken, danach zurück auf
+`main` mit `chown`, `cache:clear` und leerem `git status`. Befehle im Container immer über `docker/sw` (Sperre, ../CLAUDE.md). Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Proba <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
@@ -56,8 +57,8 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 
 ## Installieren und bauen
 ```bash
-docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh && bin/console plugin:install --activate LdProba"
-docker exec shopware bash -c "cd /var/www/html && SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
+~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "bin/console plugin:refresh && bin/console plugin:install --activate LdProba"
+~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh && bin/console assets:install && bin/console cache:clear"
 ```
 Die gebauten Dateien unter `src/Resources/public` werden mit eingecheckt.
 

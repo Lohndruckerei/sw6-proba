@@ -10,9 +10,10 @@ Gesamtablauf der Familie Ordo/Proba/Opus: ../sw6-ordo/docs/KONZEPT.md
 - Shopware 6.7 läuft lokal im gemeinsamen Docker-Container "shopware" (Compose, siehe ../CLAUDE.md)
 - Dieser Ordner ist im Container eingebunden unter: /var/www/html/custom/plugins/LdProba
 - Shopware-Befehle im Container, z. B.:
-  docker exec shopware bash -c "cd /var/www/html && bin/console plugin:refresh"
+  ~/projekte/sw6-entwicklung-lohndruckerei/docker/sw bin/console plugin:refresh
+  (immer über `docker/sw`, das nimmt die gemeinsame Sperre gegen gleichzeitiges cache:clear/Build, siehe ../CLAUDE.md)
 - Administration bauen (nur Plugins, siehe ../CLAUDE.md):
-  docker exec shopware bash -c "cd /var/www/html && SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh"
+  ~/projekte/sw6-entwicklung-lohndruckerei/docker/sw "SHOPWARE_ADMIN_BUILD_ONLY_EXTENSIONS=1 bin/build-administration.sh"
 - Shop: http://localhost, Administration: http://localhost/admin
 
 ## Plugin
