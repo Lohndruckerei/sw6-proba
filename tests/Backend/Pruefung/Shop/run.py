@@ -900,6 +900,102 @@ def test_supplier_order():
         R.check('erneut senden derselben Version: replacesPrevious false', rs['ok'] and sends(pr['id'])[-1] == 'false', sends(pr['id']))
 
 
+def test_opus():
+    section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    if mysql("SELECT active FROM plugin WHERE name = 'LdOpus'").stdout.strip() != '1':
+        print('  (LdOpus nicht aktiv – Durchlauf mit Opus übersprungen)')
+        return
+    supplier_setup()
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    li = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')
+    st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    p = artworks(o['id'])[li]
+    line = p['lineItemId']
+    OPUS_LINES.append(line)
+
+    def job():
+        row = mysql(f"SELECT LOWER(HEX(id)), status, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(exchange, '$.state')), '') FROM ld_opus_job WHERE order_line_item_id = UNHEX('{line}')").stdout.split('\t')
+        if len(row) < 2:
+            return None
+        jid = row[0].strip()
+        steps = [dict(zip(('id', 'code', 'status', 'blockReason'), r.split('\t'))) for r in mysql(
+            f"SELECT LOWER(HEX(s.id)), st.code, s.status, COALESCE(s.block_reason, '') FROM ld_opus_job_step s JOIN ld_opus_station st ON st.id = s.station_id "
+            f"WHERE s.job_id = UNHEX('{jid}') ORDER BY s.position").stdout.strip().split('\n') if r]
+        versions = mysql(f"SELECT DISTINCT LOWER(HEX(artwork_version_id)) FROM ld_opus_job_file WHERE job_id = UNHEX('{jid}') AND superseded_at IS NULL AND kind = 'artwork'").stdout.split()
+        return {'id': jid, 'status': row[1].strip(), 'exchange': row[2].strip() if len(row) > 2 else '', 'steps': steps, 'versions': versions}
+
+    def upload_new(name):
+        r = kernel({'action': 'staffUpload', 'artworkId': p['id'], 'versionId': kernel({'action': 'artwork', 'artworkId': p['id']})['result']['currentVersionId'],
+                    'fileName': name, 'data': b64(pdf(1000, 1000, bleed=2, content='0 0 0 1 k 10 10 50 50 re f')), 'reason': 'customer_by_mail'})
+        return r['result'] if r['ok'] else None
+
+    def release(version):
+        kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': version})
+        return kernel({'action': 'release', 'artworkId': p['id'], 'versionId': version, 'supplierId': intern})
+
+    t = kernel({'action': 'target', 'artworkId': p['id']})['result']
+    intern = next((x['id'] for x in t.get('choices', []) if x['internal']), None)
+    r = release(p['versionId'])
+    j = job()
+    R.check('übergeben an INTERN (target opus): Opus legt einen Job an, Datenprüfung erledigt, Version übernommen',
+            r['ok'] and r['result']['target'] == 'opus' and j is not None and j['steps'] and j['steps'][0]['code'] == 'data_check'
+            and j['steps'][0]['status'] == 'done' and j['versions'] == [p['versionId']], (r.get('message'), j))
+    if j is None or len(j['steps']) < 2:
+        return
+    first = j['id']
+    info = kernel({'action': 'exchangeInfo', 'artworkId': p['id'], 'lineItemId': line})['result']
+    R.check('vor dem Start: Datentausch direkt (replace, started false)', info['mode'] == 'replace' and info['started'] is False, info)
+
+    # vor dem Produktionsstart: neue Version ersetzt direkt, nach der Übergabe übernimmt Opus sie am selben Job
+    v2 = upload_new('neu-vor-start.pdf')
+    akte = kernel({'action': 'artwork', 'artworkId': p['id']})['result']
+    R.check('neue Version vor dem Start: direkt ersetzt, Übergabe superseded', v2 and akte['currentVersionId'] == v2 and akte['status'] == 'manual_review'
+            and all(h['status'] == 'superseded' for h in akte['handovers']), (akte['status'], [h['status'] for h in akte['handovers']]))
+    r = release(v2)
+    j = job()
+    R.check('erneut übergeben: derselbe Job übernimmt die neue Version', r['ok'] and j['id'] == first and j['versions'] == [v2], (r.get('message'), j))
+
+    # Produktionsstart: ersten Schritt nach der Datenprüfung über Opus starten
+    step = j['steps'][1]
+    st, res = ADMIN('POST', f"/_action/ld-opus/step/{step['id']}/start", {'expectedStatus': 'waiting'})
+    info = kernel({'action': 'exchangeInfo', 'artworkId': p['id'], 'lineItemId': line})['result']
+    R.check('Produktionsstart über Opus (step start): started true, Datentausch nur noch als Anfrage', st == 200 and info['started'] is True and info['mode'] == 'request', (st, info))
+
+    # nach dem Start: Anfrage hält den Schritt an, Ablehnen gibt frei
+    v3 = upload_new('neu-nach-start.pdf')
+    akte = kernel({'action': 'artwork', 'artworkId': p['id']})['result']
+    j = job()
+    cur = next(x for x in j['steps'] if x['id'] == step['id'])
+    R.check('Upload nach dem Start: exchange_requested, Opus hält den Schritt an (Klärung Datentausch)',
+            akte['status'] == 'exchange_requested' and cur['status'] == 'blocked' and 'Datentausch' in cur['blockReason'] and j['exchange'] == 'requested', (akte['status'], cur, j['exchange']))
+    kernel({'action': 'exchangeDecide', 'artworkId': p['id'], 'versionId': v3, 'decision': 'decline', 'text': 'Die Produktion läuft schon.'})
+    j = job()
+    cur = next(x for x in j['steps'] if x['id'] == step['id'])
+    R.check('abgelehnt: Opus gibt den Schritt frei (wieder in Arbeit), Version bleibt', cur['status'] == 'in_progress' and j['versions'] == [v2], (cur, j['versions']))
+
+    # Annehmen: angehalten bis zur Übergabe der neuen Version, dann übernimmt Opus und gibt frei
+    v4 = upload_new('neu-angenommen.pdf')
+    kernel({'action': 'exchangeDecide', 'artworkId': p['id'], 'versionId': v4, 'decision': 'accept', 'note': 'mit Produktion geklärt'})
+    j = job()
+    cur = next(x for x in j['steps'] if x['id'] == step['id'])
+    R.check('angenommen: Schritt bleibt angehalten (Neue Daten in Prüfung), alte Version noch am Job',
+            cur['status'] == 'blocked' and 'Neue Daten' in cur['blockReason'] and j['exchange'] == 'accepted' and j['versions'] == [v2], (cur, j['exchange'], j['versions']))
+    r = release(v4)
+    j = job()
+    cur = next(x for x in j['steps'] if x['id'] == step['id'])
+    R.check('neue Version übergeben: Opus übernimmt sie am selben Job und gibt den Schritt frei',
+            r['ok'] and j['id'] == first and j['versions'] == [v4] and cur['status'] == 'in_progress', (r.get('message'), cur, j['versions']))
+
+
+OPUS_LINES = []   # Positionen mit Opus-Job: Aufräumen prüft, dass nichts übrig bleibt
+
+
 def cleanup():
     section('Aufräumen')
     st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
@@ -928,6 +1024,9 @@ def cleanup():
         mysql('DELETE FROM `order` WHERE id IN (' + ','.join(f"UNHEX('{o}')" for o in all_orders) + ')')
     if sheets:
         print(f'  {sheets} Auftragsblätter entfernt')
+    if OPUS_LINES:
+        left = mysql('SELECT COUNT(*) FROM ld_opus_job WHERE order_line_item_id IN (' + ','.join(f"UNHEX('{x}')" for x in OPUS_LINES) + ')').stdout.strip()
+        R.check('Aufräumen: kein Opus-Job der Testbestellungen übrig (Schritte, Dateien, Protokoll per Fremdschlüssel)', left == '0', left)
     # nur Uploads dieses Testlaufs: Testkunden, Test-Tokens, Mitarbeiter-Uploads – nie fremde
     where = "u.context_token LIKE 'proba-shoptest-%' OR u.context_token LIKE 'staff:%'"
     if customers:
@@ -975,6 +1074,7 @@ if __name__ == '__main__':
         test_handover()
         test_exchange()
         test_supplier_order()
+        test_opus()
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
