@@ -322,6 +322,8 @@ export class FakeClient {
         const link = structuredClone(base);
         if (token === 'abgelaufen') Object.assign(link, { state: 'expired', canUpload: false });
         if (token === 'benutzt' || this.usedLinks?.has(token)) Object.assign(link, { state: 'used', canUpload: false });
+        // Vertrag 0.6: Position schon übergeben, ein Upload wird zur Anfrage zum Datentausch
+        if (token === 'tausch') link.exchange = true;
         return link;
     }
 
