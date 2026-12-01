@@ -280,14 +280,30 @@ def test_deep_check(none_art, check_art):
     r = kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
     report = r.get('result') or {}
     keys = {x['key']: x['status'] for x in report.get('results', [])}
-    R.check('Prüfung: done, PHP-Regeln geprüft, total_ink offen',
+    gs = (tools.get('gs') or {}).get('available') is True
+    ink = next((x for x in report.get('results', []) if x['key'] == 'color.total_ink'), {})
+    R.check('Prüfung: done, PHP-Regeln geprüft, total_ink ' + ('mit Ghostscript ok (100 % K)' if gs else 'offen (ohne Ghostscript)'),
             report.get('status') == 'done' and keys.get('color.profile') == 'warning' and keys.get('fonts.embedded') == 'ok'
-            and keys.get('transparency') == 'ok' and keys.get('spot.unexpected') == 'ok' and keys.get('color.total_ink') == 'not_checked', r)
+            and keys.get('transparency') == 'ok' and keys.get('spot.unexpected') == 'ok'
+            and (ink.get('status') == 'ok' and (ink.get('value') or {}).get('maxPercent') == 100.0 and ink.get('expected') == {'warning': 300, 'error': 340}
+                 if gs else ink.get('status') == 'not_checked'), (gs, ink))
     rep = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']
     items = rep['items']
     R.check('Checkliste: neue Punkte mit Herkunft deep_check, ok abgehakt',
             items.get('color.profile', {}).get('origin') == 'deep_check' and items.get('fonts.embedded', {}).get('done') is True
-            and items.get('color.total_ink', {}).get('done') is False and items.get('format.size', {}).get('origin') == 'quick_check', items)
+            and items.get('color.total_ink', {}).get('done') is gs and items.get('format.size', {}).get('origin') == 'quick_check', items)
+    if gs:
+        # Gesamtfarbauftrag (PRUEFREGELN 3.1): Registrierschwarz 400 % Fehler, Tiefschwarz 240 % ok, Profilgrenze 230 % Hinweis
+        cases = (('Registrierschwarz 100/100/100/100', '1 1 1 1 k 0 0 100 100 re f', {}, 'error', 400.0),
+                 ('Tiefschwarz 60/40/40/100', '0.6 0.4 0.4 1 k 0 0 100 100 re f', {}, 'ok', 240.0),
+                 ('Tiefschwarz mit Profilgrenze 230/260 %', '0.6 0.4 0.4 1 k 0 0 100 100 re f', {'color.total_ink': {'threshold': 230, 'errorThreshold': 260}}, 'warning', 240.0))
+        for name, content, rules, status, percent in cases:
+            res = kernel({'action': 'inkCheck', 'data': b64(pdf(210, 297, content=content)), 'rules': rules})
+            got = next((x for x in (res.get('result') or {}).get('results', []) if x['key'] == 'color.total_ink'), {})
+            R.check(f'Farbauftrag {name}: {status} ({percent:g} %)', got.get('status') == status and abs(((got.get('value') or {}).get('maxPercent') or 0) - percent) <= 1.0
+                    and (status == 'ok' or (got.get('value') or {}).get('pages') == [1]), got)
+    else:
+        print('  (Ghostscript nicht im Container – Farbauftrag nur ohne Werkzeug geprüft)')
     kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
     again = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']['items']
     R.check('zweiter Lauf legt keine Punkte doppelt an', len(again) == len(items), (len(again), len(items)))

@@ -102,6 +102,20 @@ try {
         'approvalReminderRestart' => $c->get(\Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService::class)->restart($cmd['artworkId'], 'Test', $editor),
         'approvalRequest' => $c->get(ApprovalService::class)->request($cmd['artworkId'], $cmd['versionId'], $cmd['text'] ?? null, $editor),
         'deepCheck' => $c->get(DeepCheckService::class)->run($cmd['fileId'], $sys, $cmd['force'] ?? false),
+        // nur die Regel color.total_ink auf einer Test-Datei (PRUEFREGELN 3.1), Prüfprofil-Regeln aus dem Aufruf
+        'inkCheck' => (function () use ($cmd) {
+            $path = (string) tempnam(sys_get_temp_dir(), 'ld-proba-ink-test-');
+            file_put_contents($path, base64_decode($cmd['data']));
+            $runner = new \Lohndruckerei\Proba\Service\Preflight\ProcessRunner();
+            $engine = new \Lohndruckerei\Proba\Service\Preflight\OpenToolsEngine(new \Lohndruckerei\Proba\Service\Preflight\ToolLocator($runner), $runner,
+                [new \Lohndruckerei\Proba\Service\Preflight\Rule\TotalInkRule()]);
+            try {
+                return $engine->check(new \Lohndruckerei\Proba\Service\Preflight\PreflightRequest($path, 'pdf', 'check', ['rules' => $cmd['rules'] ?? []],
+                    ['pageList' => [['widthMm' => 210, 'heightMm' => 297]]]))->toArray();
+            } finally {
+                @unlink($path);
+            }
+        })(),
         'fileReport' => (function () use ($c, $cmd, $sys) {
             $file = $c->get('ld_proba_artwork_file.repository')->search((new Criteria([$cmd['fileId']]))->addAssociation('checkItems'), $sys)->first();
             $items = [];
