@@ -962,6 +962,96 @@
         "quickCheck": {
           "description": "wie upload.schema.json quickCheck"
         },
+        "deepCheck": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Tiefenprüfung der Version (Stufe 4, Admin-API 0.8): Bericht aus ld_proba_artwork_file.report, nur im Admin (nie Store-API). null, solange für die Version keine Tiefenprüfung angestoßen wurde (Daten-Option ohne Datencheck, Kunden-Upload bei Übernahme offener Daten). Die Ergebnisse stehen zusätzlich als Punkte in der Checkliste (origin deep_check); hier steht der Bericht selbst.",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "queued",
+                "done",
+                "failed",
+                "skipped"
+              ],
+              "description": "queued = wartet in der Message-Queue; done = gelaufen; failed = Werkzeug- oder Lesefehler (error); skipped = nicht geprüft (reason)"
+            },
+            "summary": {
+              "enum": [
+                "ok",
+                "warning",
+                "error",
+                "not_checked"
+              ],
+              "description": "nur bei done: schlechtestes Ergebnis der Regeln (error vor not_checked vor warning vor ok)"
+            },
+            "engine": {
+              "type": "string",
+              "description": "Prüfwerkzeug, derzeit open-tools (Ghostscript, qpdf, pdfcpu, PHP-Leser)"
+            },
+            "tools": {
+              "type": "object",
+              "description": "Werkzeuge und Versionen beim Lauf (Benutzer 2026-12-01: im Admin sichtbar); ohne Serverpfade",
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "available"
+                ],
+                "properties": {
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "results": {
+              "type": "array",
+              "description": "Ergebnisse je Regel in der Form der Schnellprüfung (upload.schema.json result), Schlüssel aus PRUEFREGELN.md: file.readable, color.profile, fonts.embedded, transparency, spot.unexpected, color.total_ink (noch offen: not_checked)",
+              "items": {
+                "$ref": "upload.schema.json#/$defs/result"
+              }
+            },
+            "reason": {
+              "enum": [
+                "superseded",
+                "type",
+                "not_found"
+              ],
+              "description": "nur bei skipped: Version inzwischen ersetzt, Dateityp nicht prüfbar (z. B. JPG), Version nicht gefunden"
+            },
+            "type": {
+              "type": "string",
+              "description": "nur bei skipped/type: Dateityp der Version"
+            },
+            "error": {
+              "type": "string",
+              "description": "nur bei failed: Fehlertext (gekürzt, 500 Zeichen)"
+            },
+            "startedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "finishedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "distribution": {
           "type": "array"
         },
