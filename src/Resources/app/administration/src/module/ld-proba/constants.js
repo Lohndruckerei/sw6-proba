@@ -18,6 +18,9 @@ export const FILE_ROUTE = 'ld.proba.workspaceFile';
 /** Zähler und Liste neu laden (nur wenn das Fenster sichtbar ist). */
 export const COUNTS_REFRESH_MS = 60000;
 
+/** Offene Akte still neu laden (W5: neue Version erkennen) */
+export const FILE_REFRESH_MS = 30000;
+
 /** Stände je Bereich (Admin-API workspace/{area}); Archiv: alle */
 export const AREA_STATUSES = {
     eingang: ['missing', 'external_pending'],

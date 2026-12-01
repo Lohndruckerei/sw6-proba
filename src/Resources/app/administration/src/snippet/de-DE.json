@@ -74,6 +74,13 @@
                     "emptyTitle": "Suchen Sie eine Position",
                     "emptyText": "Geben Sie oben eine Bestellnummer, einen Kunden oder einen Dateinamen ein oder wählen Sie einen Filter, z. B. „Überfällig“."
                 }
+            },
+            "stale": {
+                "title": "Die Akte hat sich geändert",
+                "version": "Inzwischen gibt es Version {number} ({source}, {date}). Sie sehen jetzt die neue Version; prüfen Sie sie, bevor Sie weiterarbeiten.",
+                "status": "Die Aktion wurde nicht ausgeführt: Die Position steht inzwischen auf „{status}“. {detail}",
+                "changed": "Der Stand hat sich inzwischen geändert und steht jetzt auf „{status}“.",
+                "generic": "Inzwischen gibt es eine neue Version. Bitte prüfen Sie sie."
             }
         },
         "status": {
@@ -291,7 +298,7 @@
             "linkUsed": "Link benutzt am {date}",
             "orderAttachment": "mit Lieferantenbestellung {number} gesendet ({date})",
             "exchangeTitle": "Datentausch angefragt",
-            "exchangeLine": "Version {number} ist angefragt ({date}, {source}). Entscheiden folgt im nächsten Schritt.",
+            "exchangeLine": "Version {number} ist angefragt ({date}, {source}).",
             "messagesTitle": "Kommunikation",
             "messagesEmpty": "Noch keine Nachrichten oder Notizen.",
             "messageKind": {
@@ -304,7 +311,74 @@
             },
             "logTitle": "Protokoll",
             "logShow": "{count} Eintrag anzeigen | {count} Einträge anzeigen",
-            "logStatus": "Stand: {from} → {to}"
+            "logStatus": "Stand: {from} → {to}",
+            "checkAria": "„{label}“ als erledigt markieren",
+            "checklistHintEdit": "Haken setzen, wenn der Punkt geprüft und in Ordnung ist. Offene Fehler verhindern später die Freigabe.",
+            "checklistHintRead": "Abhaken ist im aktuellen Stand bzw. mit Ihren Rechten nicht möglich.",
+            "cutType": {
+                "rectangular": "rechteckig",
+                "freeform": "Freiform (Kontur)"
+            },
+            "answer": {
+                "pages.sides": {
+                    "question": "Rückseite",
+                    "back_same": "wie die Vorderseite",
+                    "back_blank": "unbedruckt"
+                }
+            }
+        },
+        "action": {
+            "none": "Keine Aktion möglich – entweder fehlt das Recht „Proba – Bearbeiten“ oder der Stand lässt hier nichts zu.",
+            "blocks": "Textbausteine",
+            "blocksHelp": "Kurze, fertige Erklärungen für häufige Fehler, z. B. „Beschnitt fehlt“. Bausteine zu offenen Fehlern sind vorausgewählt.",
+            "text": "Eigener Text",
+            "textHelp": "Erscheint nach den Textbausteinen, z. B. „Bitte das Logo 5 mm vom Rand nach innen setzen.“",
+            "notify": "Kunden per E-Mail informieren",
+            "notifyHelp": "Aus, wenn der Kunde schon Bescheid weiß, z. B. nach einem Telefonat – dann wird nur protokolliert.",
+            "validDays": "Link gültig (Tage)",
+            "validDaysHelp": "Wie lange der Link „Neue Daten hochladen“ in der E-Mail gilt, 1 bis 365 Tage. Leer = Einstellung im Plugin, z. B. 14.",
+            "validDaysPlaceholder": "Einstellung",
+            "preview": "So liest es der Kunde",
+            "reject": {
+                "button": "Fehlermeldung senden …",
+                "help": "Der Kunde bekommt eine E-Mail mit Link „Neue Daten hochladen“; die Version wird abgelehnt.",
+                "title": "Fehlermeldung an den Kunden",
+                "intro": "Die Druckdaten sind so nicht druckbar. Der Kunde bekommt eine E-Mail mit Link, über den er neue Daten hochlädt. Die Position wartet dann im Ausgang.",
+                "placeholder": "z. B. Bitte 5 mm Beschnitt rundum anlegen.",
+                "submit": "Fehlermeldung senden",
+                "success": "Fehlermeldung gesendet."
+            },
+            "question": {
+                "button": "Rückfrage …",
+                "help": "Frage an den Kunden ohne neue Daten, z. B. „Soll das Logo bis zum Rand gehen?“",
+                "title": "Rückfrage an den Kunden",
+                "intro": "Für eine Frage, die der Kunde ohne neue Daten beantworten kann. Die Position wartet im Ausgang, bis Sie fortsetzen.",
+                "placeholder": "z. B. Soll die weiße Fläche gedruckt werden oder transparent bleiben?",
+                "submit": "Rückfrage senden",
+                "success": "Rückfrage gesendet."
+            },
+            "resume": {
+                "button": "Fortsetzen",
+                "help": "Rückfrage oder Fehlermeldung ist erledigt, die Position geht zurück in die Prüfung.",
+                "title": "Bearbeitung fortsetzen",
+                "intro": "Die Position geht zurück in die Prüfung. Notieren Sie kurz, wie es geklärt wurde.",
+                "label": "Notiz (optional)",
+                "placeholder": "z. B. telefonisch geklärt, Logo soll bis zum Rand gehen",
+                "submit": "Fortsetzen",
+                "success": "Position zurück in der Prüfung.",
+                "fieldHelp": "Erscheint in der Kommunikation und im Protokoll, z. B. „Kunde hat bestätigt, dass der Rand weiß bleibt.“"
+            },
+            "note": {
+                "button": "Notiz …",
+                "help": "Interne Notiz, der Kunde sieht sie nicht; der Stand bleibt.",
+                "title": "Interne Notiz",
+                "intro": "Nur für Mitarbeiter. Der Stand der Position ändert sich nicht.",
+                "label": "Notiz",
+                "placeholder": "z. B. Kunde ruft morgen wegen der Farbe zurück",
+                "submit": "Notiz speichern",
+                "success": "Notiz gespeichert.",
+                "fieldHelp": "Nur intern sichtbar, z. B. „Datei in PitStop geprüft, Schrift ist eingebettet.“"
+            }
         }
     },
     "sw-flow": {

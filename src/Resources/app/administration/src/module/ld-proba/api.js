@@ -63,4 +63,12 @@ export const probaApi = {
     counts: () => get('/workspace/counts'),
     list: (area, request = {}) => post(`/workspace/${area}`, request),
     artwork: (artworkId) => get(`/artwork/${artworkId}`),
+    messageBlocks: () => get('/message-blocks'),
+
+    // Aktionen (B4): jede schickt versionId mit (W5) und antwortet mit der neuen Akte; check-item mit { item, checklist }
+    checkItem: (artworkId, itemId, body) => post(`/artwork/${artworkId}/check-item/${itemId}`, body),
+    note: (artworkId, text) => post(`/artwork/${artworkId}/note`, { text }),
+    question: (artworkId, body) => post(`/artwork/${artworkId}/question`, body),
+    resume: (artworkId, body) => post(`/artwork/${artworkId}/resume`, body),
+    reject: (artworkId, body) => post(`/artwork/${artworkId}/reject`, body),
 };

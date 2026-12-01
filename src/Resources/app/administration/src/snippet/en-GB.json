@@ -74,6 +74,13 @@
                     "emptyTitle": "Search for an item",
                     "emptyText": "Enter an order number, customer or file name above or choose a filter, e.g. “Overdue”."
                 }
+            },
+            "stale": {
+                "title": "The file has changed",
+                "version": "There is now version {number} ({source}, {date}). You now see the new version; check it before you continue.",
+                "status": "The action was not carried out: the item is now “{status}”. {detail}",
+                "changed": "The status has changed in the meantime and is now “{status}”.",
+                "generic": "There is a new version now. Please check it."
             }
         },
         "status": {
@@ -291,7 +298,7 @@
             "linkUsed": "link used on {date}",
             "orderAttachment": "sent with supplier order {number} ({date})",
             "exchangeTitle": "File exchange requested",
-            "exchangeLine": "Version {number} is requested ({date}, {source}). Deciding follows in the next step.",
+            "exchangeLine": "Version {number} is requested ({date}, {source}).",
             "messagesTitle": "Communication",
             "messagesEmpty": "No messages or notes yet.",
             "messageKind": {
@@ -304,7 +311,74 @@
             },
             "logTitle": "Log",
             "logShow": "Show {count} entry | Show {count} entries",
-            "logStatus": "Status: {from} → {to}"
+            "logStatus": "Status: {from} → {to}",
+            "checkAria": "Mark “{label}” as done",
+            "checklistHintEdit": "Tick when the item is checked and fine. Open errors later block the approval.",
+            "checklistHintRead": "Ticking off is not possible in this status or with your rights.",
+            "cutType": {
+                "rectangular": "rectangular",
+                "freeform": "free form (contour)"
+            },
+            "answer": {
+                "pages.sides": {
+                    "question": "Back side",
+                    "back_same": "same as front",
+                    "back_blank": "blank"
+                }
+            }
+        },
+        "action": {
+            "none": "No action available – either the “Proba – edit” right is missing or the status allows nothing here.",
+            "blocks": "Text blocks",
+            "blocksHelp": "Short ready-made explanations of common problems, e.g. “bleed missing”. Blocks for open errors are preselected.",
+            "text": "Own text",
+            "textHelp": "Appears after the text blocks, e.g. “Please move the logo 5 mm in from the edge.”",
+            "notify": "Notify customer by e-mail",
+            "notifyHelp": "Turn off if the customer already knows, e.g. after a phone call – then it is only logged.",
+            "validDays": "Link valid (days)",
+            "validDaysHelp": "How long the “upload new files” link in the e-mail stays valid, 1 to 365 days. Empty = plugin setting, e.g. 14.",
+            "validDaysPlaceholder": "Setting",
+            "preview": "What the customer reads",
+            "reject": {
+                "button": "Send rejection …",
+                "help": "The customer gets an e-mail with an “upload new files” link; the version is rejected.",
+                "title": "Rejection to the customer",
+                "intro": "The files cannot be printed as they are. The customer gets an e-mail with a link to upload new files. The item then waits in outgoing.",
+                "placeholder": "e.g. Please add 5 mm bleed on all sides.",
+                "submit": "Send rejection",
+                "success": "Rejection sent."
+            },
+            "question": {
+                "button": "Ask customer …",
+                "help": "Question to the customer without new files, e.g. “Should the logo bleed off the edge?”",
+                "title": "Question to the customer",
+                "intro": "For a question the customer can answer without new files. The item waits in outgoing until you resume.",
+                "placeholder": "e.g. Should the white area be printed or stay transparent?",
+                "submit": "Send question",
+                "success": "Question sent."
+            },
+            "resume": {
+                "button": "Resume",
+                "help": "Question or rejection is settled, the item goes back to the check.",
+                "title": "Resume work",
+                "intro": "The item goes back to the check. Note briefly how it was settled.",
+                "label": "Note (optional)",
+                "placeholder": "e.g. settled by phone, logo should bleed off",
+                "submit": "Resume",
+                "success": "Item back in the check.",
+                "fieldHelp": "Appears in communication and log, e.g. “customer confirmed the edge stays white.”"
+            },
+            "note": {
+                "button": "Note …",
+                "help": "Internal note, not visible to the customer; the status stays.",
+                "title": "Internal note",
+                "intro": "Staff only. The item status does not change.",
+                "label": "Note",
+                "placeholder": "e.g. customer calls back tomorrow about the colour",
+                "submit": "Save note",
+                "success": "Note saved.",
+                "fieldHelp": "Visible internally only, e.g. “checked in PitStop, font is embedded.”"
+            }
         }
     },
     "sw-flow": {

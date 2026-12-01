@@ -6,6 +6,9 @@ import { WORKSPACE_ROUTE, FILE_ROUTE } from './constants';
 Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
 Shopware.Component.register('lp-file-preview', () => import('./component/lp-file-preview'));
 Shopware.Component.register('lp-artwork-file', () => import('./component/lp-artwork-file'));
+Shopware.Component.register('lp-artwork-actions', () => import('./component/lp-artwork-actions'));
+Shopware.Component.register('lp-message-modal', () => import('./component/lp-message-modal'));
+Shopware.Component.register('lp-note-modal', () => import('./component/lp-note-modal'));
 Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspace-page'));
 Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
 

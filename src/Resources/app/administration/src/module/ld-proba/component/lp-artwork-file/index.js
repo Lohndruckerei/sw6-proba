@@ -1,3 +1,4 @@
+import { apiError, probaApi } from '../../api';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 
 /**
@@ -5,7 +6,9 @@ import { CHECK_STATE, STATUS_STATE } from '../../status';
  *
  * Kopfkarte (Stand, Kunde, Bestellung, Termin, Kennzahlen), links die Daten (Vorschau der aktuellen Version,
  * Sollwerte und Konfiguration, Schnell- und Tiefenprüfung, Versionen), rechts die Arbeit (Checkliste, Kunden-
- * freigaben, Korrekturabzug, Ziel und Übergaben, Datentausch, Kommunikation, Protokoll). Aktionen folgen mit B4 ff.
+ * freigaben, Korrekturabzug, Ziel und Übergaben, Datentausch, Kommunikation, Protokoll).
+ * B4: Aktionsleiste (lp-artwork-actions) und Abhaken der Checkliste; neue Akte bzw. 409 gehen als update/conflict
+ * an die Seite.
  */
 const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
 const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
@@ -47,6 +50,8 @@ export default {
         </div>
     </div>
 
+    <lp-artwork-actions class="lp-artwork-file__actions" :artwork="artwork" @done="$emit('update', $event)" @conflict="$emit('conflict', $event)" />
+
     <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
         {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
     </mt-banner>
@@ -76,7 +81,7 @@ export default {
                         <dt v-if="artwork.target.sides">{{ $tc('ld-proba.file.target.sides') }}</dt>
                         <dd v-if="artwork.target.sides">{{ artwork.target.sides === 2 ? '4/4' : '4/0' }}</dd>
                         <dt v-if="artwork.target.cutType">{{ $tc('ld-proba.file.target.cut') }}</dt>
-                        <dd v-if="artwork.target.cutType">{{ artwork.target.cutType }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
+                        <dd v-if="artwork.target.cutType">{{ known('ld-proba.file.cutType.' + artwork.target.cutType, artwork.target.cutType) }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
                     </template>
                     <template v-for="option in artwork.lineItem.options || []" :key="option.group">
                         <dt>{{ option.group }}</dt>
@@ -91,7 +96,7 @@ export default {
                 </div>
                 <div v-if="currentFile && currentFile.answers && currentFile.answers.length" class="lp-artwork-file__sub">
                     <strong>{{ $tc('ld-proba.file.answers') }}</strong>
-                    <span v-for="answer in currentFile.answers" :key="answer.key" class="lp-muted"> · {{ answer.key }}: {{ answer.answer }}</span>
+                    <span v-for="answer in currentFile.answers" :key="answer.key" class="lp-muted"> · {{ answerLine(answer) }}</span>
                 </div>
             </mt-card>
 
@@ -160,7 +165,16 @@ export default {
                 <ul class="lp-artwork-file__list">
                     <li v-for="item in artwork.checklist" :key="item.id" :class="{ 'is--done': item.done }">
                         <div class="lp-artwork-file__check">
-                            <mt-icon :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
+                            <input
+                                v-if="canCheck"
+                                type="checkbox"
+                                class="lp-artwork-file__checkbox"
+                                :checked="item.done"
+                                :disabled="checking === item.id"
+                                :aria-label="$t('ld-proba.file.checkAria', { label: item.label })"
+                                @change="toggleItem(item, $event.target)"
+                            />
+                            <mt-icon v-else :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
                             <strong>{{ item.label }}</strong>
                             <lp-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
                         </div>
@@ -172,7 +186,9 @@ export default {
                         <div v-if="item.note" class="lp-muted">„{{ item.note }}“</div>
                     </li>
                 </ul>
-                <p class="lp-muted lp-artwork-file__small">{{ $tc('ld-proba.file.checklistHint') }}</p>
+                <p class="lp-muted lp-artwork-file__small">
+                    {{ canCheck ? $tc('ld-proba.file.checklistHintEdit') : $tc('ld-proba.file.checklistHintRead') }}
+                </p>
             </mt-card>
 
             <mt-card v-if="artwork.acknowledgements.length" :title="$tc('ld-proba.file.acknowledgementsTitle')">
@@ -256,11 +272,24 @@ export default {
     </div>
 </div>`,
 
+    mixins: [Shopware.Mixin.getByName('notification')],
+
+    emits: ['update', 'conflict'],
+
     props: {
         artwork: { type: Object, required: true },
     },
 
+    data() {
+        return { checking: null };
+    },
+
     computed: {
+        /** Abhaken nur, wenn der Server es erlaubt (Stand der Prüfung und Recht ld_proba.editor) */
+        canCheck() {
+            return (this.artwork.allowedActions || []).includes('check_item');
+        },
+
         currentFile() {
             return this.artwork.files.find((file) => file.id === this.artwork.currentVersionId) || null;
         },
@@ -325,6 +354,43 @@ export default {
     },
 
     methods: {
+        /**
+         * Punkt abhaken bzw. wieder öffnen (POST check-item, versionId der angezeigten Version). Die Antwort enthält
+         * nur Punkt und Zusammenfassung; beides wird in eine Kopie der Akte übernommen. 409 → Akte aus meta.artwork.
+         */
+        async toggleItem(item, input) {
+            const done = input.checked;
+            this.checking = item.id;
+            try {
+                const result = await probaApi.checkItem(this.artwork.artworkId, item.id, { versionId: this.artwork.currentVersionId, done });
+                const checklist = this.artwork.checklist.map((entry) => (entry.id === item.id ? (result.item || { ...entry, done }) : entry));
+                this.$emit('update', { ...this.artwork, checklist, checklistSummary: result.checklist || this.artwork.checklistSummary });
+            } catch (error) {
+                const failure = apiError(error);
+                if (failure.status === 409 && failure.meta.artwork) {
+                    this.$emit('conflict', failure);
+                } else {
+                    // Kästchen auf den gespeicherten Stand zurück (Vue setzt es nicht neu, weil sich item.done nicht ändert)
+                    input.checked = item.done;
+                    this.createNotificationError({ message: failure.detail || this.$tc('ld-proba.workspace.unknownError') });
+                }
+            } finally {
+                this.checking = null;
+            }
+        },
+
+        /** Text zu einem Schlüssel, sonst der Rohwert (Werte kommen aus Mensura und können neu sein) */
+        known(key, fallback) {
+            return this.$te(key) ? this.$tc(key) : fallback;
+        },
+
+        answerLine(answer) {
+            const question = this.known(`ld-proba.file.answer.${answer.key}.question`, answer.key);
+            const value = this.known(`ld-proba.file.answer.${answer.key}.${answer.answer}`, answer.answer);
+
+            return `${question}: ${value}`;
+        },
+
         statusState(status) {
             return STATUS_STATE[status] || 'off';
         },

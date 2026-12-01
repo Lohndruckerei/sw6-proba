@@ -1,5 +1,5 @@
 import { apiError, probaApi } from '../../api';
-import { AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
+import { AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
 import { STATUS_STATE } from '../../status';
 
 /**
@@ -51,7 +51,12 @@ export default {
             :headline="$tc('ld-proba.workspace.fileMissingTitle')"
             :description="fileError"
         />
-        <lp-artwork-file v-else-if="artwork" :artwork="artwork" />
+        <template v-else-if="artwork">
+            <mt-banner v-if="staleNotice" variant="attention" class="lp-workspace-page__stale" :title="$tc('ld-proba.workspace.stale.title')">
+                {{ staleNotice }}
+            </mt-banner>
+            <lp-artwork-file :artwork="artwork" @update="onArtworkUpdate" @conflict="onConflict" />
+        </template>
     </template>
 
     <template v-else>
@@ -87,6 +92,8 @@ export default {
             fileLoading: false,
             fileError: null,
             refreshKey: 0,
+            staleNotice: null,
+            fileTimer: null,
         };
     },
 
@@ -178,6 +185,7 @@ export default {
             handler(id) {
                 this.artwork = null;
                 this.fileError = null;
+                this.staleNotice = null;
                 if (id) {
                     this.loadArtwork(id);
                 }
@@ -200,10 +208,17 @@ export default {
                 }
             }
         }, COUNTS_REFRESH_MS);
+        // W5: offene Akte still neu laden; kam inzwischen eine neue Version, zeigt die Leiste es an
+        this.fileTimer = window.setInterval(() => {
+            if (this.fileId && this.artwork && document.visibilityState === 'visible' && !document.querySelector('.sw-modal')) {
+                this.refreshArtwork();
+            }
+        }, FILE_REFRESH_MS);
     },
 
     beforeUnmount() {
         window.clearInterval(this.timer);
+        window.clearInterval(this.fileTimer);
     },
 
     methods: {
@@ -231,6 +246,56 @@ export default {
             } finally {
                 this.fileLoading = false;
             }
+        },
+
+        /** Neue Akte nach einer Aktion: übernehmen, Zähler und Liste neu laden */
+        onArtworkUpdate(artwork) {
+            this.artwork = artwork;
+            this.staleNotice = null;
+            this.loadCounts();
+            this.refreshKey += 1;
+        },
+
+        /** 409 (W5): Aktion nicht ausgeführt, die aktuelle Akte aus meta.artwork anzeigen und sagen, warum */
+        onConflict(failure) {
+            const fresh = failure.meta.artwork;
+            const before = this.artwork;
+            this.artwork = fresh;
+            this.staleNotice = failure.code === 'PROBA__VERSION_OUTDATED'
+                ? this.versionNotice(before, fresh)
+                : this.$t('ld-proba.workspace.stale.status', { status: this.$tc('ld-proba.status.' + fresh.status), detail: failure.detail });
+            this.loadCounts();
+        },
+
+        async refreshArtwork() {
+            try {
+                const fresh = await probaApi.artwork(this.fileId);
+                if (!this.artwork || fresh.artworkId !== this.artwork.artworkId) {
+                    return;
+                }
+                if (fresh.currentVersionId !== this.artwork.currentVersionId) {
+                    this.staleNotice = this.versionNotice(this.artwork, fresh);
+                    this.artwork = fresh;
+                } else if (fresh.status !== this.artwork.status) {
+                    this.staleNotice = this.$t('ld-proba.workspace.stale.changed', { status: this.$tc('ld-proba.status.' + fresh.status) });
+                    this.artwork = fresh;
+                }
+            } catch {
+                // still: beim nächsten Mal erneut
+            }
+        },
+
+        versionNotice(before, fresh) {
+            const current = (fresh.files || []).find((file) => file.id === fresh.currentVersionId);
+            if (!current) {
+                return this.$tc('ld-proba.workspace.stale.generic');
+            }
+
+            return this.$t('ld-proba.workspace.stale.version', {
+                number: current.versionNumber,
+                date: Shopware.Utils.format.date(current.createdAt),
+                source: this.$tc('ld-proba.file.source.' + current.source),
+            });
         },
 
         normalizeArea() {
