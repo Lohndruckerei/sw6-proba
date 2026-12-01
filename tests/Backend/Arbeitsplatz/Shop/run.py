@@ -419,10 +419,15 @@ def test_rights(viewer, nobody, art):
     R.check('ohne Proba-Rechte: Akte 403', st == 403, (st, res))
 
 
+def cleanup_suppliers():
+    """Test-Lieferant und seine Material-Zeilen entfernen (auch Reste eines abgebrochenen Laufs)."""
+    mysql('DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + f") OR supplier_id = UNHEX('{TEST_SUPPLIER}')")
+    mysql(f"DELETE FROM ld_supplier WHERE id = UNHEX('{TEST_SUPPLIER}')")
+
+
 def cleanup():
     section('Aufräumen')
-    mysql('DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + ')')
-    ADMIN('DELETE', f'/ld-supplier/{TEST_SUPPLIER}')
+    cleanup_suppliers()
     for o in ORDERS:
         ADMIN('DELETE', f'/order/{o}')
     tokens = ','.join(f"'staff:{u}'" for u in USERS)
@@ -441,6 +446,13 @@ def cleanup():
 
 
 if __name__ == '__main__':
+    import signal
+
+    def _stop(signum, frame):
+        raise SystemExit(f'abgebrochen (Signal {signum})')   # damit finally aufräumt
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _stop)
+    cleanup_suppliers()   # Reste eines abgebrochenen Laufs
     try:
         editor = User('editor', ['ld_proba.viewer', 'ld_proba.editor'] + READ + EDIT)
         viewer = User('viewer', ['ld_proba.viewer'] + READ)
