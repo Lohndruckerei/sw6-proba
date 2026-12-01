@@ -1,13 +1,15 @@
 /**
  * Aktionen der Akte (B4): nur was der Server in `allowedActions` erlaubt (Stand und Recht ld_proba.editor).
- * Eine Hauptaktion je Stand (primär), die übrigen als Nebenaktionen. Freigeben, Korrekturabzug, Upload,
- * Übergeben und Datentausch folgen mit B5–B7.
+ * Eine Hauptaktion je Stand (primär), die übrigen als Nebenaktionen. B5: Datei hochladen bzw. zuordnen.
+ * Freigeben, Korrekturabzug, Übergeben und Datentausch folgen mit B6–B7.
  *
  * Ereignisse: done(artwork) nach Erfolg, conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
  */
 const PRIMARY = {
     question: 'resume',
     customer_action: 'resume',
+    missing: 'upload',
+    external_pending: 'upload',
 };
 
 export default {
@@ -42,6 +44,13 @@ export default {
         @done="finish"
         @conflict="fail"
     />
+    <lp-upload-modal
+        v-if="open === 'upload'"
+        :artwork="artwork"
+        @close="open = null"
+        @done="finish"
+        @conflict="fail"
+    />
 </div>`,
 
     mixins: [Shopware.Mixin.getByName('notification')],
@@ -50,20 +59,28 @@ export default {
 
     props: {
         artwork: { type: Object, required: true },
+        /** Aktion beim Öffnen gleich starten (z. B. „Datei zuordnen“ aus dem Eingang), nur wenn erlaubt */
+        initialAction: { type: String, required: false, default: null },
     },
 
     data() {
         return {
             open: null,
-            icons: { resume: 'regular-play', reject: 'regular-times-circle', question: 'regular-question-circle', note: 'regular-file-text' },
+            icons: { upload: 'regular-upload', resume: 'regular-play', reject: 'regular-times-circle', question: 'regular-question-circle', note: 'regular-file-text' },
         };
     },
 
+    created() {
+        if (this.initialAction && this.actions.includes(this.initialAction)) {
+            this.open = this.initialAction;
+        }
+    },
+
     computed: {
-        /** Reihenfolge: Hauptaktion zuerst, dann Fehlermeldung, Rückfrage, Notiz */
+        /** Reihenfolge: Hauptaktion zuerst, dann Datei, Fehlermeldung, Rückfrage, Notiz */
         actions() {
             const allowed = this.artwork.allowedActions || [];
-            const order = ['resume', 'reject', 'question', 'note'].filter((action) => allowed.includes(action));
+            const order = ['upload', 'resume', 'reject', 'question', 'note'].filter((action) => allowed.includes(action));
             const primary = this.primary;
 
             return primary && order.includes(primary) ? [primary, ...order.filter((action) => action !== primary)] : order;
@@ -78,7 +95,10 @@ export default {
         finish(artwork) {
             const action = this.open;
             this.open = null;
-            this.createNotificationSuccess({ message: this.$tc('ld-proba.action.' + action + '.success') });
+            const key = action === 'upload'
+                ? (artwork.status === 'exchange_requested' ? 'ld-proba.upload.successExchange' : 'ld-proba.upload.success')
+                : 'ld-proba.action.' + action + '.success';
+            this.createNotificationSuccess({ message: this.$tc(key) });
             this.$emit('done', artwork);
         },
 

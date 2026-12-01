@@ -78,7 +78,7 @@
             "stale": {
                 "title": "The file has changed",
                 "version": "There is now version {number} ({source}, {date}). You now see the new version; check it before you continue.",
-                "status": "The action was not carried out: the item is now “{status}”. {detail}",
+                "status": "The action was not carried out: the item is now “{status}”. Check the new status before you continue.",
                 "changed": "The status has changed in the meantime and is now “{status}”.",
                 "generic": "There is a new version now. Please check it."
             }
@@ -163,7 +163,9 @@
             "noMatchText": "No item matches search and filters. Set the filters to “All” or shorten the search term.",
             "previous": "Previous",
             "next": "Next",
-            "pageOf": "Page {page} of {pages} · {total} items"
+            "pageOf": "Page {page} of {pages} · {total} items",
+            "assign": "Assign file …",
+            "assignHelp": "Opens the file with the upload, e.g. for a file that came by e-mail."
         },
         "file": {
             "customerNumber": "Cust. no. {number}",
@@ -378,7 +380,41 @@
                 "submit": "Save note",
                 "success": "Note saved.",
                 "fieldHelp": "Visible internally only, e.g. “checked in PitStop, font is embedded.”"
+            },
+            "upload": {
+                "button": "Upload file …",
+                "help": "Assign a customer file (e-mail, WeTransfer) or upload a corrected version as a new version."
             }
+        },
+        "upload": {
+            "title": "Upload or assign file",
+            "introFirst": "For files that came by e-mail, WeTransfer or another way: the file becomes the first version of this item and is checked against the targets automatically.",
+            "introReplace": "The file becomes a new version, e.g. after a correction in PitStop. The previous version stays in the history.",
+            "introReleased": "The item has already been handed over. The file is requested as a file exchange; someone with the “release” right then decides whether to swap.",
+            "file": "File",
+            "fileHelp": "PDF preferred, also JPG, PNG, TIFF, EPS, PSD, AI; up to 2 GB. Open files (ZIP, INDD …) only for “open file takeover” in work.",
+            "reason": "Where does the file come from?",
+            "reasonHelp": "Goes into the log, e.g. “customer sent it by e-mail”.",
+            "reasons": {
+                "external_received": "Announced delivery arrived (WeTransfer, link …)",
+                "customer_by_mail": "Customer sent it by e-mail",
+                "staff_correction": "Correction by staff (e.g. PitStop)"
+            },
+            "note": "Note on the file (optional)",
+            "noteHelp": "Shown on the version, e.g. “in PitStop: bleed added, fonts outlined”.",
+            "notePlaceholder": "e.g. 5 mm bleed added",
+            "keep": "Keep manually done items",
+            "keepHelp": "Checklist items already ticked by staff also count for the new version, e.g. “text proofread”.",
+            "abort": "Abort",
+            "submit": "Upload and check",
+            "submitExchange": "Request as file exchange",
+            "step": {
+                "start": "Registering upload …",
+                "chunk": "Sending part {current} of {total} …",
+                "check": "Checking file …"
+            },
+            "success": "File taken over and checked.",
+            "successExchange": "File exchange requested."
         }
     },
     "sw-flow": {

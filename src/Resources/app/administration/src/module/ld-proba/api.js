@@ -71,4 +71,18 @@ export const probaApi = {
     question: (artworkId, body) => post(`/artwork/${artworkId}/question`, body),
     resume: (artworkId, body) => post(`/artwork/${artworkId}/resume`, body),
     reject: (artworkId, body) => post(`/artwork/${artworkId}/reject`, body),
+
+    // Mitarbeiter-Upload (B5): anmelden → Teilstücke → abschließen (neue Version bzw. Datentausch-Anfrage)
+    uploadStart: (artworkId, body) => post(`/artwork/${artworkId}/upload`, body),
+    uploadComplete: (uploadId, body) => post(`/upload/${uploadId}/complete`, body),
 };
+
+/** Ein Teilstück hochladen; onProgress(bytes) meldet die schon übertragenen Bytes dieses Teilstücks. */
+export async function uploadChunk(uploadId, index, blob, onProgress) {
+    const { data } = await client().put(`${PREFIX}/upload/${uploadId}/chunk/${index}`, blob, {
+        headers: { ...headers(), 'Content-Type': 'application/octet-stream' },
+        onUploadProgress: (event) => onProgress?.(event.loaded || 0),
+    });
+
+    return data;
+}

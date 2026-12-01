@@ -50,7 +50,13 @@ export default {
         </div>
     </div>
 
-    <lp-artwork-actions class="lp-artwork-file__actions" :artwork="artwork" @done="$emit('update', $event)" @conflict="$emit('conflict', $event)" />
+    <lp-artwork-actions
+        class="lp-artwork-file__actions"
+        :artwork="artwork"
+        :initial-action="initialAction"
+        @done="$emit('update', $event)"
+        @conflict="$emit('conflict', $event)"
+    />
 
     <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
         {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
@@ -278,6 +284,7 @@ export default {
 
     props: {
         artwork: { type: Object, required: true },
+        initialAction: { type: String, required: false, default: null },
     },
 
     data() {

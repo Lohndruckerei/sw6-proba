@@ -78,7 +78,7 @@
             "stale": {
                 "title": "Die Akte hat sich geändert",
                 "version": "Inzwischen gibt es Version {number} ({source}, {date}). Sie sehen jetzt die neue Version; prüfen Sie sie, bevor Sie weiterarbeiten.",
-                "status": "Die Aktion wurde nicht ausgeführt: Die Position steht inzwischen auf „{status}“. {detail}",
+                "status": "Die Aktion wurde nicht ausgeführt: Die Position steht inzwischen auf „{status}“. Prüfen Sie den neuen Stand, bevor Sie weiterarbeiten.",
                 "changed": "Der Stand hat sich inzwischen geändert und steht jetzt auf „{status}“.",
                 "generic": "Inzwischen gibt es eine neue Version. Bitte prüfen Sie sie."
             }
@@ -163,7 +163,9 @@
             "noMatchText": "Keine Position passt zu Suche und Filtern. Filter auf „Alle“ stellen oder den Suchbegriff kürzen.",
             "previous": "Zurück",
             "next": "Weiter",
-            "pageOf": "Seite {page} von {pages} · {total} Positionen"
+            "pageOf": "Seite {page} von {pages} · {total} Positionen",
+            "assign": "Datei zuordnen …",
+            "assignHelp": "Öffnet die Akte mit dem Upload, z. B. für eine Datei, die per Mail kam."
         },
         "file": {
             "customerNumber": "Kd.-Nr. {number}",
@@ -378,7 +380,41 @@
                 "submit": "Notiz speichern",
                 "success": "Notiz gespeichert.",
                 "fieldHelp": "Nur intern sichtbar, z. B. „Datei in PitStop geprüft, Schrift ist eingebettet.“"
+            },
+            "upload": {
+                "button": "Datei hochladen …",
+                "help": "Datei vom Kunden (Mail, WeTransfer) zuordnen oder eine korrigierte Fassung als neue Version hochladen."
             }
+        },
+        "upload": {
+            "title": "Datei hochladen bzw. zuordnen",
+            "introFirst": "Für Daten, die per E-Mail, WeTransfer oder auf anderem Weg gekommen sind: Die Datei wird die erste Version dieser Position und automatisch gegen die Sollwerte geprüft.",
+            "introReplace": "Die Datei wird eine neue Version, z. B. nach einer Korrektur in PitStop. Die bisherige Version bleibt im Verlauf erhalten.",
+            "introReleased": "Die Position ist schon übergeben. Die Datei wird als Datentausch angefragt; ob getauscht wird, entscheidet danach jemand mit dem Recht „Freigeben“.",
+            "file": "Datei",
+            "fileHelp": "PDF bevorzugt, außerdem JPG, PNG, TIFF, EPS, PSD, AI; bis 2 GB. Offene Daten (ZIP, INDD …) nur bei „Übernahme offener Daten“ in Bearbeitung.",
+            "reason": "Woher kommt die Datei?",
+            "reasonHelp": "Steht im Protokoll, z. B. „Kunde hat per Mail geschickt“.",
+            "reasons": {
+                "external_received": "Angekündigte Lieferung ist da (WeTransfer, Link …)",
+                "customer_by_mail": "Kunde hat per E-Mail geschickt",
+                "staff_correction": "Korrektur durch Mitarbeiter (z. B. PitStop)"
+            },
+            "note": "Notiz zur Datei (optional)",
+            "noteHelp": "Erscheint an der Version, z. B. „in PitStop: Beschnitt ergänzt, Schrift in Pfade“.",
+            "notePlaceholder": "z. B. Beschnitt 5 mm ergänzt",
+            "keep": "Erledigte manuelle Punkte übernehmen",
+            "keepHelp": "Punkte der Checkliste, die ein Mitarbeiter schon abgehakt hat, gelten auch für die neue Version, z. B. „Text Korrektur gelesen“.",
+            "abort": "Abbrechen",
+            "submit": "Hochladen und prüfen",
+            "submitExchange": "Als Datentausch anfragen",
+            "step": {
+                "start": "Upload wird angemeldet …",
+                "chunk": "Teil {current} von {total} wird übertragen …",
+                "check": "Datei wird geprüft …"
+            },
+            "success": "Datei übernommen und geprüft.",
+            "successExchange": "Datentausch angefragt."
         }
     },
     "sw-flow": {

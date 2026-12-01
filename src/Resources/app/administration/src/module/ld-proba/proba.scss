@@ -210,6 +210,51 @@
     }
 }
 
+.lp-upload-modal {
+    &__intro {
+        margin: 0 0 16px;
+    }
+
+    &__file {
+        margin-bottom: 16px;
+
+        input[type='file'] {
+            display: block;
+            margin: 6px 0;
+        }
+    }
+
+    &__label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__progress {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 16px 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__bar {
+        height: 8px;
+        overflow: hidden;
+        border-radius: 99px;
+        background: var(--color-background-tertiary-default);
+
+        span {
+            display: block;
+            height: 100%;
+            background: var(--color-interaction-primary-default);
+            transition: width 0.2s;
+        }
+    }
+}
+
 .lp-artwork-file {
     &__actions {
         margin-bottom: 16px;

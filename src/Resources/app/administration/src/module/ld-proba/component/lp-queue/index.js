@@ -157,6 +157,15 @@ export default {
                             <div class="lp-muted">{{ waitingLine(item.waitingSince) }}</div>
                         </td>
                         <td class="lp-queue__actions">
+                            <mt-button
+                                v-if="area === 'eingang' && canUpload"
+                                variant="primary"
+                                size="small"
+                                :title="$tc('ld-proba.queue.assignHelp')"
+                                @click="$emit('open', item.artworkId, 'upload')"
+                            >
+                                {{ $tc('ld-proba.queue.assign') }}
+                            </mt-button>
                             <mt-button variant="secondary" size="small" @click="$emit('open', item.artworkId)">
                                 {{ $tc('ld-proba.queue.openFile') }}
                             </mt-button>
@@ -208,6 +217,11 @@ export default {
     },
 
     computed: {
+        /** „Datei zuordnen“ nur mit Bearbeiten-Recht; ob der Stand es zulässt, prüft der Server beim Anmelden */
+        canUpload() {
+            return !!Shopware.Service('acl')?.can('ld_proba.editor');
+        },
+
         limit() {
             return PAGE_LIMIT;
         },

@@ -55,7 +55,13 @@ export default {
             <mt-banner v-if="staleNotice" variant="attention" class="lp-workspace-page__stale" :title="$tc('ld-proba.workspace.stale.title')">
                 {{ staleNotice }}
             </mt-banner>
-            <lp-artwork-file :artwork="artwork" @update="onArtworkUpdate" @conflict="onConflict" />
+            <lp-artwork-file
+                :key="artwork.artworkId"
+                :artwork="artwork"
+                :initial-action="initialAction"
+                @update="onArtworkUpdate"
+                @conflict="onConflict"
+            />
         </template>
     </template>
 
@@ -94,6 +100,7 @@ export default {
             refreshKey: 0,
             staleNotice: null,
             fileTimer: null,
+            initialAction: null,
         };
     },
 
@@ -263,7 +270,7 @@ export default {
             this.artwork = fresh;
             this.staleNotice = failure.code === 'PROBA__VERSION_OUTDATED'
                 ? this.versionNotice(before, fresh)
-                : this.$t('ld-proba.workspace.stale.status', { status: this.$tc('ld-proba.status.' + fresh.status), detail: failure.detail });
+                : this.$t('ld-proba.workspace.stale.status', { status: this.$tc('ld-proba.status.' + fresh.status) });
             this.loadCounts();
         },
 
@@ -315,11 +322,14 @@ export default {
 
         /** Zurück zur Liste mit denselben Filtern, Suche und Seite (stehen in der Adresse der Akte) */
         closeFile() {
+            this.initialAction = null;
             this.$router.push({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: this.listQuery });
         },
 
-        openFile(artworkId, area = this.activeArea) {
-            this.$router.push({ name: FILE_ROUTE, params: { area, id: artworkId }, query: this.listQuery });
+        /** Akte öffnen; action (z. B. upload) startet dort gleich die Aktion („Datei zuordnen“ aus dem Eingang) */
+        openFile(artworkId, action = null) {
+            this.initialAction = action;
+            this.$router.push({ name: FILE_ROUTE, params: { area: this.activeArea, id: artworkId }, query: this.listQuery });
         },
 
         /** Fehlende Daten liegen im Eingang, Druckfreigaben im Ausgang (Admin-API 0.5). */
