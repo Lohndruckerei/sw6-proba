@@ -8,10 +8,19 @@ function client() {
     return Shopware.Application.getContainer('init').httpClient;
 }
 
+/**
+ * Texte vom Server (nächster Schritt, Fehler, Textbausteine) in der Sprache der Oberfläche, nicht in der
+ * Inhaltssprache: Shopware hält die Sprache des Benutzers in session.languageId, der Kontext steht sonst auf der
+ * Systemsprache (im Shop z. B. Englisch, während der Benutzer Deutsch eingestellt hat).
+ */
+function languageId() {
+    return Shopware.Store.get('session')?.languageId || Shopware.Context.api.languageId;
+}
+
 function headers() {
     return {
         Authorization: `Bearer ${Shopware.Service('loginService').getToken()}`,
-        'sw-language-id': Shopware.Context.api.languageId,
+        'sw-language-id': languageId(),
     };
 }
 
