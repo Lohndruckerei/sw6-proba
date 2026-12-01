@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.1.1 (2333c77) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.2.0 (b714abf) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (A · Hafen, B · Druckbogen, C · Kompass) für LdProba.
  *
@@ -7,7 +7,8 @@
  *
  * Komponenten nutzen das Mixin `lp-design` (`lpDesign`, `lpDesignClass`) und setzen
  * `lpDesignClass` an ihr Wurzelelement. Bausteine: lp-design-switch, lp-status,
- * lp-chip, lp-transport-chip, lp-tabs; Klassen siehe design.scss und DESIGN.md.
+ * lp-chip, lp-transport-chip, lp-tabs, lp-info-card, lp-workspace-frame (mit workspace.js);
+ * Klassen siehe design.scss und DESIGN.md.
  */
 import './design.scss';
 import deDE from './snippet/de-DE.json';
@@ -142,3 +143,6 @@ Shopware.Component.register('lp-status', () => import('./component/status'));
 Shopware.Component.register('lp-chip', () => import('./component/chip'));
 Shopware.Component.register('lp-transport-chip', () => import('./component/transport-chip'));
 Shopware.Component.register('lp-tabs', () => import('./component/tabs'));
+Shopware.Component.register('lp-info-card', () => import('./component/info-card'));
+// Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
+Shopware.Component.register('lp-workspace-frame', () => import('./component/workspace-frame'));

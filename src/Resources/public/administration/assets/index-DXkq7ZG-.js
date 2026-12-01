@@ -32,6 +32,12 @@ const s={template:`
             >
                 {{ item.count }}
             </span>
+            <span
+                v-if="item.urgent"
+                class="lp-tabs__urgent"
+            >
+                · {{ item.urgent }} {{ item.urgentLabel || $tc('lp-design.tabs.urgent') }}
+            </span>
             <mt-icon
                 v-if="item.warn"
                 v-tooltip="item.warnText || ''"

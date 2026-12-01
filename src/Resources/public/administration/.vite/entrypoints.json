@@ -3,17 +3,19 @@
   "entryPoints": {
     "ld-proba": {
       "css": [
-        "/bundles/ldproba/administration/assets/ld-proba-B2gWmy_W.css"
+        "/bundles/ldproba/administration/assets/ld-proba-BF0zokFQ.css"
       ],
       "dynamic": [
-        "/bundles/ldproba/administration/assets/index-BOvzSsav.js",
-        "/bundles/ldproba/administration/assets/index-Ci30dTOL.js",
-        "/bundles/ldproba/administration/assets/index-LHulxq2Q.js",
-        "/bundles/ldproba/administration/assets/index-5C1dCDA3.js",
-        "/bundles/ldproba/administration/assets/index-C5L-ohF6.js"
+        "/bundles/ldproba/administration/assets/index-BXdcXtbL.js",
+        "/bundles/ldproba/administration/assets/index-SxOael_a.js",
+        "/bundles/ldproba/administration/assets/index-DXG7z9Gb.js",
+        "/bundles/ldproba/administration/assets/index-DxMcYwIC.js",
+        "/bundles/ldproba/administration/assets/index-DXkq7ZG-.js",
+        "/bundles/ldproba/administration/assets/index-DLcPxNmJ.js",
+        "/bundles/ldproba/administration/assets/index-CPnyF6Av.js"
       ],
       "js": [
-        "/bundles/ldproba/administration/assets/ld-proba-CAHPsoAG.js"
+        "/bundles/ldproba/administration/assets/ld-proba-N7hOSwuN.js"
       ],
       "legacy": false,
       "preload": []
