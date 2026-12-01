@@ -21,6 +21,7 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
+use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
 use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -668,6 +669,7 @@ class ArtworkQueryService
             'spotColors' => array_values($analysis['spotColors'] ?? []),
             'cutContour' => $analysis['cutContour'] ?? null,
             'quickCheck' => $file->getQuickCheck() ?? ['status' => CheckResult::NOT_CHECKED, 'results' => []],
+            'deepCheck' => DeepCheckView::fromReport($file->getReport()),   // Admin-API 0.8, nur Admin
             'distribution' => array_values($file->getDistribution() ?? []),
             'answers' => array_values($file->getAnswers() ?? []),
             'note' => $file->getNote(),
