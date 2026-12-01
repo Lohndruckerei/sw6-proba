@@ -907,6 +907,8 @@ def test_opus():
         print('  (LdOpus nicht aktiv – Durchlauf mit Opus übersprungen)')
         return
     supplier_setup()
+    if not opus_stations():
+        return
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     li = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')
@@ -996,6 +998,34 @@ def test_opus():
 OPUS_LINES = []   # Positionen mit Opus-Job: Aufräumen prüft, dass nichts übrig bleibt
 
 
+def opus_stations():
+    """Opus hat keine dauerhaften Stationen, nur Testdaten (sw6-opus f941cf5): der Test legt zwei Stationen über die
+    Admin-API von Opus an (name mit Präfix proba_shoptest_; nur wenn keine aktive da ist, weil es nur eine Datenprüfung
+    geben darf). Aufräumen entfernt sie nach den Bestellungen samt Änderungsprotokoll, auch vor jedem Lauf."""
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    if mysql('SELECT COUNT(*) FROM ld_opus_station WHERE active = 1').stdout.strip() != '0':
+        return True
+    ok = True
+    for name, short, check, pos in (('proba_shoptest_Datenprüfung', 'PSTDP', True, 10), ('proba_shoptest_Druck', 'PSTDR', False, 20)):
+        st, res = ADMIN('POST', '/_action/ld-opus/station', {'name': name, 'shortName': short, 'dataCheck': check, 'position': pos})
+        ok = ok and st in (200, 201)
+    R.check('Opus: Test-Stationen angelegt (Datenprüfung, Druck)', ok, res)
+    return ok
+
+
+def opus_stations_cleanup():
+    mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    ids = mysql("SELECT LOWER(HEX(id)) FROM ld_opus_station WHERE name LIKE 'proba\\_shoptest\\_%'").stdout.split()
+    for sid in ids:
+        st, res = ADMIN('DELETE', f'/_action/ld-opus/station/{sid}')
+        if st not in (200, 204, 404):
+            print(f'  Opus-Test-Station {sid} nicht gelöscht ({st}: {res})')
+    # Einträge der Test-Stationen im Änderungsprotokoll von Opus (Anlegen, Löschen) – nur Testdaten (sw6-opus f941cf5)
+    gone = [sid for sid in ids if mysql(f"SELECT COUNT(*) FROM ld_opus_station WHERE id = UNHEX('{sid}')").stdout.strip() == '0']
+    if gone:
+        mysql('DELETE FROM ld_opus_change_log WHERE subject_id IN (' + ','.join(f"UNHEX('{sid}')" for sid in gone) + ')')
+
+
 def cleanup():
     section('Aufräumen')
     st, res = ADMIN('POST', '/search/customer', {'filter': [{'type': 'equals', 'field': 'lastName', 'value': 'Shoptest'}]})
@@ -1027,6 +1057,7 @@ def cleanup():
     if OPUS_LINES:
         left = mysql('SELECT COUNT(*) FROM ld_opus_job WHERE order_line_item_id IN (' + ','.join(f"UNHEX('{x}')" for x in OPUS_LINES) + ')').stdout.strip()
         R.check('Aufräumen: kein Opus-Job der Testbestellungen übrig (Schritte, Dateien, Protokoll per Fremdschlüssel)', left == '0', left)
+    opus_stations_cleanup()   # nach den Bestellungen, sonst 409 OPUS__STATION_IN_USE
     # nur Uploads dieses Testlaufs: Testkunden, Test-Tokens, Mitarbeiter-Uploads – nie fremde
     where = "u.context_token LIKE 'proba-shoptest-%' OR u.context_token LIKE 'staff:%'"
     if customers:
@@ -1050,6 +1081,7 @@ if __name__ == '__main__':
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda *_: sys.exit(130))
     supplier_cleanup()
+    opus_stations_cleanup()
     # einzelne Abläufe: python3 -B run.py approval
     only = sys.argv[1:]
     if only:
