@@ -374,6 +374,7 @@ def test_supplier_exchange(ed, rel, more):
 SM_IDS = ['5053' + 'f' * 28, '5053' + 'e' * 28]   # eigene Test-Zeilen in ld_supplier_material (Prüfung nutzt 5052…)
 SUPPLIERS = {}
 ALU_HAS_SUPPLIERS = False
+TEST_SUPPLIER = '5053' + 'd' * 28   # eigener Test-Lieferant, wird beim Aufräumen gelöscht
 
 
 def mysql(q):
@@ -386,14 +387,15 @@ def setup_suppliers():
     section('Lieferanten für „Folie“ (vorübergehend, ohne Versand)')
     ALU_HAS_SUPPLIERS = mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{ALU['materialId']}')") not in ('', '0')
     intern = mysql('SELECT HEX(id) FROM ld_supplier WHERE internal = 1 AND active = 1 ORDER BY name LIMIT 1')
-    external = mysql("SELECT HEX(s.id) FROM ld_supplier s WHERE s.internal = 0 AND s.active = 1 AND NOT EXISTS (SELECT 1 FROM ld_supplier_interface i "
-                     "WHERE i.supplier_id = s.id AND i.purpose = 'artwork_out' AND i.active = 1) ORDER BY s.name LIMIT 1")
     if mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}')") != '0':
         print('  (Material „Folie“ hat schon Lieferanten – Übergeben übersprungen, damit nichts an echte Schnittstellen geht)')
         return
     if not intern:
         print('  (kein interner Lieferant im LieferLotse)')
         return
+    # eigener Test-Lieferant ohne Schnittstellen (also ohne artwork_out): Übergabe von Hand, es wird nichts versendet
+    st, res = ADMIN('POST', '/ld-supplier', {'id': TEST_SUPPLIER, 'supplierNumber': 'PROBA-AP-TEST', 'name': 'Proba Arbeitsplatztest (Lieferant)', 'active': True, 'internal': False})
+    external = TEST_SUPPLIER.upper() if R.check('Test-Lieferant ohne Schnittstelle angelegt', st in (200, 204), (st, res)) else None
     rows = [(SM_IDS[0], intern, 1, 0)] + ([(SM_IDS[1], external, 0, 1)] if external else [])
     mysql('INSERT INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
           + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
@@ -420,6 +422,7 @@ def test_rights(viewer, nobody, art):
 def cleanup():
     section('Aufräumen')
     mysql('DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + ')')
+    ADMIN('DELETE', f'/ld-supplier/{TEST_SUPPLIER}')
     for o in ORDERS:
         ADMIN('DELETE', f'/order/{o}')
     tokens = ','.join(f"'staff:{u}'" for u in USERS)
