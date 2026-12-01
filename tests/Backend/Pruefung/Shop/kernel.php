@@ -111,6 +111,25 @@ try {
 
             return ['report' => $file?->getReport(), 'items' => $items];
         })(),
+        // Lieferantenbestellung über den echten LieferLotse-Builder (SupplierOrderBuiltEvent wie bei der Vorschau);
+        // send: nur das Ereignis lieferlotse.supplier_order.sent, ohne Transport an den Lieferanten
+        'supplierOrder' => (function () use ($c, $cmd, $sys) {
+            $command = $c->get('console.command_loader')->get('lieferlotse:order:preview');
+            if ($command instanceof \Symfony\Component\Console\Command\LazyCommand) {
+                $command = $command->getCommand();
+            }
+            $builder = (new ReflectionProperty($command, 'builder'))->getValue($command);
+            $order = $builder->loadOrder($cmd['orderId'], $sys);
+            $supplierOrder = $builder->build($order, $cmd['supplierId'], $sys, $cmd['lineItemIds']);
+            $data = $supplierOrder->toTemplateData();
+            if ($cmd['send'] ?? false) {
+                $event = new \Lohndruckerei\LieferLotse\Event\Flow\SupplierOrderSentEvent($order, $supplierOrder->getSupplier(), $data, $sys);
+                $c->get('event_dispatcher')->dispatch($event, $event->getName());
+            }
+
+            return ['number' => $data['number'], 'notes' => $data['notes'], 'artworkFiles' => $data['artworkFiles'],
+                'items' => array_column($data['items'], 'orderLineItemId')];
+        })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };
