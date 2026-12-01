@@ -68,6 +68,7 @@ Partnerportal und Apps.
 | `fixtures/quick-check/format-geaendert.json` | Kunde ändert nach dem Upload das Format im Konfigurator |
 | `fixtures/cart/zwei-positionen-eine-offen.json` | Warenkorb: eine Position fertig, eine ohne Lieferweg (`canOrder: false`), Zubehör ohne Druck |
 | `fixtures/link/fehlermeldung-offen.json` | Link aus der Fehlermeldung: Beschnitt fehlt, Upload möglich (0.3) |
+| `fixtures/link/datentausch.json` | Link nach der Übergabe (`exchange: true`): neue Datei wird zur Anfrage zum Datentausch (0.6); aus dem Shop-Test, anonymisiert |
 | `fixtures/cart/hinweis-freigabe-offen-und-spaeter.json` | Hinweis zur Auflösung noch nicht bestätigt (`canOrder: false`), zweite Position „später“ mit Liefertermin-Hinweis |
 | `fixtures/approval/offen.json` | Korrekturabzug V2 nach „Übernahme offener Daten“ (Flyer 4/4, PDF), Freigabe möglich; Vorschau nur im Browser über pdf.js (`server: false`) (0.5) |
 | `fixtures/approval/offen-mit-hinweis.json` | Korrekturabzug auf Kundenwunsch, Banner-JPG mit 30 dpi und RGB: zwei Hinweise müssen mit bestätigt werden; Vorschau direkt im Browser (0.5) |

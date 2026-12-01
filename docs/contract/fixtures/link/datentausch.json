@@ -1,0 +1,69 @@
+{
+  "state": "open",
+  "orderNumber": "10057",
+  "lineItem": {
+    "label": "Weiße Folie mit Druck 1000 × 1000 mm",
+    "quantity": 1,
+    "position": 3
+  },
+  "message": {
+    "text": "Bitte prüfen Sie die Telefonnummer im Motiv.",
+    "createdAt": "2026-11-30T10:15:00+01:00"
+  },
+  "rejectedFile": {
+    "fileName": "folie-motiv.pdf",
+    "quickCheck": {
+      "status": "ok",
+      "results": [
+        {
+          "key": "file.type",
+          "status": "ok",
+          "message": "PDF erkannt."
+        },
+        {
+          "key": "format.size",
+          "value": {
+            "widthMm": 1000,
+            "heightMm": 1000
+          },
+          "status": "ok",
+          "message": "Format passt: 1000 × 1000 mm.",
+          "expected": {
+            "widthMm": 1000,
+            "heightMm": 1000
+          }
+        },
+        {
+          "key": "bleed.present",
+          "value": 2,
+          "status": "ok",
+          "message": "Beschnitt 2 mm vorhanden.",
+          "expected": 2
+        },
+        {
+          "key": "color.space",
+          "status": "ok",
+          "message": "Farbraum CMYK."
+        },
+        {
+          "key": "pages.count",
+          "status": "ok",
+          "message": "1 Seite für 1 Motiv."
+        }
+      ]
+    }
+  },
+  "target": {
+    "widthMm": 1000,
+    "heightMm": 1000,
+    "bleedMm": 2,
+    "safetyMm": 3,
+    "quantity": 1,
+    "sides": 1,
+    "cutType": "roll"
+  },
+  "expiresAt": "2026-12-14T10:15:00+01:00",
+  "canUpload": true,
+  "exchange": true,
+  "uploads": []
+}
