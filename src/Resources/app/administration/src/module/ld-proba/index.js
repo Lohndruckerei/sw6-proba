@@ -4,6 +4,8 @@ import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/worksp
 import { WORKSPACE_ROUTE, FILE_ROUTE } from './constants';
 
 Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
+Shopware.Component.register('lp-file-preview', () => import('./component/lp-file-preview'));
+Shopware.Component.register('lp-artwork-file', () => import('./component/lp-artwork-file'));
 Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspace-page'));
 Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
 

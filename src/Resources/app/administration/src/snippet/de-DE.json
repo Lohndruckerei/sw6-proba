@@ -157,6 +157,154 @@
             "previous": "Zurück",
             "next": "Weiter",
             "pageOf": "Seite {page} von {pages} · {total} Positionen"
+        },
+        "file": {
+            "customerNumber": "Kd.-Nr. {number}",
+            "openOrder": "Bestellung in Shopware öffnen",
+            "stat": {
+                "version": "Version",
+                "open": "offen",
+                "errors": "Fehler",
+                "due": "Termin"
+            },
+            "delivery": {
+                "upload": "Lieferweg: Upload",
+                "later": "Lieferweg: später",
+                "external": "Lieferweg: anderer Weg"
+            },
+            "remindersStopped": "Nach {count} Erinnerungen an den Kundenservice übergeben ({date}). Proba erinnert nicht mehr automatisch.",
+            "previewTitle": "Vorschau · Version {number}: {name}",
+            "previewTitleEmpty": "Vorschau",
+            "noVersionText": "Für diese Position ist noch keine Datei da. Sie erscheint hier, sobald der Kunde hochlädt oder ein Mitarbeiter eine Datei zuordnet.",
+            "preview": {
+                "noneTitle": "Keine Vorschau im Browser",
+                "noneText": "Dieses Format kann der Browser nicht anzeigen, z. B. EPS oder PSD. Laden Sie die Datei herunter und öffnen Sie sie in PitStop oder Photoshop.",
+                "download": "Datei herunterladen",
+                "downloadHelp": "mit einheitlichem Namen, z. B. 10057_1_v2.pdf",
+                "loadError": "Die Datei konnte nicht geladen werden: {detail}"
+            },
+            "targetTitle": "Sollwerte und Konfiguration",
+            "target": {
+                "format": "Endformat",
+                "formatValue": "{width} × {height} mm",
+                "quantity": "Motive und Stück",
+                "quantityValue": "{motifs} Motiv(e) × {perMotif} = {quantity} Stück",
+                "sides": "Farbigkeit",
+                "cut": "Schnitt",
+                "contour": "Konturfarbe {color}"
+            },
+            "distribution": "Aufteilung",
+            "distributionPart": "Seite {page}: {quantity} Stück",
+            "answers": "Antworten des Kunden",
+            "checkTitle": "Prüfbericht",
+            "quickCheck": "Schnellprüfung beim Upload",
+            "result": {
+                "ok": "ok",
+                "warning": "Hinweis",
+                "error": "Fehler",
+                "not_checked": "nicht geprüft",
+                "skipped": "übersprungen"
+            },
+            "customerApproval": "vom Kunden freizugeben",
+            "pages": "Seiten",
+            "colorSpace": "Farbraum",
+            "spotColors": "Volltonfarben",
+            "page": "Seite {page}",
+            "bleed": "Beschnitt {mm} mm",
+            "dpi": "{dpi} dpi",
+            "deepCheck": "Tiefenprüfung",
+            "deepNone": "Für diese Version läuft keine Tiefenprüfung (z. B. „Kein Datencheck“).",
+            "deepStatus": {
+                "queued": "wartet auf die Prüfung",
+                "failed": "Prüfung fehlgeschlagen",
+                "skipped": "nicht geprüft"
+            },
+            "deepSkipped": {
+                "superseded": "Nicht geprüft: Die Version wurde inzwischen ersetzt.",
+                "type": "Nicht geprüft: Dieser Dateityp wird nicht tiefengeprüft, z. B. JPG.",
+                "not_found": "Nicht geprüft: Die Version wurde nicht gefunden."
+            },
+            "deepTools": "Werkzeuge: {tools}",
+            "toolMissing": "{name} fehlt",
+            "deepDuration": "{seconds} s, fertig {date}",
+            "versionsTitle": "Versionen",
+            "versionStatus": {
+                "current": "aktuell",
+                "superseded": "ersetzt",
+                "rejected": "abgelehnt",
+                "requested": "Datentausch angefragt"
+            },
+            "versionBy": "{source} · {who} · {date}",
+            "source": {
+                "customer": "Kunde im Shop",
+                "link": "Kunde über Link",
+                "portal": "Partnerportal",
+                "staff": "Mitarbeiter"
+            },
+            "checklistTitle": "Checkliste ({done} von {total} erledigt)",
+            "checklistEmpty": "Noch keine Punkte – sie kommen mit der ersten Datei.",
+            "checklistHint": "Abhaken folgt im nächsten Schritt.",
+            "origin": {
+                "quick_check": "Schnellprüfung",
+                "deep_check": "Tiefenprüfung",
+                "user": "Mitarbeiter"
+            },
+            "doneBy": "erledigt von {who}, {date}",
+            "acknowledgementsTitle": "Freigaben des Kunden",
+            "approvalTitle": "Korrekturabzug",
+            "approvalState": {
+                "open": "wartet auf den Kunden",
+                "approved": "freigegeben",
+                "rejected": "abgelehnt",
+                "expired": "Link abgelaufen",
+                "superseded": "ersetzt"
+            },
+            "approval": {
+                "version": "Version",
+                "sent": "gesendet",
+                "expires": "gültig bis",
+                "reminders": "Erinnerungen",
+                "stopped": "an den Kundenservice am {date}",
+                "decided": "entschieden"
+            },
+            "handoverTitle": "Ziel und Übergaben",
+            "destination": "Ziel",
+            "destinationSource": {
+                "ordo": "aus Ordo",
+                "lieferlotse": "Standard des Materials (LieferLotse)",
+                "manual": "vom Mitarbeiter gewählt",
+                "fallback": "ohne LieferLotse: intern"
+            },
+            "destinationOpen": {
+                "no_default": "offen – kein Standard-Lieferant, beim Übergeben wählen",
+                "no_supplier": "offen – für dieses Material ist kein Lieferant hinterlegt"
+            },
+            "internal": "Interne Produktion (Opus)",
+            "handoverStatus": {
+                "prepared": "vorbereitet",
+                "sent": "gesendet",
+                "failed": "fehlgeschlagen",
+                "downloaded": "abgerufen",
+                "superseded": "ersetzt"
+            },
+            "linkUntil": "Link gültig bis {date}",
+            "linkUsed": "Link benutzt am {date}",
+            "orderAttachment": "mit Lieferantenbestellung {number} gesendet ({date})",
+            "exchangeTitle": "Datentausch angefragt",
+            "exchangeLine": "Version {number} ist angefragt ({date}, {source}). Entscheiden folgt im nächsten Schritt.",
+            "messagesTitle": "Kommunikation",
+            "messagesEmpty": "Noch keine Nachrichten oder Notizen.",
+            "messageKind": {
+                "rejection": "Fehlermeldung",
+                "question": "Rückfrage",
+                "answer": "Antwort des Kunden",
+                "note": "Notiz",
+                "approval_request": "Korrekturabzug",
+                "reminder": "Erinnerung"
+            },
+            "logTitle": "Protokoll",
+            "logShow": "{count} Eintrag anzeigen | {count} Einträge anzeigen",
+            "logStatus": "Stand: {from} → {to}"
         }
     },
     "sw-flow": {

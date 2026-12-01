@@ -1,0 +1,396 @@
+import { CHECK_STATE, STATUS_STATE } from '../../status';
+
+/**
+ * Akte einer Position, lesend (B3, Admin-API GET artwork/{id}, KONZEPT 2.6 W2).
+ *
+ * Kopfkarte (Stand, Kunde, Bestellung, Termin, Kennzahlen), links die Daten (Vorschau der aktuellen Version,
+ * Sollwerte und Konfiguration, Schnell- und Tiefenprüfung, Versionen), rechts die Arbeit (Checkliste, Kunden-
+ * freigaben, Korrekturabzug, Ziel und Übergaben, Datentausch, Kommunikation, Protokoll). Aktionen folgen mit B4 ff.
+ */
+const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
+const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
+const HANDOVER_STATE = { sent: 'ok', downloaded: 'ok', prepared: 'warn', failed: 'err', superseded: 'off' };
+const APPROVAL_STATE = { open: 'warn', approved: 'ok', rejected: 'err', expired: 'err', superseded: 'off' };
+
+export default {
+    template: `
+<div class="lp-artwork-file">
+    <div class="lp-header">
+        <div class="lp-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
+        <div class="lp-header__main">
+            <p class="lp-header__title">
+                {{ artwork.lineItem.label }}
+                <lp-status :state="statusState(artwork.status)" :label="$tc('ld-proba.status.' + artwork.status)" />
+            </p>
+            <div class="lp-header__meta">
+                <span>{{ customerLine }}</span>
+                <span v-if="artwork.customer.customerNumber">{{ $t('ld-proba.file.customerNumber', { number: artwork.customer.customerNumber }) }}</span>
+                <span>{{ $t('ld-proba.queue.orderedAt', { date: date(artwork.order.orderDate) }) }}</span>
+                <span v-if="artwork.checkOption">{{ $tc('ld-proba.queue.checkOption.' + artwork.checkOption) }}</span>
+                <span v-if="artwork.delivery">{{ $tc('ld-proba.file.delivery.' + artwork.delivery) }}</span>
+                <a v-if="artwork.order.adminUrl && canOpenOrder" :href="artwork.order.adminUrl" target="_blank" rel="noopener">
+                    {{ $tc('ld-proba.file.openOrder') }}
+                </a>
+            </div>
+        </div>
+        <div class="lp-header__stats">
+            <div class="lp-header__stat"><span>{{ $tc('ld-proba.file.stat.version') }}</span><b>{{ currentFile ? currentFile.versionNumber : '–' }}</b></div>
+            <div class="lp-header__stat" :class="{ 'is--warn': summary.open }">
+                <span>{{ $tc('ld-proba.file.stat.open') }}</span><b>{{ summary.open || 0 }}</b>
+            </div>
+            <div class="lp-header__stat" :class="{ 'is--warn': summary.errors }">
+                <span>{{ $tc('ld-proba.file.stat.errors') }}</span><b>{{ summary.errors || 0 }}</b>
+            </div>
+            <div class="lp-header__stat" :class="{ 'is--warn': dueWarn }">
+                <span>{{ $tc('ld-proba.file.stat.due') }}</span><b>{{ artwork.dueDate ? date(artwork.dueDate) : '–' }}</b>
+            </div>
+        </div>
+    </div>
+
+    <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
+        {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
+    </mt-banner>
+    <mt-banner v-if="artwork.reminders && artwork.reminders.stoppedAt" variant="attention" class="lp-artwork-file__banner">
+        {{ $t('ld-proba.file.remindersStopped', { count: artwork.reminders.count, date: date(artwork.reminders.stoppedAt) }) }}
+    </mt-banner>
+
+    <div class="lp-artwork-file__columns">
+        <div class="lp-artwork-file__column">
+            <mt-card :title="currentFile ? $t('ld-proba.file.previewTitle', { number: currentFile.versionNumber, name: currentFile.fileName }) : $tc('ld-proba.file.previewTitleEmpty')">
+                <lp-file-preview v-if="currentFile" :file="currentFile" />
+                <mt-empty-state
+                    v-else
+                    icon="regular-inbox"
+                    :headline="$tc('ld-proba.workspace.file.noVersion')"
+                    :description="$tc('ld-proba.file.noVersionText')"
+                />
+            </mt-card>
+
+            <mt-card :title="$tc('ld-proba.file.targetTitle')">
+                <dl class="lp-artwork-file__facts">
+                    <template v-if="artwork.target">
+                        <dt>{{ $tc('ld-proba.file.target.format') }}</dt>
+                        <dd>{{ $t('ld-proba.file.target.formatValue', { width: artwork.target.widthMm, height: artwork.target.heightMm }) }}</dd>
+                        <dt>{{ $tc('ld-proba.file.target.quantity') }}</dt>
+                        <dd>{{ $t('ld-proba.file.target.quantityValue', { motifs: artwork.target.motifs || 1, perMotif: artwork.target.perMotif || artwork.target.quantity, quantity: artwork.target.quantity }) }}</dd>
+                        <dt v-if="artwork.target.sides">{{ $tc('ld-proba.file.target.sides') }}</dt>
+                        <dd v-if="artwork.target.sides">{{ artwork.target.sides === 2 ? '4/4' : '4/0' }}</dd>
+                        <dt v-if="artwork.target.cutType">{{ $tc('ld-proba.file.target.cut') }}</dt>
+                        <dd v-if="artwork.target.cutType">{{ artwork.target.cutType }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
+                    </template>
+                    <template v-for="option in artwork.lineItem.options || []" :key="option.group">
+                        <dt>{{ option.group }}</dt>
+                        <dd>{{ option.value }}</dd>
+                    </template>
+                </dl>
+                <div v-if="currentFile && currentFile.distribution && currentFile.distribution.length" class="lp-artwork-file__sub">
+                    <strong>{{ $tc('ld-proba.file.distribution') }}</strong>
+                    <span v-for="part in currentFile.distribution" :key="part.page" class="lp-muted">
+                        · {{ $t('ld-proba.file.distributionPart', { page: part.page, quantity: part.quantity }) }}
+                    </span>
+                </div>
+                <div v-if="currentFile && currentFile.answers && currentFile.answers.length" class="lp-artwork-file__sub">
+                    <strong>{{ $tc('ld-proba.file.answers') }}</strong>
+                    <span v-for="answer in currentFile.answers" :key="answer.key" class="lp-muted"> · {{ answer.key }}: {{ answer.answer }}</span>
+                </div>
+            </mt-card>
+
+            <mt-card v-if="currentFile" :title="$tc('ld-proba.file.checkTitle')">
+                <h4 class="lp-artwork-file__h">
+                    {{ $tc('ld-proba.file.quickCheck') }}
+                    <lp-status :state="summaryState(currentFile.quickCheck.status)" :label="$tc('ld-proba.queue.quickCheck.' + currentFile.quickCheck.status)" />
+                </h4>
+                <ul class="lp-artwork-file__results">
+                    <li v-for="result in currentFile.quickCheck.results" :key="'q' + result.key">
+                        <lp-status :state="resultState(result.status)" :label="$tc('ld-proba.file.result.' + result.status)" />
+                        <span>{{ result.message }}</span>
+                        <span v-if="result.customerApproval" class="lp-muted"> · {{ $tc('ld-proba.file.customerApproval') }}</span>
+                    </li>
+                </ul>
+                <dl class="lp-artwork-file__facts lp-artwork-file__facts--small">
+                    <dt>{{ $tc('ld-proba.file.pages') }}</dt><dd>{{ currentFile.pageCount ?? '–' }}</dd>
+                    <dt>{{ $tc('ld-proba.file.colorSpace') }}</dt><dd>{{ currentFile.colorSpace || '–' }}</dd>
+                    <dt v-if="currentFile.spotColors.length">{{ $tc('ld-proba.file.spotColors') }}</dt>
+                    <dd v-if="currentFile.spotColors.length">{{ spotColors }}</dd>
+                    <template v-for="page in currentFile.pageList" :key="'p' + page.page">
+                        <dt>{{ $t('ld-proba.file.page', { page: page.page }) }}</dt>
+                        <dd>{{ pageLine(page) }}</dd>
+                    </template>
+                </dl>
+
+                <h4 class="lp-artwork-file__h">
+                    {{ $tc('ld-proba.file.deepCheck') }}
+                    <lp-status v-if="deep" :state="deepState" :label="deepLabel" />
+                </h4>
+                <p v-if="!deep" class="lp-muted">{{ $tc('ld-proba.file.deepNone') }}</p>
+                <template v-else>
+                    <p v-if="deep.status === 'skipped'" class="lp-muted">{{ $tc('ld-proba.file.deepSkipped.' + (deep.reason || 'type')) }}</p>
+                    <mt-banner v-if="deep.status === 'failed'" variant="critical">{{ deep.error }}</mt-banner>
+                    <ul v-if="deep.results && deep.results.length" class="lp-artwork-file__results">
+                        <li v-for="result in deep.results" :key="'d' + result.key">
+                            <lp-status :state="resultState(result.status)" :label="$tc('ld-proba.file.result.' + result.status)" />
+                            <span>{{ result.message }}</span>
+                        </li>
+                    </ul>
+                    <p v-if="deep.status === 'done'" class="lp-muted lp-artwork-file__small">
+                        {{ deepTools }}<span v-if="deep.durationMs !== undefined"> · {{ $t('ld-proba.file.deepDuration', { seconds: (deep.durationMs / 1000).toFixed(1), date: dateTime(deep.finishedAt) }) }}</span>
+                    </p>
+                </template>
+            </mt-card>
+
+            <mt-card :title="$tc('ld-proba.file.versionsTitle')">
+                <p v-if="!artwork.files.length" class="lp-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
+                <ul class="lp-artwork-file__list">
+                    <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
+                        <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
+                        <lp-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
+                        <div>{{ file.fileName }} <span class="lp-muted">· {{ size(file.size) }}</span></div>
+                        <div class="lp-muted">
+                            {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
+                        </div>
+                        <div v-if="file.note" class="lp-muted">„{{ file.note }}“</div>
+                    </li>
+                </ul>
+            </mt-card>
+        </div>
+
+        <div class="lp-artwork-file__column">
+            <mt-card :title="$t('ld-proba.file.checklistTitle', { done: summary.done || 0, total: summary.total || 0 })">
+                <p v-if="!artwork.checklist.length" class="lp-muted">{{ $tc('ld-proba.file.checklistEmpty') }}</p>
+                <ul class="lp-artwork-file__list">
+                    <li v-for="item in artwork.checklist" :key="item.id" :class="{ 'is--done': item.done }">
+                        <div class="lp-artwork-file__check">
+                            <mt-icon :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
+                            <strong>{{ item.label }}</strong>
+                            <lp-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
+                        </div>
+                        <div v-if="item.message">{{ item.message }}</div>
+                        <div class="lp-muted">
+                            {{ $tc('ld-proba.file.origin.' + (item.origin || 'user')) }}
+                            <span v-if="item.done"> · {{ $t('ld-proba.file.doneBy', { who: item.doneBy || '–', date: dateTime(item.doneAt) }) }}</span>
+                        </div>
+                        <div v-if="item.note" class="lp-muted">„{{ item.note }}“</div>
+                    </li>
+                </ul>
+                <p class="lp-muted lp-artwork-file__small">{{ $tc('ld-proba.file.checklistHint') }}</p>
+            </mt-card>
+
+            <mt-card v-if="artwork.acknowledgements.length" :title="$tc('ld-proba.file.acknowledgementsTitle')">
+                <ul class="lp-artwork-file__list">
+                    <li v-for="ack in artwork.acknowledgements" :key="ack.versionId + ack.ruleKey">
+                        <strong>{{ ack.ruleKey }}</strong> <span class="lp-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
+                        <div>„{{ ack.wording }}“</div>
+                    </li>
+                </ul>
+            </mt-card>
+
+            <mt-card v-if="artwork.approval" :title="$tc('ld-proba.file.approvalTitle')">
+                <lp-status :state="approvalState(artwork.approval.state)" :label="$tc('ld-proba.file.approvalState.' + artwork.approval.state)" />
+                <dl class="lp-artwork-file__facts lp-artwork-file__facts--small">
+                    <dt>{{ $tc('ld-proba.file.approval.version') }}</dt><dd>{{ artwork.approval.versionNumber }}</dd>
+                    <dt>{{ $tc('ld-proba.file.approval.sent') }}</dt><dd>{{ dateTime(artwork.approval.sentAt) }}</dd>
+                    <dt>{{ $tc('ld-proba.file.approval.expires') }}</dt><dd>{{ dateTime(artwork.approval.expiresAt) }}</dd>
+                    <dt>{{ $tc('ld-proba.file.approval.reminders') }}</dt>
+                    <dd>{{ artwork.approval.reminderCount }} / 3<span v-if="artwork.approval.remindersStoppedAt"> · {{ $t('ld-proba.file.approval.stopped', { date: date(artwork.approval.remindersStoppedAt) }) }}</span></dd>
+                    <dt v-if="artwork.approval.decidedAt">{{ $tc('ld-proba.file.approval.decided') }}</dt>
+                    <dd v-if="artwork.approval.decidedAt">{{ dateTime(artwork.approval.decidedAt) }}</dd>
+                </dl>
+            </mt-card>
+
+            <mt-card v-if="artwork.destination || (artwork.handovers && artwork.handovers.length)" :title="$tc('ld-proba.file.handoverTitle')">
+                <p v-if="artwork.destination">
+                    <strong>{{ $tc('ld-proba.file.destination') }}:</strong>
+                    {{ destinationLine }}
+                    <span class="lp-muted"> · {{ $tc('ld-proba.file.destinationSource.' + (artwork.destination.source || 'fallback')) }}</span>
+                </p>
+                <ul class="lp-artwork-file__list">
+                    <li v-for="handover in artwork.handovers || []" :key="handover.id">
+                        <strong>{{ handover.target === 'opus' ? $tc('ld-proba.file.internal') : (handover.supplierName || '–') }}</strong>
+                        <lp-status :state="handoverState(handover.status)" :label="$tc('ld-proba.file.handoverStatus.' + handover.status)" />
+                        <div class="lp-muted">
+                            {{ $t('ld-proba.queue.version', { number: handover.versionNumber || '–' }) }} · {{ dateTime(handover.createdAt) }}<span v-if="handover.user"> · {{ handover.user }}</span>
+                            <span v-if="handover.linkExpiresAt"> · {{ $t('ld-proba.file.linkUntil', { date: date(handover.linkExpiresAt) }) }}</span>
+                        </div>
+                        <div v-if="handover.message">{{ handover.message }}</div>
+                        <div v-if="handover.orderAttachment" class="lp-muted">
+                            {{ $t('ld-proba.file.orderAttachment', { number: handover.orderAttachment.supplierOrderNumber, date: dateTime(handover.orderAttachment.sentAt) }) }}
+                        </div>
+                    </li>
+                </ul>
+            </mt-card>
+
+            <mt-card v-if="artwork.exchange" :title="$tc('ld-proba.file.exchangeTitle')">
+                <p>{{ $t('ld-proba.file.exchangeLine', { number: artwork.exchange.versionNumber, date: dateTime(artwork.exchange.requestedAt), source: $tc('ld-proba.file.source.' + (artwork.exchange.source || 'staff')) }) }}</p>
+                <p v-if="artwork.exchange.note" class="lp-muted">„{{ artwork.exchange.note }}“</p>
+            </mt-card>
+
+            <mt-card :title="$tc('ld-proba.file.messagesTitle')">
+                <p v-if="!artwork.messages.length" class="lp-muted">{{ $tc('ld-proba.file.messagesEmpty') }}</p>
+                <ul class="lp-artwork-file__list">
+                    <li v-for="message in artwork.messages" :key="message.id">
+                        <strong>{{ $tc('ld-proba.file.messageKind.' + message.kind) }}</strong>
+                        <span class="lp-muted"> · {{ message.author }} · {{ dateTime(message.createdAt) }}</span>
+                        <div class="lp-artwork-file__text">{{ message.text }}</div>
+                        <div v-if="message.link" class="lp-muted">
+                            {{ message.link.usedAt
+                                ? $t('ld-proba.file.linkUsed', { date: dateTime(message.link.usedAt) })
+                                : $t('ld-proba.file.linkUntil', { date: date(message.link.expiresAt) }) }}
+                        </div>
+                    </li>
+                </ul>
+            </mt-card>
+
+            <mt-card :title="$tc('ld-proba.file.logTitle')">
+                <details class="lp-artwork-file__log">
+                    <summary>{{ $tc('ld-proba.file.logShow', artwork.log.length, { count: artwork.log.length }) }}</summary>
+                    <ul class="lp-artwork-file__list">
+                        <li v-for="(entry, index) in artwork.log" :key="index">
+                            <strong>{{ logAction(entry) }}</strong>
+                            <span class="lp-muted"> · {{ entry.actor }} · {{ dateTime(entry.createdAt) }}</span>
+                            <div v-if="entry.reason">{{ entry.reason }}</div>
+                        </li>
+                    </ul>
+                </details>
+            </mt-card>
+        </div>
+    </div>
+</div>`,
+
+    props: {
+        artwork: { type: Object, required: true },
+    },
+
+    computed: {
+        currentFile() {
+            return this.artwork.files.find((file) => file.id === this.artwork.currentVersionId) || null;
+        },
+
+        summary() {
+            return this.artwork.checklistSummary || {};
+        },
+
+        customerLine() {
+            const c = this.artwork.customer;
+
+            return [c.name, c.company, c.email].filter(Boolean).join(' · ');
+        },
+
+        canOpenOrder() {
+            return !!Shopware.Service('acl')?.can('order.viewer');
+        },
+
+        dueWarn() {
+            const due = this.artwork.dueDate;
+
+            return !!due && due <= new Date().toISOString().slice(0, 10);
+        },
+
+        deep() {
+            return this.currentFile?.deepCheck || null;
+        },
+
+        deepState() {
+            if (!this.deep) {
+                return 'off';
+            }
+
+            return DEEP_STATE[this.deep.status] ?? CHECK_SUMMARY[this.deep.summary] ?? 'off';
+        },
+
+        deepLabel() {
+            return this.deep.status === 'done'
+                ? this.$tc('ld-proba.queue.quickCheck.' + (this.deep.summary || 'not_checked'))
+                : this.$tc('ld-proba.file.deepStatus.' + this.deep.status);
+        },
+
+        deepTools() {
+            const tools = Object.entries(this.deep?.tools || {})
+                .map(([name, tool]) => (tool.available ? `${name} ${tool.version || ''}`.trim() : this.$t('ld-proba.file.toolMissing', { name })));
+
+            return tools.length ? this.$t('ld-proba.file.deepTools', { tools: tools.join(', ') }) : '';
+        },
+
+        spotColors() {
+            return (this.currentFile?.spotColors || []).map((spot) => (typeof spot === 'string' ? spot : spot.name)).join(', ');
+        },
+
+        destinationLine() {
+            const d = this.artwork.destination;
+            if (!d.target) {
+                return this.$tc('ld-proba.file.destinationOpen.' + (d.reason || 'no_default'));
+            }
+
+            return d.target === 'opus' || d.internal ? this.$tc('ld-proba.file.internal') : (d.supplierName || '–');
+        },
+    },
+
+    methods: {
+        statusState(status) {
+            return STATUS_STATE[status] || 'off';
+        },
+
+        resultState(status) {
+            return CHECK_STATE[status] || 'off';
+        },
+
+        summaryState(status) {
+            return CHECK_SUMMARY[status] || 'off';
+        },
+
+        versionState(status) {
+            return { current: 'ok', requested: 'warn', rejected: 'err' }[status] || 'off';
+        },
+
+        handoverState(status) {
+            return HANDOVER_STATE[status] || 'off';
+        },
+
+        approvalState(state) {
+            return APPROVAL_STATE[state] || 'off';
+        },
+
+        pageLine(page) {
+            const parts = [];
+            if (page.trimMm) {
+                parts.push(this.$t('ld-proba.file.target.formatValue', { width: Math.round(page.trimMm.width), height: Math.round(page.trimMm.height) }));
+            }
+            if (page.bleedMm) {
+                const b = page.bleedMm;
+                parts.push(this.$t('ld-proba.file.bleed', { mm: Math.min(b.top, b.right, b.bottom, b.left) }));
+            }
+            if (page.effectiveDpi) {
+                parts.push(this.$t('ld-proba.file.dpi', { dpi: Math.round(page.effectiveDpi) }));
+            }
+
+            return parts.join(' · ') || '–';
+        },
+
+        logAction(entry) {
+            if (entry.action === 'status' && entry.newValue?.status) {
+                return this.$t('ld-proba.file.logStatus', {
+                    from: entry.oldValue?.status ? this.$tc('ld-proba.status.' + entry.oldValue.status) : '–',
+                    to: this.$tc('ld-proba.status.' + entry.newValue.status),
+                });
+            }
+
+            return entry.action;
+        },
+
+        size(bytes) {
+            if (!bytes && bytes !== 0) {
+                return '–';
+            }
+            const mb = bytes / 1048576;
+
+            return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        },
+
+        date(value) {
+            return value ? Shopware.Utils.format.date(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: undefined, minute: undefined }) : '–';
+        },
+
+        dateTime(value) {
+            return value ? Shopware.Utils.format.date(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+        },
+    },
+};

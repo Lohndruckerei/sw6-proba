@@ -49,6 +49,16 @@ export async function post(path, body = {}) {
     return data;
 }
 
+/** Datei einer Version als Blob (Vorschau im Browser bzw. Download); fileUrl kommt aus der Akte (/api/…). */
+export async function fileBlob(fileUrl, download = false) {
+    const path = String(fileUrl).replace(/^\/api/, '') + (download ? '?download=1' : '');
+    const response = await client().get(path, { headers: headers(), responseType: 'blob' });
+    const disposition = response.headers?.['content-disposition'] || '';
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+
+    return { blob: response.data, fileName: match ? decodeURIComponent(match[1]) : null };
+}
+
 export const probaApi = {
     counts: () => get('/workspace/counts'),
     list: (area, request = {}) => post(`/workspace/${area}`, request),

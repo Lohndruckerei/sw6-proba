@@ -157,6 +157,154 @@
             "previous": "Previous",
             "next": "Next",
             "pageOf": "Page {page} of {pages} · {total} items"
+        },
+        "file": {
+            "customerNumber": "Cust. no. {number}",
+            "openOrder": "Open order in Shopware",
+            "stat": {
+                "version": "Version",
+                "open": "open",
+                "errors": "errors",
+                "due": "Due"
+            },
+            "delivery": {
+                "upload": "Delivery: upload",
+                "later": "Delivery: later",
+                "external": "Delivery: other way"
+            },
+            "remindersStopped": "Passed to customer service after {count} reminders ({date}). Proba no longer reminds automatically.",
+            "previewTitle": "Preview · version {number}: {name}",
+            "previewTitleEmpty": "Preview",
+            "noVersionText": "No file yet for this item. It appears here as soon as the customer uploads or staff assign a file.",
+            "preview": {
+                "noneTitle": "No preview in the browser",
+                "noneText": "The browser cannot show this format, e.g. EPS or PSD. Download the file and open it in PitStop or Photoshop.",
+                "download": "Download file",
+                "downloadHelp": "with a uniform name, e.g. 10057_1_v2.pdf",
+                "loadError": "The file could not be loaded: {detail}"
+            },
+            "targetTitle": "Targets and configuration",
+            "target": {
+                "format": "Final size",
+                "formatValue": "{width} × {height} mm",
+                "quantity": "Motifs and quantity",
+                "quantityValue": "{motifs} motif(s) × {perMotif} = {quantity} pcs",
+                "sides": "Colours",
+                "cut": "Cut",
+                "contour": "contour colour {color}"
+            },
+            "distribution": "Distribution",
+            "distributionPart": "page {page}: {quantity} pcs",
+            "answers": "Customer answers",
+            "checkTitle": "Check report",
+            "quickCheck": "Quick check on upload",
+            "result": {
+                "ok": "ok",
+                "warning": "Note",
+                "error": "Error",
+                "not_checked": "not checked",
+                "skipped": "skipped"
+            },
+            "customerApproval": "needs customer approval",
+            "pages": "Pages",
+            "colorSpace": "Colour space",
+            "spotColors": "Spot colours",
+            "page": "Page {page}",
+            "bleed": "bleed {mm} mm",
+            "dpi": "{dpi} dpi",
+            "deepCheck": "Deep check",
+            "deepNone": "No deep check for this version (e.g. “no data check”).",
+            "deepStatus": {
+                "queued": "waiting for the check",
+                "failed": "Check failed",
+                "skipped": "not checked"
+            },
+            "deepSkipped": {
+                "superseded": "Not checked: the version has been replaced.",
+                "type": "Not checked: this file type is not deep-checked, e.g. JPG.",
+                "not_found": "Not checked: the version was not found."
+            },
+            "deepTools": "Tools: {tools}",
+            "toolMissing": "{name} missing",
+            "deepDuration": "{seconds} s, finished {date}",
+            "versionsTitle": "Versions",
+            "versionStatus": {
+                "current": "current",
+                "superseded": "replaced",
+                "rejected": "rejected",
+                "requested": "exchange requested"
+            },
+            "versionBy": "{source} · {who} · {date}",
+            "source": {
+                "customer": "Customer in shop",
+                "link": "Customer via link",
+                "portal": "Partner portal",
+                "staff": "Staff"
+            },
+            "checklistTitle": "Checklist ({done} of {total} done)",
+            "checklistEmpty": "No items yet – they come with the first file.",
+            "checklistHint": "Ticking off follows in the next step.",
+            "origin": {
+                "quick_check": "Quick check",
+                "deep_check": "Deep check",
+                "user": "Staff"
+            },
+            "doneBy": "done by {who}, {date}",
+            "acknowledgementsTitle": "Customer acknowledgements",
+            "approvalTitle": "Proof",
+            "approvalState": {
+                "open": "waiting for customer",
+                "approved": "approved",
+                "rejected": "rejected",
+                "expired": "link expired",
+                "superseded": "replaced"
+            },
+            "approval": {
+                "version": "Version",
+                "sent": "sent",
+                "expires": "valid until",
+                "reminders": "Reminders",
+                "stopped": "to customer service on {date}",
+                "decided": "decided"
+            },
+            "handoverTitle": "Destination and handovers",
+            "destination": "Destination",
+            "destinationSource": {
+                "ordo": "from Ordo",
+                "lieferlotse": "material default (LieferLotse)",
+                "manual": "chosen by staff",
+                "fallback": "without LieferLotse: internal"
+            },
+            "destinationOpen": {
+                "no_default": "open – no default supplier, choose when handing over",
+                "no_supplier": "open – no supplier assigned to this material"
+            },
+            "internal": "Internal production (Opus)",
+            "handoverStatus": {
+                "prepared": "prepared",
+                "sent": "sent",
+                "failed": "failed",
+                "downloaded": "downloaded",
+                "superseded": "replaced"
+            },
+            "linkUntil": "link valid until {date}",
+            "linkUsed": "link used on {date}",
+            "orderAttachment": "sent with supplier order {number} ({date})",
+            "exchangeTitle": "File exchange requested",
+            "exchangeLine": "Version {number} is requested ({date}, {source}). Deciding follows in the next step.",
+            "messagesTitle": "Communication",
+            "messagesEmpty": "No messages or notes yet.",
+            "messageKind": {
+                "rejection": "Rejection",
+                "question": "Question",
+                "answer": "Customer answer",
+                "note": "Note",
+                "approval_request": "Proof",
+                "reminder": "Reminder"
+            },
+            "logTitle": "Log",
+            "logShow": "Show {count} entry | Show {count} entries",
+            "logStatus": "Status: {from} → {to}"
         }
     },
     "sw-flow": {

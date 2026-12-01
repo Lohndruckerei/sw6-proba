@@ -9,7 +9,7 @@ import { STATUS_STATE } from '../../status';
  * Kundenservice-Fälle, Warnung bei Überfälligen), Hinweis auf Kundenservice-Fälle rechts (Admin-API 0.5, Q34),
  * Erklärkarte und Kurzstand je Bereich; die Akte `#/proba/<bereich>/akte/<id>` zeigt vorerst Kopfdaten.
  * B2: Liste je Bereich (lp-queue) mit Filtern, Suche, Sortierung und Seiten; der Zustand steht in der Adresse.
- * Akte (B3) und Aktionen (B4 ff.) folgen.
+ * B3: Akte lesend (lp-artwork-file). Aktionen folgen mit B4 ff.
  */
 export default {
     template: `
@@ -51,18 +51,7 @@ export default {
             :headline="$tc('ld-proba.workspace.fileMissingTitle')"
             :description="fileError"
         />
-        <mt-card v-else-if="artwork" class="lp-workspace-page__file" :title="$tc('ld-proba.workspace.file.summary')">
-            <dl class="lp-workspace-page__facts">
-                <dt>{{ $tc('ld-proba.workspace.file.status') }}</dt>
-                <dd><lp-status :state="statusState(artwork.status)" :label="statusLabel(artwork.status)" /></dd>
-                <dt>{{ $tc('ld-proba.workspace.file.customer') }}</dt>
-                <dd>{{ artwork.customer.name }}<span v-if="artwork.customer.company"> · {{ artwork.customer.company }}</span></dd>
-                <dt>{{ $tc('ld-proba.workspace.file.product') }}</dt>
-                <dd>{{ artwork.lineItem.label }} · {{ $t('ld-proba.workspace.file.quantity', { quantity: artwork.lineItem.quantity }) }}</dd>
-                <dt>{{ $tc('ld-proba.workspace.file.version') }}</dt>
-                <dd>{{ currentFileLabel }}</dd>
-            </dl>
-        </mt-card>
+        <lp-artwork-file v-else-if="artwork" :artwork="artwork" />
     </template>
 
     <template v-else>
