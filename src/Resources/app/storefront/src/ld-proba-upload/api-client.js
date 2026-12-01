@@ -314,16 +314,17 @@ export class FakeClient {
         return { status, uploads };
     }
 
-    /** Link aus der Fehlermeldung: Beispielfall „offen“; Token „abgelaufen“/„benutzt“ spielen die anderen Zustände. */
+    /**
+     * Link aus der Fehlermeldung: Beispielfall „offen“; Token „abgelaufen“/„benutzt“ spielen die anderen Zustände,
+     * Token „tausch“ liefert den Beispielfall „Datentausch“ (Position schon übergeben, Vertrag 0.6).
+     */
     async artworkLink(token) {
         await this.wait(this.delayMs);
-        const base = this.fixtures.link?.fehlermeldungOffen;
+        const base = token === 'tausch' ? this.fixtures.link?.datentausch : this.fixtures.link?.fehlermeldungOffen;
         if (!base || token === 'unbekannt') throw new ProbaApiError(404, [{ code: 'PROBA__LINK_INVALID', detail: 'Unbekannter Link' }]);
         const link = structuredClone(base);
         if (token === 'abgelaufen') Object.assign(link, { state: 'expired', canUpload: false });
         if (token === 'benutzt' || this.usedLinks?.has(token)) Object.assign(link, { state: 'used', canUpload: false });
-        // Vertrag 0.6: Position schon übergeben, ein Upload wird zur Anfrage zum Datentausch
-        if (token === 'tausch') link.exchange = true;
         return link;
     }
 
