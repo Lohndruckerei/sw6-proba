@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.7 (Entwurf: Druckdaten an der Lieferantenbestellung)
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.7
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -68,7 +68,7 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
   Storefront-Route `GET /ld-proba/supplier-download/{token}` (und `/{token}/{datei}`); jeder Abruf wird protokolliert
   (`proba.artwork.handover_downloaded`). Neue Version oder Datentausch sperrt den alten Link (L6).
 
-### 4.1 Auftragsblatt technisch (1.5, Entwurf 2026-11-30, Zuschnitt vom Benutzer freigegeben)
+### 4.1 Auftragsblatt technisch (1.5, umgesetzt fbca565, Zuschnitt vom Benutzer freigegeben)
 
 - **Dokumenttyp** `ld_proba_job_sheet` („Auftragsblatt Druckdaten“ / „Job sheet artwork“), eigener Nummernkreis
   `document_ld_proba_job_sheet` (Vorgabe `AB-{n}`), Grundeinstellungen unter Einstellungen → Dokumente (Dateipräfix
@@ -124,7 +124,7 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
 - **Lesen in Proba**: `JobStatusProvider::forOrder($orderId)` und neu `forLineItem($lineItemId): ?{jobId, jobNumber,
   status, started, currentStation, startedAt}` (Opus).
 
-### 5.1 Datentausch nach der Übergabe (1.6, Entwurf 2026-11-30, Zuschnitt vom Benutzer entschieden; Q3, Q31, L6)
+### 5.1 Datentausch nach der Übergabe (1.6, umgesetzt ba4493a, Opus f68f0b1; Zuschnitt vom Benutzer entschieden; Q3, Q31, L6)
 
 | Fall | Weg |
 |---|---|
@@ -154,7 +154,7 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
 ### Lieferant über den LieferLotse (X5, Zweck `artwork_out`)
 | Fall | Vorschlag | Änderung im LieferLotse |
 |---|---|---|
-| Lieferantenbestellung **noch nicht** gesendet | **1.7 (Entwurf, Benutzer 2026-12-01)**: Proba hört lose auf `Lohndruckerei\LieferLotse\Event\SupplierOrderBuiltEvent` (kommt auch bei der Vorschau `lieferlotse:order:preview`). Für jede Position (`getItems()[].getOrderLineItemId()`), die **schon per Klick an diesen Lieferanten übergeben** ist (gültige Übergabe, Link aktiv), hängt Proba je Datei `addArtworkFile(name, url)` an: Druckdateien und Auftragsblatt, `url` = Lieferanten-Download-Link der Übergabe. Proba legt dabei **keine** neue Übergabe an (Q22 bleibt: Übergabe per Klick). Für Positionen mit Druckdaten, die noch **nicht** übergeben sind, ergänzt Proba die Hinweise der Bestellung (`setNotes`) um „Druckdaten für Position {Nr.} ({Bezeichnung}) folgen separat.“; nach der Übergabe schickt der LieferLotse sie nach (Zeile unten). Beim wirklichen Senden (`lieferlotse.supplier_order.sent`, `getSupplierOrderData().artworkFiles`) vermerkt Proba an den betroffenen Übergaben `orderAttachment` {supplierOrderNumber, sentAt} und protokolliert `handover.order_attached`; Akte `handovers[].orderAttachment` (Admin-API 0.7) | keine (besteht) |
+| Lieferantenbestellung **noch nicht** gesendet | **1.7 (umgesetzt a4ef194, Benutzer 2026-12-01)**: Proba hört lose auf `Lohndruckerei\LieferLotse\Event\SupplierOrderBuiltEvent` (kommt auch bei der Vorschau `lieferlotse:order:preview`). Für jede Position (`getItems()[].getOrderLineItemId()`), die **schon per Klick an diesen Lieferanten übergeben** ist (gültige Übergabe, Link aktiv), hängt Proba je Datei `addArtworkFile(name, url)` an: Druckdateien und Auftragsblatt, `url` = Lieferanten-Download-Link der Übergabe. Proba legt dabei **keine** neue Übergabe an (Q22 bleibt: Übergabe per Klick). Für Positionen mit Druckdaten, die noch **nicht** übergeben sind, ergänzt Proba die Hinweise der Bestellung (`setNotes`) um „Druckdaten für Position {Nr.} ({Bezeichnung}) folgen separat.“; nach der Übergabe schickt der LieferLotse sie nach (Zeile unten). Beim wirklichen Senden (`lieferlotse.supplier_order.sent`, `getSupplierOrderData().artworkFiles`) vermerkt Proba an den betroffenen Übergaben `orderAttachment` {supplierOrderNumber, sentAt} und protokolliert `handover.order_attached`; Akte `handovers[].orderAttachment` (Admin-API 0.7) | keine (besteht) |
 | Lieferantenbestellung **schon** gesendet (Daten kamen später) | Proba ruft `SupplierArtworkService::send($supplierId, $orderId, $files[{name, path?, url?, sha256?}], ?$interfaceId, $ctx, ?$reference = handoverId, bool $replacesPrevious = false)` → `TransportResult {success, message, details{channel, interfaceId, remotePaths[]/messageId, reference, replacesPrevious, manualTask?}}`. `path` relativ zum privaten Dateisystem, `url` = Proba-Download-Link | **umgesetzt** (0.14.0, `replacesPrevious` seit 0.15.0 bd848cd): eigenes `ArtworkTransportInterface` neben dem bestehenden; Mailvorlage technisch `ld_supplier_artwork` (Variable `supplierOrder.artworkReplacesPrevious`); Ereignisse `lieferlotse.artwork.sent` / `.failed` mit files, channel, reference |
 | ohne LieferLotse | Mitarbeiter lädt das Paket herunter oder kopiert den Download-Link | – |
 
