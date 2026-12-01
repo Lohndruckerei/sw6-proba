@@ -66,12 +66,14 @@ VALID = schema_validator()
 class User:
     """Admin-Benutzer mit eigener Rolle (Test-Zugang nur für diesen Lauf, wird am Ende gelöscht)."""
 
-    def __init__(self, name, privileges):
+    def __init__(self, name, privileges, role_id=None):
         self.password = uuid.uuid4().hex
         self.username = f'proba-arbeitsplatz-{name}-{uuid.uuid4().hex[:6]}'
-        role, user = uuid.uuid4().hex, uuid.uuid4().hex
+        role, user = role_id or uuid.uuid4().hex, uuid.uuid4().hex
         st, loc = ADMIN('POST', '/search/locale', {'limit': 1, 'filter': [{'type': 'equals', 'field': 'code', 'value': 'de-DE'}]})
-        if privileges is not None:
+        if role_id is not None:
+            privileges = []   # vorhandene Rolle (z. B. aus der Migration) nutzen, nichts anlegen
+        elif privileges is not None:
             st, res = USER_ADMIN('POST', '/acl-role', {'id': role, 'name': 'Proba-Arbeitsplatztest ' + name, 'privileges': privileges})
             R.check(f'Rolle {name} angelegt', st in (200, 204), res)
             ROLES.append(role)
@@ -406,6 +408,24 @@ def setup_suppliers():
     R.check('Test-Lieferanten angelegt (INTERN Standard, Lieferant ohne artwork_out)', True)
 
 
+def test_role(more):
+    section('Rollenvorschlag „Proba – Datenprüfung“ (Migration1795550000ProbaRole)')
+    st, res = ADMIN('POST', '/search/acl-role', {'filter': [{'type': 'equals', 'field': 'name', 'value': 'Proba – Datenprüfung'}]})
+    roles = res.get('data', []) if isinstance(res, dict) else []
+    if not R.check('Rolle genau einmal vorhanden', st == 200 and len(roles) == 1, (st, len(roles))):
+        return
+    priv = roles[0].get('privileges') or roles[0].get('attributes', {}).get('privileges') or []
+    R.check('Rolle: viewer, editor, release mit Entity-Rechten, ohne admin', all(k in priv for k in ('ld_proba.viewer', 'ld_proba.editor', 'ld_proba.release', 'ld_proba_handover:create'))
+            and 'ld_proba.admin' not in priv, priv)
+    worker = User('rolle', None, role_id=roles[0]['id'])
+    st, res = worker('GET', '/workspace/counts')
+    R.check('Benutzer mit der Rolle: Zähler 200', st == 200, (st, res))
+    st, akte = worker('GET', f"/artwork/{more['blocked']['id']}")
+    R.check('Benutzer mit der Rolle: Akte mit Bearbeiten-Aktionen (reject, note)', st == 200 and 'reject' in akte['allowedActions'] and 'note' in akte['allowedActions'], (st, akte.get('allowedActions') if isinstance(akte, dict) else akte))
+    st, res = worker('POST', '/handover/' + uuid.uuid4().hex + '/resend', {})
+    R.check('Benutzer mit der Rolle: Übergabe-Route erlaubt (404 statt 403)', st == 404, (st, res))
+
+
 def test_rights(viewer, nobody, art):
     section('Rechte: nur lesen, ohne Proba-Rechte')
     st, akte = viewer('GET', f"/artwork/{art['id']}")
@@ -468,6 +488,7 @@ if __name__ == '__main__':
             test_staff_upload(editor, art)
             test_rights(viewer, nobody, art)
             test_link_days(editor, art)
+            test_role(more)
             test_approval_request(editor, viewer, art, more)
             setup_suppliers()
             test_approve_release(editor, releaser, viewer, more)
