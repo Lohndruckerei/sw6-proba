@@ -1,4 +1,4 @@
-import{p as r,a}from"./api-_tr06_wX.js";const i={template:`
+import{p as r,a}from"./api-Cz2NmP2M.js";const i={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
     <mt-textarea
