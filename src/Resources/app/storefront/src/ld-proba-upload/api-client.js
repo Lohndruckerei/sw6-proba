@@ -19,6 +19,8 @@
  *   attachArtworkLink(token, { uploadId, acknowledgements }) → neuer Stand (state used)
  *   approval(token) → Korrekturabzug zur Druckfreigabe (approval.schema.json, Vertrag 0.5)
  *   decideApproval(token, { decision, versionId, … }) → neuer Stand (state approved/rejected)
+ *   accountSummary(orderIds) / accountOrder(orderId) / attachAccount(orderLineItemId, body) → Kundenkonto (0.7)
+ *   accountApproval(orderLineItemId) / decideAccountApproval(orderLineItemId, body) → Freigabe im Konto (0.7)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
 import { extensionOf, validateFile } from './validate.js';
@@ -126,6 +128,28 @@ export class StorefrontClient {
 
     decideApproval(token, payload) {
         return this.request('POST', `/ld-proba/approval/${enc(token)}/decide`, payload);
+    }
+
+    /** Kundenkonto (Vertrag 0.7): Kurzstand je Bestellung */
+    accountSummary(orderIds) {
+        const q = (orderIds || []).map((id) => `orderIds[]=${enc(id)}`).join('&');
+        return this.request('GET', `/ld-proba/account/artwork?${q}`);
+    }
+
+    accountOrder(orderId) {
+        return this.request('GET', `/ld-proba/account/order/${enc(orderId)}/artwork`);
+    }
+
+    attachAccount(orderLineItemId, payload) {
+        return this.request('POST', `/ld-proba/account/line-item/${enc(orderLineItemId)}/attach`, payload);
+    }
+
+    accountApproval(orderLineItemId) {
+        return this.request('GET', `/ld-proba/account/line-item/${enc(orderLineItemId)}/approval`);
+    }
+
+    decideAccountApproval(orderLineItemId, payload) {
+        return this.request('POST', `/ld-proba/account/line-item/${enc(orderLineItemId)}/approval/decide`, payload);
     }
 }
 
@@ -403,6 +427,81 @@ export class FakeClient {
         Object.assign(next, { canDecide: false, canUpload: false });
         this.decided.set(token, next);
         return structuredClone(next);
+    }
+
+    /**
+     * Kundenkonto (Vertrag 0.7): jede Bestellung liefert den Beispielfall „gemischt“ (mit der gefragten orderId);
+     * attach und Freigabe ändern den Stand der Position im Arbeitsspeicher wie das Backend.
+     */
+    async accountSummary(orderIds = []) {
+        await this.wait(this.delayMs);
+        const orders = this.fixtures.account?.uebersicht?.orders || [];
+        return { orders: structuredClone(orders.filter((o) => orderIds.includes(o.orderId))) };
+    }
+
+    async accountOrder(orderId) {
+        await this.wait(this.delayMs);
+        const base = this.fixtures.account?.bestellungGemischt;
+        if (!base || orderId === 'unbekannt') throw new ProbaApiError(404, [{ code: 'PROBA__ORDER_NOT_FOUND', detail: 'Bestellung nicht gefunden' }]);
+        this.accountItems = this.accountItems || new Map();
+        const order = structuredClone(base);
+        order.orderId = orderId;
+        order.items = order.items.map((i) => structuredClone(this.accountItems.get(i.orderLineItemId) || i));
+        return order;
+    }
+
+    accountItem(orderLineItemId) {
+        const base = this.fixtures.account?.bestellungGemischt?.items?.find((i) => i.orderLineItemId === orderLineItemId);
+        return structuredClone(this.accountItems?.get(orderLineItemId) || base || null);
+    }
+
+    async attachAccount(orderLineItemId, { uploadId, currentVersionId = null, acknowledgements = [], answers = [] } = {}) {
+        await this.wait(this.delayMs);
+        this.load();
+        this.accountItems = this.accountItems || new Map();
+        const item = this.accountItem(orderLineItemId);
+        if (!item) throw new ProbaApiError(404, [{ code: 'PROBA__LINE_ITEM_NOT_FOUND', detail: 'Position nicht gefunden' }]);
+        if (!item.canUpload) throw new ProbaApiError(409, [{ code: 'PROBA__UPLOAD_NOT_ALLOWED', detail: 'Gerade nicht möglich', meta: { uploadBlockedReason: item.uploadBlockedReason, item } }]);
+        if ((item.currentFile?.versionId ?? null) !== currentVersionId) throw new ProbaApiError(409, [{ code: 'PROBA__VERSION_OUTDATED', detail: 'Es gibt eine neuere Version', meta: { item } }]);
+        const upload = this.fakeUpload(uploadId);
+        if (!upload) throw new ProbaApiError(404, [{ code: 'PROBA__ORDER_NOT_FOUND', detail: 'Upload unbekannt' }]);
+        const open = upload.quickCheck.results.filter((r) => r.customerApproval && !acknowledgements.some((a) => a.key === r.key));
+        if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
+        const q = upload.pages?.question;
+        if (q && !answers.some((a) => a.key === q.key)) throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
+        const now = new Date().toISOString();
+        if (item.exchange) {
+            Object.assign(item, { status: 'exchange_requested', nextAction: null, exchangeRequest: { status: 'open', requestedAt: now, decidedAt: null, fileName: upload.fileName, text: null } });
+        } else {
+            Object.assign(item, {
+                status: 'manual_review', nextAction: null, message: null, deliveryNote: null,
+                currentFile: { versionId: this.newId(), versionNumber: (item.currentFile?.versionNumber || 0) + 1, fileName: upload.fileName, uploadedAt: now, source: 'customer', fileUrl: `/ld-proba/account/line-item/${orderLineItemId}/file`, pageCount: upload.pageCount || 1 },
+            });
+        }
+        this.accountItems.set(orderLineItemId, item);
+        return structuredClone(item);
+    }
+
+    async accountApproval(orderLineItemId) {
+        await this.wait(this.delayMs);
+        const item = this.accountItem(orderLineItemId);
+        if (!item) throw new ProbaApiError(404, [{ code: 'PROBA__LINE_ITEM_NOT_FOUND', detail: 'Position nicht gefunden' }]);
+        const a = await this.approval(`account:${orderLineItemId}`);
+        if (item.status !== 'awaiting_approval' && a.state === 'open') throw new ProbaApiError(404, [{ code: 'PROBA__APPROVAL_NOT_OPEN', detail: 'Keine Freigabe offen' }]);
+        a.proof.preview.fileUrl = `/ld-proba/account/line-item/${orderLineItemId}/approval/file`;
+        return a;
+    }
+
+    async decideAccountApproval(orderLineItemId, body) {
+        const item = this.accountItem(orderLineItemId);
+        if (!item) throw new ProbaApiError(404, [{ code: 'PROBA__LINE_ITEM_NOT_FOUND', detail: 'Position nicht gefunden' }]);
+        const res = await this.decideApproval(`account:${orderLineItemId}`, body);
+        Object.assign(item, res.state === 'approved'
+            ? { status: 'approved', nextAction: null, canUpload: true, uploadBlockedReason: null }
+            : { status: 'manual_review', nextAction: null, canUpload: true, uploadBlockedReason: null });
+        this.accountItems = this.accountItems || new Map();
+        this.accountItems.set(orderLineItemId, item);
+        return res;
     }
 
     async cartArtwork() {

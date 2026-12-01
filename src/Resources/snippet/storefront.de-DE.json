@@ -277,6 +277,65 @@
             "decidedMeanwhile": "Zu diesem Korrekturabzug wurde inzwischen schon entschieden. Hier sehen Sie den aktuellen Stand.",
             "changed": "Der Korrekturabzug hat sich in der Zwischenzeit geändert. Bitte prüfen Sie ihn noch einmal.",
             "contact": "Bei Fragen schreiben Sie uns an %mail% und geben Sie Ihre Bestellnummer an."
+        },
+        "account": {
+            "title": "Druckdaten",
+            "statusLabel": "Stand",
+            "status": {
+                "missing": "Druckdaten fehlen noch",
+                "external_pending": "Wir warten auf Ihre Druckdaten (anderer Weg)",
+                "in_work": "Wir bearbeiten Ihre Daten",
+                "checking": "In Prüfung",
+                "manual_review": "In Prüfung",
+                "customer_action": "Neue Druckdaten nötig",
+                "question": "Rückfrage an Sie",
+                "awaiting_approval": "Korrekturabzug zur Freigabe",
+                "approved": "Druckfertig freigegeben",
+                "released": "In der Produktion",
+                "exchange_requested": "Datentausch angefragt"
+            },
+            "messageFrom": "Nachricht von %name% vom %date%",
+            "messageDate": "Unsere Nachricht vom %date%",
+            "rejectionTitle": "Das müssen wir an Ihrer Datei ändern",
+            "questionTitle": "Unsere Rückfrage",
+            "answerByMail": "Bitte antworten Sie per E-Mail an %mail%.",
+            "answerSubject": "Rückfrage zu Position %position%: %label%",
+            "noFile": "Noch keine Druckdaten.",
+            "currentFile": "Aktuelle Datei (Version %version%)",
+            "uploadedAt": "vom %date%",
+            "sourceStaff": "von uns bearbeitet",
+            "exchange": {
+                "open": "Ihre Anfrage zum Datentausch (%name%) vom %date% wird geprüft. Bis wir entschieden haben, gilt die bisherige Datei.",
+                "accepted": "Ihr Datentausch (%name%) wurde am %date% übernommen.",
+                "declined": "Ihr Datentausch (%name%) war am %date% leider nicht mehr möglich."
+            },
+            "blocked": {
+                "in_work": "Wir bearbeiten Ihre Daten gerade. Neue Daten senden Sie bitte, wenn wir uns bei Ihnen gemeldet haben.",
+                "awaiting_approval": "Zu dieser Position wartet ein Korrekturabzug auf Ihre Freigabe. Neue Daten senden Sie dort über „Änderung gewünscht“.",
+                "order_closed": "Diese Bestellung ist abgeschlossen oder storniert. Neue Daten sind hier nicht mehr möglich."
+            },
+            "approvedUploadNote": "Wenn Sie jetzt neue Daten senden, verfällt die Freigabe und wir prüfen die neue Datei.",
+            "openApproval": "Korrekturabzug ansehen und freigeben",
+            "openUpload": "Neue Daten senden",
+            "openFirstUpload": "Druckdaten hochladen",
+            "openExchange": "Datentausch anfragen",
+            "send": "Neue Daten senden",
+            "sendExchange": "Tausch anfragen",
+            "sendHint": "Die neue Datei ersetzt die bisherige. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
+            "sending": "Wird gesendet …",
+            "sendError": "Die Daten konnten nicht gesendet werden. Bitte versuchen Sie es erneut.",
+            "sent": "Vielen Dank! Ihre neuen Druckdaten sind angekommen. Wir prüfen sie und melden uns, falls noch etwas fehlt.",
+            "sentExchange": "Vielen Dank! Ihre Anfrage zum Datentausch ist angekommen. Wir melden uns, sobald wir entschieden haben.",
+            "error": {
+                "outdated": "Zu dieser Position gibt es inzwischen einen neueren Stand. Bitte prüfen Sie ihn und senden Sie die Daten dann erneut.",
+                "notAllowed": "Neue Daten sind für diese Position gerade nicht möglich. Hier sehen Sie den aktuellen Stand."
+            },
+            "badge": {
+                "upload": "Druckdaten fehlen",
+                "approve": "Freigabe offen",
+                "answer": "Rückfrage"
+            },
+            "badgeMore": "(+%count% weitere)"
         }
     },
     "checkout": {

@@ -20,7 +20,19 @@ window.PluginManager.register(
     '[data-ld-proba-artwork-link]',
 );
 
-// Seite „Druckfreigabe“ aus dem Link der Druckfreigabe-Mail (K2, Vertrag 0.5)
+// Kundenkonto (Vertrag 0.7): Druckdaten je Bestellposition und Hinweis in der Bestellübersicht
+window.PluginManager.register(
+    'LdProbaAccountLine',
+    () => import('./ld-proba-upload/account.plugin.js'),
+    '[data-ld-proba-account-line]',
+);
+window.PluginManager.register(
+    'LdProbaAccountBadge',
+    () => import('./ld-proba-upload/account-badge.plugin.js'),
+    '[data-ld-proba-account-badge]',
+);
+
+// Seite „Druckfreigabe“ aus dem Link der Druckfreigabe-Mail (K2, Vertrag 0.5), auch im Kundenkonto
 window.PluginManager.register(
     'LdProbaApproval',
     () => import('./ld-proba-upload/approval.plugin.js'),

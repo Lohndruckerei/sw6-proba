@@ -45,11 +45,12 @@ export function proofAsUpload(approval, token) {
         type: proofType(p.fileName),
         pageCount: p.pageCount,
         pageList: p.pageList || [],
+        // Im Kundenkonto (ohne Token) gibt es keine Route für Vorschaubilder (Vertrag 0.7): dann über die Datei im Browser
         preview: {
-            server: !!p.preview?.server,
+            server: !!p.preview?.server && !!token,
             browser: !!p.preview?.browser,
             fileUrl: p.preview?.fileUrl || null,
-            previewBase: `/ld-proba/approval/${encodeURIComponent(token || '')}/preview`,
+            previewBase: token ? `/ld-proba/approval/${encodeURIComponent(token)}/preview` : null,
         },
     };
 }

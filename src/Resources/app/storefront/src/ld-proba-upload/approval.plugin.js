@@ -4,13 +4,18 @@
  * Vorschau, was gedruckt wird, und die Entscheidung: Freigeben oder Änderung gewünscht (Kommentar und/oder neue Datei
  * über den Upload-Baustein mit Ziel { approvalToken }). Den Stand liefert die Seitenroute gleich mit (Option
  * `approval`, null = unbekannt).
+ *
+ * Im Kundenkonto (Vertrag 0.7, Option `orderLineItemId` statt `token`): Stand und Entscheidung über die Position
+ * (/ld-proba/account/line-item/{id}/approval…), Upload mit Ziel { orderLineItemId }; nach der Entscheidung meldet das
+ * Plugin ldProba:accountApprovalDecided, damit die Position im Konto ihren Stand neu lädt.
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
 import {
     APPROVE, decidePayload, decisionBlocker, emptyForm, errorOutcome, pageState, REJECT,
     renderApprovePanel, renderChoice, renderComment, renderHead, renderMessage, renderProof, renderStatus, renderSubmit, renderSummary,
 } from './approval.js';
-import { PROBA_LINK_ARTWORK } from './link.js';
+import { PROBA_ACCOUNT_APPROVAL_DECIDED } from './account.js';
+import { PROBA_LINK_ARTWORK, sameTarget } from './link.js';
 import { renderPdfPage } from './pdf-render.js';
 import { esc, translator } from './render.js';
 
@@ -18,6 +23,8 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
     static options = {
         storefrontUrl: '',
         token: '',
+        /** Kundenkonto: Bestellposition statt Token (Vertrag 0.7) */
+        orderLineItemId: null,
         /** Stand aus der Seitenroute (approval.schema.json) oder null */
         approval: null,
         locale: 'de-DE',
@@ -53,9 +60,12 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
 
     async start() {
         this.client = await this.createClient();
-        // Im Testbetrieb (oder wenn die Route keinen Stand mitgibt) selbst laden
-        if (this.client.isFake || this.approval === undefined) await this.reload();
+        // Im Testbetrieb, im Konto oder wenn die Route keinen Stand mitgibt selbst laden
+        if (this.client.isFake || this.approval === undefined || this.options.orderLineItemId) await this.reload();
+        const target = this.options.orderLineItemId ? { orderLineItemId: this.options.orderLineItemId } : { approvalToken: this.options.token };
         document.addEventListener(PROBA_LINK_ARTWORK, (e) => {
+            if (!sameTarget(e.detail?.target, target)) return;
+            if (e.detail?.sourceEl && !this.el.contains(e.detail.sourceEl)) return;
             this.artwork = { ...this.artwork, ...(e.detail || {}) };
             this.renderSubmit();
         });
@@ -76,7 +86,15 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
     }
 
     async reload() {
-        try { this.approval = await this.client.approval(this.options.token); } catch (e) { this.approval = null; }
+        const id = this.options.orderLineItemId;
+        try {
+            this.approval = id ? await this.client.accountApproval(id) : await this.client.approval(this.options.token);
+        } catch (e) { this.approval = null; }
+    }
+
+    decide(payload) {
+        const id = this.options.orderLineItemId;
+        return id ? this.client.decideAccountApproval(id, payload) : this.client.decideApproval(this.options.token, payload);
     }
 
     ctx() {
@@ -176,8 +194,11 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
         const button = this.el.querySelector('[data-lp-approval-submit]');
         if (button) { button.disabled = true; button.textContent = this.t('approval.sending'); }
         try {
-            this.approval = await this.client.decideApproval(this.options.token, decidePayload(this.approval, this.form, this.artwork));
+            this.approval = await this.decide(decidePayload(this.approval, this.form, this.artwork));
             this.render();
+            if (this.options.orderLineItemId) {
+                document.dispatchEvent(new CustomEvent(PROBA_ACCOUNT_APPROVAL_DECIDED, { detail: { orderLineItemId: this.options.orderLineItemId, approval: this.approval } }));
+            }
             this.focusStatus();
         } catch (e) {
             const out = errorOutcome(e);

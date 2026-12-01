@@ -19,6 +19,7 @@ export function targetKey(target) {
     if (target.productId) return `product:${target.productId}`;
     if (target.linkToken) return `link:${target.linkToken}`;
     if (target.approvalToken) return `approval:${target.approvalToken}`;
+    if (target.orderLineItemId) return `order-line:${target.orderLineItemId}`;
     return null;
 }
 

@@ -202,7 +202,9 @@ test('Testbetrieb: ändern ohne Kommentar 422, mit neuer Datei (Ziel approvalTok
 });
 
 test('Texte: Twig reicht genau vorhandene Schlüssel durch, de-DE und en-GB vollständig; Upload mit approvalToken', () => {
-    const twig = readSource('src/Resources/views/storefront/page/ld-proba/approval.html.twig');
+    const twig = readSource('src/Resources/views/storefront/component/ld-proba/approval.html.twig');
+    const page = readSource('src/Resources/views/storefront/page/ld-proba/approval.html.twig');
+    assert.match(page, /component\/ld-proba\/approval\.html\.twig' with \{\s*lpToken: token,\s*lpApproval: approval,\s*lpTitle: true/);
     const keys = [...twig.match(/lpApprovalKeys = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => `approval.${m[1]}`);
     const en = flatten(loadSnippets('en-GB').ldProba.approval, 'approval');
     for (const k of keys) { assert.ok(de[k], `de ${k}`); assert.ok(en[k], `en ${k}`); }
@@ -211,7 +213,7 @@ test('Texte: Twig reicht genau vorhandene Schlüssel durch, de-DE und en-GB voll
     for (const b of ['choose', 'acknowledgement', 'confirm', 'uploading', 'approval', 'question', 'comment']) assert.ok(keys.includes(`approval.blocked.${b}`), b);
     for (const s of ['ok', 'warning', 'info']) assert.ok(keys.includes(`approval.checkStatus.${s}`), s);
     for (const k of ['preview.alt', 'preview.trim', 'preview.pdfError']) assert.match(twig, new RegExp(`'${k.replace('.', '\\.')}'`));
-    assert.match(twig, /lpTarget: \{ approvalToken: token \}/);
+    assert.match(twig, /lpTarget: lpOrderLineItemId \? \{ orderLineItemId: lpOrderLineItemId \} : \{ approvalToken: lpToken \}/);
     assert.match(twig, /data-ld-proba-approval /);
     assert.match(readSource('src/Resources/app/storefront/src/main.js'), /'LdProbaApproval'[\s\S]*'\[data-ld-proba-approval\]'/);
 });
