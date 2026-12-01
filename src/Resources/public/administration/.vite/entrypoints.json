@@ -3,24 +3,27 @@
   "entryPoints": {
     "ld-proba": {
       "css": [
-        "/bundles/ldproba/administration/assets/ld-proba-9JG3Umno.css"
+        "/bundles/ldproba/administration/assets/ld-proba-s53pAdRT.css"
       ],
       "dynamic": [
-        "/bundles/ldproba/administration/assets/index-DUvyteGF.js",
-        "/bundles/ldproba/administration/assets/index-D3pwKlgH.js",
-        "/bundles/ldproba/administration/assets/index-BzLfIPEi.js",
-        "/bundles/ldproba/administration/assets/index-DeE3dTO9.js",
+        "/bundles/ldproba/administration/assets/index-BWWe3OsF.js",
+        "/bundles/ldproba/administration/assets/index-lj5HxMnS.js",
+        "/bundles/ldproba/administration/assets/index-Dy0PSWvE.js",
+        "/bundles/ldproba/administration/assets/index-Bc58J7Xh.js",
         "/bundles/ldproba/administration/assets/index-DXkq7ZG-.js",
         "/bundles/ldproba/administration/assets/index-DLcPxNmJ.js",
-        "/bundles/ldproba/administration/assets/index-BWns-W3b.js",
-        "/bundles/ldproba/administration/assets/index-B_B5cWi2.js",
-        "/bundles/ldproba/administration/assets/index-hkHIC0b9.js",
-        "/bundles/ldproba/administration/assets/index-DILo24Si.js",
-        "/bundles/ldproba/administration/assets/index-BLW3Hzxc.js",
-        "/bundles/ldproba/administration/assets/index-CD-SHHwS.js"
+        "/bundles/ldproba/administration/assets/index-BrcTcNR7.js",
+        "/bundles/ldproba/administration/assets/index--XC4oxRQ.js",
+        "/bundles/ldproba/administration/assets/index-Dry3GIlS.js",
+        "/bundles/ldproba/administration/assets/index-DPNKCEe6.js",
+        "/bundles/ldproba/administration/assets/index-BgkqICx_.js",
+        "/bundles/ldproba/administration/assets/index-Dwy6Af3c.js",
+        "/bundles/ldproba/administration/assets/index-CP17PThy.js",
+        "/bundles/ldproba/administration/assets/index-iuOMZ6Je.js",
+        "/bundles/ldproba/administration/assets/index-ChENE8PF.js"
       ],
       "js": [
-        "/bundles/ldproba/administration/assets/ld-proba-DK1jpATZ.js"
+        "/bundles/ldproba/administration/assets/ld-proba-CyDJLrPs.js"
       ],
       "legacy": false,
       "preload": []

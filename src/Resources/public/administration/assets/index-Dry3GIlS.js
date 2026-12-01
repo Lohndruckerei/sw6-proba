@@ -1,4 +1,4 @@
-import{f as t,a as r}from"./api-AUiDwnlF.js";const a=["jpg","png"],s={template:`
+import{f as t,a as r}from"./api-_tr06_wX.js";const a=["jpg","png"],s={template:`
 <div class="lp-file-preview">
     <mt-loader v-if="loading" />
     <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>

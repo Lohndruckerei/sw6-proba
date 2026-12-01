@@ -1,4 +1,4 @@
-import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",error:"err",not_checked:"off"},o={queued:"off",done:null,failed:"err",skipped:"off"},d={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},n={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},c={template:`
+import{p as o,a as d}from"./api-_tr06_wX.js";import{C as n,S as p}from"./status-DRGHm7l_.js";const s={ok:"ok",warning:"warn",error:"err",not_checked:"off"},c={queued:"off",done:null,failed:"err",skipped:"off"},u={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},f={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},v={template:`
 <div class="lp-artwork-file">
     <div class="lp-header">
         <div class="lp-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
@@ -32,6 +32,8 @@ import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",
         </div>
     </div>
 
+    <lp-artwork-actions class="lp-artwork-file__actions" :artwork="artwork" @done="$emit('update', $event)" @conflict="$emit('conflict', $event)" />
+
     <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
         {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
     </mt-banner>
@@ -61,7 +63,7 @@ import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",
                         <dt v-if="artwork.target.sides">{{ $tc('ld-proba.file.target.sides') }}</dt>
                         <dd v-if="artwork.target.sides">{{ artwork.target.sides === 2 ? '4/4' : '4/0' }}</dd>
                         <dt v-if="artwork.target.cutType">{{ $tc('ld-proba.file.target.cut') }}</dt>
-                        <dd v-if="artwork.target.cutType">{{ artwork.target.cutType }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
+                        <dd v-if="artwork.target.cutType">{{ known('ld-proba.file.cutType.' + artwork.target.cutType, artwork.target.cutType) }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
                     </template>
                     <template v-for="option in artwork.lineItem.options || []" :key="option.group">
                         <dt>{{ option.group }}</dt>
@@ -76,7 +78,7 @@ import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",
                 </div>
                 <div v-if="currentFile && currentFile.answers && currentFile.answers.length" class="lp-artwork-file__sub">
                     <strong>{{ $tc('ld-proba.file.answers') }}</strong>
-                    <span v-for="answer in currentFile.answers" :key="answer.key" class="lp-muted"> · {{ answer.key }}: {{ answer.answer }}</span>
+                    <span v-for="answer in currentFile.answers" :key="answer.key" class="lp-muted"> · {{ answerLine(answer) }}</span>
                 </div>
             </mt-card>
 
@@ -145,7 +147,16 @@ import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",
                 <ul class="lp-artwork-file__list">
                     <li v-for="item in artwork.checklist" :key="item.id" :class="{ 'is--done': item.done }">
                         <div class="lp-artwork-file__check">
-                            <mt-icon :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
+                            <input
+                                v-if="canCheck"
+                                type="checkbox"
+                                class="lp-artwork-file__checkbox"
+                                :checked="item.done"
+                                :disabled="checking === item.id"
+                                :aria-label="$t('ld-proba.file.checkAria', { label: item.label })"
+                                @change="toggleItem(item, $event.target)"
+                            />
+                            <mt-icon v-else :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
                             <strong>{{ item.label }}</strong>
                             <lp-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
                         </div>
@@ -157,7 +168,9 @@ import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",
                         <div v-if="item.note" class="lp-muted">„{{ item.note }}“</div>
                     </li>
                 </ul>
-                <p class="lp-muted lp-artwork-file__small">{{ $tc('ld-proba.file.checklistHint') }}</p>
+                <p class="lp-muted lp-artwork-file__small">
+                    {{ canCheck ? $tc('ld-proba.file.checklistHintEdit') : $tc('ld-proba.file.checklistHintRead') }}
+                </p>
             </mt-card>
 
             <mt-card v-if="artwork.acknowledgements.length" :title="$tc('ld-proba.file.acknowledgementsTitle')">
@@ -239,4 +252,4 @@ import{C as i,S as s}from"./status-DRGHm7l_.js";const l={ok:"ok",warning:"warn",
             </mt-card>
         </div>
     </div>
-</div>`,props:{artwork:{type:Object,required:!0}},computed:{currentFile(){return this.artwork.files.find(e=>e.id===this.artwork.currentVersionId)||null},summary(){return this.artwork.checklistSummary||{}},customerLine(){const e=this.artwork.customer;return[e.name,e.company,e.email].filter(Boolean).join(" · ")},canOpenOrder(){var e;return!!((e=Shopware.Service("acl"))!=null&&e.can("order.viewer"))},dueWarn(){const e=this.artwork.dueDate;return!!e&&e<=new Date().toISOString().slice(0,10)},deep(){var e;return((e=this.currentFile)==null?void 0:e.deepCheck)||null},deepState(){return this.deep?o[this.deep.status]??l[this.deep.summary]??"off":"off"},deepLabel(){return this.deep.status==="done"?this.$tc("ld-proba.queue.quickCheck."+(this.deep.summary||"not_checked")):this.$tc("ld-proba.file.deepStatus."+this.deep.status)},deepTools(){var t;const e=Object.entries(((t=this.deep)==null?void 0:t.tools)||{}).map(([r,a])=>a.available?`${r} ${a.version||""}`.trim():this.$t("ld-proba.file.toolMissing",{name:r}));return e.length?this.$t("ld-proba.file.deepTools",{tools:e.join(", ")}):""},spotColors(){var e;return(((e=this.currentFile)==null?void 0:e.spotColors)||[]).map(t=>typeof t=="string"?t:t.name).join(", ")},destinationLine(){const e=this.artwork.destination;return e.target?e.target==="opus"||e.internal?this.$tc("ld-proba.file.internal"):e.supplierName||"–":this.$tc("ld-proba.file.destinationOpen."+(e.reason||"no_default"))}},methods:{statusState(e){return s[e]||"off"},resultState(e){return i[e]||"off"},summaryState(e){return l[e]||"off"},versionState(e){return{current:"ok",requested:"warn",rejected:"err"}[e]||"off"},handoverState(e){return d[e]||"off"},approvalState(e){return n[e]||"off"},pageLine(e){const t=[];if(e.trimMm&&t.push(this.$t("ld-proba.file.target.formatValue",{width:Math.round(e.trimMm.width),height:Math.round(e.trimMm.height)})),e.bleedMm){const r=e.bleedMm;t.push(this.$t("ld-proba.file.bleed",{mm:Math.min(r.top,r.right,r.bottom,r.left)}))}return e.effectiveDpi&&t.push(this.$t("ld-proba.file.dpi",{dpi:Math.round(e.effectiveDpi)})),t.join(" · ")||"–"},logAction(e){var t,r;return e.action==="status"&&((t=e.newValue)!=null&&t.status)?this.$t("ld-proba.file.logStatus",{from:(r=e.oldValue)!=null&&r.status?this.$tc("ld-proba.status."+e.oldValue.status):"–",to:this.$tc("ld-proba.status."+e.newValue.status)}):e.action},size(e){if(!e&&e!==0)return"–";const t=e/1048576;return t>=1?`${t.toFixed(1)} MB`:`${Math.max(1,Math.round(e/1024))} KB`},date(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:void 0,minute:void 0}):"–"},dateTime(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–"}}};export{c as default};
+</div>`,mixins:[Shopware.Mixin.getByName("notification")],emits:["update","conflict"],props:{artwork:{type:Object,required:!0}},data(){return{checking:null}},computed:{canCheck(){return(this.artwork.allowedActions||[]).includes("check_item")},currentFile(){return this.artwork.files.find(e=>e.id===this.artwork.currentVersionId)||null},summary(){return this.artwork.checklistSummary||{}},customerLine(){const e=this.artwork.customer;return[e.name,e.company,e.email].filter(Boolean).join(" · ")},canOpenOrder(){var e;return!!((e=Shopware.Service("acl"))!=null&&e.can("order.viewer"))},dueWarn(){const e=this.artwork.dueDate;return!!e&&e<=new Date().toISOString().slice(0,10)},deep(){var e;return((e=this.currentFile)==null?void 0:e.deepCheck)||null},deepState(){return this.deep?c[this.deep.status]??s[this.deep.summary]??"off":"off"},deepLabel(){return this.deep.status==="done"?this.$tc("ld-proba.queue.quickCheck."+(this.deep.summary||"not_checked")):this.$tc("ld-proba.file.deepStatus."+this.deep.status)},deepTools(){var t;const e=Object.entries(((t=this.deep)==null?void 0:t.tools)||{}).map(([r,a])=>a.available?`${r} ${a.version||""}`.trim():this.$t("ld-proba.file.toolMissing",{name:r}));return e.length?this.$t("ld-proba.file.deepTools",{tools:e.join(", ")}):""},spotColors(){var e;return(((e=this.currentFile)==null?void 0:e.spotColors)||[]).map(t=>typeof t=="string"?t:t.name).join(", ")},destinationLine(){const e=this.artwork.destination;return e.target?e.target==="opus"||e.internal?this.$tc("ld-proba.file.internal"):e.supplierName||"–":this.$tc("ld-proba.file.destinationOpen."+(e.reason||"no_default"))}},methods:{async toggleItem(e,t){const r=t.checked;this.checking=e.id;try{const a=await o.checkItem(this.artwork.artworkId,e.id,{versionId:this.artwork.currentVersionId,done:r}),i=this.artwork.checklist.map(l=>l.id===e.id?a.item||{...l,done:r}:l);this.$emit("update",{...this.artwork,checklist:i,checklistSummary:a.checklist||this.artwork.checklistSummary})}catch(a){const i=d(a);i.status===409&&i.meta.artwork?this.$emit("conflict",i):(t.checked=e.done,this.createNotificationError({message:i.detail||this.$tc("ld-proba.workspace.unknownError")}))}finally{this.checking=null}},known(e,t){return this.$te(e)?this.$tc(e):t},answerLine(e){const t=this.known(`ld-proba.file.answer.${e.key}.question`,e.key),r=this.known(`ld-proba.file.answer.${e.key}.${e.answer}`,e.answer);return`${t}: ${r}`},statusState(e){return p[e]||"off"},resultState(e){return n[e]||"off"},summaryState(e){return s[e]||"off"},versionState(e){return{current:"ok",requested:"warn",rejected:"err"}[e]||"off"},handoverState(e){return u[e]||"off"},approvalState(e){return f[e]||"off"},pageLine(e){const t=[];if(e.trimMm&&t.push(this.$t("ld-proba.file.target.formatValue",{width:Math.round(e.trimMm.width),height:Math.round(e.trimMm.height)})),e.bleedMm){const r=e.bleedMm;t.push(this.$t("ld-proba.file.bleed",{mm:Math.min(r.top,r.right,r.bottom,r.left)}))}return e.effectiveDpi&&t.push(this.$t("ld-proba.file.dpi",{dpi:Math.round(e.effectiveDpi)})),t.join(" · ")||"–"},logAction(e){var t,r;return e.action==="status"&&((t=e.newValue)!=null&&t.status)?this.$t("ld-proba.file.logStatus",{from:(r=e.oldValue)!=null&&r.status?this.$tc("ld-proba.status."+e.oldValue.status):"–",to:this.$tc("ld-proba.status."+e.newValue.status)}):e.action},size(e){if(!e&&e!==0)return"–";const t=e/1048576;return t>=1?`${t.toFixed(1)} MB`:`${Math.max(1,Math.round(e/1024))} KB`},date(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:void 0,minute:void 0}):"–"},dateTime(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–"}}};export{v as default};
