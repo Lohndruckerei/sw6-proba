@@ -103,7 +103,7 @@ test('Vertrag 0.4: Frage offen sperrt „Neue Daten senden“; Aufteilung und An
 });
 
 test('Vertrag 0.6: schon übergeben → Hinweis zum Datentausch, Knopf „Tausch anfragen“, eigene Bestätigung', () => {
-    const ex = { ...link, exchange: true };
+    const ex = loadFixture('link/datentausch');
     assert.equal(K.isExchange(ex), true);
     assert.equal(K.isExchange(link), false, 'ohne Feld wie bisher');
     assert.equal(K.pageState(ex), 'open', 'Link bleibt offen');
@@ -117,11 +117,14 @@ test('Vertrag 0.6: schon übergeben → Hinweis zum Datentausch, Knopf „Tausch
     assert.match(K.renderClosed('used', { ...link, state: 'used' }, ctx, 'x@y.de'), /neuen Druckdaten sind bei uns angekommen/);
 });
 
-test('Testbetrieb 0.6: Token „tausch“ liefert exchange, attach danach benutzt', async () => {
+test('Testbetrieb 0.6: Token „tausch“ liefert den Beispielfall Datentausch, attach danach benutzt', async () => {
     const client = new FakeClient({ fixtures: fx });
     const l = await client.artworkLink('tausch');
+    assert.deepEqual(l, loadFixture('link/datentausch'));
     assert.equal(l.exchange, true);
     assert.equal(l.state, 'open');
+    assert.match(K.renderHead(l, ctx), /Position 3 · Weiße Folie mit Druck 1000 × 1000 mm/);
+    assert.equal((await client.artworkLink('anderer')).exchange, undefined, 'andere Token wie bisher');
     const { uploadId } = await U.uploadFile(client, fakeFile('schild.pdf'), { target: { linkToken: 'tausch' } });
     const used = await client.attachArtworkLink('tausch', { uploadId });
     assert.equal(used.state, 'used');
