@@ -9,7 +9,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Flow Builder: Shopware baut den Auslöserbaum aus den Teilen des Ereignisnamens (proba.artwork.approved →
  * proba › artwork › approved) und sucht je Teil das Admin-Snippet sw-flow.triggers.<teil>. Jeder Teil jedes
- * proba.*-Ereignisses braucht deshalb einen Text in de-DE und en-GB – außer Shopware liefert ihn selbst.
+ * proba.*-Ereignisses braucht deshalb einen Text in de-DE und en-GB – außer Shopware liefert ihn selbst. Shopware 6.7
+ * sucht in camelCase (sw-flow.triggers.exchangeRequested); hinterlegt sind beide Schreibweisen mit demselben Text.
  */
 final class FlowTriggerSnippetTest extends TestCase
 {
@@ -52,7 +53,12 @@ final class FlowTriggerSnippetTest extends TestCase
         foreach (self::eventNames() as $name) {
             array_push($parts, ...explode('.', $name));
         }
+        // Shopware 6.7 sucht im Auslöserbaum camelCase (exchangeRequested); beide Schreibweisen hinterlegen (wie LieferLotse)
+        foreach ($parts as $part) {
+            $parts[] = lcfirst(str_replace('_', '', ucwords($part, '_')));
+        }
         $parts = array_values(array_unique($parts));
+        self::assertContains('exchangeRequested', $parts);
 
         foreach (['de-DE', 'en-GB'] as $locale) {
             $snippets = json_decode((string) file_get_contents(self::ADMIN . $locale . '.json'), true, 32, \JSON_THROW_ON_ERROR);
@@ -64,6 +70,10 @@ final class FlowTriggerSnippetTest extends TestCase
                 }
                 self::assertIsString($triggers[$part] ?? null, "$locale: sw-flow.triggers.$part fehlt");
                 self::assertNotSame('', trim($triggers[$part]), "$locale: sw-flow.triggers.$part ist leer");
+                $snake = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $part));
+                if ($snake !== $part) {
+                    self::assertSame($triggers[$snake] ?? null, $triggers[$part], "{$locale}: {$part} und {$snake} mit demselben Text");
+                }
                 if (isset(self::SHARED[$part])) {
                     self::assertSame(self::SHARED[$part][$locale], $triggers[$part], "{$locale}: „{$part}“ wie in den anderen Plugins");
                 }
