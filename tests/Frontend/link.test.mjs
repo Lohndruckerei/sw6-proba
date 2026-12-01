@@ -102,6 +102,32 @@ test('Vertrag 0.4: Frage offen sperrt „Neue Daten senden“; Aufteilung und An
     assert.match(K.renderAttach({ uploadIds: ['u'], questionOpen: true }, ctx, null, 'de-DE'), /Bitte beantworten Sie zuerst die Frage/);
 });
 
+test('Vertrag 0.6: schon übergeben → Hinweis zum Datentausch, Knopf „Tausch anfragen“, eigene Bestätigung', () => {
+    const ex = { ...link, exchange: true };
+    assert.equal(K.isExchange(ex), true);
+    assert.equal(K.isExchange(link), false, 'ohne Feld wie bisher');
+    assert.equal(K.pageState(ex), 'open', 'Link bleibt offen');
+    assert.match(K.renderExchangeNotice(ex, ctx), /alert-info" role="status".*schon in der Produktion.*Anfrage zum Tausch/);
+    assert.equal(K.renderExchangeNotice(link, ctx), '');
+    const attach = K.renderAttach({ uploadIds: ['u'] }, ctx, null, 'de-DE', true);
+    assert.match(attach, />Tausch anfragen</);
+    assert.match(attach, /Bis wir entschieden haben, gilt die bisherige Datei/);
+    assert.match(K.renderAttach({ uploadIds: ['u'] }, ctx, null, 'de-DE'), />Neue Daten senden</);
+    assert.match(K.renderClosed('used', { ...ex, state: 'used' }, ctx, 'x@y.de'), /alert-success.*Anfrage zum Datentausch ist angekommen/);
+    assert.match(K.renderClosed('used', { ...link, state: 'used' }, ctx, 'x@y.de'), /neuen Druckdaten sind bei uns angekommen/);
+});
+
+test('Testbetrieb 0.6: Token „tausch“ liefert exchange, attach danach benutzt', async () => {
+    const client = new FakeClient({ fixtures: fx });
+    const l = await client.artworkLink('tausch');
+    assert.equal(l.exchange, true);
+    assert.equal(l.state, 'open');
+    const { uploadId } = await U.uploadFile(client, fakeFile('schild.pdf'), { target: { linkToken: 'tausch' } });
+    const used = await client.attachArtworkLink('tausch', { uploadId });
+    assert.equal(used.state, 'used');
+    assert.equal(used.exchange, true);
+});
+
 test('Vertrag 0.4: Sicherheitsabstand aus den Sollwerten der Link-Seite', () => {
     assert.match(K.renderProblem(link, ctx), /<dt>Sicherheitsabstand<\/dt><dd>3 mm vom Rand – wichtige Inhalte bitte innerhalb<\/dd>/);
     const without = { ...link, target: { ...link.target, safetyMm: undefined } };
