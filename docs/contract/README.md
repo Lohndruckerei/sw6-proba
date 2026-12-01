@@ -99,14 +99,34 @@ Kontext-Token des Kunden).
 
 Was dafür zu bauen ist:
 - **Prüfung**: Routen (nur eigene Bestellungen, angemeldet), `ArtworkAccountService` (Stand je Bestellung aus
-  `ArtworkStatusProvider`), Target `orderLineItemId`, attach über denselben Weg wie `artwork-link/attach`,
-  Freigabe über `ApprovalService::decide()` (Quelle Kundenkonto), Protokoll „Kunde im Konto“.
+  `ArtworkStatusProvider`), Target `orderLineItemId`, attach über denselben Weg wie `artwork-link/attach` mit
+  `currentVersionId` (409 `PROBA__VERSION_OUTDATED`), Freigabe über `ApprovalService::decideForLineItem()` (Quelle
+  Kundenkonto, Mail-Link danach `decided`). Uploads aus dem Konto als Quelle `customer`, im Protokoll channel
+  `account` („Kunde im Konto“). Nur Kundensicht: keine EK/Marge, keine internen Notizen, keine Checkliste, keine
+  Tiefenprüfung, Mitarbeiter nur mit Vornamen.
 - **Frontend**: Kennzeichnung in der Bestellübersicht des Kontos („Druckdaten fehlen“, „Freigabe offen“), Abschnitt
   „Druckdaten“ in den Bestelldetails je Position, Upload-Baustein mit Ziel `orderLineItemId`, Freigabe wie die
   Freigabeseite (Komponenten der Seite wiederverwendet). Einbau über Twig-Blöcke der Shopware-Kontoseiten.
 - **Arbeitsplatz**: nichts Neues; Quelle „Kundenkonto“ im Protokoll anzeigen.
 
-Offene Fragen zum Entwurf (ab Q35):
+Neue Daten im Konto je Status (feste Tabelle, auch in `store-api.yaml`):
+
+| Status | `canUpload` | `exchange` | `uploadBlockedReason` | `nextAction` |
+|---|---|---|---|---|
+| `missing`, `external_pending`, `customer_action` | true | false | – | `upload` |
+| `question` | true | false | – | `answer` (Antwort per Mail an `contactEmail`, Q38) |
+| `checking`, `manual_review` | true | false | – | – |
+| `approved` | true (Freigabe verfällt, neue Prüfung) | false | – | – |
+| `released`, `exchange_requested` | true (Anfrage zum Datentausch) | true | – | – |
+| `in_work` | false | false | `in_work` | – |
+| `awaiting_approval` | false (neue Datei nur über „Ändern“ in der Freigabe) | false | `awaiting_approval` | `approve` |
+| Bestellung storniert oder abgeschlossen | false | – | `order_closed` | – |
+
+Fehlercodes: 401 ohne Anmeldung, 404 `PROBA__ORDER_NOT_FOUND` (fremd, unbekannt, Gast), 404 `PROBA__LINE_ITEM_NOT_FOUND`
+(Position unbekannt oder ohne Druck), 409 `PROBA__UPLOAD_NOT_ALLOWED` (mit `uploadBlockedReason`), 409
+`PROBA__VERSION_OUTDATED`, 404 `PROBA__APPROVAL_NOT_OPEN`; bei der Freigabe dieselben Codes wie über den Mail-Link.
+
+Offene Fragen zum Entwurf (ab Q35; die Prüfung trägt die Vorschläge mit, 2026-12-01):
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|

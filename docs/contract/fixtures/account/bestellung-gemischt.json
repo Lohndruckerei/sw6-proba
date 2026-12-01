@@ -10,6 +10,7 @@
       "status": "missing",
       "nextAction": "upload",
       "canUpload": true,
+      "uploadBlockedReason": null,
       "exchange": false,
       "deliveryNote": "Der Liefertermin gilt ab Eingang der Druckdaten.",
       "message": null,
@@ -26,6 +27,7 @@
       "status": "customer_action",
       "nextAction": "upload",
       "canUpload": true,
+      "uploadBlockedReason": null,
       "exchange": false,
       "deliveryNote": null,
       "message": {
@@ -35,6 +37,7 @@
         "author": "Jana"
       },
       "currentFile": {
+        "versionId": "0190d4e5f60718293a4b5c6d7e8fb002",
         "versionNumber": 1,
         "fileName": "flyer-a5.pdf",
         "uploadedAt": "2026-11-30T16:02:00+01:00",
@@ -54,10 +57,12 @@
       "status": "awaiting_approval",
       "nextAction": "approve",
       "canUpload": false,
+      "uploadBlockedReason": "awaiting_approval",
       "exchange": false,
       "deliveryNote": null,
       "message": null,
       "currentFile": {
+        "versionId": "0190d4e5f60718293a4b5c6d7e8fb003",
         "versionNumber": 2,
         "fileName": "banner-korrekturabzug-v2.pdf",
         "uploadedAt": "2026-12-01T08:30:00+01:00",
@@ -77,10 +82,12 @@
       "status": "manual_review",
       "nextAction": null,
       "canUpload": true,
+      "uploadBlockedReason": null,
       "exchange": false,
       "deliveryNote": null,
       "message": null,
       "currentFile": {
+        "versionId": "0190d4e5f60718293a4b5c6d7e8fb004",
         "versionNumber": 1,
         "fileName": "folie-motiv.pdf",
         "uploadedAt": "2026-11-30T16:05:00+01:00",
@@ -100,10 +107,12 @@
       "status": "released",
       "nextAction": null,
       "canUpload": true,
+      "uploadBlockedReason": null,
       "exchange": true,
       "deliveryNote": null,
       "message": null,
       "currentFile": {
+        "versionId": "0190d4e5f60718293a4b5c6d7e8fb005",
         "versionNumber": 1,
         "fileName": "aufkleber-rund.pdf",
         "uploadedAt": "2026-11-29T11:40:00+01:00",
@@ -129,6 +138,7 @@
       "status": "question",
       "nextAction": "answer",
       "canUpload": true,
+      "uploadBlockedReason": null,
       "exchange": false,
       "deliveryNote": null,
       "message": {
@@ -138,6 +148,7 @@
         "author": null
       },
       "currentFile": {
+        "versionId": "0190d4e5f60718293a4b5c6d7e8fb006",
         "versionNumber": 1,
         "fileName": "rollup.pdf",
         "uploadedAt": "2026-11-30T17:00:00+01:00",

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Druckdaten im Kundenkonto (U8, U9, Store-API 0.7 Entwurf)",
-  "description": "Stand der Druckdaten je Bestellung für den angemeldeten Kunden. Nur eigene Bestellungen; fremde oder unbekannte → 404 PROBA__ORDER_NOT_FOUND. Positionen ohne Druck (requiresArtwork false) fehlen in items.",
+  "description": "Stand der Druckdaten je Bestellung für den angemeldeten Kunden. Nur eigene Bestellungen; fremde, unbekannte oder Gastbestellungen → 404 PROBA__ORDER_NOT_FOUND. Positionen ohne Druck (requiresArtwork false) fehlen in items. Nur Kundensicht: keine EK/Marge, keine internen Notizen, keine Checkliste, keine Tiefenprüfung; Mitarbeiter nur mit Vornamen.",
   "type": "object",
   "required": [
     "orderId",
@@ -26,6 +26,17 @@
   "$defs": {
     "item": {
       "type": "object",
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "enum": ["customer_action", "question"] } } },
+          "then": { "properties": { "message": { "type": "object" } } }
+        },
+        {
+          "if": { "properties": { "canUpload": { "const": true } } },
+          "then": { "properties": { "uploadBlockedReason": { "const": null } } },
+          "else": { "properties": { "uploadBlockedReason": { "enum": ["in_work", "awaiting_approval", "order_closed"] } } }
+        }
+      ],
       "required": [
         "orderLineItemId",
         "label",
@@ -33,8 +44,11 @@
         "status",
         "nextAction",
         "canUpload",
+        "uploadBlockedReason",
         "exchange",
-        "currentFile"
+        "message",
+        "currentFile",
+        "contactEmail"
       ],
       "properties": {
         "orderLineItemId": {
@@ -79,11 +93,20 @@
         },
         "canUpload": {
           "type": "boolean",
-          "description": "Neue Daten senden möglich (U8). false z. B. bei offener Freigabe des Korrekturabzugs, solange ein Mitarbeiter „Übernahme offener Daten“ bearbeitet, oder bei storniertem Auftrag"
+          "description": "Neue Daten senden möglich (U8/U9), feste Tabelle in store-api.yaml (0.7): true bei missing, external_pending, customer_action, question, checking, manual_review, approved (Freigabe verfällt, neue Prüfung) sowie released und exchange_requested (dann exchange true, Anfrage zum Datentausch); false bei in_work, awaiting_approval und bei stornierter oder abgeschlossener Bestellung"
+        },
+        "uploadBlockedReason": {
+          "enum": [
+            "in_work",
+            "awaiting_approval",
+            "order_closed",
+            null
+          ],
+          "description": "Grund für canUpload false (Text im Frontend): in_work = wir bearbeiten die offenen Daten; awaiting_approval = neue Datei nur über die Freigabe „Ändern“ mit Datei; order_closed = Bestellung storniert oder abgeschlossen. null bei canUpload true"
         },
         "exchange": {
           "type": "boolean",
-          "description": "true: schon übergeben (released, exchange_requested); ein Upload wird zur Anfrage zum Datentausch (U9, wie artwork-link.exchange)"
+          "description": "true: schon übergeben (released, exchange_requested); ein Upload wird zur Anfrage zum Datentausch (U9, wie artwork-link.exchange); bei exchange_requested ersetzt er die offene Anfrage"
         },
         "deliveryNote": {
           "type": [
@@ -97,7 +120,7 @@
             "object",
             "null"
           ],
-          "description": "Letzte offene Nachricht an den Kunden: Fehlermeldung (customer_action) oder Rückfrage (question); sonst null",
+          "description": "Letzte offene Nachricht an den Kunden; Pflicht (nicht null) bei customer_action (Fehlermeldung) und question (Rückfrage, Antwort per Mail an contactEmail, Q38); sonst null",
           "required": [
             "kind",
             "text",
@@ -133,12 +156,18 @@
           ],
           "description": "Aktuelle Version; null, solange keine Daten da sind",
           "required": [
+            "versionId",
             "versionNumber",
             "fileName",
             "uploadedAt",
             "source"
           ],
           "properties": {
+            "versionId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "geht mit attach als currentVersionId zurück; veraltet → 409 PROBA__VERSION_OUTDATED"
+            },
             "versionNumber": {
               "type": "integer",
               "minimum": 1
@@ -154,9 +183,10 @@
               "enum": [
                 "customer",
                 "staff",
-                "link"
+                "link",
+                "portal"
               ],
-              "description": "staff = von uns bearbeitet bzw. zugeordnet; link = über den Link aus einer Mail; Upload aus dem Konto zählt als customer"
+              "description": "staff = von uns bearbeitet bzw. zugeordnet; link = über den Link aus einer Mail; portal = Partnerportal; ein Upload aus dem Konto wird als customer gespeichert, im Protokoll mit channel account („Kunde im Konto“)"
             },
             "fileUrl": {
               "type": [
@@ -220,7 +250,7 @@
         },
         "contactEmail": {
           "type": "string",
-          "description": "für den anderen Weg und Rückfragen (options.externalEmail)"
+          "description": "Pflicht: für Antworten auf Rückfragen (Q38), den anderen Weg und Fragen (options.externalEmail)"
         }
       }
     },

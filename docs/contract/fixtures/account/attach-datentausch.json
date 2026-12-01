@@ -6,10 +6,12 @@
   "status": "exchange_requested",
   "nextAction": null,
   "canUpload": true,
+  "uploadBlockedReason": null,
   "exchange": true,
   "deliveryNote": null,
   "message": null,
   "currentFile": {
+    "versionId": "0190d4e5f60718293a4b5c6d7e8fb005",
     "versionNumber": 1,
     "fileName": "aufkleber-rund.pdf",
     "uploadedAt": "2026-11-29T11:40:00+01:00",
