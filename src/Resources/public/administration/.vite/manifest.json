@@ -1,6 +1,6 @@
 {
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-DXG7z9Gb.js",
+    "file": "assets/index-BAnaCi6M.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "ld-admin-design/component/design-switch/index.js": {
-    "file": "assets/index-BXdcXtbL.js",
+    "file": "assets/index-tKP3vNiw.js",
     "name": "index",
     "src": "ld-admin-design/component/design-switch/index.js",
     "isDynamicEntry": true,
@@ -24,7 +24,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-SxOael_a.js",
+    "file": "assets/index-CEYec859.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -39,7 +39,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DxMcYwIC.js",
+    "file": "assets/index-C83hbmt0.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -54,7 +54,7 @@
     "isDynamicEntry": true
   },
   "main.js": {
-    "file": "assets/ld-proba-N7hOSwuN.js",
+    "file": "assets/ld-proba-D5hlT7IU.js",
     "name": "ld-proba",
     "src": "main.js",
     "isEntry": true,
