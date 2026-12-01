@@ -255,7 +255,8 @@ class HandoverService
                 'linkExpiresAt' => (new \DateTimeImmutable())->modify('+' . $days . ' days')->format(\DATE_ATOM),
             ]], $c);
             $downloadUrl = $this->workflow->shopUrl($order, self::DOWNLOAD_PATH . $token, $c);
-            $this->send($handoverId, $artwork, $handover->getSupplierId(), $handover->getFiles() ?? [], $downloadUrl, $interfaceId ?? $handover->getInterfaceId(), $userId, $c);
+            // gleiche Version erneut: nie „NEUE DRUCKDATEN“ (replacesPrevious false)
+            $this->send($handoverId, $artwork, $handover->getSupplierId(), $handover->getFiles() ?? [], $downloadUrl, $interfaceId ?? $handover->getInterfaceId(), $userId, $c, true);
 
             return $this->toArray($this->loadHandover($handoverId, $c), $artwork, $c, $downloadUrl);
         });
@@ -484,7 +485,7 @@ class HandoverService
     /**
      * @param list<array<string, mixed>> $files
      */
-    private function send(string $handoverId, ProbaArtworkEntity $artwork, string $supplierId, array $files, ?string $downloadUrl, ?string $interfaceId, ?string $userId, Context $context): void
+    private function send(string $handoverId, ProbaArtworkEntity $artwork, string $supplierId, array $files, ?string $downloadUrl, ?string $interfaceId, ?string $userId, Context $context, bool $resend = false): void
     {
         $order = $artwork->getOrder();
         if ($this->supplierArtworkService === null || !method_exists($this->supplierArtworkService, 'send') || $order === null) {
@@ -501,7 +502,7 @@ class HandoverService
             'name' => (string) $f['name'], 'path' => $f['path'] ?? null,
             'url' => $downloadUrl !== null ? $downloadUrl . '/' . rawurlencode((string) $f['name']) : null, 'sha256' => $f['sha256'] ?? null,
         ], $files);
-        $replacesPrevious = $this->replacesPrevious($artwork->getId(), $handoverId, $supplierId, $context);
+        $replacesPrevious = !$resend && $this->replacesPrevious($artwork->getId(), $handoverId, $supplierId, $context);
         try {
             // replacesPrevious ab LieferLotse 0.15.0; ältere Fassungen ignorieren das zusätzliche Argument
             $transport = $this->supplierArtworkService->send($supplierId, $order->getId(), $payload, $interfaceId, $context, $handoverId, $replacesPrevious);

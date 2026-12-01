@@ -790,6 +790,10 @@ def test_exchange():
     # Link nach der Übergabe: wird zur Anfrage
     st, view = s('GET', f'/ld-proba/artwork-link/{token}')
     R.check('Link nach der Übergabe: open mit exchange true', st == 200 and view['state'] == 'open' and view.get('exchange') is True, view.get('state'))
+    if valid:
+        R.check('Schema Link mit exchange', not valid(view, 'artwork-link.schema.json'), valid(view, 'artwork-link.schema.json'))
+    with open('/tmp/proba-shoptest-link-exchange.json', 'w') as fh:   # Vorlage für fixtures/link/datentausch.json
+        json.dump(view, fh, ensure_ascii=False, indent=2)
     st, up = s.upload('vom-kunden.pdf', pdf(1000, 1000, bleed=2), {'linkToken': token})
     st, res = s('POST', f'/ld-proba/artwork-link/{token}/attach', {'uploadId': up['id']})
     akte = kernel({'action': 'artwork', 'artworkId': pl['id']})['result']
@@ -884,6 +888,9 @@ def test_supplier_order():
     so4 = kernel({'action': 'supplierOrder', 'orderId': o['id'], 'supplierId': supplier, 'lineItemIds': lines})['result']
     R.check('Bestellung danach mit dem Link der neuen Übergabe', r['ok'] and len(so4['artworkFiles']) == 2
             and all(f['url'].startswith(r['result']['downloadUrl'] + '/') for f in so4['artworkFiles']), so4['artworkFiles'])
+    if r['ok']:
+        rs = kernel({'action': 'resend', 'handoverId': r['result']['id']})
+        R.check('erneut senden derselben Version: replacesPrevious false', rs['ok'] and log(pr['id'], 'handover.sent')[-1] == 'false', log(pr['id'], 'handover.sent'))
 
 
 def cleanup():
