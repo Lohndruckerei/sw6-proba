@@ -1,7 +1,8 @@
 /**
  * Aktionen der Akte (B4): nur was der Server in `allowedActions` erlaubt (Stand und Recht ld_proba.editor).
  * Eine Hauptaktion je Stand (primär), die übrigen als Nebenaktionen. B5: Datei hochladen bzw. zuordnen.
- * Freigeben, Korrekturabzug, Übergeben und Datentausch folgen mit B6–B7.
+ * B6: Freigeben (Hauptaktion in der Prüfung), Korrekturabzug senden, Erinnerungen neu starten.
+ * Übergeben und Datentausch folgen mit B7.
  *
  * Ereignisse: done(artwork) nach Erfolg, conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
  */
@@ -10,7 +11,12 @@ const PRIMARY = {
     customer_action: 'resume',
     missing: 'upload',
     external_pending: 'upload',
+    manual_review: 'approve',
+    in_work: 'approve',
 };
+
+/** Aktionen mit kleinem Textdialog (lp-note-modal) */
+const NOTE_MODES = ['note', 'resume', 'approve', 'approval_request', 'approval_reminders_restart'];
 
 export default {
     template: `
@@ -37,7 +43,7 @@ export default {
         @conflict="fail"
     />
     <lp-note-modal
-        v-if="open === 'note' || open === 'resume'"
+        v-if="noteModes.includes(open)"
         :artwork="artwork"
         :mode="open"
         @close="open = null"
@@ -66,7 +72,17 @@ export default {
     data() {
         return {
             open: null,
-            icons: { upload: 'regular-upload', resume: 'regular-play', reject: 'regular-times-circle', question: 'regular-question-circle', note: 'regular-file-text' },
+            noteModes: NOTE_MODES,
+            icons: {
+                approve: 'regular-checkmark-s',
+                upload: 'regular-upload',
+                resume: 'regular-play',
+                approval_request: 'regular-paper-plane',
+                approval_reminders_restart: 'regular-sync',
+                reject: 'regular-times-circle',
+                question: 'regular-question-circle',
+                note: 'regular-file-text',
+            },
         };
     },
 
@@ -80,7 +96,8 @@ export default {
         /** Reihenfolge: Hauptaktion zuerst, dann Datei, Fehlermeldung, Rückfrage, Notiz */
         actions() {
             const allowed = this.artwork.allowedActions || [];
-            const order = ['upload', 'resume', 'reject', 'question', 'note'].filter((action) => allowed.includes(action));
+            const order = ['approve', 'upload', 'resume', 'approval_request', 'approval_reminders_restart', 'reject', 'question', 'note']
+                .filter((action) => allowed.includes(action));
             const primary = this.primary;
 
             return primary && order.includes(primary) ? [primary, ...order.filter((action) => action !== primary)] : order;
