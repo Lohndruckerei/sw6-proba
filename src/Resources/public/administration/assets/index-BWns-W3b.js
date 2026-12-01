@@ -1,4 +1,4 @@
-import{o as a,w as i,i as s}from"./ld-proba-C_CSpEt_.js";const l={template:`
+import{o as a,w as i,i as s}from"./ld-proba-DK1jpATZ.js";const l={template:`
 <div class="lp-workspace-frame" :class="lpDesignClass">
     <header class="lp-workspace-frame__bar">
         <slot name="brand">
@@ -47,6 +47,7 @@ import{o as a,w as i,i as s}from"./ld-proba-C_CSpEt_.js";const l={template:`
         <mt-button
             v-if="!inWindow"
             v-tooltip="$tc('lp-design.workspace.openWindowHelp')"
+            class="lp-workspace-frame__window"
             variant="secondary"
             size="small"
             @click="openWindow"
