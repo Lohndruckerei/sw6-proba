@@ -6,6 +6,7 @@ namespace Lohndruckerei\Proba\Controller\Admin;
 
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverEntity;
+use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
@@ -29,7 +30,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Admin-API des Arbeitsplatzes laut docs/contract/admin-api.yaml (0.1 Stufe 3; 0.2 Freigeben/Übergeben;
- * 0.4 Korrekturabzug).
+ * 0.4 Korrekturabzug; 0.6 Datentausch).
  *
  * Die Rechte prüft Shopware über `_acl` je Route (`ld_proba.viewer` lesen, `ld_proba.editor` handeln,
  * `ld_proba.release` an Produktion bzw. Lieferant übergeben); die Dienste
@@ -197,7 +198,8 @@ class ProbaWorkspaceController
         return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
             // Früh melden, wenn die Position keine neue Version annimmt (statt erst nach dem Hochladen)
             $artwork = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->workflow->load($artworkId, $c));
-            if (!\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true)) {
+            // 0.6: nach der Übergabe (released, exchange_requested) als Datentausch-Anfrage bzw. direkt ersetzen
+            if (!\in_array($artwork->getStatus(), ArtworkVersionService::ACCEPTS_VERSION, true) && !\in_array($artwork->getStatus(), ExchangeRules::STATUSES, true)) {
                 throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), 'upload');
             }
             $body = $this->body($request);
@@ -327,6 +329,30 @@ class ProbaWorkspaceController
             $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->workflow->load($artworkId, $c));
             $body = $this->body($request, false);
             $this->approvalReminders->restart($artworkId, self::optionalString($body, 'reason', 1000), $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        });
+    }
+
+    /**
+     * Datentausch nach der Übergabe entscheiden (0.6): accept → angefragte Version aktuell, decline → zurück auf released.
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/exchange/decide', name: 'api.action.ld-proba.artwork.exchange.decide', defaults: ['_acl' => [self::RELEASE]], methods: ['POST'])]
+    public function exchangeDecide(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $body = $this->body($request);
+            if (!\is_string($body['decision'] ?? null)) {
+                throw UploadException::invalid('decision');
+            }
+            $this->versions->decideExchange(
+                $artworkId,
+                self::requiredVersionId($body),
+                $body['decision'],
+                self::optionalString($body, 'note', 1000),
+                self::optionalString($body, 'text', 5000),
+                $context
+            );
 
             return new JsonResponse($this->query->artwork($artworkId, $context));
         });
