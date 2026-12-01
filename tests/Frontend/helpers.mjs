@@ -40,7 +40,7 @@ export function loadFakeFixtures() {
         options: loadFixture('options'),
         uploads: Object.fromEntries(Object.entries(UPLOAD_FIXTURES).map(([k, f]) => [k, loadFixture(`upload/${f}`)])),
         quickCheck: { formatGeaendert: loadFixture('quick-check/format-geaendert') },
-        link: { fehlermeldungOffen: loadFixture('link/fehlermeldung-offen') },
+        link: { fehlermeldungOffen: loadFixture('link/fehlermeldung-offen'), datentausch: loadFixture('link/datentausch') },
         approval: Object.fromEntries(Object.entries(APPROVAL_FIXTURES).map(([k, f]) => [k, loadFixture(`approval/${f}`)])),
     };
 }

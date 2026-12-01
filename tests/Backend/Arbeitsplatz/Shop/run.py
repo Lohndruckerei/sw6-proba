@@ -106,7 +106,10 @@ def setup_order():
     c = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')   # Korrekturabzug (0.4)
     d = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')   # freigeben und übergeben (0.2)
     e = s.mensura(ALU, 1000, 700, per=5)                          # Beschnitt fehlt: Freigabe gesperrt
-    for li, data in ((a, pdf(trim=False)), (c, pdf(1000, 1000, bleed=2)), (d, pdf(1000, 1000, bleed=2)), (e, pdf(trim=False))):
+    f = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')   # an Test-Lieferanten übergeben, Datentausch (0.6)
+    g = s.mensura(ALU, 1000, 700, per=5)                          # Material ohne Lieferanten: Ziel offen
+    for li, data in ((a, pdf(trim=False)), (c, pdf(1000, 1000, bleed=2)), (d, pdf(1000, 1000, bleed=2)), (e, pdf(trim=False)),
+                     (f, pdf(1000, 1000, bleed=2)), (g, pdf(bleed=5))):
         st, up = s.upload('datei.pdf', data, {'lineItemId': li})
         s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
     s('PATCH', f'/ld-proba/cart/line-item/{b}/artwork', {'delivery': 'later'})
@@ -117,7 +120,7 @@ def setup_order():
     arts = {x['lineItem']: x for x in kernel({'action': 'artworks', 'orderId': o['id']})['result']}
     R.check('Einordnung: manual_review und missing', arts[a]['status'] == 'manual_review' and arts[b]['status'] == 'missing', arts)
     R.check('Mit Datencheck: manual_review (Korrekturabzug, Freigabe)', arts[c]['status'] == 'manual_review' and arts[d]['status'] == 'manual_review', (arts[c], arts[d]))
-    return o, arts[a], arts[b], {'approval': arts[c], 'release': arts[d], 'blocked': arts[e]}
+    return o, arts[a], arts[b], {'approval': arts[c], 'release': arts[d], 'blocked': arts[e], 'supplier': arts[f], 'open': arts[g]}
 
 
 def test_read(ed, o, art, later):
@@ -277,30 +280,130 @@ def test_approve_release(ed, rel, viewer, more):
     R.check('Bearbeiter ohne Recht release: übergeben 403', st == 403, (st, res))
     st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': version, 'supplierId': 'kein-id'})
     R.check('supplierId ungültig: 400', st == 400 and code(res) == 'PROBA__REQUEST_INVALID', (st, res))
+    if not SUPPLIERS:
+        print('  (keine Test-Lieferanten für „Folie“ – Übergeben übersprungen)')
+        return
+    # intern: Standard des Materials ist INTERN → Übergabe an Opus, ohne Link, nicht erneut sendbar
     st, akte = rel('GET', f"/artwork/{pos['id']}")
-    dest = akte.get('destination')
-    print(f"  (Ziel laut Akte: {json.dumps(dest, ensure_ascii=False)[:200]})")
-    st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': version, 'note': 'per Klick übergeben'})
-    if dest and dest.get('target'):
-        R.check('übergeben: released, Übergabe in der Akte, Schema', st == 200 and res['status'] == 'released' and len(res['handovers']) == 1
-                and not VALID(res, 'admin-artwork.schema.json'), (st, VALID(res, 'admin-artwork.schema.json') if st == 200 else res))
-        handover = res['handovers'][0] if st == 200 else None
-        if handover and handover.get('target') == 'supplier':
-            st, res = rel('POST', f"/handover/{handover['id']}/resend", {'extendLinkDays': 10})
-            R.check('Lieferant: erneut senden 200 mit Akte', st == 200 and res['artworkId'] == pos['id'], (st, res))
-        elif handover:
-            st, res = rel('POST', f"/handover/{handover['id']}/resend", {})
-            R.check('intern: erneut senden 409 NOT_RESENDABLE mit Akte (über die Übergabe)', st == 409 and code(res) == 'PROBA__HANDOVER_NOT_RESENDABLE'
-                    and res['errors'][0]['meta']['artwork']['artworkId'] == pos['id'], (st, res))
-        if handover:
-            st, res = ed('POST', f"/handover/{handover['id']}/resend", {})
-            R.check('Bearbeiter ohne Recht release: erneut senden 403', st == 403, (st, res))
-            st, res = rel('POST', f"/handover/{handover['id']}/resend", {'extendLinkDays': 400})
-            R.check('extendLinkDays über 365: 400', st == 400, (st, res))
-    else:
-        R.check('Ziel offen: 409 TARGET_OPEN mit Akte', st == 409 and code(res) == 'PROBA__TARGET_OPEN' and res['errors'][0]['meta']['artwork']['artworkId'] == pos['id'], (st, res))
+    R.check('Akte: release erlaubt, Ziel wählbar mit Standard', 'release' in akte['allowedActions'] and (akte.get('destination') or {}).get('chooseable') is True
+            and (akte.get('destination') or {}).get('target') is not None, (akte['allowedActions'], akte.get('destination')))
+    st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': version, 'note': 'intern drucken'})
+    handover = res['handovers'][0] if st == 200 and res.get('handovers') else {}
+    R.check('intern übergeben: released, Übergabe an opus ohne Link, Schema', st == 200 and res['status'] == 'released' and handover.get('target') == 'opus'
+            and not handover.get('linkActive') and not VALID(res, 'admin-artwork.schema.json'), (st, VALID(res, 'admin-artwork.schema.json') if st == 200 else res, handover))
+    if handover:
+        st, res = rel('POST', f"/handover/{handover['id']}/resend", {})
+        R.check('intern: erneut senden 409 NOT_RESENDABLE mit Akte (über die Übergabe)', st == 409 and code(res) == 'PROBA__HANDOVER_NOT_RESENDABLE'
+                and res['errors'][0]['meta']['artwork']['artworkId'] == pos['id'], (st, res))
     st, res = rel('POST', '/handover/' + uuid.uuid4().hex + '/resend', {})
     R.check('unbekannte Übergabe: 404', st == 404 and code(res) == 'PROBA__HANDOVER_NOT_FOUND', (st, res))
+
+    # Material ohne Lieferanten: Ziel offen
+    opn = more['open']
+    st, akte = ed('GET', f"/artwork/{opn['id']}")
+    if akte['status'] in ('manual_review', 'in_work'):
+        st, akte = ed('POST', f"/artwork/{opn['id']}/approve", {'versionId': akte['currentVersionId']})
+    if ALU_HAS_SUPPLIERS:
+        print('  (Material „Aluverbund“ hat Lieferanten – Fall „Ziel offen“ übersprungen)')
+    else:
+        st, res = rel('POST', f"/artwork/{opn['id']}/release", {'versionId': akte['currentVersionId']})
+        R.check('Ziel offen: 409 TARGET_OPEN mit Akte', st == 409 and code(res) == 'PROBA__TARGET_OPEN' and res['errors'][0]['meta']['artwork']['artworkId'] == opn['id'], (st, res))
+
+
+def test_supplier_exchange(ed, rel, more):
+    section('Übergabe an den Test-Lieferanten (ohne Versand) und Datentausch (admin-api 0.6)')
+    if not SUPPLIERS.get('external'):
+        print('  (kein Lieferant ohne Schnittstelle artwork_out – übersprungen)')
+        return
+    pos = more['supplier']
+    st, akte = ed('GET', f"/artwork/{pos['id']}")
+    st, akte = ed('POST', f"/artwork/{pos['id']}/approve", {'versionId': akte['currentVersionId']})
+    v0 = akte['currentVersionId']
+    st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': v0, 'supplierId': SUPPLIERS['external']})
+    handover = res['handovers'][0] if st == 200 and res.get('handovers') else {}
+    R.check('an Test-Lieferanten übergeben: released, Übergabe supplier mit aktivem Link, Schema', st == 200 and res['status'] == 'released'
+            and handover.get('target') == 'supplier' and handover.get('supplierId') == SUPPLIERS['external']
+            and handover.get('linkActive') is True and not VALID(res, 'admin-artwork.schema.json'), (st, res if st != 200 else handover))
+    print(f"  (Weg der Übergabe: {handover.get('channel')}, Stand {handover.get('status')} – ohne artwork_out wird nichts versendet)")
+    if not handover:
+        return
+    st, res = ed('POST', f"/handover/{handover['id']}/resend", {})
+    R.check('Bearbeiter ohne Recht release: erneut senden 403', st == 403, (st, res))
+    st, res = rel('POST', f"/handover/{handover['id']}/resend", {'extendLinkDays': 400})
+    R.check('extendLinkDays über 365: 400', st == 400, (st, res))
+    st, res = rel('POST', f"/handover/{handover['id']}/resend", {'extendLinkDays': 30})
+    again = next((h for h in res.get('handovers', []) if h['id'] == handover['id']), {}) if st == 200 else {}
+    R.check('erneut senden: 200 mit Akte, Link aktiv und verlängert', st == 200 and res['artworkId'] == pos['id'] and again.get('linkActive') is True
+            and (again.get('linkExpiresAt') or '') >= (handover.get('linkExpiresAt') or ''), (st, res if st != 200 else again))
+
+    def staff_version(name):
+        data = pdf(1000, 1000, bleed=2, content='0 1 0 0 k 0 0 200 200 re f')
+        st, start = ed('POST', f"/artwork/{pos['id']}/upload", {'fileName': name, 'size': len(data)})
+        if st != 201:
+            return st, start
+        ed('PUT', f"/upload/{start['uploadId']}/chunk/0", raw=data, ctype='application/octet-stream')
+        cur = ed('GET', f"/artwork/{pos['id']}")[1]['currentVersionId']
+        return ed('POST', f"/upload/{start['uploadId']}/complete", {'artworkId': pos['id'], 'versionId': cur, 'reason': 'customer_by_mail'})
+
+    st, res = staff_version('tausch-1.pdf')
+    R.check('Upload nach der Übergabe an Lieferanten: Anfrage (exchange_requested), aktuelle Version bleibt, Schema',
+            st == 200 and res['status'] == 'exchange_requested' and res['currentVersionId'] == v0 and (res.get('exchange') or {}).get('versionId')
+            and not VALID(res, 'admin-artwork.schema.json'), (st, res if st != 200 else res.get('exchange')))
+    v1 = (res.get('exchange') or {}).get('versionId') if st == 200 else None
+    allowed_ed = res.get('allowedActions', []) if st == 200 else []
+    allowed_rel = rel('GET', f"/artwork/{pos['id']}")[1].get('allowedActions', [])
+    R.check('exchange_decide nur mit ld_proba.release angeboten', 'exchange_decide' in allowed_rel and 'exchange_decide' not in allowed_ed, (allowed_rel, allowed_ed))
+    st, res = ed('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1, 'decision': 'accept'})
+    R.check('Bearbeiter ohne Recht release: entscheiden 403', st == 403, (st, res))
+    st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1, 'decision': 'vielleicht'})
+    R.check('unbekannte Entscheidung: 422 DECISION_INVALID', st == 422 and code(res) == 'PROBA__DECISION_INVALID', (st, res))
+    st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1})
+    R.check('ohne decision: 400', st == 400 and code(res) == 'PROBA__REQUEST_INVALID', (st, res))
+    st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v0, 'decision': 'accept'})
+    R.check('nicht die offene Anfrage: 409 VERSION_OUTDATED mit Akte', st == 409 and code(res) == 'PROBA__VERSION_OUTDATED' and res['errors'][0]['meta']['artwork']['artworkId'] == pos['id'], (st, res))
+    st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1, 'decision': 'decline', 'text': 'Die Produktion läuft schon.', 'note': 'Lieferant hat schon gedruckt'})
+    R.check('ablehnen: zurück auf released, Anfrage rejected', st == 200 and res['status'] == 'released' and res.get('exchange') is None
+            and next((f['status'] for f in res['files'] if f['id'] == v1), None) == 'rejected', (st, res if st != 200 else res['status']))
+    st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1, 'decision': 'accept'})
+    R.check('nach der Entscheidung: 409 STATUS_NOT_ALLOWED', st == 409 and code(res) == 'PROBA__STATUS_NOT_ALLOWED', (st, res))
+    st, res = staff_version('tausch-2.pdf')
+    v2 = (res.get('exchange') or {}).get('versionId') if st == 200 else None
+    st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v2, 'decision': 'accept', 'note': 'mit Lieferant geklärt'})
+    R.check('annehmen: neue Version aktuell, neu eingeordnet, Übergaben gesperrt, Schema', st == 200 and res['currentVersionId'] == v2 and res['status'] not in ('released', 'exchange_requested')
+            and all(h['status'] == 'superseded' and not h['linkActive'] for h in res['handovers']) and not VALID(res, 'admin-artwork.schema.json'),
+            (st, res if st != 200 else (res['status'], [(h['status'], h['linkActive']) for h in res['handovers']])))
+
+
+SM_IDS = ['5053' + 'f' * 28, '5053' + 'e' * 28]   # eigene Test-Zeilen in ld_supplier_material (Prüfung nutzt 5052…)
+SUPPLIERS = {}
+ALU_HAS_SUPPLIERS = False
+TEST_SUPPLIER = '5053' + 'd' * 28   # eigener Test-Lieferant, wird beim Aufräumen gelöscht
+
+
+def mysql(q):
+    return sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q).stdout.strip()
+
+
+def setup_suppliers():
+    """Folie: INTERN als Standard und ein Lieferant ohne aktive Schnittstelle artwork_out (es geht nichts raus)."""
+    global ALU_HAS_SUPPLIERS
+    section('Lieferanten für „Folie“ (vorübergehend, ohne Versand)')
+    ALU_HAS_SUPPLIERS = mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{ALU['materialId']}')") not in ('', '0')
+    intern = mysql('SELECT HEX(id) FROM ld_supplier WHERE internal = 1 AND active = 1 ORDER BY name LIMIT 1')
+    if mysql(f"SELECT COUNT(*) FROM ld_supplier_material WHERE material_id = UNHEX('{FOLIE['materialId']}')") != '0':
+        print('  (Material „Folie“ hat schon Lieferanten – Übergeben übersprungen, damit nichts an echte Schnittstellen geht)')
+        return
+    if not intern:
+        print('  (kein interner Lieferant im LieferLotse)')
+        return
+    # eigener Test-Lieferant ohne Schnittstellen (also ohne artwork_out): Übergabe von Hand, es wird nichts versendet
+    st, res = ADMIN('POST', '/ld-supplier', {'id': TEST_SUPPLIER, 'supplierNumber': 'PROBA-AP-TEST', 'name': 'Proba Arbeitsplatztest (Lieferant)', 'active': True, 'internal': False})
+    external = TEST_SUPPLIER.upper() if R.check('Test-Lieferant ohne Schnittstelle angelegt', st in (200, 204), (st, res)) else None
+    rows = [(SM_IDS[0], intern, 1, 0)] + ([(SM_IDS[1], external, 0, 1)] if external else [])
+    mysql('INSERT INTO ld_supplier_material (id, supplier_id, material_id, is_default, priority, active, created_at) VALUES '
+          + ', '.join(f"(UNHEX('{i}'), UNHEX('{sup}'), UNHEX('{FOLIE['materialId']}'), {d}, {p}, 1, NOW(3))" for i, sup, d, p in rows))
+    SUPPLIERS.update({'intern': intern.lower(), 'external': external.lower() if external else None})
+    R.check('Test-Lieferanten angelegt (INTERN Standard, Lieferant ohne artwork_out)', True)
 
 
 def test_rights(viewer, nobody, art):
@@ -319,8 +422,15 @@ def test_rights(viewer, nobody, art):
     R.check('ohne Proba-Rechte: Akte 403', st == 403, (st, res))
 
 
+def cleanup_suppliers():
+    """Test-Lieferant und seine Material-Zeilen entfernen (auch Reste eines abgebrochenen Laufs)."""
+    mysql('DELETE FROM ld_supplier_material WHERE id IN (' + ', '.join(f"UNHEX('{i}')" for i in SM_IDS) + f") OR supplier_id = UNHEX('{TEST_SUPPLIER}')")
+    mysql(f"DELETE FROM ld_supplier WHERE id = UNHEX('{TEST_SUPPLIER}')")
+
+
 def cleanup():
     section('Aufräumen')
+    cleanup_suppliers()
     for o in ORDERS:
         ADMIN('DELETE', f'/order/{o}')
     tokens = ','.join(f"'staff:{u}'" for u in USERS)
@@ -339,6 +449,13 @@ def cleanup():
 
 
 if __name__ == '__main__':
+    import signal
+
+    def _stop(signum, frame):
+        raise SystemExit(f'abgebrochen (Signal {signum})')   # damit finally aufräumt
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _stop)
+    cleanup_suppliers()   # Reste eines abgebrochenen Laufs
     try:
         editor = User('editor', ['ld_proba.viewer', 'ld_proba.editor'] + READ + EDIT)
         viewer = User('viewer', ['ld_proba.viewer'] + READ)
@@ -352,7 +469,9 @@ if __name__ == '__main__':
             test_rights(viewer, nobody, art)
             test_link_days(editor, art)
             test_approval_request(editor, viewer, art, more)
+            setup_suppliers()
             test_approve_release(editor, releaser, viewer, more)
+            test_supplier_exchange(editor, releaser, more)
     finally:
         cleanup()
     print(f'\n{R.passed} bestanden, {R.failed} fehlgeschlagen')
