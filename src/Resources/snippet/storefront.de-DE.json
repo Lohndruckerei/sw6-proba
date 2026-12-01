@@ -155,7 +155,11 @@
                 "closed": "Für diese Position können Sie hier gerade keine neuen Daten hochladen.",
                 "contact": "Bitte senden Sie die Druckdaten an %mail% und geben Sie Ihre Bestellnummer an.",
                 "targetSafety": "Sicherheitsabstand",
-                "targetSafetyValue": "%mm% mm vom Rand – wichtige Inhalte bitte innerhalb"
+                "targetSafetyValue": "%mm% mm vom Rand – wichtige Inhalte bitte innerhalb",
+                "exchangeNotice": "Ihre Druckdaten sind schon in der Produktion. Neue Daten senden wir als Anfrage zum Tausch – wir prüfen, ob das noch geht, und melden uns.",
+                "attachExchange": "Tausch anfragen",
+                "attachHintExchange": "Bis wir entschieden haben, gilt die bisherige Datei. Geht der Tausch nicht mehr, melden wir uns bei Ihnen.",
+                "exchangeRequested": "Vielen Dank! Ihre Anfrage zum Datentausch ist angekommen. Wir melden uns, sobald wir entschieden haben."
             },
             "preview": {
                 "show": "Vorschau anzeigen",

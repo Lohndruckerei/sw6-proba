@@ -15,7 +15,7 @@
         'targetFormat', 'targetBleed', 'targetBleedValue', 'targetSafety', 'targetSafetyValue', 'targetQuantity', 'targetSides', 'sidesOne', 'sidesBoth',
         'uploadTitle', 'attach', 'attaching', 'attachHint', 'attachError', 'attachBlocked.noFile',
         'attachBlocked.uploading', 'attachBlocked.approval', 'attachBlocked.question', 'validUntil', 'invalid', 'expired', 'expiredAt', 'used',
-        'closed', 'contact'] %}
+        'closed', 'contact', 'exchangeNotice', 'attachExchange', 'attachHintExchange', 'exchangeRequested'] %}
     {% set lpLinkTexts = {} %}
     {% for key in lpLinkKeys %}
         {% set lpLinkTexts = lpLinkTexts|merge({ ('link.' ~ key): ('ldProba.upload.link.' ~ key)|trans }) %}
