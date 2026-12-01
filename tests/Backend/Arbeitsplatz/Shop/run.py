@@ -346,10 +346,13 @@ def test_supplier_exchange(ed, rel, more):
         return ed('POST', f"/upload/{start['uploadId']}/complete", {'artworkId': pos['id'], 'versionId': cur, 'reason': 'customer_by_mail'})
 
     st, res = staff_version('tausch-1.pdf')
-    R.check('Upload nach der Übergabe an Lieferanten: Anfrage (exchange_requested), aktuelle Version bleibt, exchange_decide erlaubt',
+    R.check('Upload nach der Übergabe an Lieferanten: Anfrage (exchange_requested), aktuelle Version bleibt, Schema',
             st == 200 and res['status'] == 'exchange_requested' and res['currentVersionId'] == v0 and (res.get('exchange') or {}).get('versionId')
-            and 'exchange_decide' in res['allowedActions'] and not VALID(res, 'admin-artwork.schema.json'), (st, res if st != 200 else (res.get('exchange'), res['allowedActions'])))
+            and not VALID(res, 'admin-artwork.schema.json'), (st, res if st != 200 else res.get('exchange')))
     v1 = (res.get('exchange') or {}).get('versionId') if st == 200 else None
+    allowed_ed = res.get('allowedActions', []) if st == 200 else []
+    allowed_rel = rel('GET', f"/artwork/{pos['id']}")[1].get('allowedActions', [])
+    R.check('exchange_decide nur mit ld_proba.release angeboten', 'exchange_decide' in allowed_rel and 'exchange_decide' not in allowed_ed, (allowed_rel, allowed_ed))
     st, res = ed('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1, 'decision': 'accept'})
     R.check('Bearbeiter ohne Recht release: entscheiden 403', st == 403, (st, res))
     st, res = rel('POST', f"/artwork/{pos['id']}/exchange/decide", {'versionId': v1, 'decision': 'vielleicht'})
