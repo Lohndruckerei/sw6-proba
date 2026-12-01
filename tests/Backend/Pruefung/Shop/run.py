@@ -298,6 +298,18 @@ def test_deep_check(none_art, check_art):
             labels.get('fonts.embedded') in ('Schriften eingebettet', 'Fonts embedded') and labels.get('spot.unexpected') in ('Unerwartete Volltonfarben', 'Unexpected spot colours')
             and labels.get('transparency') in ('Transparenzen', 'Transparency'), labels)
     R.check('Status der Position bleibt manual_review', akte['status'] == 'manual_review', akte['status'])
+    # Admin-API 0.8: Prüfbericht in der Akte (files[].deepCheck), Werkzeuge ohne Serverpfade
+    dc = next((f.get('deepCheck') for f in akte['files'] if f['id'] == check_art['versionId']), None)
+    R.check('Akte: deepCheck done mit Ergebnissen, Werkzeugen (gs, qpdf, pdfcpu) und Dauer, ohne Pfade',
+            isinstance(dc, dict) and dc['status'] == 'done' and dc.get('summary') in ('warning', 'not_checked', 'error', 'ok')
+            and {x['key'] for x in dc.get('results', [])} >= {'color.profile', 'fonts.embedded', 'color.total_ink'}
+            and sorted(dc.get('tools', {})) == ['gs', 'pdfcpu', 'qpdf'] and all(set(t) == {'available', 'version'} for t in dc['tools'].values())
+            and isinstance(dc.get('durationMs'), int), dc)
+    none_akte = kernel({'action': 'artwork', 'artworkId': none_art['id']})['result']
+    R.check('Akte ohne Datencheck: deepCheck null', all(f.get('deepCheck', 'fehlt') is None for f in none_akte['files']), [f.get('deepCheck', 'fehlt') for f in none_akte['files']])
+    valid = schema_validator()
+    if valid:
+        R.check('Schema Akte mit deepCheck', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
 
 
 def test_query(o):
