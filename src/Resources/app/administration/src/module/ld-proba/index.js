@@ -1,0 +1,56 @@
+import './acl';
+import './proba.scss';
+import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
+import { WORKSPACE_ROUTE, FILE_ROUTE } from './constants';
+
+Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspace-page'));
+Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
+
+/**
+ * Modul „Proba“ (Druckdaten): Vollbild-Arbeitsplatz `#/proba/<bereich>` und Akte `#/proba/<bereich>/akte/<id>`
+ * (coreRoutes aus ld-admin-design, DESIGN.md 7.12) sowie ein Menüpunkt unter „Bestellungen“, der den Arbeitsplatz
+ * öffnet. Ordo verlinkt nur hierher (KONZEPT 2.6).
+ */
+Shopware.Module.register('ld-proba', {
+    type: 'plugin',
+    name: 'ld-proba',
+    title: 'ld-proba.general.mainMenuItem',
+    description: 'ld-proba.general.description',
+    color: '#0B6E79',
+    icon: 'regular-file-text',
+
+    routes: {
+        index: {
+            component: 'lp-index-page',
+            path: 'index',
+            meta: { privilege: 'ld_proba.viewer' },
+        },
+        ...workspaceRoutes({ component: 'lp-workspace-page', path: '/proba', privilege: 'ld_proba.viewer' }),
+    },
+
+    navigation: [
+        {
+            id: 'ld-proba',
+            parent: 'sw-order',
+            label: 'ld-proba.general.mainMenuItem',
+            color: '#0B6E79',
+            icon: 'regular-file-text',
+            path: 'ld.proba.index',
+            privilege: 'ld_proba.viewer',
+            position: 60,
+        },
+    ],
+});
+
+registerWorkspace({
+    route: WORKSPACE_ROUTE,
+    fileRoute: FILE_ROUTE,
+    privilege: 'ld_proba.viewer',
+    privilegePrefix: 'ld_proba.',
+    allowedForeign: [],
+    routes: [],
+    title: 'ld-proba.workspace.title',
+    icon: 'regular-file-text',
+    adminRoute: 'ld.proba.index',
+    order: 20,
+});

@@ -1,7 +1,93 @@
 {
     "ld-proba": {
         "general": {
-            "name": "Proba"
+            "name": "Proba",
+            "mainMenuItem": "Print files (Proba)",
+            "description": "Check print files, rejections, proofs and approval"
+        },
+        "index": {
+            "infoTitle": "Check print files in the workspace",
+            "info": "Print file checks run in the full-screen workspace without the Shopware menu. Best open it in its own window, e.g. on a second screen.",
+            "workspaceText": "Incoming, check, outgoing, release and archive with counters and a file per item.",
+            "openHere": "Open workspace",
+            "openWindow": "Open in own window"
+        },
+        "workspace": {
+            "title": "Print file check",
+            "backToArea": "Back to {area}",
+            "urgentLabel": "customer service",
+            "overdueWarn": "{count} item overdue | {count} items overdue",
+            "loadError": "The status could not be loaded: {detail}",
+            "unknownError": "Unknown error – please reload the page.",
+            "fileMissingTitle": "Item not found",
+            "customerService": {
+                "open": "Customer service: {count} open | Customer service: {count} open",
+                "none": "Customer service: nothing open",
+                "help": "Customer service cases: {missingData} × files missing after three reminders, {approval} × proof open after three reminders, {approvalExpired} × approval link expired. Click opens the list."
+            },
+            "summary": {
+                "total": "{count} item | {count} items",
+                "overdue": "{count} overdue | {count} overdue",
+                "dueToday": "{count} due today | {count} due today",
+                "customerService": "{count} for customer service | {count} for customer service"
+            },
+            "file": {
+                "loading": "Loading file …",
+                "title": "Order {orderNumber} · item {position}",
+                "summary": "Overview",
+                "status": "Status",
+                "customer": "Customer",
+                "product": "Product",
+                "quantity": "{quantity} pcs",
+                "version": "Current version",
+                "versionLabel": "Version {number}: {name}",
+                "noVersion": "No file yet"
+            },
+            "areas": {
+                "eingang": {
+                    "title": "Incoming",
+                    "info": "Items whose print files are still missing or announced, e.g. “coming via WeTransfer”. If a file arrives by e-mail, assign it to the item here.",
+                    "emptyTitle": "No missing print files",
+                    "emptyText": "Items still waiting for files appear here, e.g. announced via WeTransfer."
+                },
+                "pruefung": {
+                    "title": "Check",
+                    "info": "Queue of the manual check, most urgent first. Example: for “with data check” you review the file and report, tick off the checklist and approve or send a rejection.",
+                    "emptyTitle": "Nothing to check",
+                    "emptyText": "New uploads with data check or with errors in the quick check land here."
+                },
+                "ausgang": {
+                    "title": "Outgoing",
+                    "info": "Items waiting for the customer: rejection, question or proof. Example: after three reminders about the proof the item shows up as a customer service case.",
+                    "emptyTitle": "No customer needs to act",
+                    "emptyText": "Rejections, questions and proofs appear here until the customer answers."
+                },
+                "freigabe": {
+                    "title": "Release",
+                    "info": "Print-ready items: hand over to production (Opus) or a supplier and decide on file exchanges. Example: if new files arrive after the handover, decide here whether to swap them.",
+                    "emptyTitle": "Nothing to release",
+                    "emptyText": "Approved print files and handovers of the last 14 days appear here."
+                },
+                "archiv": {
+                    "title": "Archive",
+                    "info": "All items and versions. Search by order number, customer, company or file name, e.g. “10057” or “Miller Ltd”.",
+                    "emptyTitle": "Search for an item",
+                    "emptyText": "Search across all items comes with the lists. Until then, find items in their area."
+                }
+            }
+        },
+        "status": {
+            "missing": "Files missing",
+            "external_pending": "Files announced",
+            "checking": "Checking automatically",
+            "manual_review": "Manual review",
+            "in_work": "In work",
+            "customer_action": "New files needed",
+            "question": "Question to customer",
+            "awaiting_approval": "Awaiting proof approval",
+            "approved": "Approved",
+            "released": "Released",
+            "exchange_requested": "File exchange requested"
         }
     },
     "sw-flow": {

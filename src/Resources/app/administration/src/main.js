@@ -1,8 +1,8 @@
 // Admin-Design: generiert aus ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design (dort ändern, nicht hier)
 import './ld-admin-design';
 
-// Rechte ld_proba.* (Arbeitsplatz)
-import './module/ld-proba/acl';
+// Arbeitsplatz Datenprüfung: Modul ld-proba mit Rechten ld_proba.*, Vollbild-Arbeitsplatz #/proba/<bereich>
+import './module/ld-proba';
 
 import deDE from './snippet/de-DE.json';
 import enGB from './snippet/en-GB.json';

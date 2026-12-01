@@ -1,0 +1,61 @@
+// Proba-eigene Layouts (Arbeitsplatz Datenprüfung). Farben nur als Tokens (DESIGN.md 8), Raster 4 px.
+
+.lp-workspace-page {
+    &__service {
+        display: inline-flex;
+        align-items: center;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid var(--color-border-brand-selected, var(--lp-brand));
+            outline-offset: 2px;
+            border-radius: 99px;
+        }
+    }
+
+    &__error {
+        margin-bottom: 16px;
+    }
+
+    &__summary-line {
+        margin: 0;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__facts {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 8px 24px;
+        margin: 0;
+
+        dt {
+            color: var(--color-text-secondary-default);
+            font-size: 13px;
+        }
+
+        dd {
+            margin: 0;
+        }
+    }
+}
+
+.lp-index-page {
+    &__content {
+        padding: 24px;
+        max-width: 960px;
+    }
+
+    &__text {
+        margin: 0 0 16px;
+    }
+
+    &__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+}
