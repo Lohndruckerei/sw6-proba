@@ -98,7 +98,9 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
     }
 
     ctx() {
-        return { t: this.t, locale: this.options.locale, storefrontUrl: this.options.storefrontUrl };
+        // Im Konto eigene ID-Vorsilbe je Position, damit zwei offene Freigaben einer Bestellung sich nicht stören
+        const uid = this.options.orderLineItemId ? `lp-approval-${this.options.orderLineItemId}` : undefined;
+        return { t: this.t, locale: this.options.locale, storefrontUrl: this.options.storefrontUrl, uid };
     }
 
     render() {
