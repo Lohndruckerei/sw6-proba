@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -31,6 +31,9 @@ info:
     currentVersionId, requestedAt, source, note, target, supplierName} und Versionen mit Status `requested`; Route
     `POST /_action/ld-proba/artwork/{id}/exchange/decide` {versionId, decision accept|decline, note?, text?}
     (`ld_proba.release`); `allowedActions` um `exchange_decide`, `upload` auch in `released`. Nur Ergänzungen.
+    **0.7 (Entwurf, Druckdaten an der Lieferantenbestellung, uebergabe.md 5.)**: `handovers[].orderAttachment`
+    {supplierOrderNumber, sentAt}, wenn die Download-Links mit der Lieferantenbestellung des LieferLotse rausgingen.
+    Nur Ergänzungen.
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
