@@ -138,7 +138,10 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
   - `accept` (Benutzer: **neu prüfen, dann übergeben**): angefragte Version wird aktuell, bisherige `superseded`,
     Einordnung wie jede neue Version (K3; bei Mit Datencheck `manual_review`), alle Übergaben der Position
     `superseded` (alte Links gesperrt, L6). Danach freigeben und per Klick neu übergeben; bei Lieferanten sendet der
-    LieferLotse die neue Version (Mailvorlage mit Hinweis „neue Druckdaten, alte nicht verwenden“ ist Sache des LieferLotse).
+    LieferLotse die neue Version. Proba ruft dafür `send(…, replacesPrevious: true)` auf (sw6-lieferlotse 0.15.0,
+    bd848cd): Betreff beginnt mit „NEUE DRUCKDATEN – “, roter Hinweis „bisherige Druckdaten nicht verwenden, alte Links
+    gesperrt“ in der Mail bzw. in der Link-Liste bei FTP/SFTP und Portal; `details.replacesPrevious` kommt zurück.
+    Gilt für jede Übergabe an denselben Lieferanten nach einer früheren Übergabe einer anderen Version.
   - `decline`: angefragte Version `rejected`, zurück auf `released`, optional Nachricht an den Kunden.
   - Ereignis `proba.artwork.exchange_decided` {decision: accepted | declined, versionId, versionNumber, previousVersionId,
     target, supplierId}.
@@ -152,7 +155,7 @@ Entschieden (Benutzer, 2026-11-30, Q28–Q31):
 | Fall | Vorschlag | Änderung im LieferLotse |
 |---|---|---|
 | Lieferantenbestellung **noch nicht** gesendet | Proba hört auf `SupplierOrderBuiltEvent` und hängt für freigegebene Positionen die Download-Links an (`addArtworkFile(name, url)`) | keine (besteht) |
-| Lieferantenbestellung **schon** gesendet (Daten kamen später) | Proba ruft `SupplierArtworkService::send($supplierId, $orderId, $files[{name, path?, url?, sha256?}], ?$interfaceId, $ctx, ?$reference = handoverId)` → `TransportResult {success, message, details{channel, interfaceId, remotePaths[]/messageId, reference, manualTask?}}`. `path` relativ zum privaten Dateisystem, `url` = Proba-Download-Link | **neu** (Vorschlag LieferLotse): eigenes `ArtworkTransportInterface` neben dem bestehenden; Mail-Typ `lieferlotse_artwork` (Links, keine Anhänge); Ereignisse `lieferlotse.artwork.sent` / `.failed` mit files, channel, reference |
+| Lieferantenbestellung **schon** gesendet (Daten kamen später) | Proba ruft `SupplierArtworkService::send($supplierId, $orderId, $files[{name, path?, url?, sha256?}], ?$interfaceId, $ctx, ?$reference = handoverId, bool $replacesPrevious = false)` → `TransportResult {success, message, details{channel, interfaceId, remotePaths[]/messageId, reference, replacesPrevious, manualTask?}}`. `path` relativ zum privaten Dateisystem, `url` = Proba-Download-Link | **umgesetzt** (0.14.0, `replacesPrevious` seit 0.15.0 bd848cd): eigenes `ArtworkTransportInterface` neben dem bestehenden; Mailvorlage technisch `ld_supplier_artwork` (Variable `supplierOrder.artworkReplacesPrevious`); Ereignisse `lieferlotse.artwork.sent` / `.failed` mit files, channel, reference |
 | ohne LieferLotse | Mitarbeiter lädt das Paket herunter oder kopiert den Download-Link | – |
 
 **Weg wählbar** (Benutzer, 2026-11-30): Wie die Daten zum Lieferanten kommen, ist vielfältig (Link per Mail, FTP/SFTP,
