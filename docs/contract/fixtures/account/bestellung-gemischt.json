@@ -1,0 +1,153 @@
+{
+  "orderId": "0190d4e5f60718293a4b5c6d7e8f9001",
+  "orderNumber": "10080",
+  "items": [
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa001",
+      "position": 1,
+      "label": "Aluverbund 1000 × 700 mm, 5 Stück",
+      "quantity": 5,
+      "status": "missing",
+      "nextAction": "upload",
+      "canUpload": true,
+      "exchange": false,
+      "deliveryNote": "Der Liefertermin gilt ab Eingang der Druckdaten.",
+      "message": null,
+      "currentFile": null,
+      "exchangeRequest": null,
+      "target": { "widthMm": 1000, "heightMm": 700, "bleedMm": 5, "safetyMm": 3, "quantity": 5, "sides": 1, "cutType": "rectangular" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    },
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa002",
+      "position": 2,
+      "label": "Flyer DIN A5, 4/4-farbig, 500 Stück",
+      "quantity": 500,
+      "status": "customer_action",
+      "nextAction": "upload",
+      "canUpload": true,
+      "exchange": false,
+      "deliveryNote": null,
+      "message": {
+        "kind": "rejection",
+        "text": "In Ihrer Datei fehlt der Beschnitt. Bitte legen Sie 2 mm an jeder Seite an.",
+        "createdAt": "2026-12-01T09:10:00+01:00",
+        "author": "Jana"
+      },
+      "currentFile": {
+        "versionNumber": 1,
+        "fileName": "flyer-a5.pdf",
+        "uploadedAt": "2026-11-30T16:02:00+01:00",
+        "source": "customer",
+        "fileUrl": "/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa002/file",
+        "pageCount": 2
+      },
+      "exchangeRequest": null,
+      "target": { "widthMm": 148, "heightMm": 210, "bleedMm": 2, "safetyMm": 3, "quantity": 500, "sides": 2, "cutType": "rectangular" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    },
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa003",
+      "position": 3,
+      "label": "Banner PVC 3000 × 1000 mm, 1 Stück",
+      "quantity": 1,
+      "status": "awaiting_approval",
+      "nextAction": "approve",
+      "canUpload": false,
+      "exchange": false,
+      "deliveryNote": null,
+      "message": null,
+      "currentFile": {
+        "versionNumber": 2,
+        "fileName": "banner-korrekturabzug-v2.pdf",
+        "uploadedAt": "2026-12-01T08:30:00+01:00",
+        "source": "staff",
+        "fileUrl": "/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa003/file",
+        "pageCount": 1
+      },
+      "exchangeRequest": null,
+      "target": { "widthMm": 3000, "heightMm": 1000, "bleedMm": 10, "safetyMm": 3, "quantity": 1, "sides": 1, "cutType": "rectangular" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    },
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa004",
+      "position": 4,
+      "label": "Weiße Folie mit Druck 1000 × 1000 mm, 1 Stück",
+      "quantity": 1,
+      "status": "manual_review",
+      "nextAction": null,
+      "canUpload": true,
+      "exchange": false,
+      "deliveryNote": null,
+      "message": null,
+      "currentFile": {
+        "versionNumber": 1,
+        "fileName": "folie-motiv.pdf",
+        "uploadedAt": "2026-11-30T16:05:00+01:00",
+        "source": "customer",
+        "fileUrl": "/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa004/file",
+        "pageCount": 1
+      },
+      "exchangeRequest": null,
+      "target": { "widthMm": 1000, "heightMm": 1000, "bleedMm": 2, "safetyMm": 3, "quantity": 1, "sides": 1, "cutType": "roll" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    },
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa005",
+      "position": 5,
+      "label": "Aufkleber rund 50 mm, 250 Stück",
+      "quantity": 250,
+      "status": "released",
+      "nextAction": null,
+      "canUpload": true,
+      "exchange": true,
+      "deliveryNote": null,
+      "message": null,
+      "currentFile": {
+        "versionNumber": 1,
+        "fileName": "aufkleber-rund.pdf",
+        "uploadedAt": "2026-11-29T11:40:00+01:00",
+        "source": "customer",
+        "fileUrl": "/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa005/file",
+        "pageCount": 1
+      },
+      "exchangeRequest": {
+        "status": "declined",
+        "requestedAt": "2026-11-30T10:00:00+01:00",
+        "decidedAt": "2026-11-30T11:15:00+01:00",
+        "fileName": "aufkleber-rund-neu.pdf",
+        "text": "Die Aufkleber sind schon gedruckt. Bei Fragen melden Sie sich gern."
+      },
+      "target": { "widthMm": 50, "heightMm": 50, "bleedMm": 2, "safetyMm": 2, "quantity": 250, "sides": 1, "cutType": "freeform" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    },
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa006",
+      "position": 6,
+      "label": "Roll-up 850 × 2000 mm, 1 Stück",
+      "quantity": 1,
+      "status": "question",
+      "nextAction": "answer",
+      "canUpload": true,
+      "exchange": false,
+      "deliveryNote": null,
+      "message": {
+        "kind": "question",
+        "text": "Soll das Logo unten wirklich angeschnitten sein? Im Standfuß verschwinden etwa 10 cm.",
+        "createdAt": "2026-12-01T09:20:00+01:00",
+        "author": null
+      },
+      "currentFile": {
+        "versionNumber": 1,
+        "fileName": "rollup.pdf",
+        "uploadedAt": "2026-11-30T17:00:00+01:00",
+        "source": "customer",
+        "fileUrl": "/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa006/file",
+        "pageCount": 1
+      },
+      "exchangeRequest": null,
+      "target": { "widthMm": 850, "heightMm": 2000, "bleedMm": 5, "safetyMm": 3, "quantity": 1, "sides": 1, "cutType": "rectangular" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    }
+  ]
+}

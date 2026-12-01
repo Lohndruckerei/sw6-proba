@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Druckdaten im Kundenkonto (U8, U9, Store-API 0.7 Entwurf)",
+  "description": "Stand der Druckdaten je Bestellung für den angemeldeten Kunden. Nur eigene Bestellungen; fremde oder unbekannte → 404 PROBA__ORDER_NOT_FOUND. Positionen ohne Druck (requiresArtwork false) fehlen in items.",
+  "type": "object",
+  "required": [
+    "orderId",
+    "orderNumber",
+    "items"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "orderNumber": {
+      "type": "string"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "orderLineItemId",
+        "label",
+        "quantity",
+        "status",
+        "nextAction",
+        "canUpload",
+        "exchange",
+        "currentFile"
+      ],
+      "properties": {
+        "orderLineItemId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "ID der Bestellposition; Ziel für Upload (Target orderLineItemId) und attach"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "missing",
+            "external_pending",
+            "in_work",
+            "checking",
+            "manual_review",
+            "customer_action",
+            "question",
+            "awaiting_approval",
+            "approved",
+            "released",
+            "exchange_requested"
+          ],
+          "description": "Status der Position (KONZEPT 3.3). Den Text für Kunden wählt das Frontend aus seinen Snippets (z. B. manual_review und checking beide „in Prüfung“)"
+        },
+        "nextAction": {
+          "enum": [
+            "upload",
+            "approve",
+            "answer",
+            null
+          ],
+          "description": "Was der Kunde jetzt tun soll: upload = Daten fehlen oder neue Daten nötig (missing, external_pending, customer_action); approve = Korrekturabzug freigeben (awaiting_approval); answer = Rückfrage beantworten (question); null = nichts zu tun"
+        },
+        "canUpload": {
+          "type": "boolean",
+          "description": "Neue Daten senden möglich (U8). false z. B. bei offener Freigabe des Korrekturabzugs, solange ein Mitarbeiter „Übernahme offener Daten“ bearbeitet, oder bei storniertem Auftrag"
+        },
+        "exchange": {
+          "type": "boolean",
+          "description": "true: schon übergeben (released, exchange_requested); ein Upload wird zur Anfrage zum Datentausch (U9, wie artwork-link.exchange)"
+        },
+        "deliveryNote": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "z. B. „Der Liefertermin gilt ab Eingang der Druckdaten.“ bei missing/external_pending"
+        },
+        "message": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Letzte offene Nachricht an den Kunden: Fehlermeldung (customer_action) oder Rückfrage (question); sonst null",
+          "required": [
+            "kind",
+            "text",
+            "createdAt"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "rejection",
+                "question"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "author": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Vorname des Mitarbeiters oder null"
+            }
+          }
+        },
+        "currentFile": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Aktuelle Version; null, solange keine Daten da sind",
+          "required": [
+            "versionNumber",
+            "fileName",
+            "uploadedAt",
+            "source"
+          ],
+          "properties": {
+            "versionNumber": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "fileName": {
+              "type": "string"
+            },
+            "uploadedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "source": {
+              "enum": [
+                "customer",
+                "staff",
+                "link"
+              ],
+              "description": "staff = von uns bearbeitet bzw. zugeordnet; link = über den Link aus einer Mail; Upload aus dem Konto zählt als customer"
+            },
+            "fileUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Herunterladen bzw. Vorschau im Browser (relativ zur Storefront-URL); null bei offenen Daten ohne Vorschau"
+            },
+            "pageCount": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        },
+        "exchangeRequest": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Offene oder zuletzt entschiedene Anfrage zum Datentausch (U9); null, wenn es keine gibt",
+          "required": [
+            "status",
+            "requestedAt",
+            "fileName"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "open",
+                "accepted",
+                "declined"
+              ]
+            },
+            "requestedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "decidedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "fileName": {
+              "type": "string"
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Begründung des Mitarbeiters bei declined (in Kundensprache)"
+            }
+          }
+        },
+        "target": {
+          "description": "Sollwerte zur Anzeige und für die Schnellprüfung, wie artwork-link.schema.json target"
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "für den anderen Weg und Rückfragen (options.externalEmail)"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Kurzstand je Bestellung für die Bestellübersicht im Konto",
+      "required": [
+        "orderId",
+        "open",
+        "nextAction"
+      ],
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "open": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Anzahl Positionen mit nextAction ≠ null"
+        },
+        "nextAction": {
+          "enum": [
+            "upload",
+            "approve",
+            "answer",
+            null
+          ],
+          "description": "dringendste Aktion der Bestellung (approve vor upload vor answer)"
+        }
+      }
+    }
+  }
+}
