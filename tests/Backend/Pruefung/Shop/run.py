@@ -1230,6 +1230,13 @@ def cleanup():
             for media in {doc.get('documentMediaFileId'), doc.get('documentA11yMediaFileId')} - {None}:
                 ADMIN('DELETE', f'/media/{media}')
             sheets += 1
+    # Opus-Jobs der Testbestellungen ausdrücklich vor den Bestellungen löschen (Wunsch Opus), nicht nur über den Fremdschlüssel
+    if all_orders and mysql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'shopware' AND table_name = 'ld_opus_job'").stdout.strip() == '1':
+        where = 'order_id IN (' + ','.join(f"UNHEX('{x}')" for x in all_orders) + ')'
+        jobs = mysql(f'SELECT COUNT(*) FROM ld_opus_job WHERE {where}').stdout.strip()
+        if jobs not in ('', '0'):
+            mysql(f'DELETE FROM ld_opus_job WHERE {where}')
+            print(f'  {jobs} Opus-Jobs der Testbestellungen gelöscht')
     for oid in orders:
         st, _ = ADMIN('DELETE', f'/order/{oid}')
         if st not in (204, 404):
