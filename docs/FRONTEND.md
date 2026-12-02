@@ -36,7 +36,7 @@ Antwort von `approval`), bis dahin bleibt das Feld leer.
 
 ## Später
 - Partnerportal: Status „Warten auf Druckdaten“ mit Upload, Kundenfreigabe von Hinweisen und Korrekturabzügen (Übernahme offener Daten) – mit dem Partnerportal abstimmen
-- Kundenkonto: Druckdaten je Bestellung, neue Daten senden, Datentausch anfragen (U8, U9) – Stufe 6
+- Kundenkonto: Druckdaten je Bestellung, neue Daten senden, Datentausch anfragen (U8, U9) – Stufe 6, **Vertrag Store-API 0.7 freigegeben** (2026-12-01, Q35–Q40), Umsetzung offen
 - Kontur als Linie in der Vorschau (V4) – nach der Tiefenprüfung (Stufe 4)
 
 ## Prüfen
