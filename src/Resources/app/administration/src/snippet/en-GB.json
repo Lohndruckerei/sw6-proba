@@ -299,6 +299,9 @@
             "linkUntil": "link valid until {date}",
             "linkUsed": "link used on {date}",
             "orderAttachment": "sent with supplier order {number} ({date})",
+            "jobSheet": "Job sheet {number}",
+            "jobSheetHelp": "Opens the job sheet of this handover (PDF) in a new tab, e.g. to print it for production.",
+            "jobSheetError": "Job sheet missing: {error}",
             "exchangeTitle": "File exchange requested",
             "exchangeLine": "Version {number} is requested ({date}, {source}).",
             "messagesTitle": "Communication",
@@ -418,6 +421,57 @@
                 "placeholder": "e.g. reached customer by phone",
                 "submit": "Restart",
                 "success": "Reminders restarted."
+            },
+            "handoverNote": "Note (optional)",
+            "handoverNoteHelp": "Goes into the log, e.g. “customer needs delivery by Friday”.",
+            "handoverNotePlaceholder": "e.g. agreed with customer",
+            "release": {
+                "button": "Hand over …",
+                "help": "Passes the approved artwork on to production (internal) or to the supplier.",
+                "title": "Hand over artwork",
+                "intro": "The current version goes to the destination below. For a supplier, Proba sends the files via LieferLotse or creates a download link.",
+                "supplier": "Supplier",
+                "supplierHelp": "Only selectable without Ordo. The material's default supplier is preselected, e.g. “INTERN” for in-house production.",
+                "default": "default",
+                "interface": "Interface",
+                "interfaceHelp": "How the files reach the supplier, e.g. as a link by e-mail or as files via SFTP. The default interface is preselected.",
+                "transport": {
+                    "files": "files",
+                    "link": "link"
+                },
+                "choose": "Please choose a supplier",
+                "chooseNow": "The destination is open – please choose a supplier and hand over again.",
+                "ordoOpen": "Ordo has not set the destination of this item yet. Handing over is possible afterwards.",
+                "submit": "Hand over",
+                "success": "Artwork handed over."
+            },
+            "resend": {
+                "button": "Send again …",
+                "help": "Sends this handover to the supplier again or extends the download link, e.g. when it has expired.",
+                "title": "Send handover again",
+                "intro": "The existing link stays valid and is extended; the handover goes out again via the interface.",
+                "days": "Extend link by (days)",
+                "daysHelp": "From today, 1 to 365 days. Empty = plugin setting, e.g. 30.",
+                "daysPlaceholder": "Setting",
+                "submit": "Send again",
+                "success": "Handover sent again."
+            },
+            "exchange_decide": {
+                "button": "Decide file exchange …",
+                "help": "A new version arrived after the handover. Accept replaces the handed-over file, decline keeps it.",
+                "title": "Decide file exchange",
+                "intro": "Accept: the new version becomes current and is checked again, previous handovers are locked; then approve and hand over again. Decline: the handed-over version stays.",
+                "decision": "Decision",
+                "decisionHelp": "Check with the supplier or production first whether printing has started, e.g. by phone.",
+                "accept": "Accept – use the new version",
+                "decline": "Decline – keep the previous version",
+                "text": "Message to the customer (optional)",
+                "textHelp": "Sent to the customer by e-mail, e.g. why the exchange is no longer possible.",
+                "textPlaceholder": "e.g. Your order is already being printed.",
+                "submit_accept": "Accept",
+                "submit_decline": "Decline",
+                "successAccept": "New version accepted – please check and hand over again.",
+                "successDecline": "File exchange declined, the handed-over version stays."
             }
         },
         "upload": {

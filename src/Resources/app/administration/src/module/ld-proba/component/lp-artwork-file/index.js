@@ -1,4 +1,4 @@
-import { apiError, probaApi } from '../../api';
+import { apiError, fileBlob, probaApi } from '../../api';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 
 /**
@@ -237,6 +237,19 @@ export default {
                         <div v-if="handover.orderAttachment" class="lp-muted">
                             {{ $t('ld-proba.file.orderAttachment', { number: handover.orderAttachment.supplierOrderNumber, date: dateTime(handover.orderAttachment.sentAt) }) }}
                         </div>
+                        <div v-if="handover.jobSheet && handover.jobSheet.error" class="lp-muted">
+                            {{ $t('ld-proba.file.jobSheetError', { error: handover.jobSheet.error }) }}
+                        </div>
+                        <div v-if="canResend(handover) || hasJobSheet(handover)" class="lp-artwork-file__handover-actions">
+                            <mt-button v-if="hasJobSheet(handover)" variant="secondary" size="x-small" :is-loading="openingSheet === handover.id" :title="$tc('ld-proba.file.jobSheetHelp')" @click="openJobSheet(handover)">
+                                <mt-icon name="regular-external-link" size="12px" />
+                                {{ $t('ld-proba.file.jobSheet', { number: handover.jobSheet.documentNumber || '' }) }}
+                            </mt-button>
+                            <mt-button v-if="canResend(handover)" variant="secondary" size="x-small" :title="$tc('ld-proba.action.resend.help')" @click="resendHandover = handover">
+                                <mt-icon name="regular-sync" size="12px" />
+                                {{ $tc('ld-proba.action.resend.button') }}
+                            </mt-button>
+                        </div>
                     </li>
                 </ul>
             </mt-card>
@@ -276,6 +289,16 @@ export default {
             </mt-card>
         </div>
     </div>
+
+    <lp-handover-modal
+        v-if="resendHandover"
+        :artwork="artwork"
+        mode="resend"
+        :handover="resendHandover"
+        @close="resendHandover = null"
+        @done="onResent"
+        @conflict="resendHandover = null; $emit('conflict', $event)"
+    />
 </div>`,
 
     mixins: [Shopware.Mixin.getByName('notification')],
@@ -288,7 +311,7 @@ export default {
     },
 
     data() {
-        return { checking: null };
+        return { checking: null, resendHandover: null, openingSheet: null };
     },
 
     computed: {
@@ -416,6 +439,45 @@ export default {
 
         handoverState(status) {
             return HANDOVER_STATE[status] || 'off';
+        },
+
+        /** Erneut senden nur an Lieferanten, für die aktuelle Version und nicht ersetzt (sonst 409 HANDOVER_NOT_RESENDABLE) */
+        canResend(handover) {
+            return (this.artwork.allowedActions || []).includes('resend')
+                && handover.target === 'supplier'
+                && handover.status !== 'superseded'
+                && handover.versionId === this.artwork.currentVersionId;
+        },
+
+        hasJobSheet(handover) {
+            return !!(handover.jobSheet && handover.jobSheet.documentId && handover.jobSheet.deepLinkCode);
+        },
+
+        /** Auftragsblatt (Shopware-Dokument) über die Admin-API laden und in einem neuen Tab zeigen */
+        async openJobSheet(handover) {
+            const tab = window.open('', '_blank');
+            this.openingSheet = handover.id;
+            try {
+                const { blob } = await fileBlob(`/api/_action/document/${handover.jobSheet.documentId}/${handover.jobSheet.deepLinkCode}`);
+                const url = URL.createObjectURL(blob);
+                if (tab) {
+                    tab.location.href = url;
+                } else {
+                    window.open(url, '_blank');
+                }
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+            } catch (error) {
+                tab?.close();
+                this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-proba.workspace.unknownError') });
+            } finally {
+                this.openingSheet = null;
+            }
+        },
+
+        onResent(artwork) {
+            this.resendHandover = null;
+            this.createNotificationSuccess({ message: this.$tc('ld-proba.action.resend.success') });
+            this.$emit('update', artwork);
         },
 
         approvalState(state) {

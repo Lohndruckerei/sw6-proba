@@ -351,6 +351,13 @@
         }
     }
 
+    &__handover-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+    }
+
     &__results > li {
         display: flex;
         flex-wrap: wrap;
@@ -443,5 +450,21 @@
         display: flex;
         flex-wrap: wrap;
         gap: 12px;
+    }
+}
+
+/* Übergabe-Dialog (B7) */
+.lp-handover-modal__target {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    margin: 0 0 16px;
+
+    dt {
+        font-weight: 600;
+    }
+
+    dd {
+        margin: 0;
     }
 }

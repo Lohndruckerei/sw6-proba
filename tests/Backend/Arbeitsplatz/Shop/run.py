@@ -306,8 +306,18 @@ def test_approve_release(ed, rel, viewer, more):
     if not SUPPLIERS:
         print('  (keine Test-Lieferanten für „Folie“ – Übergeben übersprungen)')
         return
-    # intern: Standard des Materials ist INTERN → Übergabe an Opus, ohne Link, nicht erneut sendbar
     st, akte = rel('GET', f"/artwork/{pos['id']}")
+    if akte.get('destination') is None:
+        # Ordo aktiv und Position noch nicht zugeordnet (ordo_open): keine Übergabe, das Ziel bestimmt Ordo
+        st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': version})
+        R.check('Ordo hat das Ziel offen: 409 TARGET_OPEN mit Akte (destination null)', st == 409 and code(res) == 'PROBA__TARGET_OPEN'
+                and res['errors'][0]['meta']['artwork']['artworkId'] == pos['id'], (st, code(res)))
+        st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': version, 'supplierId': SUPPLIERS['intern']})
+        R.check('Ordo bestimmt das Ziel: supplierId 409 TARGET_FROM_ORDO', st == 409 and code(res) == 'PROBA__TARGET_FROM_ORDO', (st, code(res)))
+        ORDO.append(True)
+        print('  (Ordo bestimmt das Ziel und hat diese Position nicht zugeordnet – Übergaben übersprungen)')
+        return
+    # intern: Standard des Materials ist INTERN → Übergabe an Opus, ohne Link, nicht erneut sendbar
     R.check('Akte: release erlaubt, Ziel wählbar mit Standard', 'release' in akte['allowedActions'] and (akte.get('destination') or {}).get('chooseable') is True
             and (akte.get('destination') or {}).get('target') is not None, (akte['allowedActions'], akte.get('destination')))
     st, res = rel('POST', f"/artwork/{pos['id']}/release", {'versionId': version, 'note': 'intern drucken'})
@@ -337,6 +347,9 @@ def test_supplier_exchange(ed, rel, more):
     section('Übergabe an den Test-Lieferanten (ohne Versand) und Datentausch (admin-api 0.6)')
     if not SUPPLIERS.get('external'):
         print('  (kein Lieferant ohne Schnittstelle artwork_out – übersprungen)')
+        return
+    if ORDO:
+        print('  (Ordo bestimmt das Ziel – Übergabe an den Test-Lieferanten und Datentausch übersprungen)')
         return
     pos = more['supplier']
     st, akte = ed('GET', f"/artwork/{pos['id']}")
@@ -400,6 +413,7 @@ def test_supplier_exchange(ed, rel, more):
 SM_IDS = ['5053' + 'f' * 28, '5053' + 'e' * 28]   # eigene Test-Zeilen in ld_supplier_material (Prüfung nutzt 5052…)
 SUPPLIERS = {}
 ALU_HAS_SUPPLIERS = False
+ORDO = []   # gesetzt, wenn Ordo das Ziel bestimmt und die Testpositionen nicht zugeordnet hat (destination null)
 TEST_SUPPLIER = '5053' + 'd' * 28   # eigener Test-Lieferant, wird beim Aufräumen gelöscht
 
 

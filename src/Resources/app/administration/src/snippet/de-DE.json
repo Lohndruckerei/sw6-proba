@@ -299,6 +299,9 @@
             "linkUntil": "Link gültig bis {date}",
             "linkUsed": "Link benutzt am {date}",
             "orderAttachment": "mit Lieferantenbestellung {number} gesendet ({date})",
+            "jobSheet": "Auftragsblatt {number}",
+            "jobSheetHelp": "Öffnet das Auftragsblatt dieser Übergabe (PDF) in einem neuen Tab, z. B. zum Ausdrucken für die Produktion.",
+            "jobSheetError": "Auftragsblatt fehlt: {error}",
             "exchangeTitle": "Datentausch angefragt",
             "exchangeLine": "Version {number} ist angefragt ({date}, {source}).",
             "messagesTitle": "Kommunikation",
@@ -418,6 +421,57 @@
                 "placeholder": "z. B. Kunde telefonisch erreicht",
                 "submit": "Neu starten",
                 "success": "Erinnerungen neu gestartet."
+            },
+            "handoverNote": "Notiz (optional)",
+            "handoverNoteHelp": "Steht im Protokoll, z. B. „Kunde wünscht Lieferung bis Freitag“.",
+            "handoverNotePlaceholder": "z. B. mit Kunde abgestimmt",
+            "release": {
+                "button": "Übergeben …",
+                "help": "Gibt die freigegebenen Druckdaten an die Produktion (intern) bzw. an den Lieferanten weiter.",
+                "title": "Druckdaten übergeben",
+                "intro": "Die aktuelle Version geht an das Ziel unten. Bei einem Lieferanten sendet Proba die Daten über den LieferLotse bzw. legt einen Download-Link an.",
+                "supplier": "Lieferant",
+                "supplierHelp": "Nur ohne Ordo wählbar. Vorausgewählt ist der Standard-Lieferant des Materials, z. B. „INTERN“ für die eigene Produktion.",
+                "default": "Standard",
+                "interface": "Schnittstelle",
+                "interfaceHelp": "Wie die Daten zum Lieferanten kommen, z. B. als Link per E-Mail oder als Datei per SFTP. Vorausgewählt ist die Standard-Schnittstelle.",
+                "transport": {
+                    "files": "Dateien",
+                    "link": "Link"
+                },
+                "choose": "Bitte einen Lieferanten wählen",
+                "chooseNow": "Das Ziel ist offen – bitte einen Lieferanten wählen und erneut übergeben.",
+                "ordoOpen": "Ordo hat das Ziel dieser Position noch nicht festgelegt. Übergeben geht erst danach.",
+                "submit": "Übergeben",
+                "success": "Druckdaten übergeben."
+            },
+            "resend": {
+                "button": "Erneut senden …",
+                "help": "Sendet diese Übergabe noch einmal an den Lieferanten bzw. verlängert den Download-Link, z. B. wenn er abgelaufen ist.",
+                "title": "Übergabe erneut senden",
+                "intro": "Der bisherige Link bleibt gültig und wird verlängert; über die Schnittstelle geht die Übergabe noch einmal raus.",
+                "days": "Link verlängern um (Tage)",
+                "daysHelp": "Ab heute, 1 bis 365 Tage. Leer = Einstellung im Plugin, z. B. 30.",
+                "daysPlaceholder": "Einstellung",
+                "submit": "Erneut senden",
+                "success": "Übergabe erneut gesendet."
+            },
+            "exchange_decide": {
+                "button": "Datentausch entscheiden …",
+                "help": "Nach der Übergabe kam eine neue Version. Annehmen ersetzt die übergebene Datei, ablehnen behält sie.",
+                "title": "Datentausch entscheiden",
+                "intro": "Annehmen: Die neue Version wird aktuell und neu geprüft, die bisherigen Übergaben werden gesperrt; danach erneut freigeben und übergeben. Ablehnen: Die übergebene Version bleibt.",
+                "decision": "Entscheidung",
+                "decisionHelp": "Vorher beim Lieferanten bzw. in der Produktion klären, ob schon gedruckt wird, z. B. telefonisch.",
+                "accept": "Annehmen – neue Version verwenden",
+                "decline": "Ablehnen – bisherige Version behalten",
+                "text": "Nachricht an den Kunden (optional)",
+                "textHelp": "Geht per E-Mail an den Kunden, z. B. warum der Tausch nicht mehr möglich ist.",
+                "textPlaceholder": "z. B. Ihr Auftrag ist bereits im Druck.",
+                "submit_accept": "Annehmen",
+                "submit_decline": "Ablehnen",
+                "successAccept": "Neue Version angenommen – bitte erneut prüfen und übergeben.",
+                "successDecline": "Datentausch abgelehnt, die übergebene Version bleibt."
             }
         },
         "upload": {
