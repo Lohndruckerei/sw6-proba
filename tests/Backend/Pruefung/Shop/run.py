@@ -1060,8 +1060,9 @@ def test_portal():
     R.check('list für fremde Kunden bzw. ohne Kunden: leer', portal('list', customerIds=foreign).get('total') == 0 and portal('list', customerIds=[]).get('total') == 0)
     aid = item.get('approvalId')
     view = portal('view', approvalId=aid, customerIds=[cid], fileBase='/store-api/ld-partnerportal/approvals/' + str(aid))
-    R.check('viewById: approval.schema.json, Datei über die Route des Aufrufers', view.get('state') == 'open'
-            and (view.get('proof') or {}).get('preview', {}).get('fileUrl') == f'/store-api/ld-partnerportal/approvals/{aid}/file', view)
+    R.check('viewById: approval.schema.json, Datei über die Route des Aufrufers, orderId und lineItemId (3.1.1)', view.get('state') == 'open'
+            and (view.get('proof') or {}).get('preview', {}).get('fileUrl') == f'/store-api/ld-partnerportal/approvals/{aid}/file'
+            and view.get('orderId') == o['id'] and view.get('lineItemId') == p['lineItemId'], view)
     if valid and view.get('state'):
         R.check('Schema approval (Portal)', not valid(view, 'approval.schema.json'), valid(view, 'approval.schema.json'))
     R.check('viewById ohne fileBase: fileUrl null', (portal('view', approvalId=aid, customerIds=[cid]).get('proof') or {}).get('preview', {}).get('fileUrl') is None)
@@ -1073,7 +1074,8 @@ def test_portal():
     R.check('decideById fremd: 404', portal('decide', approvalId=aid, customerIds=foreign, body=body).get('error') == 'PROBA__APPROVAL_INVALID')
     res = portal('decide', approvalId=aid, customerIds=[cid], body={'versionId': p['versionId'], 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash'],
         'acknowledgements': [{'key': x['key']} for x in view.get('acknowledgements', [])], 'name': 'Proba Shoptest'})
-    R.check('decideById freigeben: approved, Position approved', res.get('state') == 'approved' and artworks(o['id'])[li]['status'] == 'approved', res)
+    R.check('decideById freigeben: approved, Position approved, mit orderId', res.get('state') == 'approved' and res.get('orderId') == o['id']
+            and artworks(o['id'])[li]['status'] == 'approved', res)
     chan = mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{p['id']}') AND action = 'approval.approved'").stdout.split()
     R.check('Protokoll channel portal', chan == ['portal'], chan)
     R.check('list: entschieden statt offen', portal('list', customerIds=[cid], filter={'state': 'open'}).get('total') == 0

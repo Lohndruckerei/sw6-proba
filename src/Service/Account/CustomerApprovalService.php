@@ -103,7 +103,7 @@ class CustomerApprovalService
     {
         [$approval, $artwork] = $this->find($approvalId, $customerIds, $context->getContext());
 
-        return $this->approvals->viewApproval($approval, $artwork, $context, $fileBase);
+        return self::withIds($this->approvals->viewApproval($approval, $artwork, $context, $fileBase), $artwork);
     }
 
     /**
@@ -131,7 +131,19 @@ class CustomerApprovalService
     {
         [$approval, $artwork] = $this->find($approvalId, $customerIds, $context->getContext());
 
-        return $this->approvals->decidePortal($approval, $artwork, $body, $context, $fileBase, $ip);
+        return self::withIds($this->approvals->decidePortal($approval, $artwork, $body, $context, $fileBase, $ip), $artwork);
+    }
+
+    /**
+     * 3.1.1: Bestellung und Position mitliefern, damit das Portal nicht über Bestellnummer und Position suchen muss.
+     *
+     * @param array<string, mixed> $view
+     *
+     * @return array<string, mixed>
+     */
+    private static function withIds(array $view, ProbaArtworkEntity $artwork): array
+    {
+        return ['orderId' => $artwork->getOrderId(), 'lineItemId' => $artwork->getOrderLineItemId()] + $view;
     }
 
     public static function matches(string $state, string $filter): bool
