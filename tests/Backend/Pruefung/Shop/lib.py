@@ -49,6 +49,25 @@ def sh(*args):
     return subprocess.run(['docker', 'exec', CONTAINER, *args], capture_output=True, text=True)
 
 
+_STOREFRONT_HOST = []
+
+
+def storefront(url_or_path, method='GET', body=None, headers=None):
+    """Storefront-Route aufrufen: immer über SHOP (localhost), mit dem Host der Shop-Domain, falls diese nicht localhost
+    ist (LD-DEV: Domain http://ld-dev.lan ist auf der VM nicht auflösbar, Shopware braucht sie aber für die Storefront)."""
+    from urllib.parse import urlsplit
+    if not _STOREFRONT_HOST:
+        urls = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', "SELECT url FROM sales_channel_domain WHERE url LIKE 'http%'").stdout.split()
+        hosts = [urlsplit(u).netloc for u in urls]
+        _STOREFRONT_HOST.append(None if not hosts or 'localhost' in hosts else hosts[0])
+    parts = urlsplit(url_or_path)
+    path = (parts.path or '/') + (('?' + parts.query) if parts.query else '')
+    h = dict(headers or {})
+    if _STOREFRONT_HOST[0]:
+        h['Host'] = _STOREFRONT_HOST[0]
+    return _http(SHOP + path, method, body, headers=h)
+
+
 def access_key():
     r = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', "SELECT access_key FROM sales_channel WHERE type_id=UNHEX('8A243080F92E4C719546314B577CF82B') LIMIT 1")
     return r.stdout.strip()
@@ -98,6 +117,16 @@ class Store:
         st, country = admin('POST', '/search/country', {'limit': 1, 'filter': [{'type': 'equals', 'field': 'iso', 'value': 'DE'}]})
         st, reg = self('POST', '/account/register', {'guest': True, 'salutationId': sal['data'][0]['id'], 'firstName': 'Proba', 'lastName': 'Shoptest',
             'email': f'proba-shoptest-{uuid.uuid4().hex[:6]}@example.com', 'storefrontUrl': SHOP, 'acceptedDataProtection': True,
+            'billingAddress': {'street': 'Teststraße 1', 'zipcode': '12345', 'city': 'Teststadt', 'countryId': country['data'][0]['id']}})
+        return reg.get('id') if isinstance(reg, dict) else None
+
+    def customer(self, admin):
+        """Angemeldeter Kunde mit Konto (kein Gast), für das Kundenkonto (Store-API 0.7). Nur Testdaten (Shoptest)."""
+        st, sal = admin('POST', '/search/salutation', {'limit': 1})
+        st, country = admin('POST', '/search/country', {'limit': 1, 'filter': [{'type': 'equals', 'field': 'iso', 'value': 'DE'}]})
+        st, reg = self('POST', '/account/register', {'guest': False, 'salutationId': sal['data'][0]['id'], 'firstName': 'Proba', 'lastName': 'Shoptest',
+            'email': f'proba-shoptest-{uuid.uuid4().hex[:6]}@example.com', 'password': 'shoptest-' + uuid.uuid4().hex[:12],
+            'storefrontUrl': SHOP, 'acceptedDataProtection': True,
             'billingAddress': {'street': 'Teststraße 1', 'zipcode': '12345', 'city': 'Teststadt', 'countryId': country['data'][0]['id']}})
         return reg.get('id') if isinstance(reg, dict) else None
 

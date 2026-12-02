@@ -119,17 +119,18 @@ class ArtworkVersionService
      * @param list<array{uploadId: string, page: int, quantity: int}>|null $distribution vom Kunden (Link), sonst aus der Vorversion
      * @param list<array{uploadId: string, key: string, answer: string}>|null $answers Antworten zu den Seiten (Link)
      */
-    public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null): string
+    public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null, ?string $channel = null): string
     {
-        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->addVersionScoped($artwork, $upload, $source, $reason, $note, $keepDoneManualItems, $customerId, $scoped, $distribution, $answers));
+        return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->addVersionScoped($artwork, $upload, $source, $reason, $note, $keepDoneManualItems, $customerId, $scoped, $distribution, $answers, $channel));
     }
 
     /**
      * @param list<array{uploadId: string, page: int, quantity: int}>|null $distribution
      * @param list<array{uploadId: string, key: string, answer: string}>|null $answers
      */
-    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null): string
+    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null, ?string $channel = null): string
     {
+        $via = $channel !== null ? ['channel' => $channel] : [];
         if ($upload->getState() !== UploadState::CHECKED || $upload->getStoragePath() === null) {
             throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
         }
@@ -194,7 +195,7 @@ class ArtworkVersionService
         ];
         $this->artworkFileRepository->create([$file], $context);
         if ($request) {
-            return $this->requestExchange($artwork, $fileId, $versionNumber, $upload, $path, $source, $reason, $note, $userId, $customerId, $exchange, $context);
+            return $this->requestExchange($artwork, $fileId, $versionNumber, $upload, $path, $source, $reason, $note, $userId, $customerId, $exchange, $context, $via);
         }
         if ($previous instanceof ProbaArtworkFileEntity && $previous->getStatus() !== ArtworkFileStatus::REJECTED) {
             $this->artworkFileRepository->update([['id' => $previous->getId(), 'status' => ArtworkFileStatus::SUPERSEDED, 'supersededAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $context);
@@ -215,7 +216,7 @@ class ArtworkVersionService
         $actor = $userId !== null ? LogActor::USER : ($customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM);
         $this->logRepository->create([[
             'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'file.added',
-            'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $upload->getQuickCheckStatus()],
+            'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $upload->getQuickCheckStatus()] + $via,
             'reason' => mb_substr($reason, 0, 1000), 'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
         ]], $context);
         if ($previous instanceof ProbaArtworkFileEntity) {
@@ -262,7 +263,10 @@ class ArtworkVersionService
      *
      * @param array{mode: string, target: string|null, supplierId: string|null, supplierName: string|null, started: bool|null} $exchange
      */
-    private function requestExchange(ProbaArtworkEntity $artwork, string $fileId, int $versionNumber, ProbaUploadEntity $upload, string $path, string $source, string $reason, ?string $note, ?string $userId, ?string $customerId, array $exchange, Context $context): string
+    /**
+     * @param array<string, string> $via Weg im Protokoll (z. B. channel account)
+     */
+    private function requestExchange(ProbaArtworkEntity $artwork, string $fileId, int $versionNumber, ProbaUploadEntity $upload, string $path, string $source, string $reason, ?string $note, ?string $userId, ?string $customerId, array $exchange, Context $context, array $via = []): string
     {
         $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
         $older = $this->artworkFileRepository->searchIds((new Criteria())
@@ -278,12 +282,12 @@ class ArtworkVersionService
         $this->logRepository->create([
             [
                 'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'file.added',
-                'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $upload->getQuickCheckStatus(), 'status' => ArtworkFileStatus::REQUESTED],
+                'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $upload->getQuickCheckStatus(), 'status' => ArtworkFileStatus::REQUESTED] + $via,
                 'reason' => mb_substr($reason, 0, 1000), 'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
             ],
             [
                 'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'exchange.requested',
-                'newValue' => ['versionNumber' => $versionNumber, 'target' => $exchange['target'], 'started' => $exchange['started'], 'replacedRequests' => \count($older)],
+                'newValue' => ['versionNumber' => $versionNumber, 'target' => $exchange['target'], 'started' => $exchange['started'], 'replacedRequests' => \count($older)] + $via,
                 'reason' => 'Datentausch nach der Übergabe angefragt' . ($note !== null && trim($note) !== '' ? ': ' . mb_substr(trim($note), 0, 500) : ''),
                 'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
             ],
