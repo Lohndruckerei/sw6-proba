@@ -39,7 +39,7 @@ Plugin aus dem Hauptordner; die Bereiche arbeiten in eigenen Worktrees darunter 
 | Sitzung | Ordner auf LD-DEV (`~/projekte/sw6-entwicklung-lohndruckerei/…`) | Branch |
 |---|---|---|
 | Proba-Entwicklung (Hauptsitzung) | `sw6-proba` | `main` |
-| Proba Kern (Bereich Prüfung) | `sw6-proba/.claude/worktrees/pruefung` | `pruefung/<thema>` (zuletzt `pruefung/portal-approval`) |
+| Proba Kern (Bereich Prüfung) | `sw6-proba/.claude/worktrees/kern` | `kern/<thema>` (Bestand: `pruefung/<thema>`) |
 | Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/warteschlange`) |
 | Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/<thema>` (zuletzt `frontend/upload`) |
 
