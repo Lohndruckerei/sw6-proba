@@ -43,9 +43,64 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 - **Übernahme offener Daten**: Den Korrekturabzug des Mitarbeiters sieht der Kunde im Portal als Freigabe-Aufgabe.
 - **Kundenfreigabe von Hinweisen** (RGB, geringe Auflösung) auch im Portal möglich.
 - Freigaben über die geplanten Routen `POST /approvals/{id}/decide` (store-api.md Stufe 2). Proba stellt dafür
-  `ApprovalService::decide()` bereit.
+  den `CustomerApprovalService` bereit (3.1).
 - Neue Daten aus dem Portal: dieselbe Proba-Store-API wie im Shop (Upload + `attach` an eine Bestellposition).
 - Anzeige: Dateien mit Version, Vorschau, Checkliste in Kundensprache, Kommunikation (Fehlermeldungen, Rückfragen).
+
+### 3.1 Freigaben für das Partnerportal: `CustomerApprovalService` (Entwurf 0.1, Benutzer 2026-12-01)
+
+Öffentlicher Dienst (Service-ID = Klasse) für Plugins, die Freigaben **für angemeldete Geschäftskunden** zeigen und
+entscheiden, z. B. das Partnerportal (`sw6-partnerportal/docs/stufe-2-plan.md` 3). Es gibt **eine** Kundenprüfung in
+Proba: Die Bestellung muss einem der übergebenen `customerIds` gehören (`order_customer.customer_id`, Live-Version),
+sonst gilt die Freigabe als nicht gefunden. Das Kundenkonto (Store-API 0.7) nutzt dieselbe Prüfung mit dem einen
+angemeldeten Kunden. Rechte, Bereich und Firmenkonto prüft das aufrufende Plugin vorher. Entscheidungslogik, Wortlaut
+mit Hash, Hinweis-Bestätigungen, Protokoll und Ereignisse bleiben in Proba, genau wie beim Mail-Link.
+
+Aufruf nur, wenn Proba aktiv ist: Service `Lohndruckerei\Proba\Service\Account\CustomerApprovalService` aus dem
+Container holen (`on-invalid="null"`), keine Composer-Abhängigkeit, keine Proba-Klassen in Typangaben.
+
+```php
+list(array $customerIds, array $filter, Context $context): array
+// filter: state 'open' (Vorgabe) | 'decided' | 'all', page ≥ 1 (Vorgabe 1), limit 1–100 (Vorgabe 25)
+// → ['items' => list<ApprovalListItem>, 'total' => int, 'page' => int, 'limit' => int]
+
+viewById(string $approvalId, array $customerIds, SalesChannelContext $context, ?string $fileBase = null): array
+// → approval.schema.json; proof.preview.fileUrl = $fileBase . '/file' (Route des Aufrufers), ohne $fileBase null
+
+fileById(string $approvalId, array $customerIds, SalesChannelContext $context): array
+// → ['stream' => resource, 'fileName' => string, 'mimeType' => string, 'size' => int] Datei des Korrekturabzugs
+
+decideById(string $approvalId, array $customerIds, array $body, SalesChannelContext $context, ?string $ip = null, ?string $fileBase = null): array
+// Body wie POST /ld-proba/approval/{token}/decide (decision, versionId, approvalTextHash, acknowledgements[], name, comment)
+// → neuer Stand wie viewById
+```
+
+**ApprovalListItem**: `approvalId`, `orderId`, `orderNumber`, `lineItemId`, `label`, `position`, `versionNumber`,
+`fileName`, `state` (wie `approval.schema.json` state: `open`, `approved`, `rejected`, `expired`), `requestedAt`,
+`expiresAt`, `decidedAt` (null, solange offen). Je Position nur der jüngste Korrekturabzug; überholte (`superseded`)
+fehlen. `open` = state open; `decided` = approved oder rejected; `all` = alle vier. Sortiert: offen zuerst nach
+`expiresAt` (bald ablaufend oben), dann entschiedene nach `decidedAt` absteigend.
+
+**Fehler**: Der Dienst wirft `Lohndruckerei\Proba\Service\Upload\UploadException` mit den öffentlichen Eigenschaften
+`statusCode`, `errorCode`, `textKey`, `params`, `meta` (lesbar ohne Typangabe). Codes:
+- 404 `PROBA__APPROVAL_INVALID`: unbekannt, fremd (kein `customerIds`-Treffer) oder leere `customerIds`
+- wie decide: 409 `PROBA__APPROVAL_SUPERSEDED` (mit `meta.approval`), 409 `PROBA__APPROVAL_TEXT_CHANGED`,
+  410 `PROBA__APPROVAL_DECIDED`, 410 `PROBA__APPROVAL_EXPIRED`, 422 `PROBA__APPROVAL_MISSING`, 422 `PROBA__COMMENT_REQUIRED`
+- 422 `PROBA__UPLOAD_NOT_ALLOWED`: `uploadId` beim Ablehnen; neue Dateien aus dem Portal kommen später (Portal 5.5)
+- Den Text für den Kunden liefert `Lohndruckerei\Proba\Service\Text\ProbaTexts::get($textKey, $locale, $params)` bzw.
+  das aufrufende Plugin aus eigenen Snippets nach `errorCode`.
+
+**Protokoll und Quelle**: Entscheidung mit `channel: portal` („Kunde im Partnerportal“), Hinweis-Bestätigungen mit
+Quelle `portal`, Akteur Kunde mit der `customerId` der Bestellung (Annahme A1). Ereignisse wie beim Mail-Link
+(`proba.artwork.approved` mit `source: customer`, `proba.artwork.approval_declined`). Danach ist auch der Mail-Link
+entschieden (dieselbe Freigabe).
+
+**Annahmen (bis zur Bestätigung durch den Benutzer, leicht änderbar)**
+- A1: Im Protokoll steht die `customerId` der Bestellung, nicht der handelnde Portal-Benutzer; ein Feld
+  `actorName` (Name aus dem Portal) kann der Aufrufer später über `body.name` hinaus ergänzen.
+- A2: `fileById` gibt statt der Datei-ID die Datei als Strom zurück, weil das Portal die Datei-ID ohne Proba-Interna
+  nicht lesen könnte.
+- A3: Je Position nur der jüngste Korrekturabzug in der Liste (überholte fehlen).
 
 ## 4. Opus (Produktion)
 
