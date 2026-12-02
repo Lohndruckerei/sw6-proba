@@ -277,6 +277,65 @@
             "decidedMeanwhile": "A decision has already been made on this proof. Here is the current status.",
             "changed": "The proof has changed in the meantime. Please check it again.",
             "contact": "If you have any questions, write to us at %mail% and include your order number."
+        },
+        "account": {
+            "title": "Print data",
+            "statusLabel": "Status",
+            "status": {
+                "missing": "Print data still missing",
+                "external_pending": "Waiting for your print data (other way)",
+                "in_work": "We are working on your data",
+                "checking": "Being checked",
+                "manual_review": "Being checked",
+                "customer_action": "New print data needed",
+                "question": "Question for you",
+                "awaiting_approval": "Proof awaiting your approval",
+                "approved": "Approved for printing",
+                "released": "In production",
+                "exchange_requested": "Exchange requested"
+            },
+            "messageFrom": "Message from %name% on %date%",
+            "messageDate": "Our message of %date%",
+            "rejectionTitle": "What we need to change in your file",
+            "questionTitle": "Our question",
+            "answerByMail": "Please reply by email to %mail%.",
+            "answerSubject": "Question about item %position%: %label%",
+            "noFile": "No print data yet.",
+            "currentFile": "Current file (version %version%)",
+            "uploadedAt": "of %date%",
+            "sourceStaff": "edited by us",
+            "exchange": {
+                "open": "Your exchange request (%name%) of %date% is being checked. Until we have decided, the previous file remains valid.",
+                "accepted": "Your exchange (%name%) was accepted on %date%.",
+                "declined": "Unfortunately your exchange (%name%) was no longer possible on %date%."
+            },
+            "blocked": {
+                "in_work": "We are currently working on your data. Please send new data once we have contacted you.",
+                "awaiting_approval": "A proof for this item is waiting for your approval. Send new data there via “Request changes”.",
+                "order_closed": "This order is completed or cancelled. New data is no longer possible here."
+            },
+            "approvedUploadNote": "If you send new data now, the approval expires and we will check the new file.",
+            "openApproval": "View and approve proof",
+            "openUpload": "Send new data",
+            "openFirstUpload": "Upload print data",
+            "openExchange": "Request data exchange",
+            "send": "Send new data",
+            "sendExchange": "Request exchange",
+            "sendHint": "The new file replaces the previous one. We will check it and get back to you if anything is missing.",
+            "sending": "Sending …",
+            "sendError": "The data could not be sent. Please try again.",
+            "sent": "Thank you! Your new print data has arrived. We will check it and get back to you if anything is missing.",
+            "sentExchange": "Thank you! Your exchange request has arrived. We will get back to you as soon as we have decided.",
+            "error": {
+                "outdated": "There is a newer status for this item. Please check it and then send the data again.",
+                "notAllowed": "New data is currently not possible for this item. Here is the current status."
+            },
+            "badge": {
+                "upload": "Print data missing",
+                "approve": "Approval pending",
+                "answer": "Question"
+            },
+            "badgeMore": "(+%count% more)"
         }
     },
     "checkout": {

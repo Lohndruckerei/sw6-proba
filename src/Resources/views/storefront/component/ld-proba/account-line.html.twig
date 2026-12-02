@@ -1,0 +1,50 @@
+{#
+    Druckdaten einer Bestellposition im Kundenkonto (U8, U9, Vertrag 0.7). Eingebunden in den Bestelldetails unter
+    jeder Produktposition (component/line-item/type/product.html.twig). JS-Plugin LdProbaAccountLine lädt den Stand
+    (GET /ld-proba/account/order/{orderId}/artwork) und blendet Positionen ohne Druck aus.
+    Parameter: lpOrderId, lpOrderLineItemId.
+#}
+{% set lpAccountKeys = ['title', 'statusLabel', 'status.missing', 'status.external_pending', 'status.in_work', 'status.checking',
+    'status.manual_review', 'status.customer_action', 'status.question', 'status.awaiting_approval', 'status.approved',
+    'status.released', 'status.exchange_requested', 'messageFrom', 'messageDate', 'rejectionTitle', 'questionTitle',
+    'answerByMail', 'answerSubject', 'noFile', 'currentFile', 'uploadedAt', 'sourceStaff', 'exchange.open',
+    'exchange.accepted', 'exchange.declined', 'blocked.in_work', 'blocked.awaiting_approval', 'blocked.order_closed',
+    'approvedUploadNote', 'openApproval', 'openUpload', 'openFirstUpload', 'openExchange', 'send', 'sendExchange', 'sendHint',
+    'sending', 'sendError', 'sent', 'sentExchange', 'error.outdated', 'error.notAllowed'] %}
+{% set lpAccountTexts = {} %}
+{% for key in lpAccountKeys %}
+    {% set lpAccountTexts = lpAccountTexts|merge({ ('account.' ~ key): ('ldProba.account.' ~ key)|trans }) %}
+{% endfor %}
+{# Sperrgründe und Datentausch-Hinweis wie auf der Link-Seite #}
+{% for key in ['attachBlocked.noFile', 'attachBlocked.uploading', 'attachBlocked.approval', 'attachBlocked.question', 'attachHintExchange'] %}
+    {% set lpAccountTexts = lpAccountTexts|merge({ ('link.' ~ key): ('ldProba.upload.link.' ~ key)|trans }) %}
+{% endfor %}
+
+{% set lpAccountOptions = {
+    storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+    orderId: lpOrderId,
+    orderLineItemId: lpOrderLineItemId,
+    locale: app.request.locale|replace({ '_': '-' }),
+    texts: lpAccountTexts,
+    fake: lpFake ?? false
+} %}
+
+<div class="lp-account" data-ld-proba-account-line data-ld-proba-account-line-options="{{ lpAccountOptions|json_encode }}" hidden>
+    <div data-lp-account-body></div>
+    <div data-lp-account-notice></div>
+    <div class="lp-account__upload" data-lp-account-upload hidden>
+        {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
+            lpTarget: { orderLineItemId: lpOrderLineItemId },
+            lpContext: 'link'
+        } %}
+        <div data-lp-account-send-area></div>
+    </div>
+    <div class="lp-account__approval" data-lp-account-approval hidden></div>
+    {# Freigabe erst beim Klick einsetzen (sonst lädt jede Position einen Korrekturabzug) #}
+    <template data-lp-account-approval-template>
+        {% sw_include '@LdProba/storefront/component/ld-proba/approval.html.twig' with {
+            lpOrderLineItemId: lpOrderLineItemId,
+            lpToken: ''
+        } %}
+    </template>
+</div>

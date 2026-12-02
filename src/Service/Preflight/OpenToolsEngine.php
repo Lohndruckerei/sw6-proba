@@ -9,15 +9,15 @@ use Lohndruckerei\Proba\Service\Preflight\Rule\ColorProfileRule;
 use Lohndruckerei\Proba\Service\Preflight\Rule\DeepRuleInterface;
 use Lohndruckerei\Proba\Service\Preflight\Rule\FileReadableRule;
 use Lohndruckerei\Proba\Service\Preflight\Rule\FontsEmbeddedRule;
-use Lohndruckerei\Proba\Service\Preflight\Rule\PendingToolRule;
 use Lohndruckerei\Proba\Service\Preflight\Rule\SpotUnexpectedRule;
+use Lohndruckerei\Proba\Service\Preflight\Rule\TotalInkRule;
 use Lohndruckerei\Proba\Service\Preflight\Rule\TransparencyRule;
 
 /**
  * Tiefenprüfung mit den freien Werkzeugen (KONZEPT 3.5, entschieden für den Start) und PHP als Rückfall.
  *
- * Stand Gerüst: `file.readable` (qpdf), `color.profile`, `fonts.embedded`, `transparency`, `spot.unexpected`
- * (PHP-Leser); `color.total_ink` steht als offener Punkt in der Checkliste, bis die Ghostscript-Auswertung kommt.
+ * Regeln: `file.readable` (qpdf), `color.profile`, `fonts.embedded`, `transparency`, `spot.unexpected`
+ * (PHP-Leser), `color.total_ink` (Ghostscript, PRUEFREGELN 3.1; ohne Ghostscript offen in der Checkliste).
  * Prüfprofil: `rules[key].enabled = false` → `skipped`; `rules[key].severity` (`warning`/`error`) ersetzt die
  * Schwere eines beanstandeten Ergebnisses.
  */
@@ -53,7 +53,7 @@ class OpenToolsEngine implements PreflightEngineInterface
             new FontsEmbeddedRule(),
             new TransparencyRule(),
             new SpotUnexpectedRule(),
-            new PendingToolRule('color.total_ink', ToolLocator::GHOSTSCRIPT),
+            new TotalInkRule(),
         ];
     }
 

@@ -101,6 +101,50 @@ class ProbaStorefrontController
         return $this->private($this->storeApi->approvalPreview($token, $page, $context));
     }
 
+    // Kundenkonto (Store-API 0.7)
+
+    #[Route(path: '/ld-proba/account/artwork', name: 'frontend.ld-proba.account.artwork', methods: ['GET'])]
+    public function accountArtwork(Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountArtwork($request, $context));
+    }
+
+    #[Route(path: '/ld-proba/account/order/{orderId}/artwork', name: 'frontend.ld-proba.account.order.artwork', methods: ['GET'])]
+    public function accountOrderArtwork(string $orderId, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountOrderArtwork($orderId, $context, self::PREFIX));
+    }
+
+    #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/file', name: 'frontend.ld-proba.account.line-item.file', methods: ['GET'])]
+    public function accountLineItemFile(string $orderLineItemId, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountLineItemFile($orderLineItemId, $context));
+    }
+
+    #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/attach', name: 'frontend.ld-proba.account.line-item.attach', methods: ['POST'])]
+    public function accountLineItemAttach(string $orderLineItemId, Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountLineItemAttach($orderLineItemId, $request, $context, self::PREFIX));
+    }
+
+    #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/approval', name: 'frontend.ld-proba.account.line-item.approval', methods: ['GET'])]
+    public function accountApproval(string $orderLineItemId, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountApproval($orderLineItemId, $context, self::PREFIX));
+    }
+
+    #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/approval/file', name: 'frontend.ld-proba.account.line-item.approval.file', methods: ['GET'])]
+    public function accountApprovalFile(string $orderLineItemId, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountApprovalFile($orderLineItemId, $context));
+    }
+
+    #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/approval/decide', name: 'frontend.ld-proba.account.line-item.approval.decide', methods: ['POST'])]
+    public function accountApprovalDecide(string $orderLineItemId, Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountApprovalDecide($orderLineItemId, $request, $context, self::PREFIX));
+    }
+
     #[Route(path: '/ld-proba/upload/{uploadId}', name: 'frontend.ld-proba.upload.get', methods: ['GET'])]
     public function uploadGet(string $uploadId, SalesChannelContext $context): Response
     {

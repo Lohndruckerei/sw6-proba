@@ -732,6 +732,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             // Für die Link-Seite: „Neue Daten senden“ erst mit fertiger Datei und bestätigten Hinweisen
             const pages = this.pagesPayload();
             document.dispatchEvent(new CustomEvent(PROBA_LINK_ARTWORK, { detail: {
+                // Ziel des Bausteins, damit mehrere Bausteine auf einer Seite (Kundenkonto) auseinanderzuhalten sind
+                target: this.options.target,
+                // Element des Bausteins: im Konto gibt es je Position zwei (eigener Upload und der in der Freigabe)
+                sourceEl: this.el,
                 uploadIds: uploadIds(this.entries), openApprovals: this.openApprovals(), uploading: !!this.active,
                 acknowledgements: acknowledgements(this.entries),
                 // Vertrag 0.4: attach nimmt Aufteilung und Antworten (ohne uploadId, es gilt die angehängte Datei)

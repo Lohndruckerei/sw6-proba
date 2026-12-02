@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Controller\Store;
 
+use Lohndruckerei\Proba\Service\Account\ArtworkAccountService;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
@@ -44,7 +45,56 @@ class ProbaStoreApiController
         private readonly ArtworkLinkService $artworkLink,
         private readonly ApprovalService $approvals,
         private readonly ArtworkQueryService $query,
+        private readonly ArtworkAccountService $account,
     ) {
+    }
+
+    // Kundenkonto (Store-API 0.7): nur angemeldete Kunden, nur eigene Bestellungen
+
+    #[Route(path: '/store-api/ld-proba/account/artwork', name: 'store-api.ld-proba.account.artwork', methods: ['GET'])]
+    public function accountArtwork(Request $request, SalesChannelContext $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($request, $context) {
+            $ids = $request->query->all()['orderIds'] ?? [];
+
+            return new JsonResponse($this->account->summary(\is_array($ids) ? array_values($ids) : [$ids], $context));
+        });
+    }
+
+    #[Route(path: '/store-api/ld-proba/account/order/{orderId}/artwork', name: 'store-api.ld-proba.account.order.artwork', methods: ['GET'])]
+    public function accountOrderArtwork(string $orderId, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->account->order($orderId, $context, $prefix)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/file', name: 'store-api.ld-proba.account.line-item.file', methods: ['GET'])]
+    public function accountLineItemFile(string $orderLineItemId, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, fn () => $this->fileResponse($this->account->currentFileId($orderLineItemId, $context), $context));
+    }
+
+    #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/attach', name: 'store-api.ld-proba.account.line-item.attach', methods: ['POST'])]
+    public function accountLineItemAttach(string $orderLineItemId, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->account->attach($orderLineItemId, $this->body($request), $context, $prefix, $request->getClientIp())));
+    }
+
+    #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/approval', name: 'store-api.ld-proba.account.line-item.approval', methods: ['GET'])]
+    public function accountApproval(string $orderLineItemId, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->account->approval($orderLineItemId, $context, $prefix)));
+    }
+
+    #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/approval/file', name: 'store-api.ld-proba.account.line-item.approval.file', methods: ['GET'])]
+    public function accountApprovalFile(string $orderLineItemId, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, fn () => $this->fileResponse($this->account->approvalFileId($orderLineItemId, $context), $context));
+    }
+
+    #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/approval/decide', name: 'store-api.ld-proba.account.line-item.approval.decide', methods: ['POST'])]
+    public function accountApprovalDecide(string $orderLineItemId, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->account->decideApproval($orderLineItemId, $this->body($request), $context, $prefix, $request->getClientIp())));
     }
 
     #[Route(path: '/store-api/ld-proba/approval/{token}', name: 'store-api.ld-proba.approval', methods: ['GET'])]
@@ -62,25 +112,30 @@ class ProbaStoreApiController
     #[Route(path: '/store-api/ld-proba/approval/{token}/file', name: 'store-api.ld-proba.approval.file', methods: ['GET'])]
     public function approvalFile(string $token, SalesChannelContext $context): Response
     {
-        return $this->handle($context, function () use ($token, $context) {
-            $fileId = $this->approvals->proofFileId($token, $context);
-            ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($fileId, $context->getContext());
-            $response = new StreamedResponse(static function () use ($stream): void {
-                $out = fopen('php://output', 'wb');
-                if ($out !== false) {
-                    stream_copy_to_stream($stream, $out);
-                    fclose($out);
-                }
-                fclose($stream);
-            });
-            $response->headers->set('Content-Type', self::MIME[$file->getType() ?? ''] ?? 'application/octet-stream');
-            $response->headers->set('Content-Length', (string) $file->getSize());
-            $response->headers->set('X-Content-Type-Options', 'nosniff');
-            $response->headers->set('Content-Disposition', $response->headers->makeDisposition(ResponseHeaderBag::DISPOSITION_INLINE, $name, self::asciiFallback($name)));
-            $response->setPrivate();
+        return $this->handle($context, fn () => $this->fileResponse($this->approvals->proofFileId($token, $context), $context));
+    }
 
-            return $response;
+    /**
+     * Version zum Anzeigen im Browser bzw. Herunterladen (Name {Bestellung}_{Position}_v{Version}).
+     */
+    private function fileResponse(string $fileId, SalesChannelContext $context): StreamedResponse
+    {
+        ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($fileId, $context->getContext());
+        $response = new StreamedResponse(static function () use ($stream): void {
+            $out = fopen('php://output', 'wb');
+            if ($out !== false) {
+                stream_copy_to_stream($stream, $out);
+                fclose($out);
+            }
+            fclose($stream);
         });
+        $response->headers->set('Content-Type', self::MIME[$file->getType() ?? ''] ?? 'application/octet-stream');
+        $response->headers->set('Content-Length', (string) $file->getSize());
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('Content-Disposition', $response->headers->makeDisposition(ResponseHeaderBag::DISPOSITION_INLINE, $name, self::asciiFallback($name)));
+        $response->setPrivate();
+
+        return $response;
     }
 
     /**

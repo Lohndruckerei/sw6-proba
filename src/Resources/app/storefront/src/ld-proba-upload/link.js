@@ -5,8 +5,16 @@
  */
 import { esc } from './render.js';
 
-/** Ereignis des Upload-Bausteins auf der Link-Seite: detail { uploadIds, acknowledgements, openApprovals, uploading } */
+/** Ereignis des Upload-Bausteins auf der Link-Seite: detail { target, uploadIds, acknowledgements, openApprovals, uploading } */
 export const PROBA_LINK_ARTWORK = 'ldProba:linkArtwork';
+
+/** Gehört das Ereignis zu diesem Ziel? Ohne Ziel im Ereignis (ältere Bausteine) immer ja. */
+export function sameTarget(detailTarget, target) {
+    if (!detailTarget || !target) return true;
+    const keys = ['orderLineItemId', 'approvalToken', 'linkToken', 'lineItemId'];
+    const key = keys.find((k) => target[k]);
+    return key ? detailTarget[key] === target[key] : true;
+}
 
 /** Zustand der Seite: invalid (unbekannt), expired, used, open (Upload möglich), closed (offen, aber kein Upload). */
 export function pageState(link) {
