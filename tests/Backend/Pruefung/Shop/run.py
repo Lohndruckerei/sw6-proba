@@ -8,7 +8,7 @@ Abfragen (Akte, Listen, Zähler, gegen die Vertrags-Schemas), Erinnerungen mit F
 import glob, hashlib, json, os, sys, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import ALU, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh  # noqa: E402
+from lib import ALU, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh, storefront  # noqa: E402
 
 CONTRACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../docs/contract/schema')
 R = Report()
@@ -449,7 +449,7 @@ def test_approval():
     R.check('Datei des Korrekturabzugs: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
     st, res = s('GET', f'/ld-proba/approval/{t1}/preview/1')
     R.check('Vorschaubild vom Server: 404 NO_PREVIEW', st == 404 and res['errors'][0]['code'] == 'PROBA__NO_PREVIEW', res)
-    st, page, hdr = _http(SHOP + f'/ld-proba/freigabe/{t1}')
+    st, page, hdr = storefront(f'/ld-proba/freigabe/{t1}')
     R.check('Seite /ld-proba/freigabe/{token}: 200, noindex', st == 200 and 'noindex' in (hdr.get('X-Robots-Tag') or ''), (st, dict(hdr or {})))
     base = {'versionId': p1['versionId']}
     st, res = s('POST', f'/ld-proba/approval/{t1}/decide', {**base, 'decision': 'approve', 'approvalTextHash': 'f' * 64})
@@ -722,14 +722,14 @@ def test_handover():
             h['linkActive'] and h['downloadUrl'] and h['status'] in ('sent', 'failed') and (h['status'] == 'sent' or h['message']), h)
     R.check('Ereignis handover_sent bzw. handover_failed', len(names(r, 'handover_sent') + names(r, 'handover_failed')) == 1, r['events'])
     path = '/' + h['downloadUrl'].split('/', 3)[3]
-    st, data, hdr = _http(SHOP + path)
+    st, data, hdr = storefront(path)
     many = len(h['files']) > 1
     R.check('Download-Link: ' + ('ZIP mit Druckdatei und Auftragsblatt' if many else 'Datei') + ', noindex',
             st == 200 and isinstance(data, bytes) and data.startswith(b'PK\x03\x04' if many else b'%PDF') and 'noindex' in (hdr.get('X-Robots-Tag') or ''), st)
-    st, data, hdr = _http(SHOP + path + '/' + h['files'][0]['name'])
+    st, data, hdr = storefront(path + '/' + h['files'][0]['name'])
     R.check('Download einzelne Datei', st == 200 and data.startswith(b'%PDF'), st)
     sheet = next((f['name'] for f in h['files'] if f.get('kind') == 'job_sheet'), None)
-    st, data, hdr = _http(SHOP + path + '/' + (sheet or 'fehlt'))
+    st, data, hdr = storefront(path + '/' + (sheet or 'fehlt'))
     R.check('Lieferant: Auftragsblatt einzeln abrufbar', sheet and st == 200 and data.startswith(b'%PDF'), (sheet, st))
     hs = kernel({'action': 'handovers', 'artworkId': pb['id']})['result']
     R.check('Abruf protokolliert: downloaded, 3 Abrufe', hs[0]['status'] == 'downloaded' and hs[0]['downloadCount'] == 3, hs[0])
@@ -738,7 +738,7 @@ def test_handover():
     r = kernel({'action': 'resend', 'handoverId': h['id'], 'extendLinkDays': 30})
     R.check('erneut senden: neuer Link, 30 Tage', r['ok'] and r['result']['downloadUrl'] and r['result']['downloadUrl'] != h['downloadUrl']
             and r['result']['linkExpiresAt'] > h['linkExpiresAt'], r)
-    st, _, _ = _http(SHOP + path)
+    st, _, _ = storefront(path)
     R.check('alter Link nach erneutem Senden gesperrt: 404', st == 404, st)
     if r['ok']:
         # Beispielfall für den Vertrag (contract/admin-api-0.2): Akte nach der Übergabe
@@ -882,7 +882,7 @@ def test_supplier_order():
     notes = so['notes'] or ''
     R.check('Hinweis „folgen separat“ für die zwei nicht an diesen Lieferanten übergebenen Positionen',
             notes.count('folgen separat.') == 2 and notes.count('Druckdaten für Position ') == 2, notes)
-    st, data, _ = _http(files[0]['url'])
+    st, data, _ = storefront(files[0]['url'])
     R.check('Link aus der Bestellung lädt die Druckdatei', st == 200 and isinstance(data, bytes) and data.startswith(b'%PDF'), st)
     akte = kernel({'action': 'artwork', 'artworkId': pr['id']})['result']
     R.check('Vorschau vermerkt nichts (orderAttachment null, kein Protokoll)',
@@ -986,7 +986,7 @@ def test_account():
     st, up = s.upload('neu.pdf', pdf(1000, 700, bleed=5), {'orderLineItemId': pa['lineItemId']})
     R.check('Upload mit Target orderLineItemId: Sollwerte der Position (1000 × 700)', st == 200 and any(x['key'] == 'format.size' and x['status'] == 'ok' for x in up['quickCheck']['results']), up)
     st, r = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id']})
-    R.check('attach ohne currentVersionId: 422', st == 422, (st, r))
+    R.check('attach ohne currentVersionId: 400 PROBA__REQUEST_INVALID', st == 400 and code(r) == 'PROBA__REQUEST_INVALID', (st, r))
     st, r = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': pb['versionId']})
     R.check('attach mit veralteter Version: 409 PROBA__VERSION_OUTDATED mit meta.item', st == 409 and code(r) == 'PROBA__VERSION_OUTDATED' and 'item' in r['errors'][0].get('meta', {}), (st, r))
     st, item = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': None, 'acknowledgements': acks(up)})
@@ -1069,10 +1069,10 @@ def test_portal():
     R.check('viewById fremd: 404 PROBA__APPROVAL_INVALID', portal('view', approvalId=aid, customerIds=foreign) == {'error': 'PROBA__APPROVAL_INVALID', 'status': 404, 'meta': []})
     f = portal('file', approvalId=aid, customerIds=[cid])
     R.check('fileById: Datei als Strom (PDF)', f.get('head') == '%PDF-' and f.get('size', 0) > 0, f)
-    body = {'versionId': p['versionId'], 'decision': 'reject', 'comment': 'Bitte Logo größer', 'uploadId': uuid.uuid4().hex, 'approvalTextHash': view['approvalText']['hash']}
+    body = {'versionId': p['versionId'], 'decision': 'reject', 'comment': 'Bitte Logo größer', 'uploadId': uuid.uuid4().hex, 'approvalTextHash': (view.get('approvalText') or {}).get('hash')}
     R.check('decideById mit uploadId: 422 PROBA__UPLOAD_NOT_ALLOWED', portal('decide', approvalId=aid, customerIds=[cid], body=body).get('error') == 'PROBA__UPLOAD_NOT_ALLOWED')
     R.check('decideById fremd: 404', portal('decide', approvalId=aid, customerIds=foreign, body=body).get('error') == 'PROBA__APPROVAL_INVALID')
-    res = portal('decide', approvalId=aid, customerIds=[cid], body={'versionId': p['versionId'], 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash'],
+    res = portal('decide', approvalId=aid, customerIds=[cid], body={'versionId': p['versionId'], 'decision': 'approve', 'approvalTextHash': (view.get('approvalText') or {}).get('hash'),
         'acknowledgements': [{'key': x['key']} for x in view.get('acknowledgements', [])], 'name': 'Proba Shoptest'})
     R.check('decideById freigeben: approved, Position approved, mit orderId', res.get('state') == 'approved' and res.get('orderId') == o['id']
             and artworks(o['id'])[li]['status'] == 'approved', res)

@@ -148,8 +148,9 @@ try {
         'portal' => (function () use ($c, $cmd, $sys) {
             $service = $c->get(\Lohndruckerei\Proba\Service\Account\CustomerApprovalService::class);
             $channelId = $c->get('Doctrine\DBAL\Connection')->fetchOne('SELECT LOWER(HEX(sales_channel_id)) FROM `order` WHERE id = UNHEX(:id) LIMIT 1', ['id' => $cmd['orderId']]);
-            $sc = $c->get(\Shopware\Core\System\SalesChannel\Context\SalesChannelContextService::class)
-                ->get(new \Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters((string) $channelId, \Shopware\Core\Framework\Uuid\Uuid::randomHex()));
+            // SalesChannelContextService ist im prod-Container nicht öffentlich, die Fabrik schon
+            $sc = $c->get(\Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory::class)
+                ->create(\Shopware\Core\Framework\Uuid\Uuid::randomHex(), (string) $channelId);
             $ids = $cmd['customerIds'] ?? [];
             try {
                 return match ($cmd['call']) {

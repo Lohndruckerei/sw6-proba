@@ -49,6 +49,25 @@ def sh(*args):
     return subprocess.run(['docker', 'exec', CONTAINER, *args], capture_output=True, text=True)
 
 
+_STOREFRONT_HOST = []
+
+
+def storefront(url_or_path, method='GET', body=None, headers=None):
+    """Storefront-Route aufrufen: immer über SHOP (localhost), mit dem Host der Shop-Domain, falls diese nicht localhost
+    ist (LD-DEV: Domain http://ld-dev.lan ist auf der VM nicht auflösbar, Shopware braucht sie aber für die Storefront)."""
+    from urllib.parse import urlsplit
+    if not _STOREFRONT_HOST:
+        urls = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', "SELECT url FROM sales_channel_domain WHERE url LIKE 'http%'").stdout.split()
+        hosts = [urlsplit(u).netloc for u in urls]
+        _STOREFRONT_HOST.append(None if not hosts or 'localhost' in hosts else hosts[0])
+    parts = urlsplit(url_or_path)
+    path = (parts.path or '/') + (('?' + parts.query) if parts.query else '')
+    h = dict(headers or {})
+    if _STOREFRONT_HOST[0]:
+        h['Host'] = _STOREFRONT_HOST[0]
+    return _http(SHOP + path, method, body, headers=h)
+
+
 def access_key():
     r = sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', "SELECT access_key FROM sales_channel WHERE type_id=UNHEX('8A243080F92E4C719546314B577CF82B') LIMIT 1")
     return r.stdout.strip()
