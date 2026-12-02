@@ -31,33 +31,53 @@ Regeln für die Zusammenarbeit:
   abstimmen), dann umsetzen. Nur erweitern, nie brechen.
 - Zusammenführen nur bei grüner Prüfung (.github/workflows/ci.yml); kein Force-Push.
 
-## Sitzungen und Worktrees
-Der Container lädt das Plugin aus dem Hauptordner `sw6-proba` (Hauptsitzung, Branch `main`). Die drei Bereiche
-arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht versioniert):
+## Sitzungen und Worktrees (auf LD-DEV)
+Seit 2026-12-02 wird **ganz auf der VM LD-DEV** entwickelt und getestet (Entscheidung des Benutzers), nicht mehr in
+WSL. Die Claude-Sitzungen laufen über die SSH-Verbindung „LD-DEV“ (Benutzer `claude_ai`). Der Container lädt das
+Plugin aus dem Hauptordner; die Bereiche arbeiten in eigenen Worktrees darunter (nicht versioniert):
 
-| Sitzung | Ordner | Start-Branch |
+| Sitzung | Ordner auf LD-DEV (`~/projekte/sw6-entwicklung-lohndruckerei/…`) | Branch |
 |---|---|---|
 | Proba-Entwicklung (Hauptsitzung) | `sw6-proba` | `main` |
-| Proba Kern (Bereich Prüfung) | `sw6-proba/.claude/worktrees/pruefung` | `pruefung/datenmodell` |
-| Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/warteschlange` |
-| Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/upload` |
+| Proba Kern (Bereich Prüfung) | `sw6-proba/.claude/worktrees/pruefung` | `pruefung/<thema>` (zuletzt `pruefung/portal-approval`) |
+| Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/warteschlange`) |
+| Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/<thema>` (zuletzt `frontend/upload`) |
 
-### Testumgebung LD-DEV (seit 2026-12-02)
-Der Container `shopware` läuft nicht mehr in WSL, sondern auf der VM **LD-DEV** (siehe ../CLAUDE.md).
-- Entwickelt wird weiter in den Worktrees in WSL; getestet wird nur auf LD-DEV. Was dort laufen soll, muss vorher
-  gepusht sein (Branch oder Commit auf GitHub).
-- Zugang aus der Windows-PowerShell: `ssh claude_ai@10.167.80.175 '<Befehl>'`. Der Host-Schlüssel ist unter Windows
-  bekannt, in WSL nicht; also ssh von Windows aus nutzen. Mehrere Schritte in einem ssh-Aufruf bündeln.
-- Der Plugin-Ordner, den der Container lädt: `~/projekte/sw6-entwicklung-lohndruckerei/sw6-proba` auf LD-DEV
-  (Benutzer `claude_ai`, Branch `main`, Deploy-Key wie in WSL). Er ist der **Hauptordner** für Shop-Tests.
-  Die Einträge unter `.claude/worktrees/` dort sind nur kopierte Reste aus WSL, dort nicht arbeiten.
-- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin. Auf der VM selbst ist
-  `ld-dev.lan` nicht auflösbar; Skripte dort bzw. im Container nutzen weiter `http://localhost`.
+Der alte WSL-Klon (`\\wsl.localhost\ubuntu\home\gugelm\…\sw6-proba` mit den Worktrees `pruefung`, `arbeitsplatz`,
+`frontend` und `haupt`) ist Altbestand: nicht mehr darin arbeiten. Alle Branches daraus liegen auf GitHub. Die
+kaputten WSL-Kopien unter `.claude/worktrees/` auf LD-DEV wurden nach Prüfung (sauber, alles gepusht) entfernt;
+der Worktree `haupt` fällt weg.
 
-Testen im Shop: Den Hauptordner auf LD-DEV vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren aktuellen
-Schritt (Meldung „Hauptordner frei“). Dort `git fetch` und den Branch mit `git checkout --detach <commit>` auschecken,
+### Testumgebung LD-DEV
+Der Container `shopware` läuft auf der VM **LD-DEV** (10.167.80.175, siehe ../CLAUDE.md).
+- **Hauptordner** für Shop-Tests ist `~/projekte/sw6-entwicklung-lohndruckerei/sw6-proba` (Branch `main`, Deploy-Key
+  `~/.ssh/proba_deploy`). Ein Branch aus einem Worktree wird dort mit `git checkout --detach <commit>` getestet; vorher
+  committen (pushen ist nicht nötig, der Worktree teilt die Commits mit dem Hauptordner).
+- Von Windows aus (ohne Sitzung auf der VM): `ssh claude_ai@10.167.80.175 '<Befehl>'`, mehrere Schritte bündeln.
+- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin (Sichtprüfungen in Claude in
+  Chrome). Auf der VM selbst ist `ld-dev.lan` nicht auflösbar; Skripte dort bzw. im Container nutzen `http://localhost`
+  (Storefront nur mit Host-Header `ld-dev.lan`).
+- Merges nach `main`, Build-Commits (z. B. nach einem Design-Sync) und Pushes macht die Hauptsitzung direkt im
+  Hauptordner auf LD-DEV, danach `docker/sw` (migrate/assets:install/cache:clear, je nach Änderung) in einem Aufruf.
+- **Höchstens eine Bereichssitzung arbeitet gleichzeitig** (Ressourcen der VM, ../CLAUDE.md); die Hauptsitzung stößt
+  Kern, Arbeitsplatz und Frontend nacheinander an.
+
+Testen im Shop: Den Hauptordner auf LD-DEV vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren
+aktuellen Schritt (Meldung „Hauptordner frei“). Dort den Branch mit `git checkout --detach <commit>` auschecken,
 danach zurück auf `main` mit `chown`, `cache:clear` und leerem `git status`. Befehle im Container immer über `docker/sw`
-auf LD-DEV (Sperre, ../CLAUDE.md). Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+(Sperre, ../CLAUDE.md). Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+
+Regeln für den Hauptordner und die Shop-DB (es testet immer nur eine Sitzung):
+1. Vor dem Test bei der Hauptsitzung anfragen und auf „Hauptordner frei“ warten. Das gilt auch für Tests ohne
+   Hauptordner, die in die Shop-DB schreiben (Shop-Tests, Testbestellungen, Testfreigaben).
+2. Vor dem Auschecken prüfen: `git -C ~/projekte/sw6-entwicklung-lohndruckerei/sw6-proba status -sb` sauber,
+   `HEAD` auf `main`, `git reflog -3` ohne fremden Checkout der letzten Minuten.
+3. Vorher DB-Dump nach `../docker/backups/`, wenn eine Migration läuft.
+4. Direkt nach dem Auschecken und direkt nach dem Zurückstellen auf `main` (in derselben Zeile)
+   `docker/sw bin/console cache:clear` ausführen. Build-Dateien verwerfen (falls gebaut) und der Hauptsitzung das
+   Ende melden.
+5. Ein Admin- oder Storefront-Build im Container baut **alle** Plugins und schreibt auch in deren Build-Ordner.
+   Fremde Build-Dateien nie verwerfen, sondern melden.
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Proba <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
@@ -65,10 +85,10 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Überblick und schlage mir den ersten kleinen Schritt vor, bevor du loslegst.
 
 ## Prüfen
-- Im Worktree (WSL): `bash .github/scripts/check-all.sh`
-- Im Container auf LD-DEV (Stand des Hauptordners dort):
-  `ssh claude_ai@10.167.80.175 'docker exec -w /var/www/html/custom/plugins/LdProba shopware bash .github/scripts/check-all.sh'`
-  (nur lesend, braucht keine Sperre)
+- Im Container (Stand des Hauptordners, nur lesend, ohne Sperre):
+  `docker exec -w /var/www/html/custom/plugins/LdProba shopware bash .github/scripts/check-all.sh`
+- Im Worktree: Auf der VM fehlen `php` und `node`; den Worktree-Stand daher im Hauptordner auschecken (Testfenster)
+  oder auf die CI warten. Die CI prüft jeden Push.
 - Prüft PHP-Syntax und Vollständigkeit der Snippets (de-DE/en-GB). Tests kommen nach `tests/`.
 
 ## Installieren und bauen
