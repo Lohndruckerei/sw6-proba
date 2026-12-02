@@ -144,6 +144,30 @@ try {
             return ['number' => $data['number'], 'notes' => $data['notes'], 'artworkFiles' => $data['artworkFiles'],
                 'items' => array_column($data['items'], 'orderLineItemId')];
         })(),
+        // Partnerportal (INTEGRATION.md 3.1): CustomerApprovalService mit customerIds wie vom Portal, Kontext des Verkaufskanals
+        'portal' => (function () use ($c, $cmd, $sys) {
+            $service = $c->get(\Lohndruckerei\Proba\Service\Account\CustomerApprovalService::class);
+            $channelId = $c->get('Doctrine\DBAL\Connection')->fetchOne('SELECT LOWER(HEX(sales_channel_id)) FROM `order` WHERE id = UNHEX(:id) LIMIT 1', ['id' => $cmd['orderId']]);
+            $sc = $c->get(\Shopware\Core\System\SalesChannel\Context\SalesChannelContextService::class)
+                ->get(new \Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters((string) $channelId, \Shopware\Core\Framework\Uuid\Uuid::randomHex()));
+            $ids = $cmd['customerIds'] ?? [];
+            try {
+                return match ($cmd['call']) {
+                    'list' => $service->list($ids, $cmd['filter'] ?? [], $sys),
+                    'view' => $service->viewById($cmd['approvalId'], $ids, $sc, $cmd['fileBase'] ?? null),
+                    'file' => (function () use ($service, $cmd, $ids, $sc) {
+                        $f = $service->fileById($cmd['approvalId'], $ids, $sc);
+                        $head = fread($f['stream'], 5);
+                        fclose($f['stream']);
+
+                        return ['head' => $head, 'fileName' => $f['fileName'], 'mimeType' => $f['mimeType'], 'size' => $f['size']];
+                    })(),
+                    'decide' => $service->decideById($cmd['approvalId'], $ids, $cmd['body'], $sc, '127.0.0.1', $cmd['fileBase'] ?? null),
+                };
+            } catch (\Lohndruckerei\Proba\Service\Upload\UploadException $e) {
+                return ['error' => $e->errorCode, 'status' => $e->statusCode, 'meta' => array_keys($e->meta)];
+            }
+        })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };

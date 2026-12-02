@@ -138,6 +138,11 @@
             <argument key="$userRepository" type="service" id="user.repository"/>
         </service>
 
+        <!-- Freigaben für Geschäftskunden nach Freigabe-ID (INTEGRATION.md 3.1, Partnerportal); öffentlich -->
+        <service id="Lohndruckerei\Proba\Service\Account\CustomerApprovalService" public="true">
+            <argument key="$approvalRepository" type="service" id="ld_proba_approval.repository"/>
+        </service>
+
         <!-- Übergabe an Produktion und Lieferanten (uebergabe.md 1.4); Partner-Dienste lose (on-invalid="null") -->
         <service id="Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverDefinition">
             <tag name="shopware.entity.definition" entity="ld_proba_handover"/>

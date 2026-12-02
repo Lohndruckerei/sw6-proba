@@ -51,6 +51,17 @@ class ApprovalService
     /** Weg der Entscheidung im Protokoll (Store-API 0.7) */
     public const CHANNEL_LINK = 'link';
     public const CHANNEL_ACCOUNT = 'account';
+    public const CHANNEL_PORTAL = 'portal';
+
+    /** je Weg: Quelle der Hinweis-Bestätigung, Quelle einer neuen Version, Protokolltexte */
+    private const VIA = [
+        self::CHANNEL_LINK => ['ack' => AcknowledgementSource::LINK, 'file' => ArtworkFileSource::LINK,
+            'approved' => 'Druckfreigabe über den Link', 'upload' => 'Neue Daten zum Korrekturabzug'],
+        self::CHANNEL_ACCOUNT => ['ack' => AcknowledgementSource::SHOP, 'file' => ArtworkFileSource::CUSTOMER,
+            'approved' => 'Druckfreigabe durch den Kunden im Konto', 'upload' => 'Neue Daten zum Korrekturabzug im Kundenkonto'],
+        self::CHANNEL_PORTAL => ['ack' => AcknowledgementSource::PORTAL, 'file' => ArtworkFileSource::PORTAL,
+            'approved' => 'Druckfreigabe durch den Kunden im Partnerportal', 'upload' => 'Neue Daten zum Korrekturabzug im Partnerportal'],
+    ];
 
     /** Dateitypen, die der Browser selbst zeigen kann (PDF über pdf.js) */
     private const BROWSER_TYPES = ['pdf', 'jpg', 'png'];
@@ -153,7 +164,7 @@ class ApprovalService
     public function decide(string $token, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
     {
         [$approval, $artwork] = $this->find($token, $context->getContext());
-        $this->decideApproval($approval, $artwork, $body, $context, $routePrefix . '/approval/' . $token, $ip, false);
+        $this->decideApproval($approval, $artwork, $body, $context, $routePrefix . '/approval/' . $token, $ip, self::CHANNEL_LINK);
 
         return $this->view($token, $context, $routePrefix);
     }
@@ -179,7 +190,7 @@ class ApprovalService
     public function decideForArtwork(ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, string $base, ?string $ip): array
     {
         $approval = $this->latest($artwork, $context->getContext());
-        $this->decideApproval($approval, $artwork, $body, $context, $base, $ip, true);
+        $this->decideApproval($approval, $artwork, $body, $context, $base, $ip, self::CHANNEL_ACCOUNT);
         $artwork = $this->workflow->load($artwork->getId(), $context->getContext());
 
         return $this->toArray($this->latest($artwork, $context->getContext()), $artwork, $base, $context);
@@ -188,6 +199,47 @@ class ApprovalService
     public function proofFileIdForArtwork(ProbaArtworkEntity $artwork, SalesChannelContext $context): string
     {
         return $this->latest($artwork, $context->getContext())->getArtworkFileId();
+    }
+
+    /**
+     * Partnerportal (INTEGRATION.md 3.1): Freigabe nach ID. Den Besitz prüft der Aufrufer (CustomerApprovalService).
+     *
+     * @return array<string, mixed> approval.schema.json
+     */
+    public function viewApproval(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, SalesChannelContext $context, ?string $base): array
+    {
+        return $this->toArray($approval, $artwork, $base, $context);
+    }
+
+    /**
+     * Partnerportal: Entscheidung über eine bestimmte Freigabe (Weg `portal`); neue Dateien beim Ablehnen noch nicht.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    public function decidePortal(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, ?string $base, ?string $ip): array
+    {
+        if (\is_string($body['uploadId'] ?? null) && $body['uploadId'] !== '') {
+            throw new UploadException(422, 'PROBA__UPLOAD_NOT_ALLOWED', 'approval.upload_not_allowed');
+        }
+        $this->decideApproval($approval, $artwork, $body, $context, $base, $ip, self::CHANNEL_PORTAL);
+        $system = $context->getContext();
+        $fresh = $this->approvalRepository->search(new Criteria([$approval->getId()]), $system)->getEntities()->first();
+
+        return $this->toArray($fresh instanceof ProbaApprovalEntity ? $fresh : $approval, $this->workflow->load($artwork->getId(), $system), $base, $context);
+    }
+
+    /**
+     * Stand einer Freigabe für Listen (approval.schema.json state) mit Version und Datei.
+     *
+     * @return array{state: string, versionNumber: int|null, fileName: string|null}
+     */
+    public function summary(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, Context $context): array
+    {
+        $file = $this->file($approval, $context);
+
+        return ['state' => $this->state($approval, $artwork), 'versionNumber' => $file?->getVersionNumber(), 'fileName' => $file?->getFileName()];
     }
 
     /**
@@ -210,9 +262,11 @@ class ApprovalService
     /**
      * @param array<string, mixed> $body
      */
-    private function decideApproval(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, string $base, ?string $ip, bool $account): void
+    private function decideApproval(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, ?string $base, ?string $ip, string $channel): void
     {
         $system = $context->getContext();
+        $account = $channel !== self::CHANNEL_LINK;
+        $via = self::VIA[$channel] ?? self::VIA[self::CHANNEL_LINK];
         $state = $this->state($approval, $artwork);
         if ($state === ApprovalRules::STATE_APPROVED || $state === ApprovalRules::STATE_REJECTED) {
             throw new UploadException(410, 'PROBA__APPROVAL_DECIDED', 'approval.decided');
@@ -244,7 +298,7 @@ class ApprovalService
             foreach ($required as $ack) {
                 $writes[] = [
                     'artworkFileId' => $approval->getArtworkFileId(), 'ruleKey' => $ack['key'], 'wording' => $ack['message'] . ' ' . $ack['text'],
-                    'source' => $account ? AcknowledgementSource::SHOP : AcknowledgementSource::LINK, 'customerId' => $customerId, 'ipAddress' => $ip, 'acknowledgedAt' => $now,
+                    'source' => $via['ack'], 'customerId' => $customerId, 'ipAddress' => $ip, 'acknowledgedAt' => $now,
                 ];
             }
             if ($writes !== []) {
@@ -256,8 +310,8 @@ class ApprovalService
             ]], $system);
             $this->workflow->setStatus($artwork, ArtworkStatus::APPROVED, 'Druckfreigabe durch den Kunden (Version ' . ($file?->getVersionNumber() ?? 1) . ')', $system, $customerId);
             $this->log($artwork, 'approval.approved', null, ['approvalId' => $approval->getId(), 'versionNumber' => $file?->getVersionNumber(), 'name' => $name,
-                'acknowledgements' => array_column($required, 'key'), 'channel' => $account ? self::CHANNEL_ACCOUNT : self::CHANNEL_LINK],
-                $account ? 'Druckfreigabe durch den Kunden im Konto' : 'Druckfreigabe über den Link', null, $customerId, $system, $ip);
+                'acknowledgements' => array_column($required, 'key'), 'channel' => $channel],
+                $via['approved'], null, $customerId, $system, $ip);
             if ($order !== null) {
                 $this->dispatch(new ArtworkApprovedEvent($order, $this->values($artwork, ArtworkStatus::APPROVED) + ['automatic' => false, 'source' => 'customer'], $system));
             }
@@ -277,10 +331,10 @@ class ApprovalService
                 $ip,
                 \is_array($body['distribution'] ?? null) ? array_values($body['distribution']) : null,
                 \is_array($body['answers'] ?? null) ? array_values($body['answers']) : null,
-                $account ? 'Neue Daten zum Korrekturabzug im Kundenkonto' : 'Neue Daten zum Korrekturabzug',
-                $account ? ArtworkFileSource::CUSTOMER : ArtworkFileSource::LINK,
-                $account ? AcknowledgementSource::SHOP : AcknowledgementSource::LINK,
-                $account ? self::CHANNEL_ACCOUNT : self::CHANNEL_LINK,
+                $via['upload'],
+                $via['file'],
+                $via['ack'],
+                $account ? $channel : null,
             );
         }
         $this->approvalRepository->update([[
@@ -301,7 +355,7 @@ class ApprovalService
             $artwork = $this->workflow->load($artwork->getId(), $system);
         }
         $this->log($artwork, 'approval.rejected', null, ['approvalId' => $approval->getId(), 'newVersion' => $newFileId !== null, 'name' => $name,
-            'channel' => $account ? self::CHANNEL_ACCOUNT : self::CHANNEL_LINK], $comment, null, $customerId, $system, $ip);
+            'channel' => $channel], $comment, null, $customerId, $system, $ip);
         if ($order !== null) {
             $this->dispatch(new ArtworkApprovalDeclinedEvent($order, $this->values($artwork, $artwork->getStatus()) + ['comment' => $comment, 'newVersion' => $newFileId !== null], $system));
         }
@@ -365,7 +419,7 @@ class ApprovalService
     /**
      * @param string $base Pfad der Freigabe ohne `/file` (Mail-Link: {prefix}/approval/{token}, Konto: …/line-item/{id}/approval)
      */
-    private function toArray(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, string $base, SalesChannelContext $context): array
+    private function toArray(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, ?string $base, SalesChannelContext $context): array
     {
         $system = $context->getContext();
         $state = $this->state($approval, $artwork);
@@ -420,7 +474,7 @@ class ApprovalService
                 'preview' => [
                     'server' => false, // Vorschaubilder vom Server erst mit den freien Werkzeugen
                     'browser' => $browser,
-                    'fileUrl' => $browser ? $base . '/file' : null,
+                    'fileUrl' => $browser && $base !== null ? $base . '/file' : null,
                 ],
                 'pageList' => $pageList,
                 'createdAt' => $file?->getCreatedAt()?->format(\DATE_ATOM),

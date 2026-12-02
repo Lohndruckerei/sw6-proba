@@ -245,7 +245,7 @@ class ArtworkAccountService
     private function orders(array $ids, string $customerId, Context $context): array
     {
         $criteria = (new Criteria($ids))
-            ->addFilter(new EqualsFilter('orderCustomer.customerId', $customerId))
+            ->addFilter(CustomerScope::filter([$customerId]))   // dieselbe Kundenprüfung wie das Partnerportal
             ->addAssociation('stateMachineState');
         $orders = [];
         foreach ($this->orderRepository->search($criteria, $context)->getEntities() as $order) {

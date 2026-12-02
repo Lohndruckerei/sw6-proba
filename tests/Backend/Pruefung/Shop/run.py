@@ -1033,6 +1033,56 @@ def test_account():
         R.check('zweite Entscheidung: 410 PROBA__APPROVAL_DECIDED', st == 410 and code(res) == 'PROBA__APPROVAL_DECIDED', (st, res))
 
 
+def test_portal():
+    section('Freigaben für das Partnerportal (CustomerApprovalService, INTEGRATION.md 3.1)')
+    valid = schema_validator()
+    mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    s = Store(KEY)
+    cid = s.customer(ADMIN)
+    CUSTOMERS.append(cid)
+    li = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')
+    st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    p = artworks(o['id'])[li]
+    r = kernel({'action': 'approvalRequest', 'artworkId': p['id'], 'versionId': p['versionId'], 'text': 'Bitte prüfen.'})
+    token = (r.get('result') or {}).get('token')
+    portal = lambda call, **kw: kernel({'action': 'portal', 'call': call, 'orderId': o['id'], **kw}).get('result') or {}
+    foreign = [uuid.uuid4().hex]
+
+    lst = portal('list', customerIds=[cid, foreign[0]], filter={'state': 'open'})
+    item = (lst.get('items') or [{}])[0]
+    R.check('list (offen): genau die Freigabe der Position mit Bestellung, Version, Datei, Ablauf',
+            lst.get('total') == 1 and item.get('lineItemId') == p['lineItemId'] and item.get('orderNumber') == o['orderNumber']
+            and item.get('state') == 'open' and item.get('versionNumber') == 1 and item.get('fileName') == 'datei.pdf' and item.get('decidedAt') is None, lst)
+    R.check('list für fremde Kunden bzw. ohne Kunden: leer', portal('list', customerIds=foreign).get('total') == 0 and portal('list', customerIds=[]).get('total') == 0)
+    aid = item.get('approvalId')
+    view = portal('view', approvalId=aid, customerIds=[cid], fileBase='/store-api/ld-partnerportal/approvals/' + str(aid))
+    R.check('viewById: approval.schema.json, Datei über die Route des Aufrufers', view.get('state') == 'open'
+            and (view.get('proof') or {}).get('preview', {}).get('fileUrl') == f'/store-api/ld-partnerportal/approvals/{aid}/file', view)
+    if valid and view.get('state'):
+        R.check('Schema approval (Portal)', not valid(view, 'approval.schema.json'), valid(view, 'approval.schema.json'))
+    R.check('viewById ohne fileBase: fileUrl null', (portal('view', approvalId=aid, customerIds=[cid]).get('proof') or {}).get('preview', {}).get('fileUrl') is None)
+    R.check('viewById fremd: 404 PROBA__APPROVAL_INVALID', portal('view', approvalId=aid, customerIds=foreign) == {'error': 'PROBA__APPROVAL_INVALID', 'status': 404, 'meta': []})
+    f = portal('file', approvalId=aid, customerIds=[cid])
+    R.check('fileById: Datei als Strom (PDF)', f.get('head') == '%PDF-' and f.get('size', 0) > 0, f)
+    body = {'versionId': p['versionId'], 'decision': 'reject', 'comment': 'Bitte Logo größer', 'uploadId': uuid.uuid4().hex, 'approvalTextHash': view['approvalText']['hash']}
+    R.check('decideById mit uploadId: 422 PROBA__UPLOAD_NOT_ALLOWED', portal('decide', approvalId=aid, customerIds=[cid], body=body).get('error') == 'PROBA__UPLOAD_NOT_ALLOWED')
+    R.check('decideById fremd: 404', portal('decide', approvalId=aid, customerIds=foreign, body=body).get('error') == 'PROBA__APPROVAL_INVALID')
+    res = portal('decide', approvalId=aid, customerIds=[cid], body={'versionId': p['versionId'], 'decision': 'approve', 'approvalTextHash': view['approvalText']['hash'],
+        'acknowledgements': [{'key': x['key']} for x in view.get('acknowledgements', [])], 'name': 'Proba Shoptest'})
+    R.check('decideById freigeben: approved, Position approved', res.get('state') == 'approved' and artworks(o['id'])[li]['status'] == 'approved', res)
+    chan = mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{p['id']}') AND action = 'approval.approved'").stdout.split()
+    R.check('Protokoll channel portal', chan == ['portal'], chan)
+    R.check('list: entschieden statt offen', portal('list', customerIds=[cid], filter={'state': 'open'}).get('total') == 0
+            and (portal('list', customerIds=[cid], filter={'state': 'decided'}).get('items') or [{}])[0].get('state') == 'approved')
+    if token:
+        st, link = s('GET', f'/ld-proba/approval/{token}')
+        R.check('Mail-Link danach entschieden', st == 200 and link.get('state') == 'approved', link.get('state') if isinstance(link, dict) else link)
+
+
 def test_opus():
     section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
     mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
@@ -1240,6 +1290,7 @@ if __name__ == '__main__':
         test_exchange()
         test_supplier_order()
         test_account()
+        test_portal()
         test_opus()
     finally:
         cleanup()
