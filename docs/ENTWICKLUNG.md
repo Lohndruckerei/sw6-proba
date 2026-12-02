@@ -42,9 +42,22 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 | Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/warteschlange` |
 | Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/upload` |
 
-Testen im Shop: Den Hauptordner vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren aktuellen
-Schritt (Meldung „Hauptordner frei“). Branch dann mit `git checkout --detach <commit>` auschecken, danach zurück auf
-`main` mit `chown`, `cache:clear` und leerem `git status`. Befehle im Container immer über `docker/sw` (Sperre, ../CLAUDE.md). Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
+### Testumgebung LD-DEV (seit 2026-12-02)
+Der Container `shopware` läuft nicht mehr in WSL, sondern auf der VM **LD-DEV** (siehe ../CLAUDE.md).
+- Entwickelt wird weiter in den Worktrees in WSL; getestet wird nur auf LD-DEV. Was dort laufen soll, muss vorher
+  gepusht sein (Branch oder Commit auf GitHub).
+- Zugang aus der Windows-PowerShell: `ssh claude_ai@10.167.80.175 '<Befehl>'`. Der Host-Schlüssel ist unter Windows
+  bekannt, in WSL nicht; also ssh von Windows aus nutzen. Mehrere Schritte in einem ssh-Aufruf bündeln.
+- Der Plugin-Ordner, den der Container lädt: `~/projekte/sw6-entwicklung-lohndruckerei/sw6-proba` auf LD-DEV
+  (Benutzer `claude_ai`, Branch `main`, Deploy-Key wie in WSL). Er ist der **Hauptordner** für Shop-Tests.
+  Die Einträge unter `.claude/worktrees/` dort sind nur kopierte Reste aus WSL, dort nicht arbeiten.
+- Shop von Windows aus: http://ld-dev.lan, Administration http://ld-dev.lan/admin. Auf der VM selbst ist
+  `ld-dev.lan` nicht auflösbar; Skripte dort bzw. im Container nutzen weiter `http://localhost`.
+
+Testen im Shop: Den Hauptordner auf LD-DEV vergibt die Hauptsitzung, immer nur an eine Sitzung für genau ihren aktuellen
+Schritt (Meldung „Hauptordner frei“). Dort `git fetch` und den Branch mit `git checkout --detach <commit>` auschecken,
+danach zurück auf `main` mit `chown`, `cache:clear` und leerem `git status`. Befehle im Container immer über `docker/sw`
+auf LD-DEV (Sperre, ../CLAUDE.md). Alternativ zuerst nach `main` zusammenführen (grüne Prüfung) und dort testen.
 
 Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Du bist die Sitzung „Proba <Bereich>“. Lies CLAUDE.md, docs/ENTWICKLUNG.md (dein Bereich und die Regeln),
@@ -52,7 +65,10 @@ Startauftrag für jede Sitzung, `<Bereich>` ersetzen:
 > Überblick und schlage mir den ersten kleinen Schritt vor, bevor du loslegst.
 
 ## Prüfen
-- Lokal im Container: `docker exec -w /var/www/html/custom/plugins/LdProba shopware bash .github/scripts/check-all.sh`
+- Im Worktree (WSL): `bash .github/scripts/check-all.sh`
+- Im Container auf LD-DEV (Stand des Hauptordners dort):
+  `ssh claude_ai@10.167.80.175 'docker exec -w /var/www/html/custom/plugins/LdProba shopware bash .github/scripts/check-all.sh'`
+  (nur lesend, braucht keine Sperre)
 - Prüft PHP-Syntax und Vollständigkeit der Snippets (de-DE/en-GB). Tests kommen nach `tests/`.
 
 ## Installieren und bauen

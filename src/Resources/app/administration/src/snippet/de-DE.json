@@ -384,6 +384,40 @@
             "upload": {
                 "button": "Datei hochladen …",
                 "help": "Datei vom Kunden (Mail, WeTransfer) zuordnen oder eine korrigierte Fassung als neue Version hochladen."
+            },
+            "approve": {
+                "button": "Freigeben …",
+                "help": "Die Druckdaten sind in Ordnung und gehen in die Freigabe; danach können sie an die Produktion übergeben werden.",
+                "title": "Druckdaten freigeben",
+                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Die Position wartet danach in „Freigabe“ auf die Übergabe.",
+                "label": "Notiz (optional)",
+                "fieldHelp": "Erscheint in Kommunikation und Protokoll, z. B. „Farben mit Kunde am Telefon abgestimmt“.",
+                "placeholder": "z. B. alles geprüft, Beschnitt ergänzt",
+                "submit": "Freigeben",
+                "success": "Druckdaten freigegeben.",
+                "blocked": "Freigeben geht noch nicht: In der Checkliste sind diese Fehler offen. Haken Sie sie ab, wenn sie geklärt sind, oder senden Sie eine Fehlermeldung."
+            },
+            "approval_request": {
+                "button": "Korrekturabzug senden …",
+                "help": "Der Kunde bekommt eine E-Mail mit Link zum Freigeben oder Ablehnen der aktuellen Version.",
+                "title": "Korrekturabzug an den Kunden",
+                "intro": "Der Kunde sieht die aktuelle Version im Shop und gibt sie frei oder lehnt mit Kommentar ab. Ein offener älterer Abzug wird ersetzt, die Erinnerungen beginnen neu.",
+                "label": "Begleittext (optional)",
+                "fieldHelp": "Erscheint auf der Freigabeseite, z. B. „Wir haben den Beschnitt ergänzt, bitte das Logo prüfen.“",
+                "placeholder": "z. B. Bitte die Farbe des Logos prüfen.",
+                "submit": "Korrekturabzug senden",
+                "success": "Korrekturabzug gesendet."
+            },
+            "approval_reminders_restart": {
+                "button": "Erinnerungen neu starten …",
+                "help": "Nach drei Erinnerungen erinnert Proba nicht mehr; hier starten Sie sie neu, z. B. nach einem Telefonat.",
+                "title": "Erinnerungen neu starten",
+                "intro": "Der Zähler beginnt wieder bei 0; die nächste Erinnerung an den Korrekturabzug geht am nächsten Werktag ab 8 Uhr raus.",
+                "label": "Grund (optional)",
+                "fieldHelp": "Steht im Protokoll, z. B. „Kunde war im Urlaub, ab Montag wieder da“.",
+                "placeholder": "z. B. Kunde telefonisch erreicht",
+                "submit": "Neu starten",
+                "success": "Erinnerungen neu gestartet."
             }
         },
         "upload": {

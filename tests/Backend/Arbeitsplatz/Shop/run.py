@@ -21,11 +21,24 @@ ORDERS, CUSTOMERS, USERS, ROLES = [], [], [], []
 
 
 def verified_admin():
-    """Benutzer und Rollen anlegen verlangt den Scope user-verified (wie die Passwort-Bestätigung im Admin)."""
-    st, tok, _ = _http(SHOP + '/api/oauth/token', 'POST', {'grant_type': 'password', 'client_id': 'administration', 'username': 'admin', 'password': 'shopware',
-                                                          'scope': 'write user-verified'}, headers={'Content-Type': 'application/json'})
-    h = {'Authorization': 'Bearer ' + tok['access_token'], 'Accept': 'application/json', 'Content-Type': 'application/json'}
-    return lambda method, path, body=None: _http(SHOP + '/api' + path, method, body, headers=h)[:2]
+    """Benutzer und Rollen anlegen verlangt den Scope user-verified (wie die Passwort-Bestätigung im Admin).
+    Das Token gilt 10 Minuten; bei 401 einmal neu anmelden (lange Läufe unter Last, wie lib.Admin)."""
+    headers = {}
+
+    def login():
+        st, tok, _ = _http(SHOP + '/api/oauth/token', 'POST', {'grant_type': 'password', 'client_id': 'administration', 'username': 'admin', 'password': 'shopware',
+                                                              'scope': 'write user-verified'}, headers={'Content-Type': 'application/json'})
+        headers.update({'Authorization': 'Bearer ' + tok['access_token'], 'Accept': 'application/json', 'Content-Type': 'application/json'})
+
+    def call(method, path, body=None):
+        st, res, _ = _http(SHOP + '/api' + path, method, body, headers=headers)
+        if st == 401:
+            login()
+            st, res, _ = _http(SHOP + '/api' + path, method, body, headers=headers)
+        return st, res
+
+    login()
+    return call
 
 
 USER_ADMIN = verified_admin()
@@ -83,15 +96,23 @@ class User:
         R.check(f'Benutzer {name} angelegt', st in (200, 204), res)
         USERS.append(user)
         self.id = user
+        self.login()
+
+    def login(self):
         st, tok, _ = _http(SHOP + '/api/oauth/token', 'POST', {'grant_type': 'password', 'client_id': 'administration', 'username': self.username,
                                                               'password': self.password, 'scopes': 'write'}, headers={'Content-Type': 'application/json'})
         self.h = {'Authorization': 'Bearer ' + (tok or {}).get('access_token', ''), 'Accept': 'application/json', 'Content-Type': 'application/json'}
 
     def __call__(self, method, path, body=None, raw=None, ctype=None, full=False):
-        h = dict(self.h)
-        if ctype:
-            h['Content-Type'] = ctype
-        st, res, hdr = _http(SHOP + '/api/_action/ld-proba' + path, method, body, raw, h)
+        for attempt in (1, 2):
+            h = dict(self.h)
+            if ctype:
+                h['Content-Type'] = ctype
+            st, res, hdr = _http(SHOP + '/api/_action/ld-proba' + path, method, body, raw, h)
+            # Token gilt 10 Minuten; unter Last dauert der Lauf länger → einmal neu anmelden (wie lib.Admin)
+            if st != 401 or attempt == 2:
+                break
+            self.login()
         return (st, res, hdr) if full else (st, res)
 
 
