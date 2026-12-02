@@ -384,6 +384,40 @@
             "upload": {
                 "button": "Upload file …",
                 "help": "Assign a customer file (e-mail, WeTransfer) or upload a corrected version as a new version."
+            },
+            "approve": {
+                "button": "Approve …",
+                "help": "The files are fine and move to release; then they can be handed over to production.",
+                "title": "Approve print files",
+                "intro": "Only approve when all checklist errors are settled and ticked. The item then waits in “release” for the handover.",
+                "label": "Note (optional)",
+                "fieldHelp": "Appears in communication and log, e.g. “colours agreed with customer by phone”.",
+                "placeholder": "e.g. all checked, bleed added",
+                "submit": "Approve",
+                "success": "Print files approved.",
+                "blocked": "Cannot approve yet: these checklist errors are open. Tick them once settled, or send a rejection."
+            },
+            "approval_request": {
+                "button": "Send proof …",
+                "help": "The customer gets an e-mail with a link to approve or reject the current version.",
+                "title": "Proof to the customer",
+                "intro": "The customer sees the current version in the shop and approves it or rejects it with a comment. An older open proof is replaced, reminders start again.",
+                "label": "Accompanying text (optional)",
+                "fieldHelp": "Shown on the approval page, e.g. “We added the bleed, please check the logo.”",
+                "placeholder": "e.g. Please check the logo colour.",
+                "submit": "Send proof",
+                "success": "Proof sent."
+            },
+            "approval_reminders_restart": {
+                "button": "Restart reminders …",
+                "help": "After three reminders Proba stops reminding; restart them here, e.g. after a phone call.",
+                "title": "Restart reminders",
+                "intro": "The counter starts at 0 again; the next proof reminder goes out on the next working day from 8 am.",
+                "label": "Reason (optional)",
+                "fieldHelp": "Goes into the log, e.g. “customer was on holiday, back on Monday”.",
+                "placeholder": "e.g. reached customer by phone",
+                "submit": "Restart",
+                "success": "Reminders restarted."
             }
         },
         "upload": {

@@ -72,6 +72,11 @@ export const probaApi = {
     resume: (artworkId, body) => post(`/artwork/${artworkId}/resume`, body),
     reject: (artworkId, body) => post(`/artwork/${artworkId}/reject`, body),
 
+    // Freigeben und Korrekturabzug (B6)
+    approve: (artworkId, body) => post(`/artwork/${artworkId}/approve`, body),
+    approvalRequest: (artworkId, body) => post(`/artwork/${artworkId}/approval`, body),
+    approvalRemindersRestart: (artworkId, body) => post(`/artwork/${artworkId}/approval/reminders/restart`, body),
+
     // Mitarbeiter-Upload (B5): anmelden → Teilstücke → abschließen (neue Version bzw. Datentausch-Anfrage)
     uploadStart: (artworkId, body) => post(`/artwork/${artworkId}/upload`, body),
     uploadComplete: (uploadId, body) => post(`/upload/${uploadId}/complete`, body),
