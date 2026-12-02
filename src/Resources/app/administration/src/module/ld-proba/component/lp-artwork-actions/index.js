@@ -2,7 +2,7 @@
  * Aktionen der Akte (B4): nur was der Server in `allowedActions` erlaubt (Stand und Recht ld_proba.editor).
  * Eine Hauptaktion je Stand (primär), die übrigen als Nebenaktionen. B5: Datei hochladen bzw. zuordnen.
  * B6: Freigeben (Hauptaktion in der Prüfung), Korrekturabzug senden, Erinnerungen neu starten.
- * Übergeben und Datentausch folgen mit B7.
+ * B7: Übergeben (Hauptaktion nach der Freigabe) und Datentausch entscheiden; erneut senden steht an der Übergabe.
  *
  * Ereignisse: done(artwork) nach Erfolg, conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
  */
@@ -13,7 +13,12 @@ const PRIMARY = {
     external_pending: 'upload',
     manual_review: 'approve',
     in_work: 'approve',
+    approved: 'release',
+    exchange_requested: 'exchange_decide',
 };
+
+/** Aktionen mit dem Übergabe-Dialog (lp-handover-modal) */
+const HANDOVER_MODES = ['release', 'exchange_decide'];
 
 /** Aktionen mit kleinem Textdialog (lp-note-modal) */
 const NOTE_MODES = ['note', 'resume', 'approve', 'approval_request', 'approval_reminders_restart'];
@@ -50,6 +55,14 @@ export default {
         @done="finish"
         @conflict="fail"
     />
+    <lp-handover-modal
+        v-if="handoverModes.includes(open)"
+        :artwork="artwork"
+        :mode="open"
+        @close="open = null"
+        @done="finish"
+        @conflict="fail"
+    />
     <lp-upload-modal
         v-if="open === 'upload'"
         :artwork="artwork"
@@ -73,8 +86,11 @@ export default {
         return {
             open: null,
             noteModes: NOTE_MODES,
+            handoverModes: HANDOVER_MODES,
             icons: {
                 approve: 'regular-checkmark-s',
+                release: 'regular-truck',
+                exchange_decide: 'regular-exchange',
                 upload: 'regular-upload',
                 resume: 'regular-play',
                 approval_request: 'regular-paper-plane',
@@ -96,7 +112,7 @@ export default {
         /** Reihenfolge: Hauptaktion zuerst, dann Datei, Fehlermeldung, Rückfrage, Notiz */
         actions() {
             const allowed = this.artwork.allowedActions || [];
-            const order = ['approve', 'upload', 'resume', 'approval_request', 'approval_reminders_restart', 'reject', 'question', 'note']
+            const order = ['approve', 'release', 'exchange_decide', 'upload', 'resume', 'approval_request', 'approval_reminders_restart', 'reject', 'question', 'note']
                 .filter((action) => allowed.includes(action));
             const primary = this.primary;
 
@@ -112,6 +128,12 @@ export default {
         finish(artwork) {
             const action = this.open;
             this.open = null;
+            if (action === 'exchange_decide') {
+                this.createNotificationSuccess({ message: this.$tc(artwork.status === 'released' ? 'ld-proba.action.exchange_decide.successDecline' : 'ld-proba.action.exchange_decide.successAccept') });
+                this.$emit('done', artwork);
+
+                return;
+            }
             const key = action === 'upload'
                 ? (artwork.status === 'exchange_requested' ? 'ld-proba.upload.successExchange' : 'ld-proba.upload.success')
                 : 'ld-proba.action.' + action + '.success';

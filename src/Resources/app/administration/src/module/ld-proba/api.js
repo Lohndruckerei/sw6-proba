@@ -77,6 +77,11 @@ export const probaApi = {
     approvalRequest: (artworkId, body) => post(`/artwork/${artworkId}/approval`, body),
     approvalRemindersRestart: (artworkId, body) => post(`/artwork/${artworkId}/approval/reminders/restart`, body),
 
+    // Übergabe und Datentausch (B7, Recht ld_proba.release)
+    release: (artworkId, body) => post(`/artwork/${artworkId}/release`, body),
+    resend: (handoverId, body) => post(`/handover/${handoverId}/resend`, body),
+    exchangeDecide: (artworkId, body) => post(`/artwork/${artworkId}/exchange/decide`, body),
+
     // Mitarbeiter-Upload (B5): anmelden → Teilstücke → abschließen (neue Version bzw. Datentausch-Anfrage)
     uploadStart: (artworkId, body) => post(`/artwork/${artworkId}/upload`, body),
     uploadComplete: (uploadId, body) => post(`/upload/${uploadId}/complete`, body),

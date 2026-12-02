@@ -10,6 +10,7 @@ Shopware.Component.register('lp-artwork-actions', () => import('./component/lp-a
 Shopware.Component.register('lp-message-modal', () => import('./component/lp-message-modal'));
 Shopware.Component.register('lp-note-modal', () => import('./component/lp-note-modal'));
 Shopware.Component.register('lp-upload-modal', () => import('./component/lp-upload-modal'));
+Shopware.Component.register('lp-handover-modal', () => import('./component/lp-handover-modal'));
 Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspace-page'));
 Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
 
