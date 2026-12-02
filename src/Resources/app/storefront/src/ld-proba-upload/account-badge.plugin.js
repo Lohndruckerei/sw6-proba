@@ -34,10 +34,13 @@ export default class LdProbaAccountBadgePlugin extends window.PluginBaseClass {
         this.ready = this.start().catch((e) => console.error('[LdProbaAccountBadge]', e));
     }
 
+    async createClient() {
+        if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
+        return new FakeClient({ fixtures: (await import('./fake-fixtures.js')).default });
+    }
+
     async start() {
-        const client = this.options.fake
-            ? new FakeClient({ fixtures: (await import('./fake-fixtures.js')).default })
-            : new StorefrontClient({ baseUrl: this.options.storefrontUrl });
+        const client = await this.createClient();
         const res = await collect(client, this.options.orderId);
         const summary = (res?.orders || []).find((o) => o.orderId === this.options.orderId);
         this.el.innerHTML = renderBadge(summary, { t: this.t });
