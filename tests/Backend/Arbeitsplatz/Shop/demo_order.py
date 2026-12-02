@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.join(HERE, '../../Pruefung/Shop'))
 from lib import ALU, Admin, Store, access_key, kernel, pdf, sh  # noqa: E402
 
 MARK = '/tmp/proba-arbeitsplatz-demo.json'
+# Links für den Browser unter Windows (LD-DEV); auf der VM selbst ist ld-dev.lan nicht auflösbar, der Test nutzt localhost
+ADMIN_URL = os.environ.get('PROBA_ADMIN_URL', 'http://ld-dev.lan/admin')
 
 
 def anlegen():
@@ -38,7 +40,7 @@ def anlegen():
     json.dump(marks, open(MARK, 'w'))
     print('Bestellung', o['orderNumber'])
     for art in arts:
-        print(f"  {art['status']:<16} http://localhost/admin#/proba/pruefung/akte/{art['id']}")
+        print(f"  {art['status']:<16} {ADMIN_URL}#/proba/pruefung/akte/{art['id']}")
     return 0
 
 
