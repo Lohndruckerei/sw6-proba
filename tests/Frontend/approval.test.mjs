@@ -152,6 +152,17 @@ test('Abgelaufener Link: neuer Link per Mail, Adresse anklickbar mit Bestellnumm
     assert.match(A.renderStatus('invalid', null, ctx, 'x@y.de'), /Bei Fragen schreiben Sie uns an x@y\.de/, 'ungültiger Link: allgemeiner Kontakt');
 });
 
+test('Kundenkonto: eigene ID-Vorsilbe je Position, damit zwei Freigaben auf einer Seite gehen', () => {
+    const c = { ...ctx, uid: 'lp-approval-abc' };
+    const html = A.renderApprovePanel(hint, c) + A.renderComment(open, c) + A.renderChoice(c)
+        + A.renderSubmit(hint, { ...A.emptyForm(), choice: A.APPROVE }, {}, c) + A.renderProof(open, '', c) + A.renderSummary(open, c);
+    const ids = [...html.matchAll(/\b(?:id|for|aria-describedby|aria-labelledby|name)="([^"]+)"/g)].map((m) => m[1]).filter((v) => v.startsWith('lp-'));
+    assert.ok(ids.length > 10);
+    for (const v of ids) assert.match(v, /^lp-approval-abc-/, v);
+    assert.match(A.renderChoice(ctx), /name="lp-approval-choice"/, 'Seite ohne uid wie bisher');
+    assert.equal(A.proofAsUpload(open, '').preview.server, false, 'im Konto keine Server-Bilder');
+});
+
 test('Vertrag 0.5.2: Name mit customerName vorbelegt, änderbar und leerbar; ohne Namen leer', () => {
     assert.equal(A.emptyForm(open).name, 'Anna Beispiel');
     assert.equal(A.emptyForm({ ...open, customerName: null }).name, '');
@@ -202,7 +213,9 @@ test('Testbetrieb: ändern ohne Kommentar 422, mit neuer Datei (Ziel approvalTok
 });
 
 test('Texte: Twig reicht genau vorhandene Schlüssel durch, de-DE und en-GB vollständig; Upload mit approvalToken', () => {
-    const twig = readSource('src/Resources/views/storefront/page/ld-proba/approval.html.twig');
+    const twig = readSource('src/Resources/views/storefront/component/ld-proba/approval.html.twig');
+    const page = readSource('src/Resources/views/storefront/page/ld-proba/approval.html.twig');
+    assert.match(page, /component\/ld-proba\/approval\.html\.twig' with \{\s*lpToken: token,\s*lpApproval: approval,\s*lpTitle: true/);
     const keys = [...twig.match(/lpApprovalKeys = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => `approval.${m[1]}`);
     const en = flatten(loadSnippets('en-GB').ldProba.approval, 'approval');
     for (const k of keys) { assert.ok(de[k], `de ${k}`); assert.ok(en[k], `en ${k}`); }
@@ -211,7 +224,7 @@ test('Texte: Twig reicht genau vorhandene Schlüssel durch, de-DE und en-GB voll
     for (const b of ['choose', 'acknowledgement', 'confirm', 'uploading', 'approval', 'question', 'comment']) assert.ok(keys.includes(`approval.blocked.${b}`), b);
     for (const s of ['ok', 'warning', 'info']) assert.ok(keys.includes(`approval.checkStatus.${s}`), s);
     for (const k of ['preview.alt', 'preview.trim', 'preview.pdfError']) assert.match(twig, new RegExp(`'${k.replace('.', '\\.')}'`));
-    assert.match(twig, /lpTarget: \{ approvalToken: token \}/);
+    assert.match(twig, /lpTarget: lpOrderLineItemId \? \{ orderLineItemId: lpOrderLineItemId \} : \{ approvalToken: lpToken \}/);
     assert.match(twig, /data-ld-proba-approval /);
     assert.match(readSource('src/Resources/app/storefront/src/main.js'), /'LdProbaApproval'[\s\S]*'\[data-ld-proba-approval\]'/);
 });

@@ -11,6 +11,8 @@ import { renderPreview } from './preview.js';
 import { extensionOf } from './validate.js';
 
 export const APPROVE = 'approve';
+/** Vorsilbe der IDs; im Kundenkonto je Position eigene (ctx.uid), damit mehrere Freigaben auf einer Seite gehen */
+export const UID = 'lp-approval';
 export const REJECT = 'reject';
 
 /** Zustand der Seite: invalid (unbekannt), open, approved, rejected, expired, superseded. */
@@ -45,11 +47,12 @@ export function proofAsUpload(approval, token) {
         type: proofType(p.fileName),
         pageCount: p.pageCount,
         pageList: p.pageList || [],
+        // Im Kundenkonto (ohne Token) gibt es keine Route für Vorschaubilder (Vertrag 0.7): dann über die Datei im Browser
         preview: {
-            server: !!p.preview?.server,
+            server: !!p.preview?.server && !!token,
             browser: !!p.preview?.browser,
             fileUrl: p.preview?.fileUrl || null,
-            previewBase: `/ld-proba/approval/${encodeURIComponent(token || '')}/preview`,
+            previewBase: token ? `/ld-proba/approval/${encodeURIComponent(token)}/preview` : null,
         },
     };
 }
@@ -189,6 +192,7 @@ export function renderMessage(approval, { t, locale }) {
 /** Korrekturabzug: Version, Datei, Vorschau je Seite (Linien wie beim Upload), Link zum Öffnen der Datei. */
 export function renderProof(approval, token, ctx) {
     const { t, storefrontUrl = '' } = ctx;
+    const u = ctx.uid || UID;
     const upload = proofAsUpload(approval, token);
     if (!upload) return '';
     const p = approval.proof;
@@ -205,8 +209,8 @@ export function renderProof(approval, token, ctx) {
     const open = url ? `<p class="lp-approval__open"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(t('approval.openFile', { name: p.fileName }))}</a></p>` : '';
     const none = figures.length ? '' : `<p class="lp-approval__none">${esc(t('approval.noPreview'))}</p>`;
     return `
-        <section class="lp-approval__proof" aria-labelledby="lp-approval-proof-title">
-            <h2 class="h5" id="lp-approval-proof-title">${esc(t('approval.proofTitle', { version: p.version }))}</h2>
+        <section class="lp-approval__proof" aria-labelledby="${u}-proof-title">
+            <h2 class="h5" id="${u}-proof-title">${esc(t('approval.proofTitle', { version: p.version }))}</h2>
             <p class="lp-approval__file">${esc(p.fileName)} · ${esc(t(pages > 1 ? 'approval.pages' : 'approval.onePage', { pages }))}</p>
             <div class="lp-approval__figures">${figures.join('')}</div>
             ${none}${open}
@@ -216,7 +220,7 @@ export function renderProof(approval, token, ctx) {
 const CHECK_ICON = { ok: '✓', warning: '!', info: 'i' };
 
 /** Was gedruckt wird: Maße, Seiten, Aufteilung, Schneidlinie und Checkliste in Kundensprache. */
-export function renderSummary(approval, { t, locale }) {
+export function renderSummary(approval, { t, locale, uid: u = UID }) {
     const s = approval?.summary || {};
     const rows = [];
     if (s.widthMm && s.heightMm) rows.push([t('approval.format'), `${fmtNum(s.widthMm, locale)} × ${fmtNum(s.heightMm, locale)} mm`]);
@@ -234,18 +238,18 @@ export function renderSummary(approval, { t, locale }) {
         </li>`).join('');
     if (!rows.length && !checks) return '';
     return `
-        <section class="lp-approval__summary" aria-labelledby="lp-approval-summary-title">
-            <h2 class="h5" id="lp-approval-summary-title">${esc(t('approval.summaryTitle'))}</h2>
+        <section class="lp-approval__summary" aria-labelledby="${u}-summary-title">
+            <h2 class="h5" id="${u}-summary-title">${esc(t('approval.summaryTitle'))}</h2>
             ${rows.length ? `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
             ${checks ? `<ul class="lp-check lp-check__list">${checks}</ul>` : ''}
         </section>`;
 }
 
 /** Wahl „Freigeben“ / „Änderung gewünscht“ (einmal gezeichnet; Tastatur: Pfeiltasten in der Gruppe). */
-export function renderChoice({ t }) {
+export function renderChoice({ t, uid: u = UID }) {
     const opt = (value, label, hint) => `
         <label class="lp-approval__option">
-            <input type="radio" name="lp-approval-choice" value="${value}" data-lp-approval-choice>
+            <input type="radio" name="${u}-choice" value="${value}" data-lp-approval-choice>
             <span><strong>${esc(label)}</strong><br><span class="lp-approval__hint">${esc(hint)}</span></span>
         </label>`;
     return `
@@ -257,49 +261,49 @@ export function renderChoice({ t }) {
 }
 
 /** Bereich „Freigeben“: Hinweise, Wortlaut der Freigabe, Name (vorbelegt mit customerName, änderbar). */
-export function renderApprovePanel(approval, { t }) {
+export function renderApprovePanel(approval, { t, uid: u = UID }) {
     const name = String(approval.customerName || '').trim();
     const acks = (approval.acknowledgements || []).map((a, i) => `
         <div class="lp-approval__ack">
             <p class="lp-approval__ack-message"><span class="lp-check__icon" aria-hidden="true">!</span> ${esc(a.message)}</p>
             <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="lp-approval-ack-${i}" value="${esc(a.key)}" data-lp-approval-ack>
-                <label class="form-check-label" for="lp-approval-ack-${i}">${esc(a.text)}</label>
+                <input class="form-check-input" type="checkbox" id="${u}-ack-${i}" value="${esc(a.key)}" data-lp-approval-ack>
+                <label class="form-check-label" for="${u}-ack-${i}">${esc(a.text)}</label>
             </div>
         </div>`).join('');
     return `
         ${acks ? `<div class="lp-approval__acks"><p class="lp-approval__label">${esc(t('approval.acksTitle'))}</p>${acks}</div>` : ''}
         <div class="form-check lp-approval__confirm">
-            <input class="form-check-input" type="checkbox" id="lp-approval-confirm" data-lp-approval-confirm>
-            <label class="form-check-label" for="lp-approval-confirm">${esc(approval.approvalText?.text || '')}</label>
+            <input class="form-check-input" type="checkbox" id="${u}-confirm" data-lp-approval-confirm>
+            <label class="form-check-label" for="${u}-confirm">${esc(approval.approvalText?.text || '')}</label>
         </div>
         <div class="lp-approval__name">
-            <label class="form-label" for="lp-approval-name">${esc(t('approval.name'))}</label>
-            <input class="form-control" type="text" id="lp-approval-name" maxlength="255" autocomplete="name" value="${esc(name)}" data-lp-approval-name aria-describedby="lp-approval-name-help">
-            <p class="form-text" id="lp-approval-name-help">${esc(t(name ? 'approval.nameHelpPrefilled' : 'approval.nameHelp'))}</p>
+            <label class="form-label" for="${u}-name">${esc(t('approval.name'))}</label>
+            <input class="form-control" type="text" id="${u}-name" maxlength="255" autocomplete="name" value="${esc(name)}" data-lp-approval-name aria-describedby="${u}-name-help">
+            <p class="form-text" id="${u}-name-help">${esc(t(name ? 'approval.nameHelpPrefilled' : 'approval.nameHelp'))}</p>
         </div>`;
 }
 
 /** Bereich „Änderung gewünscht“: Kommentar (der Upload-Baustein steht im Twig darunter). */
-export function renderComment(approval, { t }) {
+export function renderComment(approval, { t, uid: u = UID }) {
     const help = approval.canUpload === false ? 'approval.commentHelpNoUpload' : 'approval.commentHelp';
     return `
         <div class="lp-approval__comment-field">
-            <label class="form-label" for="lp-approval-comment">${esc(t('approval.comment'))}</label>
-            <textarea class="form-control" id="lp-approval-comment" rows="4" maxlength="5000" data-lp-approval-comment aria-describedby="lp-approval-comment-help"></textarea>
-            <p class="form-text" id="lp-approval-comment-help">${esc(t(help))}</p>
+            <label class="form-label" for="${u}-comment">${esc(t('approval.comment'))}</label>
+            <textarea class="form-control" id="${u}-comment" rows="4" maxlength="5000" data-lp-approval-comment aria-describedby="${u}-comment-help"></textarea>
+            <p class="form-text" id="${u}-comment-help">${esc(t(help))}</p>
         </div>`;
 }
 
 /** Knopf zum Absenden mit Sperrgrund und Gültigkeit des Links. */
-export function renderSubmit(approval, form, artwork, { t, locale }) {
+export function renderSubmit(approval, form, artwork, { t, locale, uid: u = UID }) {
     const blocker = decisionBlocker(approval, form, artwork);
     const label = form.choice === REJECT ? 'approval.submitReject' : 'approval.submitApprove';
-    const reason = blocker ? `<p class="lp-approval__reason" id="lp-approval-reason">${esc(t(`approval.blocked.${blocker}`))}</p>` : '';
+    const reason = blocker ? `<p class="lp-approval__reason" id="${u}-reason">${esc(t(`approval.blocked.${blocker}`))}</p>` : '';
     const until = approval.expiresAt ? `<p class="lp-approval__until">${esc(t('approval.validUntil', { date: fmtDate(approval.expiresAt, locale) }))}</p>` : '';
     return `
         <div class="lp-approval__submit">
-            <button type="button" class="btn btn-primary" data-lp-approval-submit${blocker ? ' disabled aria-describedby="lp-approval-reason"' : ''}>${esc(t(label))}</button>
+            <button type="button" class="btn btn-primary" data-lp-approval-submit${blocker ? ` disabled aria-describedby="${u}-reason"` : ''}>${esc(t(label))}</button>
             ${reason}${until}
         </div>`;
 }

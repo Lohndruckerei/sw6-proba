@@ -22,6 +22,8 @@ import freigegeben from '../../../../../../docs/contract/fixtures/approval/freig
 import abgelehntMitNeuenDaten from '../../../../../../docs/contract/fixtures/approval/abgelehnt-mit-neuen-daten.json';
 import abgelaufen from '../../../../../../docs/contract/fixtures/approval/abgelaufen.json';
 import ueberholt from '../../../../../../docs/contract/fixtures/approval/ueberholt.json';
+import bestellungGemischt from '../../../../../../docs/contract/fixtures/account/bestellung-gemischt.json';
+import uebersicht from '../../../../../../docs/contract/fixtures/account/uebersicht.json';
 
 export default {
     options,
@@ -29,4 +31,5 @@ export default {
     quickCheck: { formatGeaendert },
     link: { fehlermeldungOffen, datentausch },
     approval: { offen, offenMitHinweis, freigegeben, abgelehntMitNeuenDaten, abgelaufen, ueberholt },
+    account: { bestellungGemischt, uebersicht },
 };

@@ -1,0 +1,69 @@
+{#
+    Druckfreigabe des Korrekturabzugs (K2) als Baustein: auf der Seite /ld-proba/freigabe/{token} (Vertrag 0.5) und im
+    Kundenkonto je Position (Vertrag 0.7). JS-Plugin LdProbaApproval zeigt Begleittext, Korrekturabzug, was gedruckt
+    wird, und die Entscheidung; „Änderung gewünscht“ mit neuer Datei nutzt den Upload-Baustein (context: link).
+
+    Parameter:
+      lpToken            Token aus dem Mail-Link (Seite) oder leer
+      lpOrderLineItemId  Bestellposition im Kundenkonto (statt Token) oder null
+      lpApproval         Stand aus der Seitenroute (approval.schema.json) oder null; im Konto lädt das Plugin selbst
+      lpTitle            Überschrift „Druckfreigabe“ zeigen (Seite: true)
+#}
+{% set lpToken = lpToken ?? '' %}
+{% set lpOrderLineItemId = lpOrderLineItemId ?? null %}
+{% set lpApproval = lpApproval ?? null %}
+{% set lpApprovalKeys = ['title', 'order', 'position', 'messageFrom', 'messageDate', 'proofTitle', 'onePage', 'pages',
+    'page', 'pageFront', 'pageBack', 'openFile', 'noPreview', 'summaryTitle', 'format', 'quantity', 'sides', 'sidesOne',
+    'sidesBoth', 'distribution', 'distributionRow', 'cutContour', 'checkStatus.ok', 'checkStatus.warning', 'checkStatus.info',
+    'choiceTitle', 'choiceApprove', 'choiceApproveHint', 'choiceReject', 'choiceRejectHint', 'acksTitle', 'name', 'nameHelp', 'nameHelpPrefilled',
+    'comment', 'commentHelp', 'commentHelpNoUpload', 'uploadTitle', 'submitApprove', 'submitReject', 'sending', 'sendError',
+    'blocked.choose', 'blocked.acknowledgement', 'blocked.confirm', 'blocked.uploading', 'blocked.approval',
+    'blocked.question', 'blocked.comment', 'validUntil', 'invalid', 'expired', 'expiredAt', 'expiredNewLink', 'mailSubject', 'superseded', 'approved',
+    'approvedBy', 'approvedNext', 'rejected', 'rejectedNewFile', 'rejectedComment', 'decidedAt', 'decidedMeanwhile',
+    'changed', 'contact'] %}
+{% set lpApprovalTexts = {} %}
+{% for key in lpApprovalKeys %}
+    {% set lpApprovalTexts = lpApprovalTexts|merge({ ('approval.' ~ key): ('ldProba.approval.' ~ key)|trans }) %}
+{% endfor %}
+{# Texte der Vorschau wie im Upload-Baustein #}
+{% for key in ['preview.alt', 'preview.trim', 'preview.bleed', 'preview.safety', 'preview.none', 'preview.pdfLoading', 'preview.pdfError'] %}
+    {% set lpApprovalTexts = lpApprovalTexts|merge({ (key): ('ldProba.upload.' ~ key)|trans }) %}
+{% endfor %}
+
+{% set lpApprovalOptions = {
+    storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+    token: lpToken,
+    orderLineItemId: lpOrderLineItemId,
+    approval: lpApproval,
+    locale: app.request.locale|replace({ '_': '-' }),
+    texts: lpApprovalTexts,
+    fake: lpFake ?? false
+} %}
+{% set lpOpen = lpApproval is not null and lpApproval.state == 'open' %}
+
+<div class="lp-approval{% if lpOrderLineItemId %} lp-approval--account{% endif %}" data-ld-proba-approval data-ld-proba-approval-options="{{ lpApprovalOptions|json_encode }}">
+    {% if lpTitle ?? false %}
+        <h1 class="lp-approval__title">{{ 'ldProba.approval.title'|trans|sw_sanitize }}</h1>
+    {% endif %}
+    <div data-lp-approval-head></div>
+    <div data-lp-approval-status></div>
+    <div data-lp-approval-message></div>
+    <div data-lp-approval-proof></div>
+    <div data-lp-approval-summary></div>
+    <section class="lp-approval__decision" data-lp-approval-decision {% if not lpOpen %}hidden{% endif %}>
+        <div data-lp-approval-choice-area></div>
+        <div class="lp-approval__panel" data-lp-approval-approve hidden></div>
+        <div class="lp-approval__panel" data-lp-approval-reject hidden>
+            <div data-lp-approval-comment-area></div>
+            <div class="lp-approval__upload" data-lp-approval-upload {% if lpApproval is null or not lpApproval.canUpload %}hidden{% endif %}>
+                <p class="lp-approval__label">{{ 'ldProba.approval.uploadTitle'|trans|sw_sanitize }}</p>
+                {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
+                    lpTarget: lpOrderLineItemId ? { orderLineItemId: lpOrderLineItemId } : { approvalToken: lpToken },
+                    lpContext: 'link'
+                } %}
+            </div>
+        </div>
+        <div data-lp-approval-submit-area></div>
+    </section>
+    <noscript><div class="alert alert-warning">{{ 'ldProba.approval.contact'|trans({ '%mail%': 'daten@lohndruckerei.eu' })|sw_sanitize }}</div></noscript>
+</div>

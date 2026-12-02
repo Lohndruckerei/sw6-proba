@@ -42,5 +42,6 @@ export function loadFakeFixtures() {
         quickCheck: { formatGeaendert: loadFixture('quick-check/format-geaendert') },
         link: { fehlermeldungOffen: loadFixture('link/fehlermeldung-offen'), datentausch: loadFixture('link/datentausch') },
         approval: Object.fromEntries(Object.entries(APPROVAL_FIXTURES).map(([k, f]) => [k, loadFixture(`approval/${f}`)])),
+        account: { bestellungGemischt: loadFixture('account/bestellung-gemischt'), uebersicht: loadFixture('account/uebersicht') },
     };
 }

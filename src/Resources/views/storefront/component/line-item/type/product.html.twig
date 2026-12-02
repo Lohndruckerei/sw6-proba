@@ -4,6 +4,7 @@
     Druckdaten je Position (FRONTEND.md Stufe 1): Lieferweg und Upload im Warenkorb und auf der Bestellbestätigung.
     Der Anker lp-line-<id> ist das Sprungziel der Bestellsperre (order-guard.plugin.js).
     Positionen ohne Druck (requiresArtwork: false laut /ld-proba/cart/artwork) blendet das JS-Plugin aus.
+    Im Kundenkonto (Bestelldetails, displayMode order) zeigt component/ld-proba/account-line.html.twig die Druckdaten.
 #}
 {% block component_line_item_type_product_row %}
     {{ parent() }}
@@ -16,6 +17,16 @@
                     lpDataOption: null
                 } %}
             </div>
+        {% endblock %}
+    {% endif %}
+    {# Kundenkonto (Vertrag 0.7): Druckdaten je Bestellposition in den Bestelldetails, nicht auf der Abschlussseite #}
+    {% if displayMode == 'order' and lineItem.orderId is defined and lineItem.orderId
+        and app.request.attributes.get('_route') in ['frontend.account.order.page', 'widgets.account.order.detail', 'frontend.account.order.single.page'] %}
+        {% block ld_proba_line_item_account %}
+            {% sw_include '@LdProba/storefront/component/ld-proba/account-line.html.twig' with {
+                lpOrderId: lineItem.orderId,
+                lpOrderLineItemId: lineItem.id
+            } %}
         {% endblock %}
     {% endif %}
 {% endblock %}
