@@ -102,6 +102,20 @@ try {
         'approvalReminderRestart' => $c->get(\Lohndruckerei\Proba\Service\Workflow\ApprovalReminderService::class)->restart($cmd['artworkId'], 'Test', $editor),
         'approvalRequest' => $c->get(ApprovalService::class)->request($cmd['artworkId'], $cmd['versionId'], $cmd['text'] ?? null, $editor),
         'deepCheck' => $c->get(DeepCheckService::class)->run($cmd['fileId'], $sys, $cmd['force'] ?? false),
+        // nur die Regel color.total_ink auf einer Test-Datei (PRUEFREGELN 3.1), Prüfprofil-Regeln aus dem Aufruf
+        'inkCheck' => (function () use ($cmd) {
+            $path = (string) tempnam(sys_get_temp_dir(), 'ld-proba-ink-test-');
+            file_put_contents($path, base64_decode($cmd['data']));
+            $runner = new \Lohndruckerei\Proba\Service\Preflight\ProcessRunner();
+            $engine = new \Lohndruckerei\Proba\Service\Preflight\OpenToolsEngine(new \Lohndruckerei\Proba\Service\Preflight\ToolLocator($runner), $runner,
+                [new \Lohndruckerei\Proba\Service\Preflight\Rule\TotalInkRule()]);
+            try {
+                return $engine->check(new \Lohndruckerei\Proba\Service\Preflight\PreflightRequest($path, 'pdf', 'check', ['rules' => $cmd['rules'] ?? []],
+                    ['pageList' => [['widthMm' => 210, 'heightMm' => 297]]]))->toArray();
+            } finally {
+                @unlink($path);
+            }
+        })(),
         'fileReport' => (function () use ($c, $cmd, $sys) {
             $file = $c->get('ld_proba_artwork_file.repository')->search((new Criteria([$cmd['fileId']]))->addAssociation('checkItems'), $sys)->first();
             $items = [];
@@ -129,6 +143,31 @@ try {
 
             return ['number' => $data['number'], 'notes' => $data['notes'], 'artworkFiles' => $data['artworkFiles'],
                 'items' => array_column($data['items'], 'orderLineItemId')];
+        })(),
+        // Partnerportal (INTEGRATION.md 3.1): CustomerApprovalService mit customerIds wie vom Portal, Kontext des Verkaufskanals
+        'portal' => (function () use ($c, $cmd, $sys) {
+            $service = $c->get(\Lohndruckerei\Proba\Service\Account\CustomerApprovalService::class);
+            $channelId = $c->get('Doctrine\DBAL\Connection')->fetchOne('SELECT LOWER(HEX(sales_channel_id)) FROM `order` WHERE id = UNHEX(:id) LIMIT 1', ['id' => $cmd['orderId']]);
+            // SalesChannelContextService ist im prod-Container nicht öffentlich, die Fabrik schon
+            $sc = $c->get(\Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory::class)
+                ->create(\Shopware\Core\Framework\Uuid\Uuid::randomHex(), (string) $channelId);
+            $ids = $cmd['customerIds'] ?? [];
+            try {
+                return match ($cmd['call']) {
+                    'list' => $service->list($ids, $cmd['filter'] ?? [], $sys),
+                    'view' => $service->viewById($cmd['approvalId'], $ids, $sc, $cmd['fileBase'] ?? null),
+                    'file' => (function () use ($service, $cmd, $ids, $sc) {
+                        $f = $service->fileById($cmd['approvalId'], $ids, $sc);
+                        $head = fread($f['stream'], 5);
+                        fclose($f['stream']);
+
+                        return ['head' => $head, 'fileName' => $f['fileName'], 'mimeType' => $f['mimeType'], 'size' => $f['size']];
+                    })(),
+                    'decide' => $service->decideById($cmd['approvalId'], $ids, $cmd['body'], $sc, '127.0.0.1', $cmd['fileBase'] ?? null),
+                };
+            } catch (\Lohndruckerei\Proba\Service\Upload\UploadException $e) {
+                return ['error' => $e->errorCode, 'status' => $e->statusCode, 'meta' => array_keys($e->meta)];
+            }
         })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),

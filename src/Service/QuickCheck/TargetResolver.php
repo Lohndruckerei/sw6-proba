@@ -8,6 +8,7 @@ use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Defaults;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 /**
@@ -72,6 +73,13 @@ class TargetResolver
 
             return $this->fromApprovalToken($target['approvalToken']);
         }
+        if (isset($target['orderLineItemId'])) {
+            if (!\is_string($target['orderLineItemId'])) {
+                throw UploadException::invalid('target.orderLineItemId');
+            }
+
+            return $this->fromOrderLineItem($target['orderLineItemId'], $context);
+        }
         if (isset($target['configuration'])) {
             if (!\is_array($target['configuration'])) {
                 throw UploadException::invalid('target.configuration');
@@ -116,6 +124,34 @@ class TargetResolver
         );
         if ($target === false) {
             throw new UploadException(404, 'PROBA__APPROVAL_INVALID', 'approval.invalid');
+        }
+        $decoded = \is_string($target) ? json_decode($target, true) : null;
+
+        return \is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * Kundenkonto (Store-API 0.7): Sollwerte einer Position aus einer eigenen Bestellung des angemeldeten Kunden.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fromOrderLineItem(string $orderLineItemId, SalesChannelContext $context): ?array
+    {
+        $customer = $context->getCustomer();
+        if ($customer === null || $customer->getGuest()) {
+            throw new UploadException(401, 'PROBA__LOGIN_REQUIRED', 'account.login_required');
+        }
+        if (preg_match('/^[0-9a-f]{32}$/', $orderLineItemId) !== 1) {
+            throw new UploadException(404, 'PROBA__LINE_ITEM_NOT_FOUND', 'account.line_item_not_found');
+        }
+        $target = $this->connection->fetchOne(
+            'SELECT a.`target` FROM `ld_proba_artwork` a
+               JOIN `order_customer` oc ON oc.`order_id` = a.`order_id` AND oc.`order_version_id` = :version
+              WHERE a.`order_line_item_id` = :lineItem AND oc.`customer_id` = :customer',
+            ['lineItem' => hex2bin($orderLineItemId), 'customer' => hex2bin($customer->getId()), 'version' => hex2bin(Defaults::LIVE_VERSION)]
+        );
+        if ($target === false) {
+            throw new UploadException(404, 'PROBA__LINE_ITEM_NOT_FOUND', 'account.line_item_not_found');
         }
         $decoded = \is_string($target) ? json_decode($target, true) : null;
 

@@ -75,6 +75,9 @@ decideById(string $approvalId, array $customerIds, array $body, SalesChannelCont
 // → neuer Stand wie viewById
 ```
 
+**3.1.1 (Ergänzung, rückwärtsverträglich, Wunsch des Partnerportals 2026-12-02)**: `viewById` und `decideById`
+liefern zusätzlich `orderId` und `lineItemId` (Bestellposition) neben den Feldern aus `approval.schema.json`.
+
 **ApprovalListItem**: `approvalId`, `orderId`, `orderNumber`, `lineItemId`, `label`, `position`, `versionNumber`,
 `fileName`, `state` (wie `approval.schema.json` state: `open`, `approved`, `rejected`, `expired`), `requestedAt`,
 `expiresAt`, `decidedAt` (null, solange offen). Je Position nur der jüngste Korrekturabzug; überholte (`superseded`)

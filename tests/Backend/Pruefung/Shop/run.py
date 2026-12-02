@@ -8,7 +8,7 @@ Abfragen (Akte, Listen, Zähler, gegen die Vertrags-Schemas), Erinnerungen mit F
 import glob, hashlib, json, os, sys, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import ALU, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh  # noqa: E402
+from lib import ALU, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh, storefront  # noqa: E402
 
 CONTRACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../docs/contract/schema')
 R = Report()
@@ -280,14 +280,30 @@ def test_deep_check(none_art, check_art):
     r = kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
     report = r.get('result') or {}
     keys = {x['key']: x['status'] for x in report.get('results', [])}
-    R.check('Prüfung: done, PHP-Regeln geprüft, total_ink offen',
+    gs = (tools.get('gs') or {}).get('available') is True
+    ink = next((x for x in report.get('results', []) if x['key'] == 'color.total_ink'), {})
+    R.check('Prüfung: done, PHP-Regeln geprüft, total_ink ' + ('mit Ghostscript ok (100 % K)' if gs else 'offen (ohne Ghostscript)'),
             report.get('status') == 'done' and keys.get('color.profile') == 'warning' and keys.get('fonts.embedded') == 'ok'
-            and keys.get('transparency') == 'ok' and keys.get('spot.unexpected') == 'ok' and keys.get('color.total_ink') == 'not_checked', r)
+            and keys.get('transparency') == 'ok' and keys.get('spot.unexpected') == 'ok'
+            and (ink.get('status') == 'ok' and (ink.get('value') or {}).get('maxPercent') == 100.0 and ink.get('expected') == {'warning': 300, 'error': 340}
+                 if gs else ink.get('status') == 'not_checked'), (gs, ink))
     rep = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']
     items = rep['items']
     R.check('Checkliste: neue Punkte mit Herkunft deep_check, ok abgehakt',
             items.get('color.profile', {}).get('origin') == 'deep_check' and items.get('fonts.embedded', {}).get('done') is True
-            and items.get('color.total_ink', {}).get('done') is False and items.get('format.size', {}).get('origin') == 'quick_check', items)
+            and items.get('color.total_ink', {}).get('done') is gs and items.get('format.size', {}).get('origin') == 'quick_check', items)
+    if gs:
+        # Gesamtfarbauftrag (PRUEFREGELN 3.1): Registrierschwarz 400 % Fehler, Tiefschwarz 240 % ok, Profilgrenze 230 % Hinweis
+        cases = (('Registrierschwarz 100/100/100/100', '1 1 1 1 k 0 0 100 100 re f', {}, 'error', 400.0),
+                 ('Tiefschwarz 60/40/40/100', '0.6 0.4 0.4 1 k 0 0 100 100 re f', {}, 'ok', 240.0),
+                 ('Tiefschwarz mit Profilgrenze 230/260 %', '0.6 0.4 0.4 1 k 0 0 100 100 re f', {'color.total_ink': {'threshold': 230, 'errorThreshold': 260}}, 'warning', 240.0))
+        for name, content, rules, status, percent in cases:
+            res = kernel({'action': 'inkCheck', 'data': b64(pdf(210, 297, content=content)), 'rules': rules})
+            got = next((x for x in (res.get('result') or {}).get('results', []) if x['key'] == 'color.total_ink'), {})
+            R.check(f'Farbauftrag {name}: {status} ({percent:g} %)', got.get('status') == status and abs(((got.get('value') or {}).get('maxPercent') or 0) - percent) <= 1.0
+                    and (status == 'ok' or (got.get('value') or {}).get('pages') == [1]), got)
+    else:
+        print('  (Ghostscript nicht im Container – Farbauftrag nur ohne Werkzeug geprüft)')
     kernel({'action': 'deepCheck', 'fileId': check_art['versionId']})
     again = kernel({'action': 'fileReport', 'fileId': check_art['versionId']})['result']['items']
     R.check('zweiter Lauf legt keine Punkte doppelt an', len(again) == len(items), (len(again), len(items)))
@@ -433,7 +449,7 @@ def test_approval():
     R.check('Datei des Korrekturabzugs: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
     st, res = s('GET', f'/ld-proba/approval/{t1}/preview/1')
     R.check('Vorschaubild vom Server: 404 NO_PREVIEW', st == 404 and res['errors'][0]['code'] == 'PROBA__NO_PREVIEW', res)
-    st, page, hdr = _http(SHOP + f'/ld-proba/freigabe/{t1}')
+    st, page, hdr = storefront(f'/ld-proba/freigabe/{t1}')
     R.check('Seite /ld-proba/freigabe/{token}: 200, noindex', st == 200 and 'noindex' in (hdr.get('X-Robots-Tag') or ''), (st, dict(hdr or {})))
     base = {'versionId': p1['versionId']}
     st, res = s('POST', f'/ld-proba/approval/{t1}/decide', {**base, 'decision': 'approve', 'approvalTextHash': 'f' * 64})
@@ -706,14 +722,14 @@ def test_handover():
             h['linkActive'] and h['downloadUrl'] and h['status'] in ('sent', 'failed') and (h['status'] == 'sent' or h['message']), h)
     R.check('Ereignis handover_sent bzw. handover_failed', len(names(r, 'handover_sent') + names(r, 'handover_failed')) == 1, r['events'])
     path = '/' + h['downloadUrl'].split('/', 3)[3]
-    st, data, hdr = _http(SHOP + path)
+    st, data, hdr = storefront(path)
     many = len(h['files']) > 1
     R.check('Download-Link: ' + ('ZIP mit Druckdatei und Auftragsblatt' if many else 'Datei') + ', noindex',
             st == 200 and isinstance(data, bytes) and data.startswith(b'PK\x03\x04' if many else b'%PDF') and 'noindex' in (hdr.get('X-Robots-Tag') or ''), st)
-    st, data, hdr = _http(SHOP + path + '/' + h['files'][0]['name'])
+    st, data, hdr = storefront(path + '/' + h['files'][0]['name'])
     R.check('Download einzelne Datei', st == 200 and data.startswith(b'%PDF'), st)
     sheet = next((f['name'] for f in h['files'] if f.get('kind') == 'job_sheet'), None)
-    st, data, hdr = _http(SHOP + path + '/' + (sheet or 'fehlt'))
+    st, data, hdr = storefront(path + '/' + (sheet or 'fehlt'))
     R.check('Lieferant: Auftragsblatt einzeln abrufbar', sheet and st == 200 and data.startswith(b'%PDF'), (sheet, st))
     hs = kernel({'action': 'handovers', 'artworkId': pb['id']})['result']
     R.check('Abruf protokolliert: downloaded, 3 Abrufe', hs[0]['status'] == 'downloaded' and hs[0]['downloadCount'] == 3, hs[0])
@@ -722,7 +738,7 @@ def test_handover():
     r = kernel({'action': 'resend', 'handoverId': h['id'], 'extendLinkDays': 30})
     R.check('erneut senden: neuer Link, 30 Tage', r['ok'] and r['result']['downloadUrl'] and r['result']['downloadUrl'] != h['downloadUrl']
             and r['result']['linkExpiresAt'] > h['linkExpiresAt'], r)
-    st, _, _ = _http(SHOP + path)
+    st, _, _ = storefront(path)
     R.check('alter Link nach erneutem Senden gesperrt: 404', st == 404, st)
     if r['ok']:
         # Beispielfall für den Vertrag (contract/admin-api-0.2): Akte nach der Übergabe
@@ -866,7 +882,7 @@ def test_supplier_order():
     notes = so['notes'] or ''
     R.check('Hinweis „folgen separat“ für die zwei nicht an diesen Lieferanten übergebenen Positionen',
             notes.count('folgen separat.') == 2 and notes.count('Druckdaten für Position ') == 2, notes)
-    st, data, _ = _http(files[0]['url'])
+    st, data, _ = storefront(files[0]['url'])
     R.check('Link aus der Bestellung lädt die Druckdatei', st == 200 and isinstance(data, bytes) and data.startswith(b'%PDF'), st)
     akte = kernel({'action': 'artwork', 'artworkId': pr['id']})['result']
     R.check('Vorschau vermerkt nichts (orderAttachment null, kein Protokoll)',
@@ -910,6 +926,163 @@ def test_supplier_order():
     if r['ok']:
         rs = kernel({'action': 'resend', 'handoverId': r['result']['id']})
         R.check('erneut senden derselben Version: replacesPrevious false', rs['ok'] and sends(pr['id'])[-1] == 'false', sends(pr['id']))
+
+
+def test_account():
+    section('Druckdaten im Kundenkonto (Store-API 0.7, U8/U9)')
+    valid = schema_validator()
+    mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    acks = lambda up: [{'key': x['key']} for x in (up.get('quickCheck') or {}).get('results', []) if x.get('customerApproval')]
+    code = lambda r: (r.get('errors') or [{}])[0].get('code') if isinstance(r, dict) else None
+    s = Store(KEY)
+    CUSTOMERS.append(s.customer(ADMIN))
+    a = s.mensura(ALU, 1000, 700, per=5)                               # später: Daten kommen aus dem Konto
+    b = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')        # Daten im Warenkorb, später Korrekturabzug im Konto
+    s('PATCH', f'/ld-proba/cart/line-item/{a}/artwork', {'delivery': 'later'})
+    st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': b})
+    s('PATCH', f'/ld-proba/cart/line-item/{b}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], **x} for x in acks(up)]})
+    o = order(s)
+    if not o:
+        return
+    arts = artworks(o['id'])
+    pa, pb = arts[a], arts[b]
+    base = '/ld-proba/account'
+
+    # Zugriff: nur angemeldet, nur eigene Bestellungen (Q35)
+    st, r = Store(KEY)('GET', f"{base}/order/{o['id']}/artwork")
+    R.check('ohne Anmeldung: 401 PROBA__LOGIN_REQUIRED', st == 401 and code(r) == 'PROBA__LOGIN_REQUIRED', (st, r))
+    other = Store(KEY)
+    CUSTOMERS.append(other.customer(ADMIN))
+    st, r = other('GET', f"{base}/order/{o['id']}/artwork")
+    R.check('fremde Bestellung: 404 PROBA__ORDER_NOT_FOUND', st == 404 and code(r) == 'PROBA__ORDER_NOT_FOUND', (st, r))
+    st, r = other('GET', f"{base}/line-item/{pb['lineItemId']}/file")
+    R.check('fremde Position: 404 (Datei)', st == 404 and code(r) == 'PROBA__LINE_ITEM_NOT_FOUND', (st, r))
+    st, r = other('GET', f"{base}/artwork?orderIds[]={o['id']}")
+    R.check('fremde Bestellung fehlt in der Übersicht', st == 200 and r == {'orders': []}, (st, r))
+
+    # Übersicht und Stand je Position
+    st, sm = s('GET', f"{base}/artwork?orderIds[]={o['id']}&orderIds[]={uuid.uuid4().hex}")
+    R.check('Übersicht: eine offene Position, nächste Aktion upload', st == 200 and sm == {'orders': [{'orderId': o['id'], 'open': 1, 'nextAction': 'upload'}]}, (st, sm))
+    st, view = s('GET', f"{base}/order/{o['id']}/artwork")
+    items = {i['orderLineItemId']: i for i in (view.get('items') or [])} if st == 200 else {}
+    ia, ib = items.get(pa['lineItemId'], {}), items.get(pb['lineItemId'], {})
+    R.check('Position ohne Daten: missing, upload, canUpload, Hinweis zum Liefertermin, keine Datei',
+            ia.get('status') == 'missing' and ia.get('nextAction') == 'upload' and ia.get('canUpload') is True and ia.get('uploadBlockedReason') is None
+            and ia.get('deliveryNote') and ia.get('currentFile') is None and ia.get('exchange') is False, ia)
+    R.check('Position mit Daten: aktuelle Datei (versionId, Quelle customer, fileUrl), keine Aktion',
+            (ib.get('currentFile') or {}).get('versionId') == pb['versionId'] and ib['currentFile']['source'] == 'customer'
+            and ib['currentFile']['fileUrl'] == f"/store-api{base}/line-item/{pb['lineItemId']}/file" and ib.get('nextAction') is None and ib.get('contactEmail'), ib)
+    R.check('Kundensicht: keine Checkliste, kein Prüfbericht, keine Notizen', not any(k in json.dumps(view) for k in ('checklist', 'deepCheck', '"note"', 'purchase')), sorted(ib))
+    if valid:
+        R.check('Schema Kundenkonto (Bestellung)', not valid(view, 'account-artwork.schema.json'), valid(view, 'account-artwork.schema.json'))
+    st, raw = s('GET', f"{base}/line-item/{pb['lineItemId']}/file")
+    R.check('aktuelle Datei herunterladen: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
+    st, r = s('GET', f"{base}/line-item/{pa['lineItemId']}/file")
+    R.check('noch keine Datei: 404 PROBA__LINE_ITEM_NOT_FOUND', st == 404 and code(r) == 'PROBA__LINE_ITEM_NOT_FOUND', (st, r))
+
+    # neue Daten aus dem Konto (U8): Upload mit Target orderLineItemId, dann attach
+    st, r = other.upload('fremd.pdf', pdf(1000, 700, bleed=5), {'orderLineItemId': pa['lineItemId']})
+    R.check('Upload mit fremder Position als Ziel: 404', st == 404 and code(r) == 'PROBA__LINE_ITEM_NOT_FOUND', (st, r))
+    st, up = s.upload('neu.pdf', pdf(1000, 700, bleed=5), {'orderLineItemId': pa['lineItemId']})
+    R.check('Upload mit Target orderLineItemId: Sollwerte der Position (1000 × 700)', st == 200 and any(x['key'] == 'format.size' and x['status'] == 'ok' for x in up['quickCheck']['results']), up)
+    st, r = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id']})
+    R.check('attach ohne currentVersionId: 400 PROBA__REQUEST_INVALID', st == 400 and code(r) == 'PROBA__REQUEST_INVALID', (st, r))
+    st, r = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': pb['versionId']})
+    R.check('attach mit veralteter Version: 409 PROBA__VERSION_OUTDATED mit meta.item', st == 409 and code(r) == 'PROBA__VERSION_OUTDATED' and 'item' in r['errors'][0].get('meta', {}), (st, r))
+    st, item = s('POST', f"{base}/line-item/{pa['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': None, 'acknowledgements': acks(up)})
+    R.check('attach: neue Version (Quelle customer), Status aus der Einordnung, keine Aktion mehr',
+            st == 200 and (item.get('currentFile') or {}).get('fileName') == 'neu.pdf' and item['currentFile']['source'] == 'customer'
+            and item['status'] in ('checking', 'manual_review', 'approved') and item['nextAction'] is None, (st, item))
+    chan = mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{pa['id']}') AND action = 'file.added'").stdout.split()
+    R.check('Protokoll: Kunde im Konto (channel account, Akteur Kunde)', chan == ['account'], chan)
+    if valid and st == 200:
+        R.check('Schema Kundenkonto (Position nach attach)', not valid(item, 'account-artwork.schema.json#/$defs/item'), valid(item, 'account-artwork.schema.json#/$defs/item'))
+
+    # Korrekturabzug im Konto (Q37): Hochladen gesperrt, freigeben über die Position, Mail-Link danach entschieden
+    r = kernel({'action': 'approvalRequest', 'artworkId': pb['id'], 'versionId': pb['versionId'], 'text': 'Bitte prüfen Sie den Abzug.'})
+    token = (r.get('result') or {}).get('token')
+    st, view = s('GET', f"{base}/order/{o['id']}/artwork")
+    ib = next((i for i in view.get('items', []) if i['orderLineItemId'] == pb['lineItemId']), {})
+    R.check('Korrekturabzug offen: approve, canUpload false (awaiting_approval)',
+            ib.get('nextAction') == 'approve' and ib.get('canUpload') is False and ib.get('uploadBlockedReason') == 'awaiting_approval', ib)
+    st, r = s('POST', f"{base}/line-item/{pb['lineItemId']}/attach", {'uploadId': up['id'], 'currentVersionId': pb['versionId']})
+    R.check('attach bei offener Freigabe: 409 PROBA__UPLOAD_NOT_ALLOWED (awaiting_approval)',
+            st == 409 and code(r) == 'PROBA__UPLOAD_NOT_ALLOWED' and r['errors'][0].get('meta', {}).get('uploadBlockedReason') == 'awaiting_approval', (st, r))
+    st, ap = s('GET', f"{base}/line-item/{pb['lineItemId']}/approval")
+    R.check('Freigabe im Konto: open, Vorschau über die Konto-Route', st == 200 and ap.get('state') == 'open' and ap['proof']['versionId'] == pb['versionId']
+            and ap['proof']['preview']['fileUrl'] == f"/store-api{base}/line-item/{pb['lineItemId']}/approval/file", (st, ap))
+    if valid and st == 200:
+        R.check('Schema approval (Konto)', not valid(ap, 'approval.schema.json'), valid(ap, 'approval.schema.json'))
+    st, r = other('GET', f"{base}/line-item/{pb['lineItemId']}/approval")
+    R.check('fremde Freigabe: 404', st == 404, (st, r))
+    st, raw = s('GET', f"{base}/line-item/{pb['lineItemId']}/approval/file")
+    R.check('Datei des Korrekturabzugs im Konto: PDF', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
+    st, r = s('GET', f"{base}/line-item/{pa['lineItemId']}/approval")
+    R.check('ohne Korrekturabzug: 404 PROBA__APPROVAL_NOT_OPEN', st == 404 and code(r) == 'PROBA__APPROVAL_NOT_OPEN', (st, r))
+    if st == 404 and ap.get('state') == 'open':
+        st, res = s('POST', f"{base}/line-item/{pb['lineItemId']}/approval/decide", {'versionId': pb['versionId'], 'decision': 'approve',
+            'approvalTextHash': ap['approvalText']['hash'], 'acknowledgements': [{'key': x['key']} for x in ap.get('acknowledgements', [])], 'name': 'Proba Shoptest'})
+        R.check('freigeben im Konto: approved', st == 200 and res.get('state') == 'approved' and res['decision']['name'] == 'Proba Shoptest', (st, res))
+        R.check('Position approved, Protokoll channel account',
+                artworks(o['id'])[b]['status'] == 'approved'
+                and mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{pb['id']}') AND action = 'approval.approved'").stdout.split() == ['account'])
+        if token:
+            st, link = s('GET', f'/ld-proba/approval/{token}')
+            R.check('Mail-Link danach entschieden (approved)', st == 200 and link.get('state') == 'approved', (st, link.get('state') if isinstance(link, dict) else link))
+        st, res = s('POST', f"{base}/line-item/{pb['lineItemId']}/approval/decide", {'versionId': pb['versionId'], 'decision': 'approve', 'approvalTextHash': ap['approvalText']['hash']})
+        R.check('zweite Entscheidung: 410 PROBA__APPROVAL_DECIDED', st == 410 and code(res) == 'PROBA__APPROVAL_DECIDED', (st, res))
+
+
+def test_portal():
+    section('Freigaben für das Partnerportal (CustomerApprovalService, INTEGRATION.md 3.1)')
+    valid = schema_validator()
+    mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)
+    s = Store(KEY)
+    cid = s.customer(ADMIN)
+    CUSTOMERS.append(cid)
+    li = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')
+    st, up = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    p = artworks(o['id'])[li]
+    r = kernel({'action': 'approvalRequest', 'artworkId': p['id'], 'versionId': p['versionId'], 'text': 'Bitte prüfen.'})
+    token = (r.get('result') or {}).get('token')
+    portal = lambda call, **kw: kernel({'action': 'portal', 'call': call, 'orderId': o['id'], **kw}).get('result') or {}
+    foreign = [uuid.uuid4().hex]
+
+    lst = portal('list', customerIds=[cid, foreign[0]], filter={'state': 'open'})
+    item = (lst.get('items') or [{}])[0]
+    R.check('list (offen): genau die Freigabe der Position mit Bestellung, Version, Datei, Ablauf',
+            lst.get('total') == 1 and item.get('lineItemId') == p['lineItemId'] and item.get('orderNumber') == o['orderNumber']
+            and item.get('state') == 'open' and item.get('versionNumber') == 1 and item.get('fileName') == 'datei.pdf' and item.get('decidedAt') is None, lst)
+    R.check('list für fremde Kunden bzw. ohne Kunden: leer', portal('list', customerIds=foreign).get('total') == 0 and portal('list', customerIds=[]).get('total') == 0)
+    aid = item.get('approvalId')
+    view = portal('view', approvalId=aid, customerIds=[cid], fileBase='/store-api/ld-partnerportal/approvals/' + str(aid))
+    R.check('viewById: approval.schema.json, Datei über die Route des Aufrufers, orderId und lineItemId (3.1.1)', view.get('state') == 'open'
+            and (view.get('proof') or {}).get('preview', {}).get('fileUrl') == f'/store-api/ld-partnerportal/approvals/{aid}/file'
+            and view.get('orderId') == o['id'] and view.get('lineItemId') == p['lineItemId'], view)
+    if valid and view.get('state'):
+        R.check('Schema approval (Portal)', not valid(view, 'approval.schema.json'), valid(view, 'approval.schema.json'))
+    R.check('viewById ohne fileBase: fileUrl null', (portal('view', approvalId=aid, customerIds=[cid]).get('proof') or {}).get('preview', {}).get('fileUrl') is None)
+    R.check('viewById fremd: 404 PROBA__APPROVAL_INVALID', portal('view', approvalId=aid, customerIds=foreign) == {'error': 'PROBA__APPROVAL_INVALID', 'status': 404, 'meta': []})
+    f = portal('file', approvalId=aid, customerIds=[cid])
+    R.check('fileById: Datei als Strom (PDF)', f.get('head') == '%PDF-' and f.get('size', 0) > 0, f)
+    body = {'versionId': p['versionId'], 'decision': 'reject', 'comment': 'Bitte Logo größer', 'uploadId': uuid.uuid4().hex, 'approvalTextHash': (view.get('approvalText') or {}).get('hash')}
+    R.check('decideById mit uploadId: 422 PROBA__UPLOAD_NOT_ALLOWED', portal('decide', approvalId=aid, customerIds=[cid], body=body).get('error') == 'PROBA__UPLOAD_NOT_ALLOWED')
+    R.check('decideById fremd: 404', portal('decide', approvalId=aid, customerIds=foreign, body=body).get('error') == 'PROBA__APPROVAL_INVALID')
+    res = portal('decide', approvalId=aid, customerIds=[cid], body={'versionId': p['versionId'], 'decision': 'approve', 'approvalTextHash': (view.get('approvalText') or {}).get('hash'),
+        'acknowledgements': [{'key': x['key']} for x in view.get('acknowledgements', [])], 'name': 'Proba Shoptest'})
+    R.check('decideById freigeben: approved, Position approved, mit orderId', res.get('state') == 'approved' and res.get('orderId') == o['id']
+            and artworks(o['id'])[li]['status'] == 'approved', res)
+    chan = mysql(f"SELECT JSON_UNQUOTE(JSON_EXTRACT(new_value, '$.channel')) FROM ld_proba_log WHERE artwork_id = UNHEX('{p['id']}') AND action = 'approval.approved'").stdout.split()
+    R.check('Protokoll channel portal', chan == ['portal'], chan)
+    R.check('list: entschieden statt offen', portal('list', customerIds=[cid], filter={'state': 'open'}).get('total') == 0
+            and (portal('list', customerIds=[cid], filter={'state': 'decided'}).get('items') or [{}])[0].get('state') == 'approved')
+    if token:
+        st, link = s('GET', f'/ld-proba/approval/{token}')
+        R.check('Mail-Link danach entschieden', st == 200 and link.get('state') == 'approved', link.get('state') if isinstance(link, dict) else link)
 
 
 def test_opus():
@@ -1057,6 +1230,13 @@ def cleanup():
             for media in {doc.get('documentMediaFileId'), doc.get('documentA11yMediaFileId')} - {None}:
                 ADMIN('DELETE', f'/media/{media}')
             sheets += 1
+    # Opus-Jobs der Testbestellungen ausdrücklich vor den Bestellungen löschen (Wunsch Opus), nicht nur über den Fremdschlüssel
+    if all_orders and mysql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'shopware' AND table_name = 'ld_opus_job'").stdout.strip() == '1':
+        where = 'order_id IN (' + ','.join(f"UNHEX('{x}')" for x in all_orders) + ')'
+        jobs = mysql(f'SELECT COUNT(*) FROM ld_opus_job WHERE {where}').stdout.strip()
+        if jobs not in ('', '0'):
+            mysql(f'DELETE FROM ld_opus_job WHERE {where}')
+            print(f'  {jobs} Opus-Jobs der Testbestellungen gelöscht')
     for oid in orders:
         st, _ = ADMIN('DELETE', f'/order/{oid}')
         if st not in (204, 404):
@@ -1118,6 +1298,8 @@ if __name__ == '__main__':
         test_handover()
         test_exchange()
         test_supplier_order()
+        test_account()
+        test_portal()
         test_opus()
     finally:
         cleanup()
