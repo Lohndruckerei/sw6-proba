@@ -5,7 +5,7 @@ Claude-Sitzung und einem eigenen Worktree entwickelt. Dazu kommt die Hauptsitzun
 
 | Bereich (Sitzung) | Ordner | Inhalt |
 |---|---|---|
-| **Prüfung** („Proba Prüfung“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Message/`, `src/Command/`, `src/Subscriber/`, `src/Controller/Store/`, `src/Resources/config/services/pruefung.xml`, `tests/Backend/Pruefung/` | **Datenmodell** (alle `ld_proba_*`-Entities, Status, Versionen), Datei-Ablage, Upload-Service, Store-API, **automatische Prüfung** (`PreflightEngineInterface`, Ghostscript/qpdf/pdfcpu, asynchron über die Message Queue), Prüfbericht und Vorschaubilder, Prüfprofile, Events `proba.artwork.*`, **Druckdatenpaket und Übergabe an Lieferanten** (über LieferLotse) |
+| **Prüfung** (Sitzung „Proba Kern“) | `src/Core/`, `src/Migration/`, `src/Service/`, `src/Message/`, `src/Command/`, `src/Subscriber/`, `src/Controller/Store/`, `src/Resources/config/services/pruefung.xml`, `tests/Backend/Pruefung/` | **Datenmodell** (alle `ld_proba_*`-Entities, Status, Versionen), Datei-Ablage, Upload-Service, Store-API, **automatische Prüfung** (`PreflightEngineInterface`, Ghostscript/qpdf/pdfcpu, asynchron über die Message Queue), Prüfbericht und Vorschaubilder, Prüfprofile, Events `proba.artwork.*`, **Druckdatenpaket und Übergabe an Lieferanten** (über LieferLotse) |
 | **Arbeitsplatz** („Proba Arbeitsplatz“) | `src/Resources/app/administration/` (ohne `ld-admin-design/`), `src/Resources/public/administration/`, `src/Controller/Admin/`, `src/Resources/config/services/arbeitsplatz.xml`, `tests/Backend/Arbeitsplatz/` | **Eigene Arbeitsoberfläche** (Vollbild wie Ordo) für die Datenprüfung: Eingang, Warteschlange, Vorschau, Prüfbericht, Konfiguration, Entscheidungen (Freigeben, Fehlermeldung, Korrekturabzug, an Opus bzw. Lieferant übergeben), Upload durch Mitarbeiter, Textbausteine, Admin-API, ACL `ld_proba.*` |
 | **Frontend** („Proba Frontend“) | `src/Resources/app/storefront/`, `src/Resources/views/storefront/`, `src/Resources/snippet/storefront.*`, `tests/Frontend/` | Upload je Position im Checkout und Kundenkonto, Freigabe-/Ablehnungsseite des Korrekturabzugs, Fehlermeldung mit erneutem Upload |
 | **Vertrag** | `docs/contract/` | Store-API (Prüfung → Frontend) und Admin-API (Prüfung → Arbeitsplatz): Routen, Schemas, Beispielfälle |
@@ -37,8 +37,8 @@ arbeiten jeweils in einem eigenen Worktree unter `.claude/worktrees/` (nicht ver
 
 | Sitzung | Ordner | Start-Branch |
 |---|---|---|
-| Proba (Hauptsitzung) | `sw6-proba` | `main` |
-| Proba Prüfung | `sw6-proba/.claude/worktrees/pruefung` | `pruefung/datenmodell` |
+| Proba-Entwicklung (Hauptsitzung) | `sw6-proba` | `main` |
+| Proba Kern (Bereich Prüfung) | `sw6-proba/.claude/worktrees/pruefung` | `pruefung/datenmodell` |
 | Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/warteschlange` |
 | Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/upload` |
 

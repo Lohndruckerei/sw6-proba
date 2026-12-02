@@ -1,0 +1,31 @@
+{
+  "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa005",
+  "position": 5,
+  "label": "Aufkleber rund 50 mm, 250 Stück",
+  "quantity": 250,
+  "status": "exchange_requested",
+  "nextAction": null,
+  "canUpload": true,
+  "uploadBlockedReason": null,
+  "exchange": true,
+  "deliveryNote": null,
+  "message": null,
+  "currentFile": {
+    "versionId": "0190d4e5f60718293a4b5c6d7e8fb005",
+    "versionNumber": 1,
+    "fileName": "aufkleber-rund.pdf",
+    "uploadedAt": "2026-11-29T11:40:00+01:00",
+    "source": "customer",
+    "fileUrl": "/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa005/file",
+    "pageCount": 1
+  },
+  "exchangeRequest": {
+    "status": "open",
+    "requestedAt": "2026-12-01T10:05:00+01:00",
+    "decidedAt": null,
+    "fileName": "aufkleber-rund-v2.pdf",
+    "text": null
+  },
+  "target": { "widthMm": 50, "heightMm": 50, "bleedMm": 2, "safetyMm": 2, "quantity": 250, "sides": 1, "cutType": "freeform" },
+  "contactEmail": "daten@lohndruckerei.eu"
+}

@@ -11,7 +11,8 @@ Stufe 3 (Arbeitsplatz: Eingang, Warteschlange, Akte, Checkliste, Fehlermeldung, 
 **0.2** (Stufe 5, Übergabe): approve, release, resend, Akte mit `destination` und `handovers` (Umsetzung Prüfung auf
 `pruefung/uebergabe`, Arbeitsplatz offen).
 Store-API **0.5.1 (freigegeben 2026-11-30, noch nicht umgesetzt; 0.5.1 klärt `acknowledgements` beim Ablehnen mit neuer Datei)**: Korrekturabzug zur Druckfreigabe über einen Link ohne Login
-(K2, Stufe 5), siehe Abschnitt „Druckfreigabe“ unten. Routen für Kundenkonto und Datentausch kommen mit Stufe 5/6.
+(K2, Stufe 5), siehe Abschnitt „Druckfreigabe“ unten. Store-API **0.7 (freigegeben 2026-12-01, noch nicht umgesetzt)**:
+Druckdaten im Kundenkonto (U8, U9, Stufe 6), siehe Abschnitt „Kundenkonto“ unten.
 
 ## Übergabe an Produktion und Lieferanten (Stufe 5)
 **1.4, freigegeben 2026-11-30, noch nicht umgesetzt**: [uebergabe.md](uebergabe.md) – Freigeben, Übergeben, Ziel aus
@@ -42,6 +43,7 @@ und der aktuellen Akte (W5).
 | `schema/line-item-artwork.schema.json` | Payload `ldProba` einer Position (Lieferweg, Uploads, externer Weg, Aufteilung, Konturfarbe) |
 | `schema/cart-artwork.schema.json` | Stand aller Warenkorbpositionen, `canOrder` |
 | `schema/artwork-link.schema.json` | Link „Neue Daten hochladen“ aus der Fehlermeldung (0.3) |
+| `schema/account-artwork.schema.json` | Druckdaten im Kundenkonto: je Position Status, nächste Aktion, Nachricht, aktuelle Datei, Datentausch; Kurzstand je Bestellung (0.7) |
 | `schema/approval.schema.json` | Korrekturabzug zur Druckfreigabe: Version, Vorschau, was gedruckt wird, Hinweise, Wortlaut, Entscheidung (0.5); `customerName` zum Vorbelegen des Namens (0.5.2 Entwurf) |
 | `fixtures/` | Beispielfälle als **Sollergebnis**. Das Backend muss sie liefern, das Frontend nutzt sie als Testdaten, solange das Backend fehlt |
 
@@ -69,6 +71,9 @@ Partnerportal und Apps.
 | `fixtures/cart/zwei-positionen-eine-offen.json` | Warenkorb: eine Position fertig, eine ohne Lieferweg (`canOrder: false`), Zubehör ohne Druck |
 | `fixtures/link/fehlermeldung-offen.json` | Link aus der Fehlermeldung: Beschnitt fehlt, Upload möglich (0.3) |
 | `fixtures/link/datentausch.json` | Link nach der Übergabe (`exchange: true`): neue Datei wird zur Anfrage zum Datentausch (0.6); aus dem Shop-Test, anonymisiert |
+| `fixtures/account/bestellung-gemischt.json` | Kundenkonto, eine Bestellung mit sechs Positionen: Daten fehlen, Fehlermeldung, Freigabe offen, in Prüfung, übergeben mit abgelehntem Datentausch, Rückfrage (0.7) |
+| `fixtures/account/uebersicht.json` | Kundenkonto, Kurzstand für die Bestellübersicht (0.7) |
+| `fixtures/account/attach-datentausch.json` | Kundenkonto, neue Datei nach der Übergabe → offene Anfrage zum Datentausch (0.7) |
 | `fixtures/cart/hinweis-freigabe-offen-und-spaeter.json` | Hinweis zur Auflösung noch nicht bestätigt (`canOrder: false`), zweite Position „später“ mit Liefertermin-Hinweis |
 | `fixtures/approval/offen.json` | Korrekturabzug V2 nach „Übernahme offener Daten“ (Flyer 4/4, PDF), Freigabe möglich; Vorschau nur im Browser über pdf.js (`server: false`) (0.5) |
 | `fixtures/approval/offen-mit-hinweis.json` | Korrekturabzug auf Kundenwunsch, Banner-JPG mit 30 dpi und RGB: zwei Hinweise müssen mit bestätigt werden; Vorschau direkt im Browser (0.5) |
@@ -76,6 +81,61 @@ Partnerportal und Apps.
 | `fixtures/approval/abgelehnt-mit-neuen-daten.json` | abgelehnt, neue Datei mitgeschickt (0.5) |
 | `fixtures/approval/abgelaufen.json` | Link abgelaufen (Seite zeigt Kontakt) (0.5) |
 | `fixtures/approval/ueberholt.json` | neuerer Korrekturabzug vorhanden (0.5) |
+
+## Kundenkonto (Store-API 0.7, freigegeben 2026-12-01, Umsetzung offen)
+
+Im Shopware-Konto sieht der angemeldete Kunde zu jeder Bestellung den Stand seiner Druckdaten, kann neue Daten senden
+(U8) oder nach der Übergabe einen Datentausch anfragen (U9) und einen offenen Korrekturabzug freigeben. Die Routen
+`/ld-proba/account/…` gibt es wie alle anderen als Storefront-Route (Sitzung) und als Store-API (Partnerportal, mit
+Kontext-Token des Kunden).
+
+| Route | Inhalt |
+|---|---|
+| `GET /ld-proba/account/artwork?orderIds[]=…` | Kurzstand je Bestellung für die Bestellübersicht (Zahl offener Positionen, dringendste Aktion) |
+| `GET /ld-proba/account/order/{orderId}/artwork` | je Position: Status, nächste Aktion, offene Nachricht, aktuelle Datei, Datentausch, Sollwerte |
+| `GET …/line-item/{orderLineItemId}/file` | aktuelle Datei herunterladen bzw. Vorschau |
+| `POST …/line-item/{orderLineItemId}/attach` | neue Daten (Upload mit Target `orderLineItemId`) bzw. Anfrage zum Datentausch |
+| `GET …/line-item/{orderLineItemId}/approval` (+ `/file`, `/decide`) | offener Korrekturabzug und Entscheidung wie über den Mail-Link |
+
+Was dafür zu bauen ist:
+- **Prüfung**: Routen (nur eigene Bestellungen, angemeldet), `ArtworkAccountService` (Stand je Bestellung aus
+  `ArtworkStatusProvider`), Target `orderLineItemId`, attach über denselben Weg wie `artwork-link/attach` mit
+  `currentVersionId` (409 `PROBA__VERSION_OUTDATED`), Freigabe über `ApprovalService::decideForLineItem()` (Quelle
+  Kundenkonto, Mail-Link danach `decided`). Uploads aus dem Konto als Quelle `customer`, im Protokoll channel
+  `account` („Kunde im Konto“). Nur Kundensicht: keine EK/Marge, keine internen Notizen, keine Checkliste, keine
+  Tiefenprüfung, Mitarbeiter nur mit Vornamen.
+- **Frontend**: Kennzeichnung in der Bestellübersicht des Kontos („Druckdaten fehlen“, „Freigabe offen“), Abschnitt
+  „Druckdaten“ in den Bestelldetails je Position, Upload-Baustein mit Ziel `orderLineItemId`, Freigabe wie die
+  Freigabeseite (Komponenten der Seite wiederverwendet). Einbau über Twig-Blöcke der Shopware-Kontoseiten.
+- **Arbeitsplatz**: nichts Neues; Quelle „Kundenkonto“ im Protokoll anzeigen.
+
+Neue Daten im Konto je Status (feste Tabelle, auch in `store-api.yaml`):
+
+| Status | `canUpload` | `exchange` | `uploadBlockedReason` | `nextAction` |
+|---|---|---|---|---|
+| `missing`, `external_pending`, `customer_action` | true | false | – | `upload` |
+| `question` | true | false | – | `answer` (Antwort per Mail an `contactEmail`, Q38) |
+| `checking`, `manual_review` | true | false | – | – |
+| `approved` | true (Freigabe verfällt, neue Prüfung) | false | – | – |
+| `released`, `exchange_requested` | true (Anfrage zum Datentausch) | true | – | – |
+| `in_work` | false | false | `in_work` | – |
+| `awaiting_approval` | false (neue Datei nur über „Ändern“ in der Freigabe) | false | `awaiting_approval` | `approve` |
+| Bestellung storniert oder abgeschlossen | false | – | `order_closed` | – |
+
+Fehlercodes: 401 ohne Anmeldung, 404 `PROBA__ORDER_NOT_FOUND` (fremd, unbekannt, Gast), 404 `PROBA__LINE_ITEM_NOT_FOUND`
+(Position unbekannt oder ohne Druck), 409 `PROBA__UPLOAD_NOT_ALLOWED` (mit `uploadBlockedReason`), 409
+`PROBA__VERSION_OUTDATED`, 404 `PROBA__APPROVAL_NOT_OPEN`; bei der Freigabe dieselben Codes wie über den Mail-Link.
+
+Fragen zum Entwurf (ab Q35). **Entschieden am 2026-12-01** (Benutzer, Prüfung einverstanden): alle wie vorgeschlagen.
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q35 | Gastbestellungen | Gäste haben kein Konto: für sie bleiben die Links aus den Mails (Fehlermeldung, Erinnerung, Druckfreigabe) |
+| Q36 | Welche Bestellungen zeigen Druckdaten? | alle Bestellungen des Kunden; neue Daten nur, solange die Bestellung nicht storniert oder abgeschlossen ist (sonst `canUpload: false`) |
+| Q37 | Freigabe im Konto | eigene Routen je Position (der Mail-Link ist nur als Hash gespeichert); eine Entscheidung im Konto entscheidet auch den Mail-Link |
+| Q38 | Rückfrage im Konto beantworten | vorerst nicht: Text und Kontakt anzeigen, Antwort per Mail; eigene Route später, wenn der Arbeitsplatz Antworten zeigt |
+| Q39 | Reihenfolge der dringendsten Aktion in der Übersicht | Freigabe vor Daten hochladen vor Rückfrage, weil eine offene Freigabe den Druck am längsten aufhält |
+| Q40 | Datei im Konto herunterladen | ja, die aktuelle Version der eigenen Position (auch von uns bearbeitete); ältere Versionen nicht |
 
 ## Druckfreigabe (Store-API 0.5, freigegeben 2026-11-30, Umsetzung offen)
 

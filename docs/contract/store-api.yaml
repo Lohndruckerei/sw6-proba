@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -23,6 +23,22 @@ info:
     Vorbelegen des Namens beim Freigeben (Q26); `message.author` ist der Vorname des Mitarbeiters (nie der Benutzername).
     0.6 (Entwurf, Datentausch, uebergabe.md 5.1): `artwork-link.exchange` (true = Position schon übergeben, ein Upload wird
     zur Anfrage zum Datentausch); ein gültiger Link bleibt dann `open` statt `expired`, `attach` legt die Anfrage an.
+    0.7 (Stufe 6, Kundenkonto U8/U9, freigegeben 2026-12-01, Umsetzung offen): Routen `/ld-proba/account/…` nur für angemeldete Kunden und
+    nur für eigene Bestellungen: Kurzstand für die Bestellübersicht, Druckdaten je Bestellung, aktuelle Datei, neue Daten
+    senden (nach der Übergabe als Anfrage zum Datentausch) und Druckfreigabe je Position; Target `orderLineItemId`.
+    Nur Ergänzungen, nichts Bestehendes ändert sich. Nur Kundensicht: keine EK/Marge, keine internen Notizen, keine
+    Checkliste, keine Tiefenprüfung, Mitarbeiter nur mit Vornamen.
+    Neue Daten im Konto je Status (feste Tabelle, Backend und Frontend leiten gleich ab):
+      canUpload true:  missing, external_pending, customer_action, question, checking, manual_review,
+                       approved (die Freigabe verfällt mit der neuen Version, es folgt eine neue Prüfung)
+      canUpload true, exchange true: released, exchange_requested (Upload = Anfrage zum Datentausch; bei
+                       exchange_requested ersetzt sie die offene Anfrage)
+      canUpload false: in_work (uploadBlockedReason in_work), awaiting_approval (awaiting_approval: neue Datei nur
+                       über die Freigabe „Ändern“ mit Datei), Bestellung storniert oder abgeschlossen (order_closed, Q36)
+    nextAction: upload bei missing, external_pending, customer_action; approve bei awaiting_approval; answer bei
+    question (message und contactEmail sind dann Pflicht, Antwort per Mail, Q38); sonst null.
+    Fehler aller Konto-Routen: 401 ohne Anmeldung (Shopware-Standard); 404 PROBA__ORDER_NOT_FOUND (fremd, unbekannt,
+    Gastbestellung); 404 PROBA__LINE_ITEM_NOT_FOUND (Position unbekannt oder ohne Druck).
     Aufruf wie jede Shopware-Store-API: Header `sw-access-key`, optional `sw-context-token`.
     Im Shop ruft das Frontend die gleichnamigen **Storefront-Routen** auf (siehe README.md), weil Shopware 6.7
     den Kontext-Token nicht an HTML/JS herausgibt.
@@ -370,6 +386,144 @@ paths:
         '409': { description: 'Korrekturabzug überholt (PROBA__APPROVAL_SUPERSEDED) oder Wortlaut geändert (PROBA__APPROVAL_TEXT_CHANGED); meta.approval enthält den aktuellen Stand', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
         '410': { description: 'Link abgelaufen oder schon entschieden (PROBA__APPROVAL_EXPIRED, PROBA__APPROVAL_DECIDED)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
         '422': { description: 'Hinweis nicht bestätigt (PROBA__APPROVAL_MISSING), Kommentar fehlt (PROBA__COMMENT_REQUIRED), Upload nicht erlaubt (PROBA__UPLOAD_NOT_ALLOWED), Aufteilung/Antwort ungültig oder Upload nicht geprüft – wie attach', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/account/artwork:
+    get:
+      summary: Kurzstand der Druckdaten je Bestellung für die Bestellübersicht im Kundenkonto (ab 0.7)
+      description: |
+        Nur angemeldete Kunden (sonst 401), nur eigene Bestellungen; unbekannte, fremde oder Gast-IDs fehlen einfach in
+        der Antwort. Bestellungen ohne Positionen mit Druck fehlen ebenfalls.
+      operationId: probaAccountArtworkSummary
+      parameters:
+        - { name: 'orderIds[]', in: query, required: true, schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/Id' } } }
+      responses:
+        '200':
+          description: Kurzstand je Bestellung
+          content:
+            application/json:
+              schema: { type: object, required: [orders], properties: { orders: { type: array, items: { $ref: 'schema/account-artwork.schema.json#/$defs/summary' } } } }
+              examples:
+                uebersicht: { externalValue: 'fixtures/account/uebersicht.json' }
+        '401': { description: 'nicht angemeldet (Shopware-Standard)' }
+  /ld-proba/account/order/{orderId}/artwork:
+    get:
+      summary: Druckdaten aller Positionen einer Bestellung im Kundenkonto (U8, U9, ab 0.7)
+      description: |
+        Für die Bestelldetails im Konto: Status (Text aus den Snippets des Frontends), nächste Aktion, offene Fehlermeldung
+        oder Rückfrage, aktuelle Datei, Anfrage zum Datentausch; `canUpload` und `uploadBlockedReason` nach der Tabelle in
+        info.description. Hochladen wie sonst (`POST /ld-proba/upload` → Teilstücke → `complete` mit Target
+        `{ "orderLineItemId": "…" }`), danach `attach`.
+      operationId: probaAccountOrderArtwork
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200':
+          description: Stand je Position
+          content:
+            application/json:
+              schema: { $ref: 'schema/account-artwork.schema.json' }
+              examples:
+                gemischt: { externalValue: 'fixtures/account/bestellung-gemischt.json' }
+        '401': { description: 'nicht angemeldet (Shopware-Standard)' }
+        '404': { description: 'unbekannte, fremde oder Gastbestellung (PROBA__ORDER_NOT_FOUND)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/account/line-item/{orderLineItemId}/file:
+    get:
+      summary: Aktuelle Datei der Position herunterladen bzw. im Browser anzeigen (ab 0.7, nur eigene, Q40)
+      operationId: probaAccountLineItemFile
+      parameters:
+        - { name: orderLineItemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200': { description: Datei }
+        '401': { description: 'nicht angemeldet' }
+        '404': { description: 'unbekannt, fremd, ohne Druck oder noch keine Datei (PROBA__ORDER_NOT_FOUND, PROBA__LINE_ITEM_NOT_FOUND)' }
+  /ld-proba/account/line-item/{orderLineItemId}/attach:
+    post:
+      summary: Neue Daten aus dem Kundenkonto an die Bestellposition hängen (U8) bzw. Datentausch anfragen (U9, ab 0.7)
+      description: |
+        Wie `artwork-link/{token}/attach`, nur über die angemeldete Sitzung statt über einen Token, und mit der Version,
+        die der Kunde gesehen hat (`currentVersionId`, wie W5 im Arbeitsplatz):
+        - vor der Übergabe: neue Version (Quelle `customer`, Protokoll mit channel `account` „Kunde im Konto“),
+          bisherige `superseded`, offene Prüfaufgaben zur alten Version geschlossen, Einordnung nach K3; bei
+          `missing`/`external_pending` sind es die ersten Daten (Ereignis `.received`, Erinnerungen enden); bei
+          `approved` verfällt die Freigabe, es folgt eine neue Prüfung. Ein offener Link „Neue Daten hochladen“ zur
+          Position wird danach `used`.
+        - nach der Übergabe (`exchange: true`): Anfrage zum Datentausch wie 0.6 (neue Version `requested`, Status
+          `exchange_requested`); eine zweite Anfrage ersetzt die erste.
+        Die Antwort ist der neue Stand der Position; `status`, `exchange` und `exchangeRequest` zeigen, was passiert ist
+        (neue Version oder Anfrage zum Datentausch).
+      operationId: probaAccountLineItemAttach
+      parameters:
+        - { name: orderLineItemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uploadId, currentVersionId]
+              properties:
+                uploadId: { $ref: '#/components/schemas/Id' }
+                currentVersionId: { type: [string, 'null'], pattern: '^[0-9a-f]{32}$', description: 'currentFile.versionId, die der Kunde gesehen hat; null, solange noch keine Datei da war' }
+                acknowledgements: { type: array, description: 'Kundenfreigaben von Hinweisen der neuen Datei (S9), wie attach', items: { type: object, required: [key], properties: { key: { type: string } } } }
+                distribution: { type: array, description: 'wie attach', items: { type: object, required: [page, quantity], properties: { page: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0 } } } }
+                answers: { type: array, description: 'wie attach', items: { type: object, required: [key, answer], properties: { key: { type: string }, answer: { type: string } } } }
+      responses:
+        '200':
+          description: neuer Stand der Position
+          content:
+            application/json:
+              schema: { $ref: 'schema/account-artwork.schema.json#/$defs/item' }
+              examples:
+                datentausch: { externalValue: 'fixtures/account/attach-datentausch.json' }
+        '401': { description: 'nicht angemeldet' }
+        '404': { description: 'unbekannte, fremde oder Gastbestellung (PROBA__ORDER_NOT_FOUND), Position unbekannt oder ohne Druck (PROBA__LINE_ITEM_NOT_FOUND), Upload unbekannt' }
+        '409': { description: 'canUpload false (PROBA__UPLOAD_NOT_ALLOWED, meta.uploadBlockedReason) oder currentVersionId veraltet (PROBA__VERSION_OUTDATED); meta.item enthält den aktuellen Stand', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '422': { description: 'wie attach: PROBA__APPROVAL_MISSING, PROBA__ANSWER_MISSING, PROBA__DISTRIBUTION_SUM, Upload nicht geprüft', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/account/line-item/{orderLineItemId}/approval:
+    get:
+      summary: Offenen Korrekturabzug der Position im Kundenkonto lesen (K2 ohne Mail-Link, ab 0.7, Q37)
+      description: |
+        Genau die Antwort von `GET /ld-proba/approval/{token}` (approval.schema.json), ohne Token in den URLs
+        (`proof.preview.fileUrl` zeigt auf `…/account/line-item/{id}/approval/file`). Der Freigabe-Link aus der Mail ist nur
+        als Hash gespeichert und kann im Konto nicht angezeigt werden; das Konto entscheidet über die Position
+        (`ApprovalService::decideForLineItem(lineItemId, customerId, …)` neben `decide(token)`).
+      operationId: probaAccountApproval
+      parameters:
+        - { name: orderLineItemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200': { description: Korrekturabzug, content: { application/json: { schema: { $ref: 'schema/approval.schema.json' } } } }
+        '401': { description: 'nicht angemeldet' }
+        '404': { description: 'unbekannt oder fremd (PROBA__ORDER_NOT_FOUND, PROBA__LINE_ITEM_NOT_FOUND) bzw. keine Freigabe offen (PROBA__APPROVAL_NOT_OPEN)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/account/line-item/{orderLineItemId}/approval/file:
+    get:
+      summary: Datei des Korrekturabzugs im Kundenkonto (ab 0.7)
+      operationId: probaAccountApprovalFile
+      parameters:
+        - { name: orderLineItemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200': { description: Datei }
+        '401': { description: 'nicht angemeldet' }
+        '404': { description: 'keine Datei bzw. keine Freigabe offen' }
+  /ld-proba/account/line-item/{orderLineItemId}/approval/decide:
+    post:
+      summary: Korrekturabzug im Kundenkonto freigeben oder ablehnen (ab 0.7)
+      description: |
+        Body, Wirkung und Fehlercodes wie `POST /ld-proba/approval/{token}/decide` (0.5.1). Danach ist auch der Link aus
+        der Mail entschieden (`decided`). Quelle der Entscheidung im Protokoll und in `ld_proba_approval`: Kundenkonto.
+      operationId: probaAccountApprovalDecide
+      parameters:
+        - { name: orderLineItemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { description: 'wie POST /ld-proba/approval/{token}/decide' }
+      responses:
+        '200': { description: neuer Stand, content: { application/json: { schema: { $ref: 'schema/approval.schema.json' } } } }
+        '401': { description: 'nicht angemeldet' }
+        '404': { description: 'unbekannt oder fremd bzw. keine Freigabe offen (PROBA__APPROVAL_NOT_OPEN)' }
+        '409': { description: 'wie decide: PROBA__APPROVAL_SUPERSEDED, PROBA__APPROVAL_TEXT_CHANGED' }
+        '410': { description: 'wie decide: PROBA__APPROVAL_EXPIRED, PROBA__APPROVAL_DECIDED' }
+        '422': { description: 'wie decide: PROBA__APPROVAL_MISSING, PROBA__COMMENT_REQUIRED, PROBA__UPLOAD_NOT_ALLOWED …' }
 components:
   schemas:
     Id: { type: string, pattern: '^[0-9a-f]{32}$' }
@@ -379,7 +533,8 @@ components:
         Sollwerte für die Schnellprüfung. Entweder `lineItemId` (Warenkorbposition, Sollwerte aus ihrem Payload) oder
         `productId` + `configuration` (Mensura-Konfiguration aus dem Konfigurator, wie bei `/ld-mensura/calculate`)
         oder `linkToken` (Link aus der Fehlermeldung: Sollwerte der bestellten Position, ab 0.3)
-        oder `approvalToken` (Link aus der Druckfreigabe-Mail, ab 0.5).
+        oder `approvalToken` (Link aus der Druckfreigabe-Mail, ab 0.5)
+        oder `orderLineItemId` (Bestellposition im Kundenkonto, nur eigene, ab 0.7).
         Ohne Target laufen nur die Regeln ohne Sollwerte.
       properties:
         lineItemId: { type: string }
@@ -387,6 +542,7 @@ components:
         configuration: { type: object, description: 'Mensura-Konfiguration (sw6-mensura/docs/contract/schema/configuration.schema.json)' }
         linkToken: { type: string, description: 'Token aus dem Link „Neue Daten hochladen“ (ab 0.3)' }
         approvalToken: { type: string, description: 'Token aus dem Link der Druckfreigabe-Mail (ab 0.5)' }
+        orderLineItemId: { $ref: '#/components/schemas/Id', description: 'Bestellposition im Kundenkonto (ab 0.7); fremde Position → 404' }
     Errors:
       type: object
       required: [errors]
