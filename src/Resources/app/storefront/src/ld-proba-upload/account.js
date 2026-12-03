@@ -89,11 +89,21 @@ export function renderMessage(item, { t, locale }) {
 export function renderFile(item, { t, locale, storefrontUrl = '' }) {
     const f = item.currentFile;
     if (!f) return `<p class="lp-account__file is-none">${esc(t('account.noFile'))}</p>`;
-    const source = f.source === 'staff' ? ` · ${t('account.sourceStaff')}` : '';
+    const source = f.source === 'staff' ? ` · ${t('account.sourceStaff')}` : f.source === 'reorder' ? ` · ${t('account.sourceReorder')}` : '';
     const url = withBase(f.fileUrl, storefrontUrl);
     const name = url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(f.fileName)}</a>` : esc(f.fileName);
     return `<p class="lp-account__file">${esc(t('account.currentFile', { version: f.versionNumber }))}: ${name} `
         + `<span class="lp-account__meta">(${esc(t('account.uploadedAt', { date: fmtDate(f.uploadedAt, locale) }))}${esc(source)})</span></p>`;
+}
+
+/** Nachbestellung mit übernommenen Druckdaten (Store-API 0.7.2, Q49): deutlicher Hinweis mit Quelle und Dateiname. */
+export function renderReuse(item, { t }) {
+    const r = item.reuse;
+    if (!r || !r.sourceOrderNumber) return '';
+    const text = t('account.reuse.text', { order: r.sourceOrderNumber, file: r.fileName || '' });
+    const more = r.sameTarget === false ? ` ${t('account.reuse.changed')}` : '';
+    return `<div class="alert alert-info lp-account__reuse" role="note"><div class="alert-content-container">`
+        + `<strong>${esc(t('account.reuse.title'))}</strong> ${esc(text)}${esc(more)}</div></div>`;
 }
 
 /** Stand einer Anfrage zum Datentausch (U9). */
@@ -135,6 +145,7 @@ export function renderLine(item, ctx, open = false) {
             <p class="lp-account__title">${esc(ctx.t('account.title'))}</p>
             ${renderStatus(item, ctx)}
         </div>
+        ${renderReuse(item, ctx)}
         ${renderMessage(item, ctx)}
         ${renderFile(item, ctx)}
         ${renderExchange(item, ctx)}
