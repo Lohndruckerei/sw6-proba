@@ -121,3 +121,60 @@ export const INK_DEFAULTS = { threshold: 300, errorThreshold: 340 };
 export function ruleSnippetKey(key) {
     return key.replace(/\./g, '_');
 }
+
+/** Feste Punkte der Checkliste (Q48): Grenzen wie im Kern (ManualItems::MAX_ITEMS/MAX_LENGTH) */
+export const MANUAL_ITEMS_MAX = 20;
+export const MANUAL_ITEM_LENGTH = 200;
+
+/** Text eines Punkts (Liste von Texten, der Kern liest auch `{label: …}`) */
+function manualLabel(item) {
+    const label = item && typeof item === 'object' ? item.label : item;
+
+    return typeof label === 'string' ? label : '';
+}
+
+/** Rohe Texte zum Bearbeiten (ohne Bereinigung, damit beim Tippen nichts springt) */
+export function manualItemTexts(items) {
+    return Array.isArray(items) ? items.map(manualLabel) : [];
+}
+
+/** Bereinigt wie ManualItems::normalize: Leerraum zusammenfassen, kürzen, leere und doppelte (ohne Groß/klein) weg */
+export function normalizeManualItems(items) {
+    const list = [];
+    const seen = new Set();
+    manualItemTexts(items).forEach((text) => {
+        const label = text.replace(/\s+/g, ' ').trim().slice(0, MANUAL_ITEM_LENGTH);
+        const key = label.toLowerCase();
+        if (label === '' || seen.has(key) || list.length >= MANUAL_ITEMS_MAX) {
+            return;
+        }
+        seen.add(key);
+        list.push(label);
+    });
+
+    return list;
+}
+
+/** Vergleichsschlüssel eines Punkts (wie der Kern: ohne Groß/klein, Leerraum zusammengefasst) */
+export function manualItemKey(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** Doppelte Texte der Liste (jeweils der erste Wortlaut), leere zählen nicht */
+export function duplicateManualItems(items) {
+    const seen = new Map();
+    const duplicates = new Map();
+    manualItemTexts(items).forEach((text) => {
+        const key = manualItemKey(text);
+        if (!key) {
+            return;
+        }
+        if (seen.has(key)) {
+            duplicates.set(key, seen.get(key));
+        } else {
+            seen.set(key, text.trim());
+        }
+    });
+
+    return [...duplicates.values()];
+}

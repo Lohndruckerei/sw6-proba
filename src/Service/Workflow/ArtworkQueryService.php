@@ -22,6 +22,7 @@ use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
+use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -35,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
+
 
 /**
  * Lese-Seite des Arbeitsplatzes (Vertrag admin-api.yaml 0.1): Zähler je Bereich, Listen, Akte, Datei einer Version,
@@ -621,7 +623,10 @@ class ArtworkQueryService
      */
     private function checkItem(ProbaCheckItemEntity $item, array $users, string $locale): array
     {
-        $label = ProbaTexts::get('rule.' . $item->getRuleKey(), $locale);
+        // feste Punkte des Prüfprofils (Q48) tragen ihren Text selbst
+        $label = $item->getManual() && ManualItems::isManualKey($item->getRuleKey()) && $item->getMessage() !== null
+            ? $item->getMessage()
+            : ProbaTexts::get('rule.' . $item->getRuleKey(), $locale);
 
         return [
             'id' => $item->getId(),

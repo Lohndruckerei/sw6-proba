@@ -36,7 +36,7 @@ class CheckProfileResolver
     /**
      * @param array<string, mixed>|null $target Sollwerte (TargetResolver)
      *
-     * @return array{bleedMm: float, safetyMm: float, alwaysManual: bool, minDpi: int, warnDpi: int, contourNames: list<string>, rules: array<string, mixed>, profileIds: list<string>}
+     * @return array{bleedMm: float, safetyMm: float, alwaysManual: bool, minDpi: int, warnDpi: int, contourNames: list<string>, manualItems: list<string>, rules: array<string, mixed>, profileIds: list<string>}
      */
     public function resolve(?array $target, Context $context): array
     {
@@ -47,6 +47,7 @@ class CheckProfileResolver
             'minDpi' => self::DEFAULT_MIN_DPI,
             'warnDpi' => self::DEFAULT_WARN_DPI,
             'contourNames' => ContourNames::DEFAULT,
+            'manualItems' => [],
             'rules' => [],
             'profileIds' => [],
         ];
@@ -80,6 +81,8 @@ class CheckProfileResolver
             }
             $effective['rules'] = ($profile->getRules() ?? []) + $effective['rules'];
             $effective['alwaysManual'] = $effective['alwaysManual'] || $profile->getAlwaysManual();
+            // feste Checklisten-Punkte sammeln sich über alle passenden Profile (Standard zuerst)
+            $effective['manualItems'] = ManualItems::merge($effective['manualItems'], ManualItems::normalize($profile->getManualItems()));
         }
 
         return $effective;

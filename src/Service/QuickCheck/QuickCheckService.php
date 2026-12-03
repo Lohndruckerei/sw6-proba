@@ -62,6 +62,12 @@ class QuickCheckService
         $t = fn (string $key, array $params = []): string => ProbaTexts::get($key, $locale, array_map('strval', $params));
         $results = [];
         $view = ['raw' => $raw, 'preview' => self::preview($type)];
+        // feste Punkte des Profils (Q48): intern in der Analyse (auch bei Übernahme offener Daten), nicht in der
+        // Schnellprüfung, die der Kunde sieht
+        $manualItems = ManualItems::normalize($profile['manualItems'] ?? []);
+        if ($manualItems !== []) {
+            $view['manualItems'] = $manualItems;
+        }
 
         // file.readable: leer
         if ($detected['issue'] === FileTypeDetector::ISSUE_EMPTY) {

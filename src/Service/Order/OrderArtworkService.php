@@ -19,6 +19,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
+use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkTriage;
@@ -171,7 +172,7 @@ class OrderArtworkService
                 'quickCheckStatus' => $upload->getQuickCheckStatus(),
                 'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
                 'answers' => array_values(array_filter((array) ($artwork['answers'] ?? []), static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
-                'checkItems' => self::checkItems($quickCheck),
+                'checkItems' => self::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? []),
             ];
         }
 
@@ -281,12 +282,14 @@ class OrderArtworkService
 
     /**
      * Checkliste der Version aus der Schnellprüfung; positive Punkte sind schon abgehakt (PRUEFREGELN 4).
+     * Danach die festen Punkte des Prüfprofils (Q48), die immer der Mitarbeiter abhakt.
      *
      * @param array<string, mixed> $quickCheck
+     * @param mixed                $manualItems Texte aus der Analyse des Uploads (`manualItems`)
      *
      * @return list<array<string, mixed>>
      */
-    public static function checkItems(array $quickCheck): array
+    public static function checkItems(array $quickCheck, mixed $manualItems = []): array
     {
         $items = [];
         $seen = [];
@@ -307,6 +310,23 @@ class OrderArtworkService
                 'expected' => self::wrap($result['expected'] ?? null),
                 'done' => $status === CheckResult::OK || $status === CheckResult::SKIPPED,
                 'position' => (int) $position,
+            ];
+        }
+        $position = \count($quickCheck['results'] ?? []);
+        foreach (ManualItems::normalize($manualItems) as $label) {
+            $key = ManualItems::key($label);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $items[] = [
+                'ruleKey' => $key,
+                'result' => CheckResult::NOT_CHECKED,
+                'origin' => CheckOrigin::USER,
+                'manual' => true,
+                'message' => $label,
+                'done' => false,
+                'position' => 500 + $position++,
             ];
         }
 
