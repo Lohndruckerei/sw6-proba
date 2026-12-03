@@ -13,6 +13,11 @@ use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
  *   ein neuer Korrekturabzug gesendet wird
  * - Freigabe-Link abgelaufen (`approval_expired`), bis ein neuer Link rausgeht oder entschieden wird
  *
+ * Mit Ordo (Q47, Benutzer 2026-12-03): Für die beiden Fälle „nach drei Erinnerungen“ legt Ordo selbst eine Aufgabe an
+ * (`ld_ordo_task` bei `proba.artwork.reminders_exhausted` bzw. `approval_reminders_exhausted`); Proba zeigt sie dann
+ * nicht mehr als Kundenservice-Fall, damit nichts doppelt steht. Der abgelaufene Freigabe-Link bleibt ein Proba-Fall,
+ * weil Ordo dafür keine Aufgabe anlegt.
+ *
  * Reines PHP; Listen und Zähler nutzen dieselbe Regel.
  */
 final class CustomerServiceRules
@@ -27,12 +32,35 @@ final class CustomerServiceRules
     {
     }
 
+    /** Gründe, für die Ordo eine eigene Aufgabe anlegt (Q47) */
+    public const ORDO_TASK_REASONS = [self::REMINDERS_EXHAUSTED, self::APPROVAL_REMINDERS_EXHAUSTED];
+
     /**
      * @param string|null              $approvalState    ApprovalRules::state() des letzten Korrekturabzugs (null = keiner)
+     * @param bool                     $ordoTasks        Ordo ist installiert und legt Aufgaben an (Q47)
      *
      * @return array{reason: string, since: string|null}|null
      */
     public static function reason(
+        string $status,
+        ?\DateTimeInterface $remindersStoppedAt,
+        ?string $approvalState,
+        ?\DateTimeInterface $approvalRemindersStoppedAt,
+        ?\DateTimeInterface $approvalExpiresAt,
+        bool $ordoTasks = false,
+    ): ?array {
+        $case = self::case($status, $remindersStoppedAt, $approvalState, $approvalRemindersStoppedAt, $approvalExpiresAt);
+        if ($case !== null && $ordoTasks && \in_array($case['reason'], self::ORDO_TASK_REASONS, true)) {
+            return null;
+        }
+
+        return $case;
+    }
+
+    /**
+     * @return array{reason: string, since: string|null}|null
+     */
+    private static function case(
         string $status,
         ?\DateTimeInterface $remindersStoppedAt,
         ?string $approvalState,
@@ -68,9 +96,9 @@ final class CustomerServiceRules
      *
      * @param list<string> $reasons
      *
-     * @return array{total: int, missingData: int, approval: int, approvalExpired: int, light: string}
+     * @return array{total: int, missingData: int, approval: int, approvalExpired: int, light: string, handledByOrdo: bool}
      */
-    public static function counts(array $reasons): array
+    public static function counts(array $reasons, bool $ordoTasks = false): array
     {
         $count = array_count_values($reasons);
         $total = \count($reasons);
@@ -81,6 +109,8 @@ final class CustomerServiceRules
             'approval' => $count[self::APPROVAL_REMINDERS_EXHAUSTED] ?? 0,
             'approvalExpired' => $count[self::APPROVAL_EXPIRED] ?? 0,
             'light' => $total > 0 ? 'red' : 'green',
+            // Q47: fehlende Daten und Freigaben nach drei Erinnerungen stehen als Aufgabe in Ordo
+            'handledByOrdo' => $ordoTasks,
         ];
     }
 }

@@ -510,3 +510,11 @@
         }
     }
 }
+
+/* Q47: Hinweis auf Kundenservice-Aufgaben in Ordo in der Kurzzeile */
+.lp-workspace-page__ordo-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color-text-secondary-default);
+}

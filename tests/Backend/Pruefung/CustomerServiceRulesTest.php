@@ -39,11 +39,30 @@ final class CustomerServiceRulesTest extends TestCase
         self::assertNull(CustomerServiceRules::reason($wait, null, null, null, null));
     }
 
+    /** Q47: mit Ordo legt Ordo für beide „nach drei Erinnerungen“ eine Aufgabe an, der abgelaufene Link bleibt in Proba */
+    public function testWithOrdoOnlyExpiredLinkRemains(): void
+    {
+        $stopped = new \DateTimeImmutable('2026-12-04T09:00:00+01:00');
+        $expires = new \DateTimeImmutable('2026-12-14T10:00:00+01:00');
+        $wait = ArtworkStatus::AWAITING_APPROVAL;
+
+        self::assertNull(CustomerServiceRules::reason(ArtworkStatus::MISSING, $stopped, null, null, null, true), 'fehlende Daten: Ordo-Aufgabe');
+        self::assertNull(CustomerServiceRules::reason(ArtworkStatus::EXTERNAL_PENDING, $stopped, null, null, null, true));
+        self::assertNull(CustomerServiceRules::reason($wait, null, ApprovalRules::STATE_OPEN, $stopped, $expires, true), 'Druckfreigabe: Ordo-Aufgabe');
+        self::assertSame(['reason' => 'approval_expired', 'since' => '2026-12-14T10:00:00+01:00'],
+            CustomerServiceRules::reason($wait, null, ApprovalRules::STATE_EXPIRED, $stopped, $expires, true), 'Link abgelaufen bleibt');
+        self::assertNull(CustomerServiceRules::reason(ArtworkStatus::MISSING, null, null, null, null, true));
+        // ohne Ordo unverändert (Q34)
+        self::assertSame('reminders_exhausted', CustomerServiceRules::reason(ArtworkStatus::MISSING, $stopped, null, null, null, false)['reason']);
+    }
+
     public function testCountsAndTexts(): void
     {
-        self::assertSame(['total' => 0, 'missingData' => 0, 'approval' => 0, 'approvalExpired' => 0, 'light' => 'green'], CustomerServiceRules::counts([]));
-        self::assertSame(['total' => 3, 'missingData' => 2, 'approval' => 0, 'approvalExpired' => 1, 'light' => 'red'],
+        self::assertSame(['total' => 0, 'missingData' => 0, 'approval' => 0, 'approvalExpired' => 0, 'light' => 'green', 'handledByOrdo' => false], CustomerServiceRules::counts([]));
+        self::assertSame(['total' => 3, 'missingData' => 2, 'approval' => 0, 'approvalExpired' => 1, 'light' => 'red', 'handledByOrdo' => false],
             CustomerServiceRules::counts(['reminders_exhausted', 'approval_expired', 'reminders_exhausted']));
+        self::assertSame(['total' => 1, 'missingData' => 0, 'approval' => 0, 'approvalExpired' => 1, 'light' => 'red', 'handledByOrdo' => true],
+            CustomerServiceRules::counts(['approval_expired'], true));
         self::assertSame('next.cs.approval_expired', CustomerServiceRules::nextActionKey('approval_expired'));
     }
 }

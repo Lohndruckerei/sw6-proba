@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -24,8 +24,7 @@ info:
     since}, `nextAction` „Kunden kontaktieren (Druckdaten)“ bzw. „(Druckfreigabe)“ bzw. „Neuen Freigabe-Link senden“;
     Filter `urgency: [customer_service]`. Zähler: `areas.*.customerService` und `customerService` {total, missingData,
     approval, approvalExpired, light green|red}. Erledigt, sobald Daten eingehen, freigegeben wird, die Erinnerungen
-    neu gestartet werden oder ein neuer Freigabe-Link rausgeht. Hat Ordo später eine Aufgabenliste, bleibt das in Proba
-    nur Anzeige. Nur Ergänzungen.
+    neu gestartet werden oder ein neuer Freigabe-Link rausgeht. Mit Ordo siehe 0.9. Nur Ergänzungen.
     **0.6 (Entwurf, Datentausch, uebergabe.md 5.1)**: Mitarbeiter-Upload auch in `released`/`exchange_requested`
     (intern vor Produktionsstart direkt ersetzen, sonst Anfrage); Akte `exchange` {versionId, versionNumber,
     currentVersionId, requestedAt, source, note, target, supplierName} und Versionen mit Status `requested`; Route
@@ -40,6 +39,11 @@ info:
     type, not_found), type, error (nur failed), startedAt, finishedAt, durationMs}. Nur im Admin, nie in der Store-API.
     Die Ergebnisse stehen weiter als Punkte der Checkliste (origin `deep_check`). Beispielfall
     `fixtures/admin/artwork-deep-check.json`. Nur Ergänzungen.
+    **0.9 (Kundenservice mit Ordo, Q47, Benutzer 2026-12-03)**: Zähler `customerService.handledByOrdo` (bool). Ist Ordo
+    installiert, legt Ordo für `reminders_exhausted` und `approval_reminders_exhausted` eine Aufgabe an; Proba zählt
+    diese Fälle dann nicht (`missingData`, `approval` = 0), Listen geben dafür keine urgency `customer_service`,
+    kein `customerService` und die normale `nextAction`. `approval_expired` bleibt ein Proba-Fall. Die Oberfläche blendet
+    Ampel und Filter aus, solange mit Ordo `total` 0 ist. Ohne Ordo unverändert (0.5). Nur Ergänzungen.
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten

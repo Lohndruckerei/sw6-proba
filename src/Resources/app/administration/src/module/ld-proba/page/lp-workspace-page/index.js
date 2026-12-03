@@ -10,6 +10,7 @@ import { STATUS_STATE } from '../../status';
  * Erklärkarte und Kurzstand je Bereich; die Akte `#/proba/<bereich>/akte/<id>` zeigt vorerst Kopfdaten.
  * B2: Liste je Bereich (lp-queue) mit Filtern, Suche, Sortierung und Seiten; der Zustand steht in der Adresse.
  * B3: Akte lesend (lp-artwork-file). Aktionen folgen mit B4 ff.
+ * Q47: Mit Ordo (handledByOrdo) erscheint der Kundenservice-Hinweis nur noch bei abgelaufenen Freigabe-Links.
  */
 export default {
     template: `
@@ -29,7 +30,7 @@ export default {
 >
     <template #actions>
         <button
-            v-if="customerService"
+            v-if="showCustomerService"
             type="button"
             class="lp-workspace-page__service"
             :title="customerServiceHelp"
@@ -71,12 +72,17 @@ export default {
             <span v-if="areaCount.overdue"> · {{ $tc('ld-proba.workspace.summary.overdue', areaCount.overdue, { count: areaCount.overdue }) }}</span>
             <span v-if="areaCount.dueToday"> · {{ $tc('ld-proba.workspace.summary.dueToday', areaCount.dueToday, { count: areaCount.dueToday }) }}</span>
             <span v-if="areaCount.customerService"> · {{ $tc('ld-proba.workspace.summary.customerService', areaCount.customerService, { count: areaCount.customerService }) }}</span>
+            <span v-if="ordoHint" class="lp-workspace-page__ordo-hint">
+                · {{ $tc('ld-proba.workspace.customerService.ordoHint') }}
+                <sw-help-text :text="$tc('ld-proba.workspace.customerService.ordoHintHelp')" />
+            </span>
         </p>
         <lp-queue
             :key="activeArea"
             :area="activeArea"
             :query="listQuery"
             :refresh-key="refreshKey"
+            :customer-service="showCustomerService"
             @update-query="setListQuery"
             @open="openFile"
         />
@@ -148,6 +154,25 @@ export default {
             return this.counts?.customerService || null;
         },
 
+        /**
+         * Kundenservice-Hinweis und -Filter zeigen? Mit Ordo (Q47, Admin-API 0.9 handledByOrdo) nur, solange noch ein
+         * Proba-Fall offen ist (abgelaufener Freigabe-Link); fehlende Daten und Freigaben nach drei Erinnerungen
+         * stehen dann als Aufgabe in Ordo.
+         */
+        showCustomerService() {
+            const cs = this.customerService;
+            if (!cs) {
+                return false;
+            }
+
+            return !cs.handledByOrdo || (cs.total || 0) > 0;
+        },
+
+        /** Hinweis „Kundenservice-Aufgaben in Ordo“ in Eingang und Ausgang, nur mit Ordo (Q47, handledByOrdo) */
+        ordoHint() {
+            return !!this.customerService?.handledByOrdo && ['eingang', 'ausgang'].includes(this.activeArea);
+        },
+
         customerServiceLabel() {
             const total = this.customerService?.total || 0;
 
@@ -159,7 +184,7 @@ export default {
         customerServiceHelp() {
             const cs = this.customerService || {};
 
-            return this.$t('ld-proba.workspace.customerService.help', {
+            return this.$t(cs.handledByOrdo ? 'ld-proba.workspace.customerService.helpOrdo' : 'ld-proba.workspace.customerService.help', {
                 missingData: cs.missingData || 0,
                 approval: cs.approval || 0,
                 approvalExpired: cs.approvalExpired || 0,

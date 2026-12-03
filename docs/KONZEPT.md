@@ -389,7 +389,7 @@ Ordo, LieferLotse und Opus):
 | Q46 | Fehlerformat `meta.parameters` | beim nächsten Vertragsschritt **vereinheitlichen** (`{}` statt `[]`) |
 | — | Arbeitsplatz B8 | Sitzung „Proba Arbeitsplatz“ erst **nach** dem Übergabe-Ziel (Q41) und dem Übergabe-Test |
 | — | Kundenkonto im Browser (F8) | vom Benutzer durchgeklickt, **erledigt** |
-| Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat | **mit Ordo blendet Proba die eigene Kundenservice-Ampel aus** (Ordo-Aufgabe bei `reminders_exhausted`/`approval_reminders_exhausted`); ohne Ordo bleibt sie wie in Q34; danach B9 Prüfprofile |
+| Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat | **mit Ordo blendet Proba die eigene Kundenservice-Ampel aus** (Ordo-Aufgabe bei `reminders_exhausted`/`approval_reminders_exhausted`); abgelaufene Freigabe-Links bleiben in Proba, weil Ordo dafür keine Aufgabe anlegt; ohne Ordo bleibt sie wie in Q34; danach B9 Prüfprofile |
 
 ## 7. Offene Fragen
 
