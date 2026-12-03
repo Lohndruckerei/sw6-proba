@@ -32,6 +32,9 @@ class ProbaArtworkEntity extends Entity
     protected ?string $currentFileId = null;
     protected ?string $cutContourColor = null;
     protected ?array $target = null;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $reuse = null;
     protected ?\DateTimeInterface $receivedAt = null;
     protected int $reminderCount = 0;
     protected ?\DateTimeInterface $lastReminderAt = null;
@@ -71,6 +74,22 @@ class ProbaArtworkEntity extends Entity
     public function setCutContourColor(?string $cutContourColor): void { $this->cutContourColor = $cutContourColor; }
     public function getTarget(): ?array { return $this->target; }
     public function setTarget(?array $target): void { $this->target = $target; }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getReuse(): ?array
+    {
+        return $this->reuse;
+    }
+
+    /**
+     * @param array<string, mixed>|null $reuse
+     */
+    public function setReuse(?array $reuse): void
+    {
+        $this->reuse = $reuse;
+    }
     public function getReceivedAt(): ?\DateTimeInterface { return $this->receivedAt; }
     public function setReceivedAt(?\DateTimeInterface $receivedAt): void { $this->receivedAt = $receivedAt; }
     public function getReminderCount(): int { return $this->reminderCount; }

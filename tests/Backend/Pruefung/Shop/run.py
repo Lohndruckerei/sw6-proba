@@ -1156,6 +1156,81 @@ def test_portal():
         R.check('Mail-Link danach entschieden', st == 200 and link.get('state') == 'approved', link.get('state') if isinstance(link, dict) else link)
 
 
+def test_reorder():
+    section('Nachbestellung aus dem Partnerportal: Druckdaten übernehmen (Q49, proba.artwork.reused)')
+    valid = schema_validator()
+    s = Store(KEY)
+    cid = s.customer(ADMIN)
+    CUSTOMERS.append(cid)
+    src = s.mensura(ALU, 1000, 700, per=5)
+    st, up = s.upload('plakat-alt.pdf', pdf(1000, 700, bleed=2), {'lineItemId': src})
+    s('PATCH', f'/ld-proba/cart/line-item/{src}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    nodata = s.mensura(ALU, 1000, 700, per=5)
+    s('PATCH', f'/ld-proba/cart/line-item/{nodata}/artwork', {'delivery': 'later'})
+    o1 = order(s)
+    if not o1:
+        return
+    p = artworks(o1['id'])[src]
+    if p['status'] != 'approved':
+        kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
+    p = artworks(o1['id'])[src]
+    R.check('Quelle freigegeben', p['status'] == 'approved', p)
+
+    same = s.mensura(ALU, 1000, 700, per=20)
+    other = s.mensura(ALU, 1000, 500, per=5)
+    missing = s.mensura(ALU, 1000, 700, per=5)
+    for li in (same, other, missing):
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'delivery': 'later'})
+    o2 = order(s)
+    if not o2:
+        return
+    a2 = artworks(o2['id'])
+    ids = {k: a2[k]['lineItemId'] for k in (same, other, missing)}
+    old = {k: v['lineItemId'] for k, v in artworks(o1['id']).items()}
+    payload = {'eventId': uuid.uuid4().hex, 'name': 'ld_partnerportal.reorder.placed', 'orderId': o2['id'], 'actorType': 'customer', 'actor': cid,
+               'data': {'sourceOrderId': o1['id'],
+                        'mapping': {ids[same]: old[src], ids[other]: old[src], ids[missing]: old[nodata]},
+                        'artwork': {ids[same]: 'reuse', ids[other]: 'reuse', ids[missing]: 'reuse'}}}
+    r = kernel({'action': 'reorderPlaced', 'payload': payload})
+    ev = [e for e in r.get('events', []) if e['orderId'] == o2['id']]
+    reused = {e['artworkId']: e for e in ev if e['name'] == 'reused'}
+    a2 = artworks(o2['id'])
+    R.check('gleiche Sollwerte (andere Menge): approved, neue Version', a2[same]['status'] == 'approved' and a2[same]['versionId'], a2[same])
+    R.check('geänderte Höhe: manual_review', a2[other]['status'] == 'manual_review', a2[other])
+    R.check('Quelle ohne freigegebene Daten: bleibt missing', a2[missing]['status'] == 'missing' and not a2[missing]['versionId'], a2[missing])
+    e1 = reused.get(a2[same]['id'], {})
+    R.check('Ereignis reused: Quelle, Version, Dateiname, sameTarget', (e1.get('reuse') or {}).get('sourceOrderNumber') == o1['orderNumber']
+            and e1['reuse'].get('sameTarget') is True and e1['reuse'].get('changed') == [] and e1.get('fileName') == 'plakat-alt.pdf'
+            and e1.get('status') == 'approved' and e1.get('versionNumber') == 1, e1)
+    R.check('Ereignis reused (geändert): changed heightMm', (reused.get(a2[other]['id'], {}).get('reuse') or {}).get('changed') == ['heightMm'], reused.get(a2[other]['id']))
+    R.check('kein Ereignis reused ohne Daten', a2[missing]['id'] not in reused, list(reused))
+    sc = [e for e in ev if e['name'] == 'status_changed' and e['artworkId'] == a2[same]['id']]
+    R.check('status_changed nach reused (approved, reason reorder_reused)', sc and sc[-1]['status'] == 'approved' and sc[-1].get('reason') == 'reorder_reused', sc)
+    r = kernel({'action': 'reorderPlaced', 'payload': payload})
+    R.check('dasselbe Ereignis nochmal: nichts doppelt', not [e for e in r.get('events', []) if e['orderId'] == o2['id']], r.get('events'))
+
+    akte = kernel({'action': 'artwork', 'artworkId': a2[same]['id']}).get('result') or {}
+    R.check('Akte: reuse mit Quelle, Datei als Version 1 (source reorder, alter Name)', (akte.get('reuse') or {}).get('sourceOrderNumber') == o1['orderNumber']
+            and akte['reuse'].get('fileName') == 'plakat-alt.pdf' and akte['reuse'].get('sourceVersionNumber') == 1
+            and any(f.get('source') == 'reorder' and f.get('fileName') == 'plakat-alt.pdf' for f in akte.get('files', [])), {k: akte.get(k) for k in ('reuse', 'files')})
+    akte3 = kernel({'action': 'artwork', 'artworkId': a2[missing]['id']}).get('result') or {}
+    R.check('Akte ohne Daten: reorderWithoutData, reuse null', (akte3.get('reorderWithoutData') or {}).get('sourceOrderNumber') == o1['orderNumber'] and akte3.get('reuse') is None, akte3.get('reorderWithoutData'))
+    if valid:
+        R.check('Schema Akte (0.10)', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+    lst = kernel({'action': 'list', 'area': 'freigabe', 'request': {'term': o2['orderNumber']}}).get('result') or {}
+    row = next((i for i in lst.get('items', []) if i.get('artworkId') == a2[same]['id']), {})
+    R.check('Liste Freigabe: Chip reuse', (row.get('reuse') or {}).get('sourceOrderNumber') == o1['orderNumber'] and row['reuse'].get('sameTarget') is True, row.get('reuse'))
+
+    st, view = s('GET', f"/ld-proba/account/order/{o2['id']}/artwork")
+    item = next((i for i in view.get('items', []) if i['orderLineItemId'] == ids[same]), {}) if st == 200 else {}
+    R.check('Kundenkonto: reuse und alte Datei mit Namen (source reorder)', (item.get('reuse') or {}).get('sourceOrderNumber') == o1['orderNumber']
+            and (item.get('currentFile') or {}).get('fileName') == 'plakat-alt.pdf' and item['currentFile'].get('source') == 'reorder', item)
+    if valid and st == 200:
+        R.check('Schema Kundenkonto (0.7.2)', not valid(view, 'account-artwork.schema.json'), valid(view, 'account-artwork.schema.json'))
+    st, raw = s('GET', f"/ld-proba/account/line-item/{ids[same]}/file")
+    R.check('übernommene Datei herunterladbar (PDF)', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
+
+
 def test_opus():
     section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
     mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
@@ -1371,6 +1446,7 @@ if __name__ == '__main__':
         test_supplier_order()
         test_account()
         test_portal()
+        test_reorder()
         test_opus()
     finally:
         cleanup()

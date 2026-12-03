@@ -93,6 +93,14 @@
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
 
+        <!-- Nachbestellung aus dem Partnerportal (Q49): übernimmt freigegebene Druckdaten der Quellposition -->
+        <service id="Lohndruckerei\Proba\Service\Reorder\ReorderService">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$artworkFileRepository" type="service" id="ld_proba_artwork_file.repository"/>
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\ReorderSubscriber"/>
+
         <!-- Arbeitsplatz: Aktionen an einer Position (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
         <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService" public="true">
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>

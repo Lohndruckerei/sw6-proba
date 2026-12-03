@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Handover;
 
+use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Upload\FileMime;
 use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
@@ -34,6 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
 
 /**
  * Übergabe an die Produktion (Opus) bzw. an Lieferanten (uebergabe.md 1.4, KONZEPT 2.8, 3.7):
@@ -211,6 +213,7 @@ class HandoverService
                         'preview' => null,
                     ], $files),
                 'downloadUrl' => $downloadUrl,
+                'reuse' => ReuseRules::view($artwork->getReuse()),
             ], $c));
 
             if ($supplier) {

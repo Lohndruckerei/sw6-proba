@@ -811,6 +811,7 @@
             "exchangeRequested": "Datentausch angefragt",
             "exchange_decided": "Datentausch entschieden",
             "exchangeDecided": "Datentausch entschieden",
+            "reused": "Druckdaten aus Nachbestellung übernommen",
             "status_changed": "Stand geändert",
             "statusChanged": "Stand geändert"
         }

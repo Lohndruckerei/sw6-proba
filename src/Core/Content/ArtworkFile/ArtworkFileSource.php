@@ -17,8 +17,10 @@ final class ArtworkFileSource
     public const PORTAL = 'portal';
     /** Mitarbeiter (Eingang zugeordnet oder Korrektur, z. B. in PitStop) */
     public const STAFF = 'staff';
+    /** bei einer Nachbestellung aus der Quellbestellung übernommen (Q49) */
+    public const REORDER = 'reorder';
 
-    public const ALL = [self::CUSTOMER, self::LINK, self::PORTAL, self::STAFF];
+    public const ALL = [self::CUSTOMER, self::LINK, self::PORTAL, self::STAFF, self::REORDER];
 
     private function __construct()
     {

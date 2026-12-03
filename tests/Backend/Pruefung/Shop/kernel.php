@@ -39,14 +39,14 @@ $adminSource->setIsAdmin(true);
 $admin = new Context($adminSource);
 $events = [];
 foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminded', 'reminders_exhausted', 'status_changed', 'approval_requested', 'approval_declined',
-    'released', 'handover_sent', 'handover_failed', 'handover_downloaded', 'approval_reminded', 'approval_reminders_exhausted', 'approval_expired', 'exchange_requested', 'exchange_decided'] as $name) {
+    'released', 'handover_sent', 'handover_failed', 'handover_downloaded', 'approval_reminded', 'approval_reminders_exhausted', 'approval_expired', 'exchange_requested', 'exchange_decided', 'reused'] as $name) {
     $c->get('event_dispatcher')->addListener('proba.artwork.' . $name, static function ($e) use (&$events, $name): void {
         $v = $e->getValues()['artwork'];
         $events[] = ['name' => $name, 'orderId' => $e->getOrderId(), 'status' => $v['status'] ?? null, 'versionNumber' => $v['versionNumber'] ?? null,
             'previousStatus' => $v['previousStatus'] ?? null, 'actor' => $v['actor'] ?? null, 'artworkId' => $v['id'] ?? null,
             'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'approvalUrl' => $v['approvalUrl'] ?? null,
             'target' => $v['target'] ?? null, 'handoverId' => $v['handoverId'] ?? null, 'downloadUrl' => $v['downloadUrl'] ?? null, 'files' => $v['files'] ?? null,
-            'automatic' => $v['automatic'] ?? null, 'decision' => $v['decision'] ?? null, 'versionId' => $v['versionId'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
+            'reason' => $v['reason'] ?? null, 'reuse' => $v['reuse'] ?? null, 'fileName' => $v['fileName'] ?? null, 'automatic' => $v['automatic'] ?? null, 'decision' => $v['decision'] ?? null, 'versionId' => $v['versionId'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
     });
 }
 $artworks = static function (string $orderId) use ($c, $sys): array {
@@ -168,6 +168,27 @@ try {
             } catch (\Lohndruckerei\Proba\Service\Upload\UploadException $e) {
                 return ['error' => $e->errorCode, 'status' => $e->statusCode, 'meta' => array_keys($e->meta)];
             }
+        })(),
+        // Nachbestellung aus dem Partnerportal (Q49): Ereignis nach dem Namen, ohne Partnerportal-Klassen
+        'reorderPlaced' => (function () use ($c, $cmd, $sys) {
+            $event = new class($cmd['payload'], $sys) {
+                public function __construct(private readonly array $payload, private readonly Context $context)
+                {
+                }
+
+                public function getPayload(): array
+                {
+                    return $this->payload;
+                }
+
+                public function getContext(): Context
+                {
+                    return $this->context;
+                }
+            };
+            $c->get('event_dispatcher')->dispatch($event, 'ld_partnerportal.reorder.placed');
+
+            return true;
         })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
