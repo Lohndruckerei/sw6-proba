@@ -153,11 +153,13 @@ class ArtworkVersionService
         $quickCheck = $upload->getQuickCheck() ?? [];
         $userId = self::userId($context);
 
-        $checkItems = OrderArtworkService::checkItems($quickCheck);
+        $checkItems = OrderArtworkService::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? []);
         if ($keepDoneManualItems && $previous instanceof ProbaArtworkFileEntity) {
             foreach ($previous->getCheckItems() ?? [] as $item) {
                 /** @var ProbaCheckItemEntity $item */
                 if ($item->getManual() && $item->getDone()) {
+                    // derselbe feste Punkt des Profils kommt nur einmal, und zwar erledigt (Q48)
+                    $checkItems = array_values(array_filter($checkItems, static fn (array $new): bool => $new['ruleKey'] !== $item->getRuleKey()));
                     $checkItems[] = [
                         'ruleKey' => $item->getRuleKey(), 'result' => $item->getResult(), 'origin' => $item->getOrigin(), 'manual' => true,
                         'message' => $item->getMessage(), 'done' => true, 'doneByUserId' => $item->getDoneByUserId(),

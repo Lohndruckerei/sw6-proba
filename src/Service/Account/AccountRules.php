@@ -72,11 +72,25 @@ final class AccountRules
     }
 
     /**
-     * @param list<string|null> $actions nächste Aktion je Position
-     *
-     * @return array{open: int, nextAction: string|null}
+     * Stand ohne Handlungsbedarf (Store-API 0.7.1, F5/Q45): früheste Position zählt, dieselbe Reihenfolge wie im Ablauf.
+     * Vorläufig, bis das übergreifende Statusmodell kommt.
      */
-    public static function summary(array $actions): array
+    private const STAGE = [
+        ArtworkStatus::IN_WORK => 1,
+        ArtworkStatus::CHECKING => 2,
+        ArtworkStatus::MANUAL_REVIEW => 2,
+        ArtworkStatus::APPROVED => 3,
+        ArtworkStatus::EXCHANGE_REQUESTED => 4,
+        ArtworkStatus::RELEASED => 5,
+    ];
+
+    /**
+     * @param list<string|null> $actions  nächste Aktion je Position
+     * @param list<string>      $statuses Status je Position (für `status`, wenn keine Aktion offen ist)
+     *
+     * @return array{open: int, nextAction: string|null, status: string|null}
+     */
+    public static function summary(array $actions, array $statuses = []): array
     {
         $open = 0;
         $best = null;
@@ -90,7 +104,16 @@ final class AccountRules
             }
         }
 
-        return ['open' => $open, 'nextAction' => $best];
+        $status = null;
+        if ($best === null) {
+            foreach ($statuses as $candidate) {
+                if (isset(self::STAGE[$candidate]) && ($status === null || self::STAGE[$candidate] < self::STAGE[$status])) {
+                    $status = $candidate;
+                }
+            }
+        }
+
+        return ['open' => $open, 'nextAction' => $best, 'status' => $status];
     }
 
     /**

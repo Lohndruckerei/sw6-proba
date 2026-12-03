@@ -61,9 +61,21 @@ final class AccountRulesTest extends TestCase
 
     public function testSummary(): void
     {
-        self::assertSame(['open' => 4, 'nextAction' => 'approve'], AccountRules::summary(['upload', 'upload', 'approve', null, null, 'answer']));
-        self::assertSame(['open' => 2, 'nextAction' => 'upload'], AccountRules::summary(['answer', 'upload']), 'Daten vor Rückfrage (Q39)');
-        self::assertSame(['open' => 0, 'nextAction' => null], AccountRules::summary([null, null]));
+        self::assertSame(['open' => 4, 'nextAction' => 'approve', 'status' => null], AccountRules::summary(['upload', 'upload', 'approve', null, null, 'answer']));
+        self::assertSame(['open' => 2, 'nextAction' => 'upload', 'status' => null], AccountRules::summary(['answer', 'upload']), 'Daten vor Rückfrage (Q39)');
+        self::assertSame(['open' => 0, 'nextAction' => null, 'status' => null], AccountRules::summary([null, null]));
+    }
+
+    public function testSummaryStatusWithoutAction(): void
+    {
+        // F5/Q45 (Store-API 0.7.1): ohne Handlungsbedarf der früheste Stand der Positionen
+        self::assertSame('checking', AccountRules::summary([null, null], ['released', 'checking'])['status']);
+        self::assertSame('manual_review', AccountRules::summary([null], ['manual_review'])['status']);
+        self::assertSame('in_work', AccountRules::summary([null, null], ['approved', 'in_work'])['status']);
+        self::assertSame('approved', AccountRules::summary([null, null], ['released', 'approved'])['status']);
+        self::assertSame('exchange_requested', AccountRules::summary([null, null], ['released', 'exchange_requested'])['status']);
+        self::assertSame('released', AccountRules::summary([null, null], ['released', 'released'])['status']);
+        self::assertNull(AccountRules::summary(['approve', null], ['awaiting_approval', 'checking'])['status'], 'Aktion geht vor');
     }
 
     public function testExchangeRequest(): void
