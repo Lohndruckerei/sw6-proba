@@ -76,13 +76,15 @@ class ArtworkAccountService
             $context->getContext()
         )->getEntities();
         $actions = [];
+        $statuses = [];
         foreach ($artworks as $artwork) {
             $actions[$artwork->getOrderId()][] = AccountRules::nextAction($artwork->getStatus());
+            $statuses[$artwork->getOrderId()][] = $artwork->getStatus();
         }
         $list = [];
         foreach ($ids as $id) {
             if (isset($orders[$id], $actions[$id])) {
-                $list[] = ['orderId' => $id] + AccountRules::summary($actions[$id]);
+                $list[] = ['orderId' => $id] + AccountRules::summary($actions[$id], $statuses[$id]);
             }
         }
 
