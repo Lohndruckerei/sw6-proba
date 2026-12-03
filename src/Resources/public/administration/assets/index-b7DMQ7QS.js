@@ -1,4 +1,4 @@
-import{o as a,D as e,W as t}from"./ld-proba-Br1zh0bR.js";const i={template:`
+import{o as a,D as e,W as t,M as n}from"./ld-proba-BuKjF0x7.js";const o={template:`
 <sw-page class="lp-index-page" :class="lpDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-proba.general.mainMenuItem') }}</h2>
@@ -24,6 +24,15 @@ import{o as a,D as e,W as t}from"./ld-proba-Br1zh0bR.js";const i={template:`
                     </mt-button>
                 </div>
             </mt-card>
+            <mt-card :title="$tc('ld-proba.blocks.title')">
+                <p class="lp-index-page__text">{{ $tc('ld-proba.blocks.cardText') }}</p>
+                <div class="lp-index-page__buttons">
+                    <mt-button variant="secondary" @click="openBlocks">
+                        <mt-icon name="regular-comments" size="16px" />
+                        {{ $tc('ld-proba.blocks.openList') }}
+                    </mt-button>
+                </div>
+            </mt-card>
         </div>
     </template>
-</sw-page>`,mixins:[Shopware.Mixin.getByName("lp-design")],metaInfo(){return{title:this.$tc("ld-proba.general.mainMenuItem")}},methods:{openHere(){this.$router.push({name:t,params:{area:e}})},openWindow(){a(t,{area:e})}}};export{i as default};
+</sw-page>`,mixins:[Shopware.Mixin.getByName("lp-design")],metaInfo(){return{title:this.$tc("ld-proba.general.mainMenuItem")}},methods:{openHere(){this.$router.push({name:t,params:{area:e}})},openBlocks(){this.$router.push({name:n})},openWindow(){a(t,{area:e})}}};export{o as default};
