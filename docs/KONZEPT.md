@@ -377,8 +377,21 @@ Ordo, LieferLotse und Opus):
 | Q39 | Dringendste Aktion je Position | Freigabe vor Upload vor Rückfrage |
 | Q40 | Dateien zum Herunterladen | **nur die aktuelle** Datei |
 
+### Entscheidungen vom 2026-12-03 (Fragenkatalog)
+
+| Nr. | Frage | Entscheidung |
+|---|---|---|
+| Q41 | Übergabe-Ziel bei Testpositionen (F10) | **fest INTERN**, gesetzt von **Ordo** bei der Zuteilung (Quelle `manual`, Grund „Testposition“); Testposition = Kunden-Mail auf `@example.com` oder `@example.test`; Proba übernimmt das Ziel unverändert |
+| Q42 | MIME-Typ fehlender Uploads | **Proba leitet ihn ab**, aus der erkannten Dateiart (Tabelle wie `HandoverService::MIME`), beim Upload und beim Ausliefern |
+| Q43 | Server-Vorschaubilder mit Ghostscript (F6) | **nein**: Vorschau wird im Browser erzeugt und in reduzierter Auflösung dargestellt, damit große Dateien keine Probleme machen; **keine** dauerhaft gespeicherten Vorschaubilder auf dem Server |
+| Q44 | Store-API-Routen für Partnerportal und Konto (F7) | **Proba liefert die Routen**, das Partnerportal nutzt sie mit |
+| Q45 | Hinweis in der Bestellübersicht ohne Handlungsbedarf (F5) | vorläufig **nein** (nur bei Handlungsbedarf); Rückfrage an den Benutzer läuft |
+| Q46 | Fehlerformat `meta.parameters` | beim nächsten Vertragsschritt **vereinheitlichen** (`{}` statt `[]`) |
+| — | Arbeitsplatz B8 | Sitzung „Proba Arbeitsplatz“ erst **nach** dem Übergabe-Ziel (Q41) und dem Übergabe-Test |
+| — | Kundenkonto im Browser (F8) | vom Benutzer durchgeklickt, **erledigt** |
+
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-Zurzeit keine offenen Fragen. Neue Fragen bekommen fortlaufende Nummern ab Q41.
+Zurzeit keine offenen Fragen (Q45 wartet auf die Rückfrage). Neue Fragen bekommen fortlaufende Nummern ab Q47.
