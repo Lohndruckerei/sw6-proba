@@ -389,11 +389,11 @@ Ordo, LieferLotse und Opus):
 | Q46 | Fehlerformat `meta.parameters` | beim nächsten Vertragsschritt **vereinheitlichen** (`{}` statt `[]`) |
 | — | Arbeitsplatz B8 | Sitzung „Proba Arbeitsplatz“ erst **nach** dem Übergabe-Ziel (Q41) und dem Übergabe-Test |
 | — | Kundenkonto im Browser (F8) | vom Benutzer durchgeklickt, **erledigt** |
+| Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat | **mit Ordo blendet Proba die eigene Kundenservice-Ampel aus** (Ordo-Aufgabe bei `reminders_exhausted`/`approval_reminders_exhausted`); ohne Ordo bleibt sie wie in Q34; danach B9 Prüfprofile |
 
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-| Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat (`ld_ordo_task` bei `reminders_exhausted`/`approval_reminders_exhausted`) | mit Ordo blendet Proba die eigene Kundenservice-Ampel aus, ohne Ordo bleibt sie |
 
-Q45 wartet auf die Rückfrage. Neue Fragen bekommen fortlaufende Nummern ab Q48.
+Zurzeit keine offenen Fragen (Q45 wartet auf die Rückfrage). Neue Fragen bekommen fortlaufende Nummern ab Q48.
