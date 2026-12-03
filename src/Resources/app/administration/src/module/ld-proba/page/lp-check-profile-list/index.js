@@ -1,4 +1,4 @@
-import { mensuraNames, profileRepository } from '../../check-profiles';
+import { mensuraNames, normalizeManualItems, profileRepository } from '../../check-profiles';
 
 const { Criteria } = Shopware.Data;
 const LIMIT = 25;
@@ -225,12 +225,13 @@ export default {
             return this.acl.can('ld_proba.admin');
         },
 
+        /** Spalten in Prozent (Tabelle mit table-layout: fixed): passt sich jeder Kartenbreite an, Texte kürzen sich */
         columns() {
             return [
-                { property: 'name', label: this.$tc('ld-proba.profiles.field.name'), primary: true, sortable: false, width: '220px' },
-                { property: 'assignment', label: this.$tc('ld-proba.profiles.column.assignment'), sortable: false, width: '240px' },
-                { property: 'values', label: this.$tc('ld-proba.profiles.column.values'), sortable: false, width: '220px' },
-                { property: 'active', label: this.$tc('ld-proba.profiles.field.active'), sortable: false, width: '110px' },
+                { property: 'name', label: this.$tc('ld-proba.profiles.field.name'), primary: true, sortable: false, width: '30%' },
+                { property: 'assignment', label: this.$tc('ld-proba.profiles.column.assignment'), sortable: false, width: '20%' },
+                { property: 'values', label: this.$tc('ld-proba.profiles.column.values'), sortable: false, width: '20%' },
+                { property: 'active', label: this.$tc('ld-proba.profiles.field.active'), sortable: false },
             ];
         },
 
@@ -321,6 +322,10 @@ export default {
             const rules = Object.keys(item.rules || {}).length;
             if (rules) {
                 parts.push(this.$tc('ld-proba.profiles.values.rules', { count: rules }, rules));
+            }
+            const items = normalizeManualItems(item.manualItems).length;
+            if (items) {
+                parts.push(this.$tc('ld-proba.profiles.values.items', { count: items }, items));
             }
             return parts.length ? parts.join(' · ') : this.$tc('ld-proba.profiles.values.inherit');
         },

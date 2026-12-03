@@ -18,6 +18,7 @@ Shopware.Component.register('lp-message-block-modal', () => import('./component/
 Shopware.Component.register('lp-check-profile-list', () => import('./page/lp-check-profile-list'));
 Shopware.Component.register('lp-check-profile-modal', () => import('./component/lp-check-profile-modal'));
 Shopware.Component.register('lp-check-profile-rules', () => import('./component/lp-check-profile-rules'));
+Shopware.Component.register('lp-check-profile-items', () => import('./component/lp-check-profile-items'));
 
 /**
  * Modul „Proba“ (Druckdaten): Vollbild-Arbeitsplatz `#/proba/<bereich>` und Akte `#/proba/<bereich>/akte/<id>`
