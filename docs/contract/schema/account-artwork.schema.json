@@ -280,6 +280,18 @@
             null
           ],
           "description": "dringendste Aktion der Bestellung (approve vor upload vor answer)"
+        },
+        "status": {
+          "enum": [
+            "in_work",
+            "checking",
+            "manual_review",
+            "approved",
+            "exchange_requested",
+            "released",
+            null
+          ],
+          "description": "ab 0.7.1: Stand der Bestellung ohne Handlungsbedarf (F5/Q45), der früheste Stand aller Positionen mit Druck in der Reihenfolge in_work, checking/manual_review, approved, exchange_requested, released; null, solange nextAction gesetzt ist. Fehlt bei älteren Servern; Frontend zeigt dann nichts. Texte wie Positionsstand (ldProba.account.status.*)"
         }
       }
     }
