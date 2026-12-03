@@ -394,4 +394,6 @@ Ordo, LieferLotse und Opus):
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-Zurzeit keine offenen Fragen (Q45 wartet auf die Rückfrage). Neue Fragen bekommen fortlaufende Nummern ab Q47.
+| Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat (`ld_ordo_task` bei `reminders_exhausted`/`approval_reminders_exhausted`) | mit Ordo blendet Proba die eigene Kundenservice-Ampel aus, ohne Ordo bleibt sie |
+
+Q45 wartet auf die Rückfrage. Neue Fragen bekommen fortlaufende Nummern ab Q48.
