@@ -33,6 +33,11 @@ def artworks(order_id):
     return {a['lineItem']: a for a in kernel({'action': 'artworks', 'orderId': order_id})['result']}
 
 
+def ordo_tasks():
+    """Ordo legt für „nach drei Erinnerungen“ eigene Aufgaben an; Proba zeigt diese Fälle dann nicht (Q47)."""
+    return kernel({'action': 'counts'})['result']['customerService'].get('handledByOrdo') is True
+
+
 def by_ordo(t):
     """Ziel kommt aus Ordo (canChoose false): Testpositionen (Kunden-Mail @example.com/.test) gehen dort fest an INTERN
     (KONZEPT Q41, sw6-ordo 00a276a); eine eigene Wahl lehnt Proba mit 409 TARGET_FROM_ORDO ab."""
@@ -400,15 +405,22 @@ def test_reminders():
     R.check('danach keine mehr', mine(r) == [], mine(r))
     arts = artworks(o['id'])
     cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'eingang', 'request': {'limit': 100, 'filter': {'urgency': ['customer_service']}}})['result']['items']}
-    R.check('Kundenservice: fehlende Daten nach drei Erinnerungen, „Kunden kontaktieren (Druckdaten)“',
+    if ordo_tasks():
+        counts = kernel({'action': 'counts'})['result']
+        R.check('mit Ordo (Q47): kein Kundenservice-Fall in Proba, Zähler fehlende Daten 0, handledByOrdo',
+                not any(arts[x]['id'] in cs for x in (a, b)) and counts['customerService']['missingData'] == 0
+                and counts['customerService']['handledByOrdo'] is True, (list(cs)[:5], counts.get('customerService')))
+    else:
+        R.check('Kundenservice: fehlende Daten nach drei Erinnerungen, „Kunden kontaktieren (Druckdaten)“',
             all(cs.get(arts[x]['id'], {}).get('customerService', {}).get('reason') == 'reminders_exhausted'
                 and cs[arts[x]['id']]['nextAction'] in ('Kunden kontaktieren (Druckdaten)', 'Contact customer (print files)') for x in (a, b)), list(cs)[:5])
-    counts = kernel({'action': 'counts'})['result']
-    R.check('Zähler Kundenservice: fehlende Daten, Ampel rot', counts['customerService']['missingData'] >= 2 and counts['customerService']['light'] == 'red'
+        counts = kernel({'action': 'counts'})['result']
+        R.check('Zähler Kundenservice: fehlende Daten, Ampel rot', counts['customerService']['missingData'] >= 2 and counts['customerService']['light'] == 'red'
             and counts['areas']['eingang']['customerService'] >= 2, counts.get('customerService'))
     kernel({'action': 'reminderRestart', 'artworkId': arts[a]['id']})
     cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'eingang', 'request': {'limit': 100}})['result']['items']}
-    R.check('nach Neustart kein Fall mehr', cs[arts[a]['id']]['customerService'] is None and cs[arts[b]['id']]['customerService'] is not None,
+    if not ordo_tasks():
+        R.check('nach Neustart kein Fall mehr', cs[arts[a]['id']]['customerService'] is None and cs[arts[b]['id']]['customerService'] is not None,
             (cs[arts[a]['id']]['customerService'], cs[arts[b]['id']]['customerService']))
     r = kernel({'action': 'reminderRun', 'at': day(7)})
     R.check('Neustart: nur die neu gestartete Position', [(ev['status'], ev['reminderNumber']) for ev in mine(r) if ev['name'] == 'reminded'] == [('missing', 1)], mine(r))
@@ -570,7 +582,12 @@ def test_approval_reminders():
     R.check('Akte approval: open, 3 Erinnerungen, an den Kundenservice; Neustart erlaubt',
             ap.get('state') == 'open' and ap.get('reminderCount') == 3 and ap.get('remindersStoppedAt') and 'approval_reminders_restart' in akte['allowedActions'], (ap, akte['allowedActions']))
     cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 100}})['result']['items']}
-    R.check('Kundenservice: Druckfreigabe nach drei Erinnerungen ganz oben, „Kunden kontaktieren (Druckfreigabe)“',
+    if ordo_tasks():
+        R.check('mit Ordo (Q47): Druckfreigabe nach drei Erinnerungen kein Proba-Fall, nicht ganz oben als customer_service',
+                all(cs.get(p['id'], {}).get('customerService') is None and cs.get(p['id'], {}).get('urgency') != 'customer_service' for p in (p1, p2)),
+                [(i['artworkId'], i['urgency']) for i in cs.values()][:5])
+    else:
+        R.check('Kundenservice: Druckfreigabe nach drei Erinnerungen ganz oben, „Kunden kontaktieren (Druckfreigabe)“',
             all(cs.get(p['id'], {}).get('customerService', {}) and cs[p['id']]['customerService']['reason'] == 'approval_reminders_exhausted'
                 and cs[p['id']]['nextAction'] in ('Kunden kontaktieren (Druckfreigabe)', 'Contact customer (approval)') for p in (p1, p2))
             and list(cs.values())[0]['urgency'] == 'customer_service', [(i['artworkId'], i['urgency']) for i in cs.values()][:5])
@@ -578,7 +595,8 @@ def test_approval_reminders():
     r = kernel({'action': 'approvalReminderRun', 'at': day(7)})
     R.check('Neustart: nur die neu gestartete Position, Nr. 1', [(ev['artworkId'], ev['reminderNumber']) for ev in mine(r) if ev['name'] == 'approval_reminded'] == [(p1['id'], 1)], mine(r))
     cs = {i['artworkId']: i for i in kernel({'action': 'list', 'area': 'ausgang', 'request': {'limit': 100}})['result']['items']}
-    R.check('nach Neustart kein Fall mehr, die andere Position bleibt', cs[p1['id']]['customerService'] is None and cs[p2['id']]['customerService'] is not None,
+    if not ordo_tasks():
+        R.check('nach Neustart kein Fall mehr, die andere Position bleibt', cs[p1['id']]['customerService'] is None and cs[p2['id']]['customerService'] is not None,
             (cs[p1['id']]['customerService'], cs[p2['id']]['customerService']))
 
     later = (today + datetime.timedelta(days=40)).strftime('%Y-%m-%d') + ' 10:00'
