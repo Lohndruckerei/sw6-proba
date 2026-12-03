@@ -396,4 +396,6 @@ Ordo, LieferLotse und Opus):
 | Nr. | Frage | Vorschlag |
 |---|---|---|
 
-Zurzeit keine offenen Fragen (Q45 wartet auf die Rückfrage). Neue Fragen bekommen fortlaufende Nummern ab Q48.
+| Q48 | `manualItems` im Prüfprofil (feste Punkte der Checkliste je Profil, vgl. Q17) wird gespeichert, aber von keinem Dienst gelesen | Kern: Checkliste baut daraus Punkte; erst danach im Arbeitsplatz pflegbar (nicht Teil von B9) |
+
+Q45 wartet auf die Rückfrage. Neue Fragen bekommen fortlaufende Nummern ab Q49.
