@@ -472,7 +472,8 @@
                 "submit_decline": "Decline",
                 "successAccept": "New version accepted – please check and hand over again.",
                 "successDecline": "File exchange declined, the handed-over version stays."
-            }
+            },
+            "blocksChanged": "A ticked message block has been deactivated or deleted in the meantime. The selection has been updated – please check the preview and send again."
         },
         "upload": {
             "title": "Upload or assign file",
@@ -503,6 +504,78 @@
             },
             "success": "File taken over and checked.",
             "successExchange": "File exchange requested."
+        },
+        "blocks": {
+            "title": "Message blocks",
+            "cardText": "Ready-made paragraphs for error messages and questions to the customer. Blocks with a check rule are preselected in the “Send error message” dialog when that rule is an open error in the checklist.",
+            "openList": "Manage message blocks",
+            "infoTitle": "How message blocks work",
+            "info": "In the “Send error message” or “Question” dialog the employee ticks active blocks; Proba composes the mail from their texts (in the order language) and the free text. Sent messages keep their text – changes and deletions only affect new messages. Maintain name and text per language using the language switch above.",
+            "searchPlaceholder": "Search message blocks by name, key or rule …",
+            "filterLabel": "Filter message blocks",
+            "filter": {
+                "all": "All",
+                "active": "Active",
+                "inactive": "Inactive"
+            },
+            "status": {
+                "active": "Active",
+                "inactive": "Inactive"
+            },
+            "noRule": "no rule",
+            "buttonAdd": "Add block",
+            "createOnlyDefaultLanguage": "Create new blocks in the default language; add translations afterwards using the language switch.",
+            "field": {
+                "name": "Name",
+                "nameHelp": "Short title the employee ticks in the dialog; the customer does not see it. Example: “Bleed missing”.",
+                "namePlaceholder": "e.g. Bleed missing",
+                "text": "Text to the customer",
+                "textHelp": "This paragraph appears in the mail to the customer; several blocks are separated by blank lines. Example: “Your file has no bleed. Please add 2 mm on each side.”",
+                "textPlaceholder": "e.g. Your file has no bleed …",
+                "key": "Key",
+                "keyHelp": "Unique technical name of lower-case letters, digits, dot, hyphen or underscore; suggested from the name and fixed after creation. Example: bleed.missing.",
+                "keyFixedHelp": "The key is fixed after creation because the workspace sends blocks by key. For a different key, create a new block and deactivate this one.",
+                "keyPlaceholder": "e.g. bleed.missing",
+                "ruleKey": "Check rule",
+                "ruleKeyHelp": "If this rule is an open error in the checklist, the block is already ticked in the error message. Example: bleed.present for “Bleed missing”. Without a rule the employee chooses.",
+                "position": "Order",
+                "positionHelp": "Lower numbers appear higher up in the dialog and the mail. Example: 10 for bleed, 20 for format.",
+                "active": "Active",
+                "activeHelp": "Only active blocks appear in the dialog. Deactivate instead of deleting if a block only temporarily does not fit, e.g. during a promotion."
+            },
+            "modal": {
+                "titleCreate": "Add message block",
+                "titleEdit": "Edit message block",
+                "save": "Save block",
+                "saveAnyway": "Save anyway",
+                "languageHint": "You are editing a translation: name and text are saved in the language selected above. Empty fields show the default-language text."
+            },
+            "keyInvalid": "Invalid key: only lower-case letters, digits, dot, hyphen and underscore, e.g. bleed.missing.",
+            "keyTaken": "This key already exists. Please choose another one, e.g. with suffix “-2”.",
+            "lastForRuleSave": "This is the only active block for check rule “{rule}”. Afterwards nothing will be preselected for this error in the error message; the employee has to write the text.",
+            "lastForRuleDelete": "This is the only active block for check rule “{rule}”. Afterwards nothing will be preselected for this error in the error message. Tip: deactivating can be undone at any time.",
+            "activate": "Activate",
+            "deactivate": "Deactivate",
+            "deactivateTitle": "Deactivate block?",
+            "activated": "“{name}” is active again.",
+            "deactivated": "“{name}” is deactivated and no longer appears in the dialog.",
+            "saved": "Message block “{name}” saved.",
+            "deleted": "Message block “{name}” deleted.",
+            "loadError": "Message blocks could not be loaded. Reload the page; if that does not help, check the “read print data” permission.",
+            "saveError": "Saving failed. Check your input and save again.",
+            "deleteError": "Deleting failed. Reload the page and try again.",
+            "delete": {
+                "title": "Delete message block?",
+                "text": "The block “{name}” will be deleted with all translations. Messages already sent keep their text; open dialogs deselect it on the next send.",
+                "confirm": "Delete block",
+                "deactivateInstead": "Deactivate instead"
+            },
+            "emptyTitle": "No message blocks yet",
+            "emptySubline": "Add paragraphs that employees tick in error messages, e.g. “Bleed missing”.",
+            "emptyFilterTitle": "No blocks in this filter",
+            "emptyFilterSubline": "Choose “All” to see all message blocks.",
+            "noResultsTitle": "No results",
+            "noResultsSubline": "No message block matches “{term}”."
         }
     },
     "sw-flow": {

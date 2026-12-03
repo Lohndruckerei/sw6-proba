@@ -7,6 +7,8 @@ import { apiError, probaApi } from '../../api';
  * vorausgewählt, dazu Freitext. „Kunde per Mail informieren“ (aus = nur protokollieren, z. B. telefonisch geklärt).
  * Bei der Fehlermeldung zusätzlich die Gültigkeit des Links „Neue Daten hochladen“ (leer = Einstellung).
  * Sendet versionId der angezeigten Version mit; Antwort oder 409 geht als Ergebnis an die Akte.
+ * Wurde ein angekreuzter Baustein inzwischen deaktiviert oder gelöscht (422 PROBA__MESSAGE_BLOCK_UNKNOWN, B8),
+ * lädt der Dialog die Bausteine neu, nimmt fehlende aus der Auswahl und lässt den Mitarbeiter die Vorschau prüfen.
  */
 export default {
     template: `
@@ -23,6 +25,7 @@ export default {
             v-for="block in blocks"
             :key="block.key"
             :label="block.name"
+            :help-text="block.text"
             :checked="selected.includes(block.key)"
             @update:checked="toggle(block.key, $event)"
         />
@@ -60,6 +63,7 @@ export default {
         <p>{{ preview }}</p>
     </div>
 
+    <mt-banner v-if="blocksChanged" variant="attention">{{ $tc('ld-proba.action.blocksChanged') }}</mt-banner>
     <mt-banner v-if="error" variant="critical">{{ error }}</mt-banner>
 
     <template #modal-footer>
@@ -79,7 +83,7 @@ export default {
     },
 
     data() {
-        return { blocks: [], loadingBlocks: true, selected: [], text: '', notify: true, validDays: null, saving: false, error: null };
+        return { blocks: [], loadingBlocks: true, selected: [], text: '', notify: true, validDays: null, saving: false, error: null, blocksChanged: false };
     },
 
     computed: {
@@ -100,8 +104,7 @@ export default {
 
     async created() {
         try {
-            const { blocks } = await probaApi.messageBlocks();
-            this.blocks = blocks || [];
+            await this.loadBlocks();
             // Bausteine zu offenen Fehlern der Checkliste vorauswählen (nur bei der Fehlermeldung)
             if (this.mode === 'reject') {
                 const openRules = (this.artwork.checklist || []).filter((item) => !item.done && item.result === 'error').map((item) => item.ruleKey);
@@ -115,6 +118,11 @@ export default {
     },
 
     methods: {
+        async loadBlocks() {
+            const { blocks } = await probaApi.messageBlocks();
+            this.blocks = blocks || [];
+        },
+
         toggle(key, checked) {
             this.selected = checked ? [...new Set([...this.selected, key])] : this.selected.filter((entry) => entry !== key);
         },
@@ -122,6 +130,7 @@ export default {
         async submit() {
             this.saving = true;
             this.error = null;
+            this.blocksChanged = false;
             const body = {
                 versionId: this.artwork.currentVersionId,
                 blockKeys: this.blocks.filter((block) => this.selected.includes(block.key)).map((block) => block.key),
@@ -138,11 +147,25 @@ export default {
                 const failure = apiError(error);
                 if (failure.status === 409 && failure.meta.artwork) {
                     this.$emit('conflict', failure);
+                } else if (failure.code === 'PROBA__MESSAGE_BLOCK_UNKNOWN') {
+                    await this.refreshBlocks();
                 } else {
                     this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');
                 }
             } finally {
                 this.saving = false;
+            }
+        },
+
+        /** Bausteine neu laden und nicht mehr vorhandene aus der Auswahl nehmen (Text bleibt) */
+        async refreshBlocks() {
+            try {
+                await this.loadBlocks();
+                const keys = this.blocks.map((block) => block.key);
+                this.selected = this.selected.filter((key) => keys.includes(key));
+                this.blocksChanged = true;
+            } catch (error) {
+                this.error = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
             }
         },
     },

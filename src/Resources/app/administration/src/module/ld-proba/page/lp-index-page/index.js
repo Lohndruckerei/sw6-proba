@@ -1,9 +1,9 @@
 import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
-import { DEFAULT_AREA, WORKSPACE_ROUTE } from '../../constants';
+import { DEFAULT_AREA, MESSAGE_BLOCK_ROUTE, WORKSPACE_ROUTE } from '../../constants';
 
 /**
  * Menüpunkt „Druckdaten (Proba)“ in der normalen Administration: erklärt den Arbeitsplatz und öffnet ihn
- * hier oder in einem eigenen Fenster (KONZEPT 3.6). Einstellungen (Textbausteine, Prüfprofile) folgen hier.
+ * hier oder in einem eigenen Fenster (KONZEPT 3.6). Dazu die Einstellungen: Textbausteine (B8); Prüfprofile folgen.
  */
 export default {
     template: `
@@ -32,6 +32,15 @@ export default {
                     </mt-button>
                 </div>
             </mt-card>
+            <mt-card :title="$tc('ld-proba.blocks.title')">
+                <p class="lp-index-page__text">{{ $tc('ld-proba.blocks.cardText') }}</p>
+                <div class="lp-index-page__buttons">
+                    <mt-button variant="secondary" @click="openBlocks">
+                        <mt-icon name="regular-comments" size="16px" />
+                        {{ $tc('ld-proba.blocks.openList') }}
+                    </mt-button>
+                </div>
+            </mt-card>
         </div>
     </template>
 </sw-page>`,
@@ -45,6 +54,10 @@ export default {
     methods: {
         openHere() {
             this.$router.push({ name: WORKSPACE_ROUTE, params: { area: DEFAULT_AREA } });
+        },
+
+        openBlocks() {
+            this.$router.push({ name: MESSAGE_BLOCK_ROUTE });
         },
 
         openWindow() {
