@@ -33,6 +33,17 @@ def artworks(order_id):
     return {a['lineItem']: a for a in kernel({'action': 'artworks', 'orderId': order_id})['result']}
 
 
+def by_ordo(t):
+    """Ziel kommt aus Ordo (canChoose false): Testpositionen (Kunden-Mail @example.com/.test) gehen dort fest an INTERN
+    (KONZEPT Q41, sw6-ordo 00a276a); eine eigene Wahl lehnt Proba mit 409 TARGET_FROM_ORDO ab."""
+    return t.get('canChoose') is False
+
+
+def check_ordo_target(t, label):
+    R.check(label + ': Ziel aus Ordo fest INTERN (opus), keine eigene Wahl',
+            t.get('source') == 'ordo' and t.get('target') == 'opus' and t.get('internal') is True and t.get('supplierName') == 'INTERN', t)
+
+
 def schema_validator():
     try:
         from jsonschema import Draft202012Validator
@@ -657,15 +668,19 @@ def test_handover():
     R.check('Akte: approved, release erlaubt, destination (Sollwerte target bleiben), leere Übergaben', akte['status'] == 'approved' and 'release' in akte['allowedActions']
             and 'destination' in akte and 'widthMm' in (akte.get('target') or {}) and akte.get('handovers') == [], (akte['status'], akte['allowedActions'], akte.get('destination')))
     d = akte.get('destination')
-    R.check('destination ohne Ordo: chooseable mit Lieferanten, Standard INTERN (reason null)',
-            isinstance(d, dict) and d['chooseable'] is True and isinstance(d.get('suppliers'), list) and d['source'] in ('lieferlotse', 'fallback')
-            and (d['target'] is not None or d['reason'] in ('no_default', 'no_supplier')), d)
+    if isinstance(d, dict) and d.get('chooseable') is False:
+        R.check('destination mit Ordo: Testposition fest INTERN, nicht wählbar',
+                d['source'] == 'ordo' and d['target'] == 'opus' and d['internal'] is True and d['supplierName'] == 'INTERN', d)
+    else:
+        R.check('destination ohne Ordo: chooseable mit Lieferanten, Standard INTERN (reason null)',
+                isinstance(d, dict) and d['chooseable'] is True and isinstance(d.get('suppliers'), list) and d['source'] in ('lieferlotse', 'fallback')
+                and (d['target'] is not None or d['reason'] in ('no_default', 'no_supplier')), d)
     viewer = kernel({'action': 'artwork', 'artworkId': pa['id'], 'asViewer': True})['result']
     R.check('ohne Recht ld_proba.release kein release', 'release' not in viewer['allowedActions'], viewer['allowedActions'])
 
     # interne Produktion (ohne Ordo: Wahl des Mitarbeiters = Lieferant INTERN, ohne LieferLotse Rückfall intern)
     ta = kernel({'action': 'target', 'artworkId': pa['id']})['result']
-    intern = next((x['id'] for x in ta.get('choices', []) if x['internal']), None)
+    intern = None if by_ordo(ta) else next((x['id'] for x in ta.get('choices', []) if x['internal']), None)
     r = kernel({'action': 'release', 'artworkId': pa['id'], 'versionId': pa['versionId'], 'supplierId': intern, 'note': 'intern drucken'})
     rel = names(r, 'released')
     R.check('an Opus: released mit Datei (Name, Pfad, sha256), status_changed approved → released',
@@ -705,6 +720,12 @@ def test_handover():
 
     # Ziel wie es kommt (LieferLotse: Standard des Materials, sonst keine Übergabe)
     t = kernel({'action': 'target', 'artworkId': pb['id']})['result']
+    if by_ordo(t):
+        check_ordo_target(t, 'zweite Position')
+        r = kernel({'action': 'release', 'artworkId': pb['id'], 'versionId': pb['versionId'], 'supplierId': test_supplier})
+        R.check('mit Ordo eigene Wahl des Lieferanten: 409 TARGET_FROM_ORDO', r.get('code') == 'PROBA__TARGET_FROM_ORDO', r)
+        print('  (mit Ordo gehen Testpositionen an INTERN – Weg zum Lieferanten übersprungen, getestet nur ohne Ordo)')
+        return
     R.check('Ziel ohne Ordo aus dem LieferLotse bzw. Rückfall', t['source'] in ('lieferlotse', 'fallback', None) and t['canChoose'] is True, t)
     if not t['available']:
         r = kernel({'action': 'release', 'artworkId': pb['id'], 'versionId': pb['versionId']})
@@ -765,8 +786,32 @@ def test_exchange():
     pi, ps, pl = (arts[li] for li in items)     # intern, Lieferant, Lieferant mit Link
     names = lambda r, n: [ev for ev in r['events'] if ev['name'] == n]
     t = kernel({'action': 'target', 'artworkId': ps['id']})['result']
+    ordo = by_ordo(t)
     supplier = next((x['id'] for x in t.get('choices', []) if x['id'] == test_supplier), None)
-    intern = next((x['id'] for x in t.get('choices', []) if x['internal']), None)
+    intern = None if ordo else next((x['id'] for x in t.get('choices', []) if x['internal']), None)
+    if ordo:
+        check_ordo_target(t, 'Datentausch')
+        kernel({'action': 'approve', 'artworkId': pi['id'], 'versionId': pi['versionId']})
+        r = kernel({'action': 'release', 'artworkId': pi['id'], 'versionId': pi['versionId']})
+        R.check('übergeben (intern, Ziel aus Ordo)', r['ok'], r)
+        info = kernel({'action': 'exchangeInfo', 'artworkId': pi['id'], 'lineItemId': pi['lineItemId']})['result']
+        r = kernel({'action': 'staffUpload', 'artworkId': pi['id'], 'versionId': pi['versionId'], 'fileName': 'neu.pdf',
+                    'data': b64(pdf(1000, 1000, bleed=2, content='0 0 0 1 k 10 10 50 50 re f')), 'reason': 'customer_by_mail'})
+        akte = kernel({'action': 'artwork', 'artworkId': pi['id']})['result']
+        if info['mode'] == 'replace':
+            R.check('intern vor Produktionsstart: direkt ersetzt, neu einordnen, Übergabe gesperrt',
+                    r['ok'] and akte['status'] == 'manual_review' and akte['currentVersionId'] == r['result'] and akte['exchange'] is None
+                    and all(h['status'] == 'superseded' for h in akte['handovers']), (info, akte['status'], [h['status'] for h in akte['handovers']]))
+        else:
+            R.check('intern ohne Opus-Job bzw. gestartet: Anfrage, exchange_decide erlaubt', r['ok'] and akte['status'] == 'exchange_requested'
+                    and 'exchange_decide' in akte['allowedActions'], (info, akte['status']))
+            if r['ok']:
+                r = kernel({'action': 'exchangeDecide', 'artworkId': pi['id'], 'versionId': r['result'], 'decision': 'accept', 'note': 'geklärt'})
+                akte = kernel({'action': 'artwork', 'artworkId': pi['id']})['result']
+                R.check('annehmen (intern): neue Version aktuell, manual_review, Übergabe gesperrt', r['ok'] and akte['status'] == 'manual_review'
+                        and all(h['status'] == 'superseded' for h in akte['handovers']), (akte['status'], [h['status'] for h in akte['handovers']]))
+        print('  (mit Ordo gehen Testpositionen an INTERN – Datentausch beim Lieferanten übersprungen, getestet nur ohne Ordo)')
+        return
     if supplier is None:
         print('  (kein externer Lieferant am Testmaterial – Datentausch übersprungen)')
         return
@@ -1127,7 +1172,7 @@ def test_opus():
         return kernel({'action': 'release', 'artworkId': p['id'], 'versionId': version, 'supplierId': intern})
 
     t = kernel({'action': 'target', 'artworkId': p['id']})['result']
-    intern = next((x['id'] for x in t.get('choices', []) if x['internal']), None)
+    intern = None if by_ordo(t) else next((x['id'] for x in t.get('choices', []) if x['internal']), None)
     r = release(p['versionId'])
     j = job()
     R.check('übergeben an INTERN (target opus): Opus legt einen Job an, Datenprüfung erledigt, Version übernommen',
