@@ -71,7 +71,7 @@ import{o as s,b as n}from"./message-blocks-DZiVZvrC.js";const{Criteria:a}=Shopwa
                         <div class="lp-namecell">
                             <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-comments" size="16px" /></span>
                             <span>
-                                <a href="#" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
+                                <a href="#" :title="item.translated?.name || item.key" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
                                 <small>{{ item.key }} · {{ $tc('ld-proba.blocks.field.position') }} {{ item.position ?? 0 }}</small>
                             </span>
                         </div>
@@ -142,49 +142,53 @@ import{o as s,b as n}from"./message-blocks-DZiVZvrC.js";const{Criteria:a}=Shopwa
             </sw-empty-state>
         </div>
 
-        <lp-message-block-modal
-            v-if="showModal"
-            :block-id="editId"
-            @close="showModal = false"
-            @saved="onSaved"
-        />
+        <!-- sw-modal hängt sich an body; die v-if-Hülle hält den Platzhalter in der Seite (sonst scheitert das erneute Öffnen) -->
+        <div v-if="showModal" class="lp-message-block-list__modal">
+            <lp-message-block-modal
+                :block-id="editId"
+                @close="showModal = false"
+                @saved="onSaved"
+            />
+        </div>
 
-        <sw-modal
-            v-if="deleteItem"
-            :title="$tc('ld-proba.blocks.delete.title')"
-            variant="small"
-            @modal-close="deleteItem = null"
-        >
-            <p>{{ $tc('ld-proba.blocks.delete.text', { name: deleteItem.translated?.name || deleteItem.key }, 0) }}</p>
-            <mt-banner v-if="deleteLastRule" variant="attention" class="lp-message-block-list__warning">
-                {{ $tc('ld-proba.blocks.lastForRuleDelete', { rule: deleteLastRule }, 0) }}
-            </mt-banner>
-            <template #modal-footer>
-                <mt-button variant="secondary" size="small" @click="deleteItem = null">{{ $tc('global.default.cancel') }}</mt-button>
-                <mt-button v-if="deleteItem.active !== false" variant="secondary" size="small" :disabled="working" @click="deactivateInstead">
-                    {{ $tc('ld-proba.blocks.delete.deactivateInstead') }}
-                </mt-button>
-                <mt-button variant="critical" size="small" :is-loading="working" :disabled="working" @click="confirmDelete">
-                    {{ $tc('ld-proba.blocks.delete.confirm') }}
-                </mt-button>
-            </template>
-        </sw-modal>
+        <div v-if="deleteItem" class="lp-message-block-list__modal">
+            <sw-modal
+                :title="$tc('ld-proba.blocks.delete.title')"
+                variant="small"
+                @modal-close="deleteItem = null"
+            >
+                <p>{{ $tc('ld-proba.blocks.delete.text', { name: deleteItem.translated?.name || deleteItem.key }, 0) }}</p>
+                <mt-banner v-if="deleteLastRule" variant="attention" class="lp-message-block-list__warning">
+                    {{ $tc('ld-proba.blocks.lastForRuleDelete', { rule: deleteLastRule }, 0) }}
+                </mt-banner>
+                <template #modal-footer>
+                    <mt-button variant="secondary" size="small" @click="deleteItem = null">{{ $tc('global.default.cancel') }}</mt-button>
+                    <mt-button v-if="deleteItem.active !== false" variant="secondary" size="small" :disabled="working" @click="deactivateInstead">
+                        {{ $tc('ld-proba.blocks.delete.deactivateInstead') }}
+                    </mt-button>
+                    <mt-button variant="critical" size="small" :is-loading="working" :disabled="working" @click="confirmDelete">
+                        {{ $tc('ld-proba.blocks.delete.confirm') }}
+                    </mt-button>
+                </template>
+            </sw-modal>
+        </div>
 
-        <sw-modal
-            v-if="deactivateItem"
-            :title="$tc('ld-proba.blocks.deactivateTitle')"
-            variant="small"
-            @modal-close="deactivateItem = null"
-        >
-            <mt-banner variant="attention">
-                {{ $tc('ld-proba.blocks.lastForRuleSave', { rule: deactivateItem.ruleKey }, 0) }}
-            </mt-banner>
-            <template #modal-footer>
-                <mt-button variant="secondary" size="small" @click="deactivateItem = null">{{ $tc('global.default.cancel') }}</mt-button>
-                <mt-button variant="primary" size="small" :is-loading="working" :disabled="working" @click="setActive(deactivateItem, false)">
-                    {{ $tc('ld-proba.blocks.deactivate') }}
-                </mt-button>
-            </template>
-        </sw-modal>
+        <div v-if="deactivateItem" class="lp-message-block-list__modal">
+            <sw-modal
+                :title="$tc('ld-proba.blocks.deactivateTitle')"
+                variant="small"
+                @modal-close="deactivateItem = null"
+            >
+                <mt-banner variant="attention">
+                    {{ $tc('ld-proba.blocks.lastForRuleSave', { rule: deactivateItem.ruleKey }, 0) }}
+                </mt-banner>
+                <template #modal-footer>
+                    <mt-button variant="secondary" size="small" @click="deactivateItem = null">{{ $tc('global.default.cancel') }}</mt-button>
+                    <mt-button variant="primary" size="small" :is-loading="working" :disabled="working" @click="setActive(deactivateItem, false)">
+                        {{ $tc('ld-proba.blocks.deactivate') }}
+                    </mt-button>
+                </template>
+            </sw-modal>
+        </div>
     </template>
-</sw-page>`,inject:["acl"],mixins:[Shopware.Mixin.getByName("lp-design"),Shopware.Mixin.getByName("notification")],data(){return{items:null,total:0,loading:!0,page:1,limit:r,term:"",filter:"all",counts:{all:null,active:null,inactive:null},showModal:!1,editId:null,deleteItem:null,deleteLastRule:null,deactivateItem:null,working:!1}},metaInfo(){return{title:this.$tc("ld-proba.blocks.title")}},computed:{repository(){return n()},canEdit(){return this.acl.can("ld_proba.admin")},isSystemLanguage(){return Shopware.Context.api.languageId===Shopware.Context.api.systemLanguageId},canCreate(){return this.canEdit&&this.isSystemLanguage},addTooltip(){return this.canEdit?this.$tc("ld-proba.blocks.createOnlyDefaultLanguage"):this.$tc("sw-privileges.tooltip.warning")},columns(){return[{property:"name",label:this.$tc("ld-proba.blocks.field.name"),primary:!0,sortable:!1,width:"220px"},{property:"text",label:this.$tc("ld-proba.blocks.field.text"),sortable:!1,width:"280px"},{property:"ruleKey",label:this.$tc("ld-proba.blocks.field.ruleKey"),sortable:!1,width:"170px"},{property:"active",label:this.$tc("ld-proba.blocks.field.active"),sortable:!1,width:"110px"}]},filterItems(){return["all","active","inactive"].map(t=>({name:t,label:this.$tc("ld-proba.blocks.filter."+t),count:this.counts[t]}))}},created(){this.load()},methods:{baseCriteria(t,e){const l=new a(t,e);return this.term&&l.addFilter(a.multi("OR",[a.contains("name",this.term),a.contains("key",this.term),a.contains("ruleKey",this.term)])),l},async load(){this.loading=!0;try{const t=this.baseCriteria(this.page,this.limit);this.filter!=="all"&&t.addFilter(a.equals("active",this.filter==="active")),t.addSorting(a.sort("position","ASC")),t.addSorting(a.sort("key","ASC")),t.setTotalCountMode(1);const[e]=await Promise.all([this.repository.search(t,Shopware.Context.api),this.loadCounts()]);this.items=e,this.total=e.total}catch{this.createNotificationError({message:this.$tc("ld-proba.blocks.loadError")})}finally{this.loading=!1}},async loadCounts(){const t=async o=>{const i=this.baseCriteria(1,1);return i.addFilter(a.equals("active",o)),i.setTotalCountMode(1),(await this.repository.searchIds(i,Shopware.Context.api)).total},[e,l]=await Promise.all([t(!0),t(!1)]);this.counts={all:e+l,active:e,inactive:l}},onSearch(t){this.term=(t||"").trim(),this.page=1,this.load()},setFilter(t){this.filter=t,this.page=1,this.load()},onPageChange({page:t,limit:e}){this.page=t,this.limit=e,this.load()},onChangeLanguage(){this.load()},openEdit(t){this.editId=t.id,this.showModal=!0},onSaved(){this.showModal=!1,this.load()},async toggleActive(t){if(t.active===!1){await this.setActive(t,!0);return}if(t.ruleKey&&await s(t.ruleKey,t.id)===0){this.deactivateItem=t;return}await this.setActive(t,!1)},async setActive(t,e){var l;this.working=!0;try{await this.repository.save(Object.assign(t,{active:e}),Shopware.Context.api),this.createNotificationSuccess({message:this.$tc(e?"ld-proba.blocks.activated":"ld-proba.blocks.deactivated",{name:((l=t.translated)==null?void 0:l.name)||t.key},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.blocks.saveError")})}finally{this.working=!1,this.deactivateItem=null,this.deleteItem=null,this.load()}},async askDelete(t){this.deleteLastRule=t.active!==!1&&t.ruleKey&&await s(t.ruleKey,t.id)===0?t.ruleKey:null,this.deleteItem=t},deactivateInstead(){this.setActive(this.deleteItem,!1)},async confirmDelete(){var e;const t=this.deleteItem;this.working=!0;try{await this.repository.delete(t.id,Shopware.Context.api),this.createNotificationSuccess({message:this.$tc("ld-proba.blocks.deleted",{name:((e=t.translated)==null?void 0:e.name)||t.key},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.blocks.deleteError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}}};export{d as default};
+</sw-page>`,inject:["acl"],mixins:[Shopware.Mixin.getByName("lp-design"),Shopware.Mixin.getByName("notification")],data(){return{items:null,total:0,loading:!0,page:1,limit:r,term:"",filter:"all",counts:{all:null,active:null,inactive:null},showModal:!1,editId:null,deleteItem:null,deleteLastRule:null,deactivateItem:null,working:!1}},metaInfo(){return{title:this.$tc("ld-proba.blocks.title")}},computed:{repository(){return n()},canEdit(){return this.acl.can("ld_proba.admin")},isSystemLanguage(){return Shopware.Context.api.languageId===Shopware.Context.api.systemLanguageId},canCreate(){return this.canEdit&&this.isSystemLanguage},addTooltip(){return this.canEdit?this.$tc("ld-proba.blocks.createOnlyDefaultLanguage"):this.$tc("sw-privileges.tooltip.warning")},columns(){return[{property:"name",label:this.$tc("ld-proba.blocks.field.name"),primary:!0,sortable:!1,width:"220px"},{property:"text",label:this.$tc("ld-proba.blocks.field.text"),sortable:!1,width:"280px"},{property:"ruleKey",label:this.$tc("ld-proba.blocks.field.ruleKey"),sortable:!1,width:"170px"},{property:"active",label:this.$tc("ld-proba.blocks.field.active"),sortable:!1,width:"110px"}]},filterItems(){return["all","active","inactive"].map(e=>({name:e,label:this.$tc("ld-proba.blocks.filter."+e),count:this.counts[e]}))}},created(){this.load()},methods:{baseCriteria(e,t){const l=new a(e,t);return this.term&&l.addFilter(a.multi("OR",[a.contains("name",this.term),a.contains("key",this.term),a.contains("ruleKey",this.term)])),l},async load(){this.loading=!0;try{const e=this.baseCriteria(this.page,this.limit);this.filter!=="all"&&e.addFilter(a.equals("active",this.filter==="active")),e.addSorting(a.sort("position","ASC")),e.addSorting(a.sort("key","ASC")),e.setTotalCountMode(1);const[t]=await Promise.all([this.repository.search(e,Shopware.Context.api),this.loadCounts()]);this.items=t,this.total=t.total}catch{this.createNotificationError({message:this.$tc("ld-proba.blocks.loadError")})}finally{this.loading=!1}},async loadCounts(){const e=async o=>{const i=this.baseCriteria(1,1);return i.addFilter(a.equals("active",o)),i.setTotalCountMode(1),(await this.repository.searchIds(i,Shopware.Context.api)).total},[t,l]=await Promise.all([e(!0),e(!1)]);this.counts={all:t+l,active:t,inactive:l}},onSearch(e){this.term=(e||"").trim(),this.page=1,this.load()},setFilter(e){this.filter=e,this.page=1,this.load()},onPageChange({page:e,limit:t}){this.page=e,this.limit=t,this.load()},onChangeLanguage(){this.load()},openEdit(e){this.editId=e.id,this.showModal=!0},onSaved(){this.showModal=!1,this.load()},async toggleActive(e){if(e.active===!1){await this.setActive(e,!0);return}if(e.ruleKey&&await s(e.ruleKey,e.id)===0){this.deactivateItem=e;return}await this.setActive(e,!1)},async setActive(e,t){var l;this.working=!0;try{await this.repository.save(Object.assign(e,{active:t}),Shopware.Context.api),this.createNotificationSuccess({message:this.$tc(t?"ld-proba.blocks.activated":"ld-proba.blocks.deactivated",{name:((l=e.translated)==null?void 0:l.name)||e.key},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.blocks.saveError")})}finally{this.working=!1,this.deactivateItem=null,this.deleteItem=null,this.load()}},async askDelete(e){this.deleteLastRule=e.active!==!1&&e.ruleKey&&await s(e.ruleKey,e.id)===0?e.ruleKey:null,this.deleteItem=e},deactivateInstead(){this.setActive(this.deleteItem,!1)},async confirmDelete(){var t;const e=this.deleteItem;this.working=!0;try{await this.repository.delete(e.id,Shopware.Context.api),this.createNotificationSuccess({message:this.$tc("ld-proba.blocks.deleted",{name:((t=e.translated)==null?void 0:t.name)||e.key},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.blocks.deleteError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}}};export{d as default};

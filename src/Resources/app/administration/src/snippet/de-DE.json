@@ -611,7 +611,8 @@
                 "bleed": "Beschnitt {value} mm",
                 "safety": "Abstand {value} mm",
                 "dpi": "{min}/{warn} dpi",
-                "inherit": "alles vom Standard"
+                "inherit": "alles vom Standard",
+                "rules": "{count} Regel eigen | {count} Regeln eigen"
             },
             "activate": "Aktivieren",
             "deactivate": "Deaktivieren",
@@ -652,12 +653,17 @@
                 "assignmentIntro": "Mindestens eins wählen. Sind mehrere gesetzt, muss alles passen; das spezifischere Profil gewinnt.",
                 "assignmentDefault": "Das Standardprofil gilt für alle Positionen ohne passendes Profil.",
                 "valuesIntro": "Leere Felder übernehmen den Wert des Standardprofils (siehe Platzhalter).",
-                "valuesDefault": "Leere Felder nutzen die Vorgabe von Proba (siehe Platzhalter)."
+                "valuesDefault": "Leere Felder nutzen die Vorgabe von Proba (siehe Platzhalter).",
+                "sectionRules": "Regeln der Tiefenprüfung",
+                "rulesIntro": "Gilt für die Tiefenprüfung bei „Mit Datencheck“; die Schnellprüfung nach dem Upload bleibt unverändert. Jede Regel erbt, solange hier nichts eingestellt ist.",
+                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datencheck“. „Vorgabe“ heißt: wie Proba es vorgibt, also prüfen, Schwere wie die Regel."
             },
             "warn": {
                 "noAssignment": "Das Profil hat keine Zuordnung und wird deshalb nie verwendet. Wählen Sie eine Kalkulation, ein Material oder eine Daten-Option.",
                 "sameAssignment": "Das aktive Profil „{name}“ hat genau dieselbe Zuordnung. Dann ist nicht festgelegt, welches gilt – deaktivieren Sie eins oder ändern Sie die Zuordnung.",
-                "dpiOrder": "Hinweis-dpi ({warnDpi}) liegt unter Mindest-dpi ({minDpi}). Üblich ist: Hinweis ab z. B. 150 dpi, Kundenfreigabe unter 72 dpi."
+                "dpiOrder": "Hinweis-dpi ({warnDpi}) liegt unter Mindest-dpi ({minDpi}). Üblich ist: Hinweis ab z. B. 150 dpi, Kundenfreigabe unter 72 dpi.",
+                "inkOrder": "Die Fehlergrenze des Farbauftrags ({errorThreshold} %) liegt unter der Hinweisgrenze ({threshold} %); die Prüfung setzt sie dann auf {threshold} %.",
+                "readableOff": "Die Lesbarkeit wird nicht geprüft: beschädigte oder verschlüsselte Dateien fallen in der Tiefenprüfung dann nicht auf."
             },
             "field": {
                 "name": "Name",
@@ -695,6 +701,54 @@
                 "contourNamesInherited": "Leer gilt: {names}",
                 "inherited": "leer = {value} (Standardprofil)",
                 "coreDefault": "leer = {value} (Vorgabe von Proba)"
+            },
+            "rules": {
+                "column": {
+                    "mode": "Einstellung",
+                    "severity": "Schwere"
+                },
+                "modeHelp": "„Erben“ übernimmt die Einstellung des weniger spezifischen Profils (am Ende des Standardprofils). „Prüfen“ bzw. „Nicht prüfen“ gilt für alle Positionen dieses Profils. Beispiel: Für Etiketten „Transparenz“ auf „Nicht prüfen“, weil dort immer Überdrucken angelegt ist.",
+                "severityHelp": "Wie schwer ein beanstandetes Ergebnis zählt. „Wie die Regel“ lässt die Einstufung der Prüfung; „Hinweis“ meldet nur, „Fehler“ verlangt eine Korrektur. Beispiel: „Schriften eingebettet“ bei Plakaten als Fehler.",
+                "mode": {
+                    "inherit": "Erben",
+                    "core": "Vorgabe",
+                    "on": "Prüfen",
+                    "off": "Nicht prüfen"
+                },
+                "severity": {
+                    "rule": "Wie die Regel",
+                    "warning": "Hinweis",
+                    "error": "Fehler"
+                },
+                "field": {
+                    "threshold": "Hinweis ab (%)",
+                    "thresholdHelp": "Ab diesem Gesamtfarbauftrag erscheint ein Hinweis (100–400 %). Beispiel: 280 % für ungestrichenes Papier.",
+                    "errorThreshold": "Fehler ab (%)",
+                    "errorThresholdHelp": "Ab diesem Gesamtfarbauftrag ist es ein Fehler (100–400 %, nicht unter der Hinweisgrenze). Beispiel: 320 % für Folie."
+                },
+                "noLimits": "Keine Grenzwerte",
+                "inheritedCore": "Erbt: Vorgabe von Proba (prüfen, Schwere wie die Regel).",
+                "inheritedOff": "Erbt vom Standardprofil: nicht prüfen.",
+                "inheritedOn": "Erbt vom Standardprofil: prüfen, Schwere {severity}.",
+                "name": {
+                    "file_readable": "Lesbarkeit",
+                    "color_profile": "Farbprofil",
+                    "color_total_ink": "Gesamtfarbauftrag",
+                    "fonts_embedded": "Schriften eingebettet",
+                    "spot_unexpected": "Unerwartete Volltonfarben",
+                    "transparency": "Transparenz und Überdrucken"
+                },
+                "help": {
+                    "file_readable": "Datei beschädigt, verschlüsselt oder leer (qpdf).",
+                    "color_profile": "Ausgabe- bzw. Farbprofil eingebettet (OutputIntent, ICC).",
+                    "color_total_ink": "Summe der Farben je Stelle, Hinweis ab 300 %, Fehler ab 340 %.",
+                    "fonts_embedded": "Alle Schriften eingebettet oder in Pfade umgewandelt.",
+                    "spot_unexpected": "Volltonfarben außer Kontur, Weiß und Lack.",
+                    "transparency": "Transparenzen und Überdrucken, nur als Hinweis."
+                },
+                "coreDefault": "Vorgabe von Proba: prüfen, Schwere wie die Regel.",
+                "limitsInherited": "Leer: Hinweis ab {threshold} %, Fehler ab {errorThreshold} % (vom Standardprofil).",
+                "limitsCore": "Leer: Hinweis ab {threshold} %, Fehler ab {errorThreshold} % (Vorgabe von Proba)."
             }
         }
     },

@@ -107,3 +107,17 @@ export async function sameAssignment(profile) {
 export function hasAssignment(profile) {
     return !!(profile.calculationId || profile.materialId || profile.checkOption);
 }
+
+/**
+ * Regeln, die das Prüfprofil steuern kann (B9b): die Regeln der Tiefenprüfung (OpenToolsEngine::defaultRules).
+ * Die Schnellprüfung wertet `rules` nicht aus; neue Regeln hier ergänzen, sobald der Kern sie liest.
+ */
+export const DEEP_RULES = ['file.readable', 'color.profile', 'color.total_ink', 'fonts.embedded', 'spot.unexpected', 'transparency'];
+
+/** Grenzen des Gesamtfarbauftrags ohne Profil (TotalInk::WARNING/ERROR, PRUEFREGELN 3.1) */
+export const INK_DEFAULTS = { threshold: 300, errorThreshold: 340 };
+
+/** Snippet-Schlüssel ohne Punkte (vue-i18n liest Punkte als Ebenen) */
+export function ruleSnippetKey(key) {
+    return key.replace(/\./g, '_');
+}

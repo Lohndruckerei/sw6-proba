@@ -77,27 +77,29 @@ export default {
                     @page-change="onPageChange"
                 >
                     <template #column-name="{ item }">
-                        <div class="lp-namecell">
+                        <div class="lp-namecell lp-check-profile-list__name">
                             <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-check-square" size="16px" /></span>
                             <span>
-                                <a href="#" @click.prevent="openEdit(item)">{{ item.name }}</a>
+                                <a href="#" :title="item.name" @click.prevent="openEdit(item)">{{ item.name }}</a>
                                 <small v-if="item.isDefault">{{ $tc('ld-proba.profiles.defaultLabel') }}</small>
-                                <small v-else-if="item.description">{{ item.description }}</small>
+                                <small v-else-if="item.description" :title="item.description">{{ item.description }}</small>
                             </span>
                         </div>
                     </template>
                     <template #column-assignment="{ item }">
                         <span v-if="item.isDefault" class="lp-muted">{{ $tc('ld-proba.profiles.assignment.all') }}</span>
-                        <template v-else>
-                            <lp-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" />
-                            <lp-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" />
+                        <div v-else class="lp-check-profile-list__assignment">
+                            <lp-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" :title="nameOf('calculation', item.calculationId)" />
+                            <lp-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" :title="nameOf('material', item.materialId)" />
                             <lp-chip v-if="item.checkOption" color="c3" icon="regular-check-circle" :label="$tc('ld-proba.queue.checkOption.' + item.checkOption)" />
                             <lp-status v-if="!item.calculationId && !item.materialId && !item.checkOption" state="warn" :label="$tc('ld-proba.profiles.assignment.none')" />
-                        </template>
+                        </div>
                     </template>
                     <template #column-values="{ item }">
-                        <span class="lp-check-profile-list__values">{{ valuesLine(item) }}</span>
-                        <lp-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
+                        <div class="lp-check-profile-list__valuescell">
+                            <span class="lp-check-profile-list__values" :title="valuesLine(item)">{{ valuesLine(item) }}</span>
+                            <lp-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
+                        </div>
                     </template>
                     <template #column-active="{ item }">
                         <lp-status
@@ -316,6 +318,10 @@ export default {
                 parts.push(this.$tc('ld-proba.profiles.values.dpi', { min: item.minDpi ?? '–', warn: item.warnDpi ?? '–' }, 0));
             }
 
+            const rules = Object.keys(item.rules || {}).length;
+            if (rules) {
+                parts.push(this.$tc('ld-proba.profiles.values.rules', { count: rules }, rules));
+            }
             return parts.length ? parts.join(' · ') : this.$tc('ld-proba.profiles.values.inherit');
         },
 

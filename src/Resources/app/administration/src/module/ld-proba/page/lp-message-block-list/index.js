@@ -87,7 +87,7 @@ export default {
                         <div class="lp-namecell">
                             <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-comments" size="16px" /></span>
                             <span>
-                                <a href="#" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
+                                <a href="#" :title="item.translated?.name || item.key" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
                                 <small>{{ item.key }} · {{ $tc('ld-proba.blocks.field.position') }} {{ item.position ?? 0 }}</small>
                             </span>
                         </div>
@@ -158,50 +158,54 @@ export default {
             </sw-empty-state>
         </div>
 
-        <lp-message-block-modal
-            v-if="showModal"
-            :block-id="editId"
-            @close="showModal = false"
-            @saved="onSaved"
-        />
+        <!-- sw-modal hängt sich an body; die v-if-Hülle hält den Platzhalter in der Seite (sonst scheitert das erneute Öffnen) -->
+        <div v-if="showModal" class="lp-message-block-list__modal">
+            <lp-message-block-modal
+                :block-id="editId"
+                @close="showModal = false"
+                @saved="onSaved"
+            />
+        </div>
 
-        <sw-modal
-            v-if="deleteItem"
-            :title="$tc('ld-proba.blocks.delete.title')"
-            variant="small"
-            @modal-close="deleteItem = null"
-        >
-            <p>{{ $tc('ld-proba.blocks.delete.text', { name: deleteItem.translated?.name || deleteItem.key }, 0) }}</p>
-            <mt-banner v-if="deleteLastRule" variant="attention" class="lp-message-block-list__warning">
-                {{ $tc('ld-proba.blocks.lastForRuleDelete', { rule: deleteLastRule }, 0) }}
-            </mt-banner>
-            <template #modal-footer>
-                <mt-button variant="secondary" size="small" @click="deleteItem = null">{{ $tc('global.default.cancel') }}</mt-button>
-                <mt-button v-if="deleteItem.active !== false" variant="secondary" size="small" :disabled="working" @click="deactivateInstead">
-                    {{ $tc('ld-proba.blocks.delete.deactivateInstead') }}
-                </mt-button>
-                <mt-button variant="critical" size="small" :is-loading="working" :disabled="working" @click="confirmDelete">
-                    {{ $tc('ld-proba.blocks.delete.confirm') }}
-                </mt-button>
-            </template>
-        </sw-modal>
+        <div v-if="deleteItem" class="lp-message-block-list__modal">
+            <sw-modal
+                :title="$tc('ld-proba.blocks.delete.title')"
+                variant="small"
+                @modal-close="deleteItem = null"
+            >
+                <p>{{ $tc('ld-proba.blocks.delete.text', { name: deleteItem.translated?.name || deleteItem.key }, 0) }}</p>
+                <mt-banner v-if="deleteLastRule" variant="attention" class="lp-message-block-list__warning">
+                    {{ $tc('ld-proba.blocks.lastForRuleDelete', { rule: deleteLastRule }, 0) }}
+                </mt-banner>
+                <template #modal-footer>
+                    <mt-button variant="secondary" size="small" @click="deleteItem = null">{{ $tc('global.default.cancel') }}</mt-button>
+                    <mt-button v-if="deleteItem.active !== false" variant="secondary" size="small" :disabled="working" @click="deactivateInstead">
+                        {{ $tc('ld-proba.blocks.delete.deactivateInstead') }}
+                    </mt-button>
+                    <mt-button variant="critical" size="small" :is-loading="working" :disabled="working" @click="confirmDelete">
+                        {{ $tc('ld-proba.blocks.delete.confirm') }}
+                    </mt-button>
+                </template>
+            </sw-modal>
+        </div>
 
-        <sw-modal
-            v-if="deactivateItem"
-            :title="$tc('ld-proba.blocks.deactivateTitle')"
-            variant="small"
-            @modal-close="deactivateItem = null"
-        >
-            <mt-banner variant="attention">
-                {{ $tc('ld-proba.blocks.lastForRuleSave', { rule: deactivateItem.ruleKey }, 0) }}
-            </mt-banner>
-            <template #modal-footer>
-                <mt-button variant="secondary" size="small" @click="deactivateItem = null">{{ $tc('global.default.cancel') }}</mt-button>
-                <mt-button variant="primary" size="small" :is-loading="working" :disabled="working" @click="setActive(deactivateItem, false)">
-                    {{ $tc('ld-proba.blocks.deactivate') }}
-                </mt-button>
-            </template>
-        </sw-modal>
+        <div v-if="deactivateItem" class="lp-message-block-list__modal">
+            <sw-modal
+                :title="$tc('ld-proba.blocks.deactivateTitle')"
+                variant="small"
+                @modal-close="deactivateItem = null"
+            >
+                <mt-banner variant="attention">
+                    {{ $tc('ld-proba.blocks.lastForRuleSave', { rule: deactivateItem.ruleKey }, 0) }}
+                </mt-banner>
+                <template #modal-footer>
+                    <mt-button variant="secondary" size="small" @click="deactivateItem = null">{{ $tc('global.default.cancel') }}</mt-button>
+                    <mt-button variant="primary" size="small" :is-loading="working" :disabled="working" @click="setActive(deactivateItem, false)">
+                        {{ $tc('ld-proba.blocks.deactivate') }}
+                    </mt-button>
+                </template>
+            </sw-modal>
+        </div>
     </template>
 </sw-page>`,
 
