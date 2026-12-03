@@ -24,7 +24,9 @@
                 "open": "Kundenservice: {count} offen | Kundenservice: {count} offen",
                 "none": "Kundenservice: nichts offen",
                 "help": "Fälle für den Kundenservice: {missingData} × Druckdaten fehlen nach drei Erinnerungen, {approval} × Druckfreigabe offen nach drei Erinnerungen, {approvalExpired} × Freigabe-Link abgelaufen. Klick öffnet die Liste.",
-                "helpOrdo": "Fälle für den Kundenservice: {approvalExpired} × Freigabe-Link abgelaufen. Fehlende Druckdaten und offene Druckfreigaben nach drei Erinnerungen stehen als Aufgabe in Ordo. Klick öffnet die Liste."
+                "helpOrdo": "Fälle für den Kundenservice: {approvalExpired} × Freigabe-Link abgelaufen. Fehlende Druckdaten und offene Druckfreigaben nach drei Erinnerungen stehen als Aufgabe in Ordo. Klick öffnet die Liste.",
+                "ordoHint": "Kundenservice-Aufgaben nach drei Erinnerungen stehen in Ordo",
+                "ordoHintHelp": "Kommen nach drei Erinnerungen keine Druckdaten oder keine Druckfreigabe, legt Ordo eine Aufgabe für den Kundenservice an; Proba zeigt diese Positionen dann nicht mehr ganz oben. Beispiel: Ein Kunde hat nach drei Erinnerungen noch keine Datei geschickt → Aufgabe „Druckdaten fehlen“ in der Ordo-Aufgabenliste. Abgelaufene Freigabe-Links bleiben hier, weil Ordo dafür keine Aufgabe anlegt."
             },
             "summary": {
                 "total": "{count} Position | {count} Positionen",

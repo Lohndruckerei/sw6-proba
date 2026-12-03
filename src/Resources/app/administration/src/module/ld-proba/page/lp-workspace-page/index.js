@@ -72,6 +72,10 @@ export default {
             <span v-if="areaCount.overdue"> · {{ $tc('ld-proba.workspace.summary.overdue', areaCount.overdue, { count: areaCount.overdue }) }}</span>
             <span v-if="areaCount.dueToday"> · {{ $tc('ld-proba.workspace.summary.dueToday', areaCount.dueToday, { count: areaCount.dueToday }) }}</span>
             <span v-if="areaCount.customerService"> · {{ $tc('ld-proba.workspace.summary.customerService', areaCount.customerService, { count: areaCount.customerService }) }}</span>
+            <span v-if="ordoHint" class="lp-workspace-page__ordo-hint">
+                · {{ $tc('ld-proba.workspace.customerService.ordoHint') }}
+                <sw-help-text :text="$tc('ld-proba.workspace.customerService.ordoHintHelp')" />
+            </span>
         </p>
         <lp-queue
             :key="activeArea"
@@ -162,6 +166,11 @@ export default {
             }
 
             return !cs.handledByOrdo || (cs.total || 0) > 0;
+        },
+
+        /** Hinweis „Kundenservice-Aufgaben in Ordo“ in Eingang und Ausgang, nur mit Ordo (Q47, handledByOrdo) */
+        ordoHint() {
+            return !!this.customerService?.handledByOrdo && ['eingang', 'ausgang'].includes(this.activeArea);
         },
 
         customerServiceLabel() {

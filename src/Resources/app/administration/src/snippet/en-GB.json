@@ -24,7 +24,9 @@
                 "open": "Customer service: {count} open | Customer service: {count} open",
                 "none": "Customer service: nothing open",
                 "help": "Customer service cases: {missingData} × files missing after three reminders, {approval} × proof open after three reminders, {approvalExpired} × approval link expired. Click opens the list.",
-                "helpOrdo": "Customer service cases: {approvalExpired} × approval link expired. Missing print data and open approvals after three reminders are tasks in Ordo. Click opens the list."
+                "helpOrdo": "Customer service cases: {approvalExpired} × approval link expired. Missing print data and open approvals after three reminders are tasks in Ordo. Click opens the list.",
+                "ordoHint": "Customer service tasks after three reminders are in Ordo",
+                "ordoHintHelp": "If no print data or no print approval arrives after three reminders, Ordo creates a customer service task; Proba then no longer shows these positions at the top. Example: a customer has not sent a file after three reminders → task “Print data missing” in the Ordo task list. Expired approval links stay here because Ordo does not create a task for them."
             },
             "summary": {
                 "total": "{count} item | {count} items",
