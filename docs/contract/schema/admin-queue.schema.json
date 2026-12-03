@@ -360,6 +360,21 @@
               "description": "seit wann (dritte Erinnerung bzw. Ablauf des Links)"
             }
           }
+        },
+        "reuse": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "ab 0.10 (Q49): Chip „Nachbestellung aus <sourceOrderNumber>“ in allen Listen",
+          "properties": {
+            "sourceOrderNumber": {
+              "type": "string"
+            },
+            "sameTarget": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },

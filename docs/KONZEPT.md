@@ -392,6 +392,9 @@ Ordo, LieferLotse und Opus):
 | Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat | **mit Ordo blendet Proba die eigene Kundenservice-Ampel aus** (Ordo-Aufgabe bei `reminders_exhausted`/`approval_reminders_exhausted`); abgelaufene Freigabe-Links bleiben in Proba, weil Ordo dafür keine Aufgabe anlegt; ohne Ordo bleibt sie wie in Q34; danach B9 Prüfprofile |
 | Q48 | `manualItems` im Prüfprofil (feste Punkte der Checkliste, vgl. Q17) | **ja** (3. Runde): Der Kern baut daraus Checklisten-Punkte (`manual.<Hash>`, immer vom Mitarbeiter abzuhaken, nur intern), danach werden sie im Arbeitsplatz pflegbar |
 | — | Kasse „Kommt auf anderem Weg“ | Mensura prüft beim nächsten Shop-Test mit gewähltem Dienst nach; Proba behebt es, falls es ein Fehler ist |
+| Q49 | Druckdaten beim Nachbestellen (Partnerportal `reorder.placed`, Wahl `reuse`/`new`) | **a** (4. Runde): Proba übernimmt die zuletzt freigegebene Version; gleiches Format/Material → direkt `approved`, sonst `manual_review`. Die alte Datei hängt **mit Dateinamen** an der neuen Position, sichtbar für Kunde und Mitarbeiter; deutlicher Hinweis „Nachbestellung, Druckdaten übernommen aus Bestellung …“ in Proba (Akte, Listen, Kundenkonto) und Ordo; Ereignis `proba.artwork.reused` für alle Arbeitsplätze (mit Ordo abgestimmt). Die Übergabe an die Produktion bleibt ein Klick des Mitarbeiters, nichts geht unbemerkt weiter |
+| — | Offene feste Checklisten-Punkte beim Freigeben | **nur auffallen lassen** (wie heute, „Checkliste: 1 offen“), keine Sperre |
+| — | Bestellübersicht im Kundenkonto (F5) | vom Benutzer angesehen, **erledigt** |
 
 ## 7. Offene Fragen
 

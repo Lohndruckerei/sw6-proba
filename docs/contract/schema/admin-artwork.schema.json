@@ -116,6 +116,25 @@
     "target": {
       "description": "Sollwerte zum Bestellzeitpunkt (widthMm, heightMm, motifs, perMotif, quantity, sides, cutType, checkOption, materialId)"
     },
+    "reuse": {
+      "$ref": "#/$defs/reuse"
+    },
+    "reorderWithoutData": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "ab 0.10 (Q49): Nachbestellung, aber die Quellposition hatte keine freigegebenen Druckdaten; nichts übernommen, Position bleibt missing",
+      "properties": {
+        "sourceOrderNumber": {
+          "type": "string"
+        },
+        "sourceLineItemId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      }
+    },
     "checkOption": {
       "enum": [
         "none",
@@ -915,7 +934,8 @@
             "customer",
             "link",
             "portal",
-            "staff"
+            "staff",
+            "reorder"
           ]
         },
         "uploadedBy": {
@@ -1308,6 +1328,75 @@
             "string",
             "null"
           ]
+        }
+      }
+    },
+    "reuse": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "ab Admin-API 0.10 / Store-API 0.7.2 (Q49): Nachbestellung mit übernommenen Druckdaten. null = keine Nachbestellung bzw. nichts übernommen. Bleibt nach weiteren Statuswechseln stehen.",
+      "required": [
+        "sourceOrderId",
+        "sourceOrderNumber",
+        "sourceLineItemId",
+        "sourceVersionNumber",
+        "fileName",
+        "sameTarget",
+        "changed",
+        "reusedAt"
+      ],
+      "properties": {
+        "sourceOrderId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "sourceOrderNumber": {
+          "type": "string",
+          "description": "Bestellnummer der Quelle, z. B. 10288"
+        },
+        "sourceLineItemId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "sourcePosition": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sourceVersionNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "übernommene (freigegebene) Version der Quelle"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Dateiname wie in der Quelle; die Datei ist Version 1 der neuen Position (source reorder)"
+        },
+        "sameTarget": {
+          "type": "boolean",
+          "description": "true = gleiche Sollwerte, Position direkt approved; false = manual_review"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "widthMm",
+              "heightMm",
+              "sides",
+              "cutType",
+              "materialId",
+              "calculationId",
+              "motifs"
+            ]
+          },
+          "description": "geänderte Sollwerte gegenüber der Quelle"
+        },
+        "reusedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     }

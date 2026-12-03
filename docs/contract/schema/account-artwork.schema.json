@@ -56,6 +56,15 @@
           "pattern": "^[0-9a-f]{32}$",
           "description": "ID der Bestellposition; Ziel für Upload (Target orderLineItemId) und attach"
         },
+        "reuse": {
+          "type": ["object", "null"],
+          "description": "ab 0.7.2 (Q49): Hinweis „Nachbestellung: Druckdaten aus Bestellung <sourceOrderNumber> übernommen“; die übernommene Datei steht in currentFile (source reorder) mit Namen und ist herunterladbar",
+          "properties": {
+            "sourceOrderNumber": { "type": "string" },
+            "fileName": { "type": "string" },
+            "sameTarget": { "type": "boolean" }
+          }
+        },
         "position": {
           "type": "integer",
           "minimum": 1
@@ -184,9 +193,10 @@
                 "customer",
                 "staff",
                 "link",
-                "portal"
+                "portal",
+                "reorder"
               ],
-              "description": "staff = von uns bearbeitet bzw. zugeordnet; link = über den Link aus einer Mail; portal = Partnerportal; ein Upload aus dem Konto wird als customer gespeichert, im Protokoll mit channel account („Kunde im Konto“)"
+              "description": "reorder = bei einer Nachbestellung aus der Quellbestellung übernommen (Q49); staff = von uns bearbeitet bzw. zugeordnet; link = über den Link aus einer Mail; portal = Partnerportal; ein Upload aus dem Konto wird als customer gespeichert, im Protokoll mit channel account („Kunde im Konto“)"
             },
             "fileUrl": {
               "type": [
