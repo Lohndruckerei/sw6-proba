@@ -115,6 +115,15 @@
             box-shadow: inset 3px 0 0 var(--lp-c2);
         }
 
+        // Nachbestellung in der Freigabe (Q49): getönte Zeile und Balken, zusätzlich zu Chip und Text
+        tr.is--reorder td {
+            background: color-mix(in srgb, var(--lp-c3) 8%, transparent);
+        }
+
+        tr.is--reorder td:first-child {
+            box-shadow: inset 4px 0 0 var(--lp-c3);
+        }
+
         .lp-status,
         .lp-chip {
             margin-top: 4px;
@@ -129,6 +138,13 @@
     &__next {
         margin-top: 4px;
         font-size: 13px;
+    }
+
+    &__reorder {
+        margin-top: 4px;
+        color: var(--lp-warn);
+        font-size: 12px;
+        font-weight: 600;
     }
 
     &__due {
@@ -793,4 +809,56 @@
 
 .lp-check-profile-modal__items-hint {
     margin-bottom: 16px;
+}
+
+/* Nachbestellung mit übernommenen Druckdaten (Q49): Hinweiskarte oben in der Akte */
+.lp-reorder-card {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--lp-c3) 13%, transparent);
+    box-shadow: inset 4px 0 0 var(--lp-c3);
+
+    &.is--changed {
+        background: var(--lp-warn-bg);
+        box-shadow: inset 4px 0 0 var(--lp-warn);
+    }
+
+    &__icon {
+        flex: 0 0 auto;
+        margin-top: 2px;
+        color: color-mix(in srgb, var(--lp-c3) 72%, #1c1c1c);
+    }
+
+    &__main {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+
+        p {
+            margin: 0;
+        }
+    }
+
+    &__title {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    &__changed {
+        color: var(--lp-warn);
+    }
+
+    &__links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+    }
+}
+
+.lp-header__title .lp-reorder-chip {
+    margin-left: 8px;
 }

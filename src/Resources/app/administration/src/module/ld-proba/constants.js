@@ -12,6 +12,9 @@ export const AREA_NAMES = AREAS.map((area) => area.name);
 /** Vorgabe beim Öffnen ohne Bereich: die Warteschlange der Prüfung. */
 export const DEFAULT_AREA = 'pruefung';
 
+/** Archiv: alle Positionen, nur mit Suche (z. B. Quelle einer Nachbestellung) */
+export const ARCHIVE_AREA = 'archiv';
+
 export const WORKSPACE_ROUTE = 'ld.proba.workspace';
 export const FILE_ROUTE = 'ld.proba.workspaceFile';
 

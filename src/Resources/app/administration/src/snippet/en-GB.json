@@ -251,7 +251,8 @@
                 "customer": "Customer in shop",
                 "link": "Customer via link",
                 "portal": "Partner portal",
-                "staff": "Staff"
+                "staff": "Staff",
+                "reorder": "Reorder"
             },
             "checklistTitle": "Checklist ({done} of {total} done)",
             "checklistEmpty": "No items yet – they come with the first file.",
@@ -333,6 +334,12 @@
                     "back_same": "same as front",
                     "back_blank": "blank"
                 }
+            },
+            "logAction": {
+                "artwork_reused": "Reorder: print data taken over",
+                "artwork_reusedFrom": "Reorder: print data taken over from order {orderNumber}",
+                "artwork_reorder_without_data": "Reorder without print data: nothing taken over",
+                "artwork_reorder_without_dataFrom": "Reorder from order {orderNumber} without approved print data: nothing taken over"
             }
         },
         "action": {
@@ -775,6 +782,35 @@
                 "inherited": "plus {count} item from the default profile: {items} | plus {count} items from the default profile: {items}",
                 "duplicate": "Already listed above and saved only once.",
                 "duplicateStandard": "Already in the default profile and added from there anyway."
+            }
+        },
+        "reorder": {
+            "chip": "Reorder from {orderNumber}",
+            "chipHelp": "The print data was taken over from an earlier order, not uploaded again. Please review before handing over to production.",
+            "chipChangedHelp": "The print data was taken over from an earlier order, but format, material or similar have changed. Please review.",
+            "reused": "Reorder: print data taken over from order {orderNumber}, position {position}, version {version} ({fileName})",
+            "changed": "Changed: {fields}.",
+            "changedUnknown": "target values",
+            "pleaseReview": "Please review whether the file still fits.",
+            "sameTarget": "Same target values as the source; the position is approved directly.",
+            "reusedAt": "Taken over on {date}",
+            "handoverHint": "Handing over to production is still a click by you.",
+            "openSource": "Find source file",
+            "openSourceHelp": "Opens the archive searching for the order number of the source.",
+            "openSourceOrder": "Open order {orderNumber}",
+            "versionFrom": "from order {orderNumber}, version {version}",
+            "withoutData": "Reorder from order {orderNumber}: the source had no approved print data, nothing taken over.",
+            "listReview": "Data taken over – review before handover",
+            "listChanged": "Data taken over, target values changed – please review",
+            "releaseHint": "Reorder: the file \"{fileName}\" comes from order {orderNumber} and was not uploaded again. Please review before handing over.",
+            "field": {
+                "widthMm": "width",
+                "heightMm": "height",
+                "sides": "sides",
+                "cutType": "cut",
+                "materialId": "material",
+                "calculationId": "product",
+                "motifs": "motifs"
             }
         }
     },

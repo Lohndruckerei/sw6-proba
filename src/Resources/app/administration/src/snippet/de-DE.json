@@ -251,7 +251,8 @@
                 "customer": "Kunde im Shop",
                 "link": "Kunde über Link",
                 "portal": "Partnerportal",
-                "staff": "Mitarbeiter"
+                "staff": "Mitarbeiter",
+                "reorder": "Nachbestellung"
             },
             "checklistTitle": "Checkliste ({done} von {total} erledigt)",
             "checklistEmpty": "Noch keine Punkte – sie kommen mit der ersten Datei.",
@@ -333,6 +334,12 @@
                     "back_same": "wie die Vorderseite",
                     "back_blank": "unbedruckt"
                 }
+            },
+            "logAction": {
+                "artwork_reused": "Nachbestellung: Druckdaten übernommen",
+                "artwork_reusedFrom": "Nachbestellung: Druckdaten übernommen aus Bestellung {orderNumber}",
+                "artwork_reorder_without_data": "Nachbestellung ohne Druckdaten: nichts übernommen",
+                "artwork_reorder_without_dataFrom": "Nachbestellung aus Bestellung {orderNumber} ohne freigegebene Druckdaten: nichts übernommen"
             }
         },
         "action": {
@@ -775,6 +782,35 @@
                 "inherited": "dazu {count} Punkt aus dem Standardprofil: {items} | dazu {count} Punkte aus dem Standardprofil: {items}",
                 "duplicate": "Steht schon weiter oben und wird nur einmal gespeichert.",
                 "duplicateStandard": "Steht schon im Standardprofil und kommt dort ohnehin."
+            }
+        },
+        "reorder": {
+            "chip": "Nachbestellung aus {orderNumber}",
+            "chipHelp": "Die Druckdaten wurden aus einer früheren Bestellung übernommen, nicht neu hochgeladen. Vor der Übergabe an die Produktion bitte sichten.",
+            "chipChangedHelp": "Die Druckdaten wurden aus einer früheren Bestellung übernommen, aber Format, Material o. Ä. haben sich geändert. Bitte sichten.",
+            "reused": "Nachbestellung: Druckdaten übernommen aus Bestellung {orderNumber}, Position {position}, Version {version} ({fileName})",
+            "changed": "Geändert: {fields}.",
+            "changedUnknown": "Sollwerte",
+            "pleaseReview": "Bitte sichten, ob die Datei noch passt.",
+            "sameTarget": "Gleiche Sollwerte wie in der Quelle; die Position ist direkt freigegeben.",
+            "reusedAt": "Übernommen am {date}",
+            "handoverHint": "Die Übergabe an die Produktion bleibt ein Klick von Ihnen.",
+            "openSource": "Quell-Akte suchen",
+            "openSourceHelp": "Öffnet das Archiv mit der Suche nach der Bestellnummer der Quelle.",
+            "openSourceOrder": "Bestellung {orderNumber} öffnen",
+            "versionFrom": "aus Bestellung {orderNumber}, Version {version}",
+            "withoutData": "Nachbestellung aus Bestellung {orderNumber}: Die Quelle hatte keine freigegebenen Druckdaten, nichts übernommen.",
+            "listReview": "Daten übernommen – vor der Übergabe sichten",
+            "listChanged": "Daten übernommen, Sollwerte geändert – bitte sichten",
+            "releaseHint": "Nachbestellung: Die Datei „{fileName}“ stammt aus Bestellung {orderNumber} und wurde nicht neu hochgeladen. Bitte vor der Übergabe sichten.",
+            "field": {
+                "widthMm": "Breite",
+                "heightMm": "Höhe",
+                "sides": "Seiten",
+                "cutType": "Schnitt",
+                "materialId": "Material",
+                "calculationId": "Produkt",
+                "motifs": "Motive"
             }
         }
     },
