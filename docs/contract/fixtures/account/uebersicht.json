@@ -1,7 +1,8 @@
 {
   "orders": [
-    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9001", "open": 4, "nextAction": "approve" },
-    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9002", "open": 1, "nextAction": "upload" },
-    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9003", "open": 0, "nextAction": null }
+    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9001", "open": 4, "nextAction": "approve", "status": null },
+    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9002", "open": 1, "nextAction": "upload", "status": null },
+    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9003", "open": 0, "nextAction": null, "status": "checking" },
+    { "orderId": "0190d4e5f60718293a4b5c6d7e8f9004", "open": 0, "nextAction": null, "status": "released" }
   ]
 }
