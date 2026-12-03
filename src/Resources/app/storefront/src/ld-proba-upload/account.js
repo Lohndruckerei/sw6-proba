@@ -162,9 +162,20 @@ export function renderSent(item, { t }) {
     return `<div class="alert alert-success" role="status" tabindex="-1"><div class="alert-content-container">${esc(t(key))}</div></div>`;
 }
 
-/** Kurzstand in der Bestellübersicht; leer, wenn nichts zu tun ist. */
+/** Stände ohne Handlungsbedarf in der Übersicht (Store-API 0.7.1, F5/Q45); released = erledigt aus Kundensicht. */
+const BADGE_STAGE = { in_work: 'info', checking: 'info', manual_review: 'info', approved: 'ok', exchange_requested: 'info', released: 'ok' };
+
+/**
+ * Kurzstand in der Bestellübersicht: Handlungsbedarf mit „!“; sonst der Stand der Bestellung (sichtbar, nicht grau),
+ * leer ohne Stand (Server vor 0.7.1).
+ */
 export function renderBadge(summary, { t }) {
-    if (!summary || !summary.open || !summary.nextAction) return '';
-    const text = t(`account.badge.${summary.nextAction}`) + (summary.open > 1 ? ` ${t('account.badgeMore', { count: summary.open - 1 })}` : '');
-    return `<span class="lp-account-badge"><span aria-hidden="true">!</span> ${esc(text)}</span>`;
+    if (!summary) return '';
+    if (summary.open && summary.nextAction) {
+        const text = t(`account.badge.${summary.nextAction}`) + (summary.open > 1 ? ` ${t('account.badgeMore', { count: summary.open - 1 })}` : '');
+        return `<span class="lp-account-badge"><span aria-hidden="true">!</span> ${esc(text)}</span>`;
+    }
+    const tone = BADGE_STAGE[summary.status];
+    if (!tone) return '';
+    return `<span class="lp-account-badge lp-account-badge--${tone}"><span class="lp-sr">${esc(t('account.statusLabel'))}: </span>${esc(t(`account.status.${summary.status}`))}</span>`;
 }

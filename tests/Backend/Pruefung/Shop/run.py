@@ -1025,7 +1025,7 @@ def test_account():
 
     # Übersicht und Stand je Position
     st, sm = s('GET', f"{base}/artwork?orderIds[]={o['id']}&orderIds[]={uuid.uuid4().hex}")
-    R.check('Übersicht: eine offene Position, nächste Aktion upload', st == 200 and sm == {'orders': [{'orderId': o['id'], 'open': 1, 'nextAction': 'upload'}]}, (st, sm))
+    R.check('Übersicht: eine offene Position, nächste Aktion upload', st == 200 and sm == {'orders': [{'orderId': o['id'], 'open': 1, 'nextAction': 'upload', 'status': None}]}, (st, sm))
     st, view = s('GET', f"{base}/order/{o['id']}/artwork")
     items = {i['orderLineItemId']: i for i in (view.get('items') or [])} if st == 200 else {}
     ia, ib = items.get(pa['lineItemId'], {}), items.get(pb['lineItemId'], {})
@@ -1060,6 +1060,14 @@ def test_account():
     R.check('Protokoll: Kunde im Konto (channel account, Akteur Kunde)', chan == ['account'], chan)
     if valid and st == 200:
         R.check('Schema Kundenkonto (Position nach attach)', not valid(item, 'account-artwork.schema.json#/$defs/item'), valid(item, 'account-artwork.schema.json#/$defs/item'))
+
+    # Übersicht ohne Handlungsbedarf (Store-API 0.7.1, F5/Q45): früheste Position als status
+    st, sm = s('GET', f"{base}/artwork?orderIds[]={o['id']}")
+    row = (sm.get('orders') or [{}])[0] if st == 200 else {}
+    R.check('Übersicht ohne Aktion: open 0, nextAction null, status = frühester Stand',
+            row.get('open') == 0 and row.get('nextAction') is None and row.get('status') in ('checking', 'manual_review', 'approved'), (st, sm))
+    if valid and st == 200:
+        R.check('Schema Kundenkonto (Übersicht 0.7.1)', not valid(row, 'account-artwork.schema.json#/$defs/summary'), valid(row, 'account-artwork.schema.json#/$defs/summary'))
 
     # Korrekturabzug im Konto (Q37): Hochladen gesperrt, freigeben über die Position, Mail-Link danach entschieden
     r = kernel({'action': 'approvalRequest', 'artworkId': pb['id'], 'versionId': pb['versionId'], 'text': 'Bitte prüfen Sie den Abzug.'})
