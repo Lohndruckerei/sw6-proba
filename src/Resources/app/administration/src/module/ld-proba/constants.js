@@ -48,6 +48,9 @@ export const QUERY_KEYS = ['status', 'option', 'urgency', 'term', 'sort', 'page'
 /** Seite „Textbausteine“ (B8) */
 export const MESSAGE_BLOCK_ROUTE = 'ld.proba.messageBlocks';
 
+/** Seite „Prüfprofile“ (B9a) */
+export const CHECK_PROFILE_ROUTE = 'ld.proba.checkProfiles';
+
 /**
  * Regel-Schlüssel der Prüfung (docs/PRUEFREGELN.md), zur Auswahl am Textbaustein: Ein Baustein mit Regel wird im
  * Dialog „Fehlermeldung senden“ vorausgewählt, wenn diese Regel in der Checkliste offen als Fehler steht.
