@@ -1,6 +1,6 @@
 import { CHECK_OPTIONS } from '../../constants';
 import {
-    DEFAULT_CONTOUR_NAMES, MENSURA_ENTITIES, RESOLVER_DEFAULTS, defaultProfile, hasAssignment, hasMensura,
+    DEFAULT_CONTOUR_NAMES, INK_DEFAULTS, MENSURA_ENTITIES, RESOLVER_DEFAULTS, defaultProfile, hasAssignment, hasMensura,
     mensuraCriteria, mensuraLabel, profileRepository, sameAssignment,
 } from '../../check-profiles';
 
@@ -10,7 +10,8 @@ import {
  *
  * Standardprofil: Zuordnung gesperrt, nicht deaktivierbar. Warnungen vor dem Speichern („Trotzdem speichern“):
  * gleiche Zuordnung wie ein anderes aktives Profil, Profil ohne Zuordnung (greift nie), Hinweis-dpi unter Mindest-dpi.
- * Regeln je Prüfregel folgen mit B9b.
+ * Regeln je Prüfregel (B9b): lp-check-profile-rules; zusätzliche Warnung bei Fehler- unter Hinweisgrenze des Farbauftrags
+ * und bei ausgeschalteter Lesbarkeitsprüfung.
  */
 export default {
     template: `
@@ -129,6 +130,16 @@ export default {
             {{ $tc('ld-proba.profiles.field.contourNamesInherited', { names: inheritedContourNames }, 0) }}
         </p>
 
+        <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionRules') }}</h3>
+        <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.rulesDefault' : 'ld-proba.profiles.modal.rulesIntro') }}</p>
+        <lp-check-profile-rules
+            :value="profile.rules || null"
+            :inherited="profile.isDefault ? null : (standard?.rules || null)"
+            :is-default="!!profile.isDefault"
+            :disabled="readOnly"
+            @update:value="setValue('rules', $event)"
+        />
+
         <mt-banner v-for="warning in warnings" :key="warning" variant="attention">{{ warning }}</mt-banner>
         <mt-banner v-if="error" variant="critical">{{ error }}</mt-banner>
     </template>
@@ -234,7 +245,7 @@ export default {
                 const profile = profileRepository().create(Shopware.Context.api);
                 Object.assign(profile, {
                     active: true, isDefault: false, alwaysManual: false, calculationId: null, materialId: null, checkOption: null,
-                    bleedMm: null, safetyMm: null, minDpi: null, warnDpi: null, contourNames: null,
+                    bleedMm: null, safetyMm: null, minDpi: null, warnDpi: null, contourNames: null, rules: null,
                 });
                 this.profile = profile;
 
@@ -291,6 +302,18 @@ export default {
             const warnDpi = p.warnDpi ?? this.standard?.warnDpi ?? RESOLVER_DEFAULTS.warnDpi;
             if (warnDpi < minDpi) {
                 warnings.push(this.$tc('ld-proba.profiles.warn.dpiOrder', { warnDpi, minDpi }, 0));
+            }
+            const ink = p.rules?.['color.total_ink'];
+            if (ink && ink.enabled !== false) {
+                const inherited = p.isDefault ? null : this.standard?.rules?.['color.total_ink'];
+                const threshold = ink.threshold ?? inherited?.threshold ?? INK_DEFAULTS.threshold;
+                const errorThreshold = ink.errorThreshold ?? inherited?.errorThreshold ?? INK_DEFAULTS.errorThreshold;
+                if (errorThreshold < threshold) {
+                    warnings.push(this.$tc('ld-proba.profiles.warn.inkOrder', { threshold, errorThreshold }, 0));
+                }
+            }
+            if (p.rules?.['file.readable']?.enabled === false) {
+                warnings.push(this.$tc('ld-proba.profiles.warn.readableOff'));
             }
 
             return warnings;

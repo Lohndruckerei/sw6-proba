@@ -611,7 +611,8 @@
                 "bleed": "Bleed {value} mm",
                 "safety": "Margin {value} mm",
                 "dpi": "{min}/{warn} dpi",
-                "inherit": "all from default"
+                "inherit": "all from default",
+                "rules": "{count} own rule | {count} own rules"
             },
             "activate": "Activate",
             "deactivate": "Deactivate",
@@ -652,12 +653,17 @@
                 "assignmentIntro": "Choose at least one. If several are set, all must match; the more specific profile wins.",
                 "assignmentDefault": "The default profile applies to all positions without a matching profile.",
                 "valuesIntro": "Empty fields take the value of the default profile (see placeholder).",
-                "valuesDefault": "Empty fields use Proba's default (see placeholder)."
+                "valuesDefault": "Empty fields use Proba's default (see placeholder).",
+                "sectionRules": "Deep check rules",
+                "rulesIntro": "Applies to the deep check with “With data check”; the quick check after upload is unchanged. Each rule inherits as long as nothing is set here.",
+                "rulesDefault": "Base setting of all profiles for the deep check with “With data check”. “Proba default” means: check, severity as the rule."
             },
             "warn": {
                 "noAssignment": "The profile has no assignment and will therefore never be used. Choose a calculation, a material or a data option.",
                 "sameAssignment": "The active profile “{name}” has exactly the same assignment. Then it is undefined which one applies – deactivate one or change the assignment.",
-                "dpiOrder": "Notice dpi ({warnDpi}) is below minimum dpi ({minDpi}). Usual: notice from e.g. 150 dpi, customer approval below 72 dpi."
+                "dpiOrder": "Notice dpi ({warnDpi}) is below minimum dpi ({minDpi}). Usual: notice from e.g. 150 dpi, customer approval below 72 dpi.",
+                "inkOrder": "The error limit for total ink ({errorThreshold} %) is below the notice limit ({threshold} %); the check then raises it to {threshold} %.",
+                "readableOff": "Readability is not checked: damaged or encrypted files will then not be noticed in the deep check."
             },
             "field": {
                 "name": "Name",
@@ -695,6 +701,52 @@
                 "contourNamesInherited": "If empty: {names}",
                 "inherited": "empty = {value} (default profile)",
                 "coreDefault": "empty = {value} (Proba default)"
+            },
+            "rules": {
+                "column": {
+                    "mode": "Setting",
+                    "severity": "Severity"
+                },
+                "modeHelp": "“Inherit” takes the setting of the less specific profile (finally the default profile). “Check” or “Do not check” applies to all positions of this profile. Example: set “Transparency” to “Do not check” for labels, because they always use overprint.",
+                "severityHelp": "How much a flagged result counts. “As the rule” keeps the check's own rating; “Notice” only reports, “Error” requires a correction. Example: “Fonts embedded” as an error for posters.",
+                "mode": {
+                    "inherit": "Inherit",
+                    "core": "Proba default",
+                    "on": "Check",
+                    "off": "Do not check"
+                },
+                "severity": {
+                    "rule": "As the rule",
+                    "warning": "Notice",
+                    "error": "Error"
+                },
+                "field": {
+                    "threshold": "Notice from (%)",
+                    "thresholdHelp": "From this total ink coverage a notice is shown (100–400 %). Example: 280 % for uncoated paper.",
+                    "errorThreshold": "Error from (%)",
+                    "errorThresholdHelp": "From this total ink coverage it is an error (100–400 %, not below the notice limit). Example: 320 % for film."
+                },
+                "noLimits": "No limits",
+                "inheritedCore": "Inherits: Proba default (check, severity as the rule).",
+                "inheritedOff": "Inherits from the default profile: do not check.",
+                "inheritedOn": "Inherits from the default profile: check, severity {severity}.",
+                "name": {
+                    "file_readable": "Readability",
+                    "color_profile": "Colour profile",
+                    "color_total_ink": "Total ink coverage",
+                    "fonts_embedded": "Fonts embedded",
+                    "spot_unexpected": "Unexpected spot colours",
+                    "transparency": "Transparency and overprint"
+                },
+                "help": {
+                    "file_readable": "File damaged, encrypted or empty (qpdf).",
+                    "color_profile": "Output or colour profile embedded (OutputIntent, ICC).",
+                    "color_total_ink": "Sum of inks per spot, notice from 300 %, error from 340 %.",
+                    "fonts_embedded": "All fonts embedded or converted to outlines.",
+                    "spot_unexpected": "Spot colours other than cut line, white and varnish.",
+                    "transparency": "Transparency and overprint, notice only."
+                },
+                "coreDefault": "Proba default: check, severity as the rule."
             }
         }
     },
