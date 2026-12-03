@@ -1,4 +1,4 @@
-import{o as a,D as e,W as t,M as n,h as i}from"./ld-proba-DH2LR5Of.js";const l={template:`
+import{o as a,D as e,W as t,M as n,h as i}from"./ld-proba-Cv2sVy_4.js";const l={template:`
 <sw-page class="lp-index-page" :class="lpDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-proba.general.mainMenuItem') }}</h2>
