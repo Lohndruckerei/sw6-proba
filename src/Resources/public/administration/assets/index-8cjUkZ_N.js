@@ -1,4 +1,4 @@
-import{p as i,a}from"./api-COFxZPzj.js";const r={template:`
+import{a,p as i}from"./api-COFxZPzj.js";const s={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="default" @modal-close="$emit('close')">
     <p class="lp-message-modal__intro">{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 
@@ -12,6 +12,7 @@ import{p as i,a}from"./api-COFxZPzj.js";const r={template:`
             v-for="block in blocks"
             :key="block.key"
             :label="block.name"
+            :help-text="block.text"
             :checked="selected.includes(block.key)"
             @update:checked="toggle(block.key, $event)"
         />
@@ -49,6 +50,7 @@ import{p as i,a}from"./api-COFxZPzj.js";const r={template:`
         <p>{{ preview }}</p>
     </div>
 
+    <mt-banner v-if="blocksChanged" variant="attention">{{ $tc('ld-proba.action.blocksChanged') }}</mt-banner>
     <mt-banner v-if="error" variant="critical">{{ error }}</mt-banner>
 
     <template #modal-footer>
@@ -57,6 +59,6 @@ import{p as i,a}from"./api-COFxZPzj.js";const r={template:`
             {{ $tc('ld-proba.action.' + mode + '.submit') }}
         </mt-button>
     </template>
-</sw-modal>`,emits:["close","done","conflict"],props:{artwork:{type:Object,required:!0},mode:{type:String,required:!0,validator:l=>["reject","question"].includes(l)}},data(){return{blocks:[],loadingBlocks:!0,selected:[],text:"",notify:!0,validDays:null,saving:!1,error:null}},computed:{canSubmit(){return this.selected.length>0||this.text.trim()!==""},preview(){const l=this.blocks.filter(t=>this.selected.includes(t.key)).map(t=>t.text.trim());return this.text.trim()&&l.push(this.text.trim()),l.join(`
+</sw-modal>`,emits:["close","done","conflict"],props:{artwork:{type:Object,required:!0},mode:{type:String,required:!0,validator:t=>["reject","question"].includes(t)}},data(){return{blocks:[],loadingBlocks:!0,selected:[],text:"",notify:!0,validDays:null,saving:!1,error:null,blocksChanged:!1}},computed:{canSubmit(){return this.selected.length>0||this.text.trim()!==""},preview(){const t=this.blocks.filter(e=>this.selected.includes(e.key)).map(e=>e.text.trim());return this.text.trim()&&t.push(this.text.trim()),t.join(`
 
-`)}},async created(){try{const{blocks:l}=await i.messageBlocks();if(this.blocks=l||[],this.mode==="reject"){const t=(this.artwork.checklist||[]).filter(e=>!e.done&&e.result==="error").map(e=>e.ruleKey);this.selected=this.blocks.filter(e=>e.ruleKey&&t.includes(e.ruleKey)).map(e=>e.key)}}catch(l){this.error=a(l).detail}finally{this.loadingBlocks=!1}},methods:{toggle(l,t){this.selected=t?[...new Set([...this.selected,l])]:this.selected.filter(e=>e!==l)},async submit(){this.saving=!0,this.error=null;const l={versionId:this.artwork.currentVersionId,blockKeys:this.blocks.filter(t=>this.selected.includes(t.key)).map(t=>t.key),text:this.text.trim()||void 0,notifyCustomer:this.notify};this.mode==="reject"&&(l.linkValidDays=this.validDays||null);try{const t=await i[this.mode](this.artwork.artworkId,l);this.$emit("done",t)}catch(t){const e=a(t);e.status===409&&e.meta.artwork?this.$emit("conflict",e):this.error=e.detail||this.$tc("ld-proba.workspace.unknownError")}finally{this.saving=!1}}}};export{r as default};
+`)}},async created(){try{if(await this.loadBlocks(),this.mode==="reject"){const t=(this.artwork.checklist||[]).filter(e=>!e.done&&e.result==="error").map(e=>e.ruleKey);this.selected=this.blocks.filter(e=>e.ruleKey&&t.includes(e.ruleKey)).map(e=>e.key)}}catch(t){this.error=a(t).detail}finally{this.loadingBlocks=!1}},methods:{async loadBlocks(){const{blocks:t}=await i.messageBlocks();this.blocks=t||[]},toggle(t,e){this.selected=e?[...new Set([...this.selected,t])]:this.selected.filter(l=>l!==t)},async submit(){this.saving=!0,this.error=null,this.blocksChanged=!1;const t={versionId:this.artwork.currentVersionId,blockKeys:this.blocks.filter(e=>this.selected.includes(e.key)).map(e=>e.key),text:this.text.trim()||void 0,notifyCustomer:this.notify};this.mode==="reject"&&(t.linkValidDays=this.validDays||null);try{const e=await i[this.mode](this.artwork.artworkId,t);this.$emit("done",e)}catch(e){const l=a(e);l.status===409&&l.meta.artwork?this.$emit("conflict",l):l.code==="PROBA__MESSAGE_BLOCK_UNKNOWN"?await this.refreshBlocks():this.error=l.detail||this.$tc("ld-proba.workspace.unknownError")}finally{this.saving=!1}},async refreshBlocks(){try{await this.loadBlocks();const t=this.blocks.map(e=>e.key);this.selected=this.selected.filter(e=>t.includes(e)),this.blocksChanged=!0}catch(t){this.error=a(t).detail||this.$tc("ld-proba.workspace.unknownError")}}}};export{s as default};

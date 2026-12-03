@@ -13,11 +13,13 @@ Shopware.Component.register('lp-upload-modal', () => import('./component/lp-uplo
 Shopware.Component.register('lp-handover-modal', () => import('./component/lp-handover-modal'));
 Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspace-page'));
 Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
+Shopware.Component.register('lp-message-block-list', () => import('./page/lp-message-block-list'));
+Shopware.Component.register('lp-message-block-modal', () => import('./component/lp-message-block-modal'));
 
 /**
  * Modul „Proba“ (Druckdaten): Vollbild-Arbeitsplatz `#/proba/<bereich>` und Akte `#/proba/<bereich>/akte/<id>`
  * (coreRoutes aus ld-admin-design, DESIGN.md 7.12) sowie ein Menüpunkt unter „Bestellungen“, der den Arbeitsplatz
- * öffnet. Ordo verlinkt nur hierher (KONZEPT 2.6).
+ * öffnet, dazu die Pflege der Textbausteine (`#/ld/proba/message-blocks`). Ordo verlinkt nur hierher (KONZEPT 2.6).
  */
 Shopware.Module.register('ld-proba', {
     type: 'plugin',
@@ -32,6 +34,12 @@ Shopware.Module.register('ld-proba', {
             component: 'lp-index-page',
             path: 'index',
             meta: { privilege: 'ld_proba.viewer' },
+        },
+        // Textbausteine pflegen (B8): lesen mit viewer, ändern mit ld_proba.admin
+        messageBlocks: {
+            component: 'lp-message-block-list',
+            path: 'message-blocks',
+            meta: { privilege: 'ld_proba.viewer', parentPath: 'ld.proba.index' },
         },
         ...workspaceRoutes({ component: 'lp-workspace-page', path: '/proba', privilege: 'ld_proba.viewer' }),
     },

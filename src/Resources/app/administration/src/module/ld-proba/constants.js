@@ -44,3 +44,20 @@ export const PAGE_LIMIT = 25;
 
 /** Diese Adressparameter gehören zur Liste (Zurück aus der Akte behält sie) */
 export const QUERY_KEYS = ['status', 'option', 'urgency', 'term', 'sort', 'page'];
+
+/** Seite „Textbausteine“ (B8) */
+export const MESSAGE_BLOCK_ROUTE = 'ld.proba.messageBlocks';
+
+/**
+ * Regel-Schlüssel der Prüfung (docs/PRUEFREGELN.md), zur Auswahl am Textbaustein: Ein Baustein mit Regel wird im
+ * Dialog „Fehlermeldung senden“ vorausgewählt, wenn diese Regel in der Checkliste offen als Fehler steht.
+ */
+export const RULE_KEYS = [
+    'bleed.present', 'color.profile', 'color.space', 'color.total_ink', 'cut.contour', 'file.readable', 'file.size',
+    'file.type', 'fonts.embedded', 'format.ratio', 'format.size', 'geometry.angle', 'geometry.max_size',
+    'geometry.web_width', 'image.resolution', 'lines.min_width', 'pages.count', 'pages.sides', 'review.required',
+    'safety.margin', 'spot.colors', 'spot.unexpected', 'spot.white',
+];
+
+/** Schlüssel eines Textbausteins: klein, ohne Leerzeichen, z. B. bleed.missing (eindeutig, max. 64 Zeichen) */
+export const BLOCK_KEY_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;

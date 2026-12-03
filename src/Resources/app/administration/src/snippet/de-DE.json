@@ -472,7 +472,8 @@
                 "submit_decline": "Ablehnen",
                 "successAccept": "Neue Version angenommen – bitte erneut prüfen und übergeben.",
                 "successDecline": "Datentausch abgelehnt, die übergebene Version bleibt."
-            }
+            },
+            "blocksChanged": "Ein angekreuzter Textbaustein wurde inzwischen deaktiviert oder gelöscht. Die Auswahl ist aktualisiert – bitte die Vorschau prüfen und erneut senden."
         },
         "upload": {
             "title": "Datei hochladen bzw. zuordnen",
@@ -503,6 +504,78 @@
             },
             "success": "Datei übernommen und geprüft.",
             "successExchange": "Datentausch angefragt."
+        },
+        "blocks": {
+            "title": "Textbausteine",
+            "cardText": "Fertige Absätze für Fehlermeldungen und Rückfragen an den Kunden. Bausteine mit Prüfregel werden im Dialog „Fehlermeldung senden“ vorausgewählt, wenn diese Regel in der Checkliste als Fehler offen ist.",
+            "openList": "Textbausteine pflegen",
+            "infoTitle": "So arbeiten Textbausteine",
+            "info": "Im Dialog „Fehlermeldung senden“ bzw. „Rückfrage“ kreuzt der Mitarbeiter aktive Bausteine an; Proba setzt die Mail aus ihren Texten (in der Sprache der Bestellung) und dem Freitext zusammen. Gesendete Nachrichten behalten ihren Text – Änderungen und Löschen gelten nur für neue Nachrichten. Name und Text pflegen Sie je Sprache über den Sprachumschalter oben.",
+            "searchPlaceholder": "Textbausteine nach Name, Schlüssel oder Regel durchsuchen …",
+            "filterLabel": "Textbausteine filtern",
+            "filter": {
+                "all": "Alle",
+                "active": "Aktiv",
+                "inactive": "Inaktiv"
+            },
+            "status": {
+                "active": "Aktiv",
+                "inactive": "Inaktiv"
+            },
+            "noRule": "ohne Regel",
+            "buttonAdd": "Baustein anlegen",
+            "createOnlyDefaultLanguage": "Neue Bausteine in der Standardsprache anlegen; Übersetzungen danach über den Sprachumschalter.",
+            "field": {
+                "name": "Name",
+                "nameHelp": "Kurzer Titel, den der Mitarbeiter im Dialog ankreuzt; der Kunde sieht ihn nicht. Beispiel: „Beschnitt fehlt“.",
+                "namePlaceholder": "z. B. Beschnitt fehlt",
+                "text": "Text an den Kunden",
+                "textHelp": "Dieser Absatz steht in der Mail an den Kunden, mehrere Bausteine werden durch Leerzeilen getrennt. Beispiel: „In Ihrer Datei fehlt der Beschnitt. Bitte legen Sie an jeder Seite 2 mm an.“",
+                "textPlaceholder": "z. B. In Ihrer Datei fehlt der Beschnitt …",
+                "key": "Schlüssel",
+                "keyHelp": "Eindeutiger technischer Name aus Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich; wird aus dem Namen vorgeschlagen und ist nach dem Anlegen fest. Beispiel: bleed.missing.",
+                "keyFixedHelp": "Der Schlüssel ist nach dem Anlegen fest, weil der Arbeitsplatz Bausteine über ihn sendet. Für einen anderen Schlüssel einen neuen Baustein anlegen und diesen deaktivieren.",
+                "keyPlaceholder": "z. B. bleed.missing",
+                "ruleKey": "Prüfregel",
+                "ruleKeyHelp": "Steht diese Regel in der Checkliste als Fehler offen, ist der Baustein in der Fehlermeldung schon angekreuzt. Beispiel: bleed.present für „Beschnitt fehlt“. Ohne Regel wählt der Mitarbeiter selbst.",
+                "position": "Reihenfolge",
+                "positionHelp": "Kleinere Zahlen stehen im Dialog und in der Mail weiter oben. Beispiel: 10 für Beschnitt, 20 für Format.",
+                "active": "Aktiv",
+                "activeHelp": "Nur aktive Bausteine erscheinen im Dialog. Deaktivieren statt löschen, wenn ein Baustein nur vorübergehend nicht passt, z. B. während einer Aktion."
+            },
+            "modal": {
+                "titleCreate": "Textbaustein anlegen",
+                "titleEdit": "Textbaustein bearbeiten",
+                "save": "Baustein speichern",
+                "saveAnyway": "Trotzdem speichern",
+                "languageHint": "Sie bearbeiten eine Übersetzung: Name und Text werden in der oben gewählten Sprache gespeichert. Leere Felder zeigen den Text der Standardsprache."
+            },
+            "keyInvalid": "Schlüssel ungültig: nur Kleinbuchstaben, Ziffern, Punkt, Bindestrich und Unterstrich, z. B. bleed.missing.",
+            "keyTaken": "Diesen Schlüssel gibt es schon. Bitte einen anderen wählen, z. B. mit Zusatz „-2“.",
+            "lastForRuleSave": "Das ist der einzige aktive Baustein zur Prüfregel „{rule}“. Danach wird bei diesem Fehler in der Fehlermeldung nichts mehr vorausgewählt; der Mitarbeiter muss den Text selbst schreiben.",
+            "lastForRuleDelete": "Das ist der einzige aktive Baustein zur Prüfregel „{rule}“. Danach wird bei diesem Fehler in der Fehlermeldung nichts mehr vorausgewählt. Tipp: Deaktivieren lässt sich jederzeit rückgängig machen.",
+            "activate": "Aktivieren",
+            "deactivate": "Deaktivieren",
+            "deactivateTitle": "Baustein deaktivieren?",
+            "activated": "„{name}“ ist wieder aktiv.",
+            "deactivated": "„{name}“ ist deaktiviert und erscheint nicht mehr im Dialog.",
+            "saved": "Textbaustein „{name}“ gespeichert.",
+            "deleted": "Textbaustein „{name}“ gelöscht.",
+            "loadError": "Textbausteine konnten nicht geladen werden. Seite neu laden; hilft das nicht, Recht „Druckdaten lesen“ prüfen.",
+            "saveError": "Speichern fehlgeschlagen. Eingaben prüfen und erneut speichern.",
+            "deleteError": "Löschen fehlgeschlagen. Seite neu laden und erneut versuchen.",
+            "delete": {
+                "title": "Textbaustein löschen?",
+                "text": "Der Baustein „{name}“ wird mit allen Übersetzungen gelöscht. Bereits gesendete Nachrichten behalten ihren Text; offene Dialoge wählen ihn beim nächsten Senden ab.",
+                "confirm": "Baustein löschen",
+                "deactivateInstead": "Stattdessen deaktivieren"
+            },
+            "emptyTitle": "Noch keine Textbausteine",
+            "emptySubline": "Legen Sie Absätze an, die Mitarbeiter in Fehlermeldungen ankreuzen, z. B. „Beschnitt fehlt“.",
+            "emptyFilterTitle": "Keine Bausteine in diesem Filter",
+            "emptyFilterSubline": "Wählen Sie „Alle“, um alle Textbausteine zu sehen.",
+            "noResultsTitle": "Keine Treffer",
+            "noResultsSubline": "Kein Textbaustein passt zu „{term}“."
         }
     },
     "sw-flow": {
