@@ -1,4 +1,4 @@
-import { mensuraNames, profileRepository } from '../../check-profiles';
+import { mensuraNames, normalizeManualItems, profileRepository } from '../../check-profiles';
 
 const { Criteria } = Shopware.Data;
 const LIMIT = 25;
@@ -322,6 +322,10 @@ export default {
             const rules = Object.keys(item.rules || {}).length;
             if (rules) {
                 parts.push(this.$tc('ld-proba.profiles.values.rules', { count: rules }, rules));
+            }
+            const items = normalizeManualItems(item.manualItems).length;
+            if (items) {
+                parts.push(this.$tc('ld-proba.profiles.values.items', { count: items }, items));
             }
             return parts.length ? parts.join(' · ') : this.$tc('ld-proba.profiles.values.inherit');
         },

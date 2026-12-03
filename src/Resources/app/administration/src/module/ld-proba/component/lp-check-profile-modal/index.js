@@ -1,7 +1,8 @@
 import { CHECK_OPTIONS } from '../../constants';
 import {
-    DEFAULT_CONTOUR_NAMES, INK_DEFAULTS, MENSURA_ENTITIES, RESOLVER_DEFAULTS, defaultProfile, hasAssignment, hasMensura,
-    mensuraCriteria, mensuraLabel, profileRepository, sameAssignment,
+    DEFAULT_CONTOUR_NAMES, INK_DEFAULTS, MANUAL_ITEMS_MAX, MENSURA_ENTITIES, RESOLVER_DEFAULTS, defaultProfile,
+    duplicateManualItems, hasAssignment, hasMensura, manualItemKey, mensuraCriteria, mensuraLabel, normalizeManualItems,
+    profileRepository, sameAssignment,
 } from '../../check-profiles';
 
 /**
@@ -12,6 +13,8 @@ import {
  * gleiche Zuordnung wie ein anderes aktives Profil, Profil ohne Zuordnung (greift nie), Hinweis-dpi unter Mindest-dpi.
  * Regeln je Prüfregel (B9b): lp-check-profile-rules; zusätzliche Warnung bei Fehler- unter Hinweisgrenze des Farbauftrags
  * und bei ausgeschalteter Lesbarkeitsprüfung.
+ * Feste Punkte der Checkliste (Q48): lp-check-profile-items; Warnung bei doppelten Punkten und wenn zusammen mit dem
+ * Standardprofil mehr als 20 Punkte wären. Gespeichert wird bereinigt (wie der Kern sie liest).
  */
 export default {
     template: `
@@ -130,6 +133,18 @@ export default {
             {{ $tc('ld-proba.profiles.field.contourNamesInherited', { names: inheritedContourNames }, 0) }}
         </p>
 
+        <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionItems') }}</h3>
+        <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.itemsDefault' : 'ld-proba.profiles.modal.itemsIntro') }}</p>
+        <mt-banner variant="info" class="lp-check-profile-modal__items-hint">
+            {{ $tc(profile.alwaysManual ? 'ld-proba.profiles.modal.itemsManualOn' : 'ld-proba.profiles.modal.itemsManualOff') }}
+        </mt-banner>
+        <lp-check-profile-items
+            :value="profile.manualItems || null"
+            :inherited="profile.isDefault ? null : (standard?.manualItems || null)"
+            :disabled="readOnly"
+            @update:value="setValue('manualItems', $event)"
+        />
+
         <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionRules') }}</h3>
         <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.rulesDefault' : 'ld-proba.profiles.modal.rulesIntro') }}</p>
         <lp-check-profile-rules
@@ -245,7 +260,7 @@ export default {
                 const profile = profileRepository().create(Shopware.Context.api);
                 Object.assign(profile, {
                     active: true, isDefault: false, alwaysManual: false, calculationId: null, materialId: null, checkOption: null,
-                    bleedMm: null, safetyMm: null, minDpi: null, warnDpi: null, contourNames: null, rules: null,
+                    bleedMm: null, safetyMm: null, minDpi: null, warnDpi: null, contourNames: null, rules: null, manualItems: null,
                 });
                 this.profile = profile;
 
@@ -315,6 +330,32 @@ export default {
             if (p.rules?.['file.readable']?.enabled === false) {
                 warnings.push(this.$tc('ld-proba.profiles.warn.readableOff'));
             }
+            warnings.push(...this.itemWarnings());
+
+            return warnings;
+        },
+
+        /** Doppelte feste Punkte (auch gegen das Standardprofil) und zu viele zusammen mit dem Standardprofil */
+        itemWarnings() {
+            const p = this.profile;
+            const warnings = [];
+            const duplicates = duplicateManualItems(p.manualItems);
+            if (duplicates.length) {
+                warnings.push(this.$tc('ld-proba.profiles.warn.itemsDuplicate', { items: duplicates.join(' · ') }, 0));
+            }
+            const own = normalizeManualItems(p.manualItems);
+            const standard = p.isDefault ? [] : normalizeManualItems(this.standard?.manualItems);
+            const standardKeys = new Set(standard.map(manualItemKey));
+            const fromStandard = own.filter((text) => standardKeys.has(manualItemKey(text)));
+            if (fromStandard.length) {
+                warnings.push(this.$tc('ld-proba.profiles.warn.itemsInStandard', { items: fromStandard.join(' · ') }, 0));
+            }
+            const total = standard.length + own.length - fromStandard.length;
+            if (standard.length && total > MANUAL_ITEMS_MAX) {
+                warnings.push(this.$tc('ld-proba.profiles.warn.itemsTooMany', {
+                    total, max: MANUAL_ITEMS_MAX, dropped: total - MANUAL_ITEMS_MAX,
+                }, 0));
+            }
 
             return warnings;
         },
@@ -335,6 +376,9 @@ export default {
                 if (this.profile.isDefault) {
                     this.profile.active = true;
                 }
+                // feste Punkte bereinigt speichern (wie der Kern sie liest)
+                const items = normalizeManualItems(this.profile.manualItems);
+                this.profile.manualItems = items.length ? items : null;
                 await profileRepository().save(this.profile, Shopware.Context.api);
                 this.createNotificationSuccess({ message: this.$tc('ld-proba.profiles.saved', { name: this.profile.name }, 0) });
                 this.$emit('saved');

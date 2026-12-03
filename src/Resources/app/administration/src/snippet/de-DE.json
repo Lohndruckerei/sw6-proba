@@ -612,7 +612,8 @@
                 "safety": "Abstand {value} mm",
                 "dpi": "{min}/{warn} dpi",
                 "inherit": "alles vom Standard",
-                "rules": "{count} Regel eigen | {count} Regeln eigen"
+                "rules": "{count} Regel eigen | {count} Regeln eigen",
+                "items": "{count} fester Punkt | {count} feste Punkte"
             },
             "activate": "Aktivieren",
             "deactivate": "Deaktivieren",
@@ -656,14 +657,22 @@
                 "valuesDefault": "Leere Felder nutzen die Vorgabe von Proba (siehe Platzhalter).",
                 "sectionRules": "Regeln der Tiefenprüfung",
                 "rulesIntro": "Gilt für die Tiefenprüfung bei „Mit Datencheck“; die Schnellprüfung nach dem Upload bleibt unverändert. Jede Regel erbt, solange hier nichts eingestellt ist.",
-                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datencheck“. „Vorgabe“ heißt: wie Proba es vorgibt, also prüfen, Schwere wie die Regel."
+                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datencheck“. „Vorgabe“ heißt: wie Proba es vorgibt, also prüfen, Schwere wie die Regel.",
+                "sectionItems": "Feste Punkte der Checkliste",
+                "itemsIntro": "Diese Punkte kommen in die Checkliste jeder neuen Version, auf die das Profil passt, und werden immer von einem Mitarbeiter abgehakt. Sie kommen zu den Punkten des Standardprofils dazu. Beispiele: „Roll-up: Kassette prüfen“, „Folie: Wickelrichtung prüfen“.",
+                "itemsDefault": "Diese Punkte kommen in die Checkliste jeder neuen Version, egal welches Profil passt, und werden immer von einem Mitarbeiter abgehakt. Beispiel: „Motiv entspricht Bestellung“.",
+                "itemsManualOn": "„Immer manuell prüfen“ ist an: Ein Mitarbeiter sieht jede Datei an, und die festen Punkte sagen ihm, worauf er achten soll. Gilt für Uploads ab dem Speichern.",
+                "itemsManualOff": "„Immer manuell prüfen“ legt fest, dass ein Mitarbeiter prüft; die festen Punkte sagen, was er prüft. Ohne den Schalter stehen die Punkte offen in der Checkliste, bis jemand sie abhakt. Gilt für Uploads ab dem Speichern."
             },
             "warn": {
                 "noAssignment": "Das Profil hat keine Zuordnung und wird deshalb nie verwendet. Wählen Sie eine Kalkulation, ein Material oder eine Daten-Option.",
                 "sameAssignment": "Das aktive Profil „{name}“ hat genau dieselbe Zuordnung. Dann ist nicht festgelegt, welches gilt – deaktivieren Sie eins oder ändern Sie die Zuordnung.",
                 "dpiOrder": "Hinweis-dpi ({warnDpi}) liegt unter Mindest-dpi ({minDpi}). Üblich ist: Hinweis ab z. B. 150 dpi, Kundenfreigabe unter 72 dpi.",
                 "inkOrder": "Die Fehlergrenze des Farbauftrags ({errorThreshold} %) liegt unter der Hinweisgrenze ({threshold} %); die Prüfung setzt sie dann auf {threshold} %.",
-                "readableOff": "Die Lesbarkeit wird nicht geprüft: beschädigte oder verschlüsselte Dateien fallen in der Tiefenprüfung dann nicht auf."
+                "readableOff": "Die Lesbarkeit wird nicht geprüft: beschädigte oder verschlüsselte Dateien fallen in der Tiefenprüfung dann nicht auf.",
+                "itemsDuplicate": "Doppelte feste Punkte werden nur einmal gespeichert: {items}.",
+                "itemsInStandard": "Diese festen Punkte stehen schon im Standardprofil und kommen nur einmal in die Checkliste: {items}.",
+                "itemsTooMany": "Zusammen mit dem Standardprofil wären es {total} feste Punkte; in die Checkliste kommen höchstens {max}, die letzten {dropped} fallen weg."
             },
             "field": {
                 "name": "Name",
@@ -749,6 +758,23 @@
                 "coreDefault": "Vorgabe von Proba: prüfen, Schwere wie die Regel.",
                 "limitsInherited": "Leer: Hinweis ab {threshold} %, Fehler ab {errorThreshold} % (vom Standardprofil).",
                 "limitsCore": "Leer: Hinweis ab {threshold} %, Fehler ab {errorThreshold} % (Vorgabe von Proba)."
+            },
+            "items": {
+                "emptyTitle": "Noch keine festen Punkte",
+                "emptyText": "Tragen Sie unten ein, was ein Mitarbeiter bei diesen Positionen immer von Hand prüfen soll, z. B. „Roll-up: Kassette prüfen“.",
+                "new": "Neuer Punkt",
+                "newHelp": "Ein kurzer Satz, was zu prüfen ist; er steht so in der Checkliste. Beispiel: „Folie: Wickelrichtung prüfen“. Mit Enter hinzufügen.",
+                "newPlaceholder": "z. B. Roll-up: Kassette prüfen",
+                "add": "Punkt hinzufügen",
+                "up": "Nach oben",
+                "down": "Nach unten",
+                "remove": "Punkt entfernen",
+                "count": "{count}/{max} Punkte",
+                "full": "Höchstens {max} Punkte je Profil. Entfernen Sie einen, um einen neuen einzutragen.",
+                "length": "{length}/{max} Zeichen",
+                "inherited": "dazu {count} Punkt aus dem Standardprofil: {items} | dazu {count} Punkte aus dem Standardprofil: {items}",
+                "duplicate": "Steht schon weiter oben und wird nur einmal gespeichert.",
+                "duplicateStandard": "Steht schon im Standardprofil und kommt dort ohnehin."
             }
         }
     },

@@ -612,7 +612,8 @@
                 "safety": "Margin {value} mm",
                 "dpi": "{min}/{warn} dpi",
                 "inherit": "all from default",
-                "rules": "{count} own rule | {count} own rules"
+                "rules": "{count} own rule | {count} own rules",
+                "items": "{count} fixed item | {count} fixed items"
             },
             "activate": "Activate",
             "deactivate": "Deactivate",
@@ -656,14 +657,22 @@
                 "valuesDefault": "Empty fields use Proba's default (see placeholder).",
                 "sectionRules": "Deep check rules",
                 "rulesIntro": "Applies to the deep check with “With data check”; the quick check after upload is unchanged. Each rule inherits as long as nothing is set here.",
-                "rulesDefault": "Base setting of all profiles for the deep check with “With data check”. “Default” means: as Proba specifies, i.e. check, severity as the rule."
+                "rulesDefault": "Base setting of all profiles for the deep check with “With data check”. “Default” means: as Proba specifies, i.e. check, severity as the rule.",
+                "sectionItems": "Fixed checklist items",
+                "itemsIntro": "These items are added to the checklist of every new version this profile applies to and are always ticked off by an employee. They are added to the items of the default profile. Examples: \"Roll-up: check cassette\", \"Film: check winding direction\".",
+                "itemsDefault": "These items are added to the checklist of every new version, whichever profile applies, and are always ticked off by an employee. Example: \"Motif matches the order\".",
+                "itemsManualOn": "\"Always review manually\" is on: an employee looks at every file, and the fixed items tell them what to look for. Applies to uploads from saving onwards.",
+                "itemsManualOff": "\"Always review manually\" decides that an employee reviews; the fixed items say what they review. Without the switch, the items stay open in the checklist until someone ticks them off. Applies to uploads from saving onwards."
             },
             "warn": {
                 "noAssignment": "The profile has no assignment and will therefore never be used. Choose a calculation, a material or a data option.",
                 "sameAssignment": "The active profile “{name}” has exactly the same assignment. Then it is undefined which one applies – deactivate one or change the assignment.",
                 "dpiOrder": "Notice dpi ({warnDpi}) is below minimum dpi ({minDpi}). Usual: notice from e.g. 150 dpi, customer approval below 72 dpi.",
                 "inkOrder": "The error limit for total ink ({errorThreshold} %) is below the notice limit ({threshold} %); the check then raises it to {threshold} %.",
-                "readableOff": "Readability is not checked: damaged or encrypted files will then not be noticed in the deep check."
+                "readableOff": "Readability is not checked: damaged or encrypted files will then not be noticed in the deep check.",
+                "itemsDuplicate": "Duplicate fixed items are saved only once: {items}.",
+                "itemsInStandard": "These fixed items are already in the default profile and appear only once in the checklist: {items}.",
+                "itemsTooMany": "Together with the default profile there would be {total} fixed items; the checklist takes at most {max}, the last {dropped} are dropped."
             },
             "field": {
                 "name": "Name",
@@ -749,6 +758,23 @@
                 "coreDefault": "Proba default: check, severity as the rule.",
                 "limitsInherited": "Empty: notice from {threshold} %, error from {errorThreshold} % (from the default profile).",
                 "limitsCore": "Empty: notice from {threshold} %, error from {errorThreshold} % (Proba default)."
+            },
+            "items": {
+                "emptyTitle": "No fixed items yet",
+                "emptyText": "Enter below what an employee should always check by hand for these positions, e.g. \"Roll-up: check cassette\".",
+                "new": "New item",
+                "newHelp": "A short sentence saying what to check; it appears like this in the checklist. Example: \"Film: check winding direction\". Press Enter to add.",
+                "newPlaceholder": "e.g. Roll-up: check cassette",
+                "add": "Add item",
+                "up": "Move up",
+                "down": "Move down",
+                "remove": "Remove item",
+                "count": "{count}/{max} items",
+                "full": "At most {max} items per profile. Remove one to enter a new one.",
+                "length": "{length}/{max} characters",
+                "inherited": "plus {count} item from the default profile: {items} | plus {count} items from the default profile: {items}",
+                "duplicate": "Already listed above and saved only once.",
+                "duplicateStandard": "Already in the default profile and added from there anyway."
             }
         }
     },

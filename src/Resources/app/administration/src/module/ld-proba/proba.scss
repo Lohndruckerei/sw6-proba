@@ -718,3 +718,79 @@
         }
     }
 }
+
+/* Feste Punkte der Checkliste (Q48) */
+.lp-check-profile-items {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+
+    &__empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 16px;
+        text-align: center;
+        border: 1px dashed var(--color-border-primary-default);
+        border-radius: 8px;
+
+        .mt-icon {
+            color: var(--lp-brand);
+        }
+    }
+
+    &__list {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__row {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        gap: 0 8px;
+        align-items: start;
+
+        .mt-field,
+        .sw-field {
+            margin-bottom: 8px;
+        }
+    }
+
+    &__number {
+        padding-top: 10px;
+        font-weight: 600;
+        text-align: right;
+        color: var(--color-text-secondary-default);
+    }
+
+    &__actions {
+        display: flex;
+        gap: 4px;
+        padding-top: 4px;
+    }
+
+    &__add {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 8px;
+        align-items: start;
+
+        > .mt-button {
+            margin-top: 26px;
+        }
+    }
+
+    &__count {
+        margin: -8px 0 0;
+        font-size: 12px;
+    }
+}
+
+.lp-check-profile-modal__items-hint {
+    margin-bottom: 16px;
+}
