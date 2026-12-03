@@ -1,4 +1,4 @@
-import{I as s,e as o,r as d}from"./check-profiles-C2wLVe_p.js";const a={template:`
+import{I as s,i as o,r as d}from"./check-profiles-B6BSg2_D.js";const a={template:`
 <div class="lp-check-profile-rules">
     <div v-for="rule in rows" :key="rule.key" class="lp-check-profile-rules__row" :class="{ 'is--inherited': rule.mode === 'inherit' }">
         <div class="lp-check-profile-rules__name">
