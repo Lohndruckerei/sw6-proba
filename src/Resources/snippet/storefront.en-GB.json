@@ -304,6 +304,12 @@
             "currentFile": "Current file (version %version%)",
             "uploadedAt": "of %date%",
             "sourceStaff": "edited by us",
+            "sourceReorder": "taken over from your earlier order",
+            "reuse": {
+                "title": "Reorder:",
+                "text": "Print data taken over from order %order% (%file%).",
+                "changed": "Format or material changed, so we will check the data once more."
+            },
             "exchange": {
                 "open": "Your exchange request (%name%) of %date% is being checked. Until we have decided, the previous file remains valid.",
                 "accepted": "Your exchange (%name%) was accepted on %date%.",

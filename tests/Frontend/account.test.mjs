@@ -171,3 +171,15 @@ test('Twig: Konto nur auf den Konto-Routen, Texte vollständig, Upload und Freig
     assert.match(main, /'LdProbaAccountLine'[\s\S]*'\[data-ld-proba-account-line\]'/);
     assert.match(main, /'LdProbaAccountBadge'[\s\S]*'\[data-ld-proba-account-badge\]'/);
 });
+
+test('Nachbestellung (0.7.2, Q49): Hinweis mit Quelle und Dateiname, Quelle der Datei', () => {
+    const base = byPos(5);
+    const item = { ...base, reuse: { sourceOrderNumber: '10288', fileName: 'plakat-alt.pdf', sameTarget: true },
+        currentFile: { ...(base.currentFile || {}), versionNumber: 1, fileName: 'plakat-alt.pdf', source: 'reorder', fileUrl: null, uploadedAt: '2026-12-03T20:00:00+00:00' } };
+    const html = A.renderLine(item, ctx);
+    assert.match(html, /lp-account__reuse.*Nachbestellung:.*Druckdaten aus Bestellung 10288 übernommen \(plakat-alt\.pdf\)\./s);
+    assert.doesNotMatch(html, /noch einmal durch/);
+    assert.match(A.renderFile(item, ctx), /aus Ihrer früheren Bestellung übernommen/);
+    assert.match(A.renderReuse({ ...item, reuse: { ...item.reuse, sameTarget: false } }, ctx), /noch einmal durch/);
+    assert.equal(A.renderReuse(byPos(1), ctx), '', 'ohne Nachbestellung nichts');
+});

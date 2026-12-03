@@ -304,6 +304,12 @@
             "currentFile": "Aktuelle Datei (Version %version%)",
             "uploadedAt": "vom %date%",
             "sourceStaff": "von uns bearbeitet",
+            "sourceReorder": "aus Ihrer früheren Bestellung übernommen",
+            "reuse": {
+                "title": "Nachbestellung:",
+                "text": "Druckdaten aus Bestellung %order% übernommen (%file%).",
+                "changed": "Format oder Material haben sich geändert, wir sehen die Daten deshalb noch einmal durch."
+            },
             "exchange": {
                 "open": "Ihre Anfrage zum Datentausch (%name%) vom %date% wird geprüft. Bis wir entschieden haben, gilt die bisherige Datei.",
                 "accepted": "Ihr Datentausch (%name%) wurde am %date% übernommen.",
