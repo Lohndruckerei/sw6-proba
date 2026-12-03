@@ -488,7 +488,8 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-        max-width: 420px;
+        max-width: 260px;
+        white-space: normal;
         color: var(--color-text-secondary-default);
     }
 

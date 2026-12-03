@@ -9,6 +9,9 @@ const LIMIT = 25;
  *
  * Der Dialog „Fehlermeldung senden“ zeigt nur aktive Bausteine (nach Position) und wählt die mit passender Regel
  * vor. Löschen fragt nach und warnt, wenn es der letzte aktive Baustein zu einer Regel ist; Deaktivieren ebenso.
+ *
+ * Die Liste steht in einer Karte: deshalb `:full-page="false"`. Mit der Vorgabe (full-page = position: absolute)
+ * hat das Raster in der Karte die Höhe 0, die Zeilen sind unsichtbar und der Tab friert beim Neuzeichnen ein.
  */
 export default {
     template: `
@@ -67,6 +70,7 @@ export default {
             <mt-card v-if="loading || total > 0" class="lp-message-block-list__card">
                 <sw-entity-listing
                     identifier="lp-message-block-list"
+                    :full-page="false"
                     :is-loading="loading"
                     :columns="columns"
                     :repository="repository"
@@ -76,7 +80,7 @@ export default {
                     :allow-inline-edit="false"
                     :allow-edit="false"
                     :allow-delete="false"
-                    :show-selections="false"
+                    :show-selection="false"
                     @page-change="onPageChange"
                 >
                     <template #column-name="{ item }">
@@ -84,7 +88,7 @@ export default {
                             <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-comments" size="16px" /></span>
                             <span>
                                 <a href="#" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
-                                <small>{{ item.key }}</small>
+                                <small>{{ item.key }} · {{ $tc('ld-proba.blocks.field.position') }} {{ item.position ?? 0 }}</small>
                             </span>
                         </div>
                     </template>
@@ -252,11 +256,10 @@ export default {
 
         columns() {
             return [
-                { property: 'name', label: this.$tc('ld-proba.blocks.field.name'), primary: true, sortable: false },
-                { property: 'text', label: this.$tc('ld-proba.blocks.field.text'), sortable: false },
-                { property: 'ruleKey', label: this.$tc('ld-proba.blocks.field.ruleKey'), sortable: false },
-                { property: 'position', label: this.$tc('ld-proba.blocks.field.position'), align: 'right', sortable: false },
-                { property: 'active', label: this.$tc('ld-proba.blocks.field.active'), sortable: false },
+                { property: 'name', label: this.$tc('ld-proba.blocks.field.name'), primary: true, sortable: false, width: '220px' },
+                { property: 'text', label: this.$tc('ld-proba.blocks.field.text'), sortable: false, width: '280px' },
+                { property: 'ruleKey', label: this.$tc('ld-proba.blocks.field.ruleKey'), sortable: false, width: '170px' },
+                { property: 'active', label: this.$tc('ld-proba.blocks.field.active'), sortable: false, width: '110px' },
             ];
         },
 
