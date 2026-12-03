@@ -33,7 +33,7 @@
         },
         "customerService": {
           "type": "object",
-          "description": "Kundenservice-Fälle (0.5), bis Ordo eine Aufgabenliste hat; Ampel red, sobald einer offen ist",
+          "description": "Kundenservice-Fälle (0.5); Ampel red, sobald einer offen ist. Mit Ordo nur noch abgelaufene Freigabe-Links (0.9, handledByOrdo)",
           "required": [
             "total",
             "missingData",
@@ -62,6 +62,10 @@
                 "green",
                 "red"
               ]
+            },
+            "handledByOrdo": {
+              "type": "boolean",
+              "description": "0.9 (Q47): Ordo ist installiert und legt für fehlende Daten und Druckfreigabe nach drei Erinnerungen selbst eine Aufgabe an; dann sind missingData und approval immer 0, diese Positionen haben keine urgency customer_service, und die Oberfläche blendet die Ampel aus, solange total 0 ist. Fehlt das Feld (bis 0.8), gilt false"
             }
           }
         }

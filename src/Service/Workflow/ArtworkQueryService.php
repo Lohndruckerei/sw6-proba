@@ -69,6 +69,8 @@ class ArtworkQueryService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly Connection $connection,
         private readonly HandoverService $handovers,
+        /** Ordo (lose, on-invalid="null"): vorhanden = Ordo legt Kundenservice-Aufgaben selbst an (Q47) */
+        private readonly ?object $ordo = null,
     ) {
     }
 
@@ -125,7 +127,7 @@ class ArtworkQueryService
             }
         }
 
-        return ['areas' => $areas, 'customerService' => CustomerServiceRules::counts($reasons)];
+        return ['areas' => $areas, 'customerService' => CustomerServiceRules::counts($reasons, $this->ordo !== null)];
     }
 
     /**
@@ -144,6 +146,7 @@ class ArtworkQueryService
                 $artwork->getStatus(), $artwork->getCurrentFileId(), $latest->getArtworkFileId()) : null,
             $latest?->getRemindersStoppedAt(),
             $latest?->getExpiresAt(),
+            $this->ordo !== null,
         );
     }
 

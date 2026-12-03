@@ -23,7 +23,8 @@
             "customerService": {
                 "open": "Kundenservice: {count} offen | Kundenservice: {count} offen",
                 "none": "Kundenservice: nichts offen",
-                "help": "Fälle für den Kundenservice: {missingData} × Druckdaten fehlen nach drei Erinnerungen, {approval} × Druckfreigabe offen nach drei Erinnerungen, {approvalExpired} × Freigabe-Link abgelaufen. Klick öffnet die Liste."
+                "help": "Fälle für den Kundenservice: {missingData} × Druckdaten fehlen nach drei Erinnerungen, {approval} × Druckfreigabe offen nach drei Erinnerungen, {approvalExpired} × Freigabe-Link abgelaufen. Klick öffnet die Liste.",
+                "helpOrdo": "Fälle für den Kundenservice: {approvalExpired} × Freigabe-Link abgelaufen. Fehlende Druckdaten und offene Druckfreigaben nach drei Erinnerungen stehen als Aufgabe in Ordo. Klick öffnet die Liste."
             },
             "summary": {
                 "total": "{count} Position | {count} Positionen",

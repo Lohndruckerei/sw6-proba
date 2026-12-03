@@ -23,7 +23,8 @@
             "customerService": {
                 "open": "Customer service: {count} open | Customer service: {count} open",
                 "none": "Customer service: nothing open",
-                "help": "Customer service cases: {missingData} × files missing after three reminders, {approval} × proof open after three reminders, {approvalExpired} × approval link expired. Click opens the list."
+                "help": "Customer service cases: {missingData} × files missing after three reminders, {approval} × proof open after three reminders, {approvalExpired} × approval link expired. Click opens the list.",
+                "helpOrdo": "Customer service cases: {approvalExpired} × approval link expired. Missing print data and open approvals after three reminders are tasks in Ordo. Click opens the list."
             },
             "summary": {
                 "total": "{count} item | {count} items",

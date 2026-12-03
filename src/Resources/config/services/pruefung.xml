@@ -186,6 +186,8 @@
             <argument key="$languageRepository" type="service" id="language.repository"/>
             <argument key="$artworkFileRepository" type="service" id="ld_proba_artwork_file.repository"/>
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+            <!-- Q47: mit Ordo keine eigenen Kundenservice-Fälle nach drei Erinnerungen (Ordo legt Aufgaben an); lose -->
+            <argument key="$ordo" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
         </service>
 
         <!-- Erinnerungen bei fehlenden Druckdaten: stündlich und per Befehl proba:reminder:run; restart() öffentlich für Ordo -->

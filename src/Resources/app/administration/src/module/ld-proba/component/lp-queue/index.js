@@ -202,6 +202,8 @@ export default {
         query: { type: Object, required: false, default: () => ({}) },
         /** Neu laden, wenn sich der Wert ändert (z. B. Zähler wurden aktualisiert) */
         refreshKey: { type: Number, required: false, default: 0 },
+        /** Filter „Kundenservice“ anbieten (aus, wenn mit Ordo kein Proba-Fall offen ist, Q47) */
+        customerService: { type: Boolean, required: false, default: true },
     },
 
     data() {
@@ -249,7 +251,10 @@ export default {
                 groups.push({ name: 'status', label: this.$tc('ld-proba.queue.filter.status'), values: statuses, snippet: 'ld-proba.status.' });
             }
             groups.push({ name: 'option', label: this.$tc('ld-proba.queue.filter.option'), values: CHECK_OPTIONS, snippet: 'ld-proba.queue.checkOption.' });
-            groups.push({ name: 'urgency', label: this.$tc('ld-proba.queue.filter.urgency'), values: URGENCIES, snippet: 'ld-proba.queue.urgency.' });
+            const urgencies = this.customerService || this.query.urgency === 'customer_service'
+                ? URGENCIES
+                : URGENCIES.filter((value) => value !== 'customer_service');
+            groups.push({ name: 'urgency', label: this.$tc('ld-proba.queue.filter.urgency'), values: urgencies, snippet: 'ld-proba.queue.urgency.' });
 
             return groups;
         },
