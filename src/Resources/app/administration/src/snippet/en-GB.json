@@ -811,6 +811,7 @@
             "exchangeRequested": "File exchange requested",
             "exchange_decided": "File exchange decided",
             "exchangeDecided": "File exchange decided",
+            "reused": "Artwork reused from reorder",
             "status_changed": "Status changed",
             "statusChanged": "Status changed"
         }

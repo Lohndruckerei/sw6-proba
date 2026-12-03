@@ -10,6 +10,7 @@ use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
 use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -26,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+
 
 /**
  * Druckdaten im Kundenkonto (Store-API 0.7, U8/U9, account-artwork.schema.json): nur angemeldete Kunden (keine Gäste,
@@ -281,6 +283,9 @@ class ArtworkAccountService
             'canUpload' => $upload['canUpload'],
             'uploadBlockedReason' => $upload['uploadBlockedReason'],
             'exchange' => AccountRules::exchange($status),
+            'reuse' => ($r = ReuseRules::view($artwork->getReuse())) !== null
+                ? ['sourceOrderNumber' => $r['sourceOrderNumber'], 'fileName' => $r['fileName'], 'sameTarget' => $r['sameTarget']]
+                : null,
             'deliveryNote' => \in_array($status, [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true) ? ProbaTexts::get('account.delivery_note', $locale) : null,
             'message' => $this->message($artwork, $system),
             'currentFile' => $file === null ? null : [

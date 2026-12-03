@@ -70,6 +70,7 @@ class ProbaArtworkDefinition extends EntityDefinition
             new FkField('current_file_id', 'currentFileId', ProbaArtworkFileDefinition::class), // aktuelle Version
             new StringField('cut_contour_color', 'cutContourColor', 255),
             new JsonField('target', 'target'), // Sollwerte aus der Konfiguration (Schnappschuss)
+            new JsonField('reuse', 'reuse'), // Nachbestellung: Herkunft übernommener Druckdaten bzw. withoutData (Q49)
             new DateTimeField('received_at', 'receivedAt'), // Daten eingegangen am
             new IntField('reminder_count', 'reminderCount', 0),
             new DateTimeField('last_reminder_at', 'lastReminderAt'),

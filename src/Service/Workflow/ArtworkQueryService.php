@@ -24,6 +24,7 @@ use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
+use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -324,6 +325,10 @@ class ArtworkQueryService
                 'options' => $this->options($artwork),
             ],
             'target' => $artwork->getTarget(),
+            'reuse' => ReuseRules::view($artwork->getReuse()),
+            'reorderWithoutData' => ($artwork->getReuse()['withoutData'] ?? false) === true
+                ? ['sourceOrderNumber' => (string) ($artwork->getReuse()['sourceOrderNumber'] ?? ''), 'sourceLineItemId' => $artwork->getReuse()['sourceLineItemId'] ?? null]
+                : null,
             'checkOption' => $artwork->getCheckOption(),
             'delivery' => $artwork->getDelivery(),
             'external' => $external,
@@ -546,6 +551,7 @@ class ArtworkQueryService
             'reminderCount' => $artwork->getReminderCount(),
             'urgency' => $case !== null ? CustomerServiceRules::URGENCY : self::urgency($due),
             'customerService' => $case,
+            'reuse' => ($r = ReuseRules::view($artwork->getReuse())) !== null ? ['sourceOrderNumber' => $r['sourceOrderNumber'], 'sameTarget' => $r['sameTarget']] : null,
             'nextAction' => $case !== null
                 ? ProbaTexts::get(CustomerServiceRules::nextActionKey($case['reason']), $locale)
                 : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale)),
