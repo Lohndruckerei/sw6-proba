@@ -53,6 +53,7 @@ export default {
                     :disabled="disabled || rule.mode !== 'on'"
                     @update:model-value="setField(rule.key, field, $event === '' || $event === undefined ? null : $event)"
                 />
+                <p class="lp-muted lp-check-profile-rules__limits-hint">{{ limitsHint }}</p>
             </template>
             <span v-else class="lp-muted">{{ $tc('ld-proba.profiles.rules.noLimits') }}</span>
         </div>
@@ -98,6 +99,18 @@ export default {
                 { value: 'on', label: this.$tc('ld-proba.profiles.rules.mode.on') },
                 { value: 'off', label: this.$tc('ld-proba.profiles.rules.mode.off') },
             ];
+        },
+
+        /** Hinweis unter den Grenzen: was leer gilt und woher */
+        limitsHint() {
+            const threshold = this.inheritedLimit('threshold');
+            const errorThreshold = this.inheritedLimit('errorThreshold');
+            const fromProfile = threshold.fromProfile || errorThreshold.fromProfile;
+
+            return this.$tc(fromProfile ? 'ld-proba.profiles.rules.limitsInherited' : 'ld-proba.profiles.rules.limitsCore', {
+                threshold: threshold.value,
+                errorThreshold: errorThreshold.value,
+            }, 0);
         },
 
         severityOptions() {
@@ -155,13 +168,16 @@ export default {
             return this.$tc('ld-proba.profiles.rules.inheritedOn', { severity }, 0);
         },
 
-        /** Platzhalter der Farbauftrag-Grenzen: Standardprofil, sonst Vorgabe von Proba (300/340 %) */
-        limitPlaceholder(field) {
+        /** Geerbte Grenze des Farbauftrags: Standardprofil, sonst Vorgabe von Proba (300/340 %) */
+        inheritedLimit(field) {
             const inherited = this.isDefault ? null : this.inherited?.[this.inkKey]?.[field];
-            const value = inherited ?? INK_DEFAULTS[field];
-            const key = this.isDefault || inherited == null ? 'ld-proba.profiles.field.coreDefault' : 'ld-proba.profiles.field.inherited';
 
-            return this.$tc(key, { value: `${value} %` }, 0);
+            return { value: inherited ?? INK_DEFAULTS[field], fromProfile: inherited != null };
+        },
+
+        /** Platzhalter nur mit der Zahl (die Felder sind schmal); woher sie kommt, steht im Hinweis darunter */
+        limitPlaceholder(field) {
+            return String(this.inheritedLimit(field).value);
         },
     },
 };

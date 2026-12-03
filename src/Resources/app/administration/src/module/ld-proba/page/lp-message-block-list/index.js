@@ -87,7 +87,7 @@ export default {
                         <div class="lp-namecell">
                             <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-comments" size="16px" /></span>
                             <span>
-                                <a href="#" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
+                                <a href="#" :title="item.translated?.name || item.key" @click.prevent="openEdit(item)">{{ item.translated?.name || item.key }}</a>
                                 <small>{{ item.key }} · {{ $tc('ld-proba.blocks.field.position') }} {{ item.position ?? 0 }}</small>
                             </span>
                         </div>

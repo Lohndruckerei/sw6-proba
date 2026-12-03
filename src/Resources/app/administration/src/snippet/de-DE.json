@@ -656,7 +656,7 @@
                 "valuesDefault": "Leere Felder nutzen die Vorgabe von Proba (siehe Platzhalter).",
                 "sectionRules": "Regeln der Tiefenprüfung",
                 "rulesIntro": "Gilt für die Tiefenprüfung bei „Mit Datencheck“; die Schnellprüfung nach dem Upload bleibt unverändert. Jede Regel erbt, solange hier nichts eingestellt ist.",
-                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datencheck“. „Vorgabe von Proba“ heißt: prüfen, Schwere wie die Regel."
+                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datencheck“. „Vorgabe“ heißt: wie Proba es vorgibt, also prüfen, Schwere wie die Regel."
             },
             "warn": {
                 "noAssignment": "Das Profil hat keine Zuordnung und wird deshalb nie verwendet. Wählen Sie eine Kalkulation, ein Material oder eine Daten-Option.",
@@ -711,7 +711,7 @@
                 "severityHelp": "Wie schwer ein beanstandetes Ergebnis zählt. „Wie die Regel“ lässt die Einstufung der Prüfung; „Hinweis“ meldet nur, „Fehler“ verlangt eine Korrektur. Beispiel: „Schriften eingebettet“ bei Plakaten als Fehler.",
                 "mode": {
                     "inherit": "Erben",
-                    "core": "Vorgabe von Proba",
+                    "core": "Vorgabe",
                     "on": "Prüfen",
                     "off": "Nicht prüfen"
                 },
@@ -746,7 +746,9 @@
                     "spot_unexpected": "Volltonfarben außer Kontur, Weiß und Lack.",
                     "transparency": "Transparenzen und Überdrucken, nur als Hinweis."
                 },
-                "coreDefault": "Vorgabe von Proba: prüfen, Schwere wie die Regel."
+                "coreDefault": "Vorgabe von Proba: prüfen, Schwere wie die Regel.",
+                "limitsInherited": "Leer: Hinweis ab {threshold} %, Fehler ab {errorThreshold} % (vom Standardprofil).",
+                "limitsCore": "Leer: Hinweis ab {threshold} %, Fehler ab {errorThreshold} % (Vorgabe von Proba)."
             }
         }
     },

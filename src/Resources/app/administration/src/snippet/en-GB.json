@@ -656,7 +656,7 @@
                 "valuesDefault": "Empty fields use Proba's default (see placeholder).",
                 "sectionRules": "Deep check rules",
                 "rulesIntro": "Applies to the deep check with “With data check”; the quick check after upload is unchanged. Each rule inherits as long as nothing is set here.",
-                "rulesDefault": "Base setting of all profiles for the deep check with “With data check”. “Proba default” means: check, severity as the rule."
+                "rulesDefault": "Base setting of all profiles for the deep check with “With data check”. “Default” means: as Proba specifies, i.e. check, severity as the rule."
             },
             "warn": {
                 "noAssignment": "The profile has no assignment and will therefore never be used. Choose a calculation, a material or a data option.",
@@ -711,7 +711,7 @@
                 "severityHelp": "How much a flagged result counts. “As the rule” keeps the check's own rating; “Notice” only reports, “Error” requires a correction. Example: “Fonts embedded” as an error for posters.",
                 "mode": {
                     "inherit": "Inherit",
-                    "core": "Proba default",
+                    "core": "Default",
                     "on": "Check",
                     "off": "Do not check"
                 },
@@ -746,7 +746,9 @@
                     "spot_unexpected": "Spot colours other than cut line, white and varnish.",
                     "transparency": "Transparency and overprint, notice only."
                 },
-                "coreDefault": "Proba default: check, severity as the rule."
+                "coreDefault": "Proba default: check, severity as the rule.",
+                "limitsInherited": "Empty: notice from {threshold} %, error from {errorThreshold} % (from the default profile).",
+                "limitsCore": "Empty: notice from {threshold} %, error from {errorThreshold} % (Proba default)."
             }
         }
     },
