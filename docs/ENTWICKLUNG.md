@@ -40,7 +40,7 @@ Plugin aus dem Hauptordner; die Bereiche arbeiten in eigenen Worktrees darunter 
 |---|---|---|
 | Proba-Entwicklung (Hauptsitzung) | `sw6-proba` | `main` |
 | Proba Kern (Bereich Prüfung) | `sw6-proba/.claude/worktrees/kern` | `kern/<thema>` (Bestand: `pruefung/<thema>`) |
-| Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/warteschlange`) |
+| Proba Arbeitsplatz | `sw6-proba/.claude/worktrees/arbeitsplatz` | `arbeitsplatz/<thema>` (zuletzt `arbeitsplatz/textbausteine`, B8) |
 | Proba Frontend | `sw6-proba/.claude/worktrees/frontend` | `frontend/<thema>` (zuletzt `frontend/upload`) |
 
 Der alte WSL-Klon (`\\wsl.localhost\ubuntu\home\gugelm\…\sw6-proba` mit den Worktrees `pruefung`, `arbeitsplatz`,
