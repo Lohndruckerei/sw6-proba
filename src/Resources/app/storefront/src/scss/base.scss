@@ -183,6 +183,8 @@
 .lp-account__send { justify-self: start; }
 .lp-approval--account { margin: .5rem 0 0; max-width: none; }
 .lp-account-badge { display: inline-flex; gap: .25rem; margin-left: .5rem; padding: .125rem .5rem; border-radius: var(--bs-border-radius-pill); background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); font-size: .8125rem; font-weight: 700; }
+.lp-account-badge--info { background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); }
+.lp-account-badge--ok { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
 
 /* Vorschau (F6): Linien über dem Bild, Legende mit Linienart (nie nur Farbe) */
 .lp-preview-toggle { margin-top: .5rem; }

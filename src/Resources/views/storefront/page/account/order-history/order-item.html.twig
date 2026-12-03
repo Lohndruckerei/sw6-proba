@@ -1,14 +1,16 @@
 {% sw_extends '@Storefront/storefront/page/account/order-history/order-item.html.twig' %}
 
 {#
-    Kundenkonto (Vertrag 0.7): Hinweis an der Bestellung in der Bestellübersicht, wenn Druckdaten etwas vom Kunden
-    brauchen („Druckdaten fehlen“, „Freigabe offen“, „Rückfrage“). JS-Plugin LdProbaAccountBadge, eine Anfrage je Seite.
+    Kundenkonto (Vertrag 0.7/0.7.1): Hinweis an der Bestellung in der Bestellübersicht, wenn Druckdaten etwas vom Kunden
+    brauchen („Druckdaten fehlen“, „Freigabe offen“, „Rückfrage“), sonst der Stand („In Prüfung“, „In der Produktion“,
+    F5/Q45). JS-Plugin LdProbaAccountBadge, eine Anfrage je Seite.
 #}
 {% block page_account_order_item_status %}
     {{ parent() }}
     {% block ld_proba_account_order_badge %}
         {% set lpBadgeTexts = {} %}
-        {% for key in ['badge.upload', 'badge.approve', 'badge.answer', 'badgeMore'] %}
+        {% for key in ['badge.upload', 'badge.approve', 'badge.answer', 'badgeMore', 'statusLabel', 'status.in_work', 'status.checking',
+            'status.manual_review', 'status.approved', 'status.exchange_requested', 'status.released'] %}
             {% set lpBadgeTexts = lpBadgeTexts|merge({ ('account.' ~ key): ('ldProba.account.' ~ key)|trans }) %}
         {% endfor %}
         <span class="lp-account-badge-host"

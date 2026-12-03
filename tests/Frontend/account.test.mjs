@@ -95,11 +95,15 @@ test('Fehler von attach: veraltet bzw. gesperrt mit meta.item, fremd → ausblen
     assert.deepEqual(A.errorOutcome({ errors: [{ code: 'X', detail: 'Bitte' }] }), { message: 'Bitte' });
 });
 
-test('Bestellübersicht: Hinweis nach dringendster Aktion, leer ohne offene Positionen', () => {
-    const [a, b, c] = loadFixture('account/uebersicht').orders;
+test('Bestellübersicht: Hinweis nach dringendster Aktion, sonst der Stand (0.7.1, F5/Q45)', () => {
+    const [a, b, c, d] = loadFixture('account/uebersicht').orders;
     assert.match(A.renderBadge(a, ctx), /Freigabe offen \(\+3 weitere\)/);
     assert.match(A.renderBadge(b, ctx), /Druckdaten fehlen<\/span>$/);
-    assert.equal(A.renderBadge(c, ctx), '');
+    assert.match(A.renderBadge(c, ctx), /lp-account-badge--info.*In Prüfung<\/span>$/);
+    assert.match(A.renderBadge(d, ctx), /lp-account-badge--ok.*In der Produktion<\/span>$/);
+    assert.doesNotMatch(A.renderBadge(c, ctx), />!</, 'ohne Handlungsbedarf kein Ausrufezeichen');
+    assert.equal(A.renderBadge({ ...c, status: undefined }, ctx), '', 'Server vor 0.7.1');
+    assert.equal(A.renderBadge({ ...c, status: 'awaiting_approval' }, ctx), '', 'Aktionsstände nur über nextAction');
     assert.equal(A.renderBadge(undefined, ctx), '');
 });
 
