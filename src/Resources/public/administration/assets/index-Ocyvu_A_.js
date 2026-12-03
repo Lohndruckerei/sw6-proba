@@ -1,0 +1,176 @@
+import{m as o,p as r}from"./check-profiles-Cbc3Fwn1.js";const{Criteria:a}=Shopware.Data,n=25,p={template:`
+<sw-page class="lp-check-profile-list" :class="lpDesignClass">
+    <template #search-bar>
+        <sw-search-bar
+            initial-search-type="ld_proba_check_profile"
+            :placeholder="$tc('ld-proba.profiles.searchPlaceholder')"
+            :initial-search="term"
+            @search="onSearch"
+        />
+    </template>
+
+    <template #smart-bar-header>
+        <h2>{{ $tc('ld-proba.profiles.title') }} <span v-if="counts.all !== null" class="lp-muted">({{ counts.all }})</span></h2>
+    </template>
+
+    <template #smart-bar-actions>
+        <lp-design-switch />
+        <mt-button
+            v-tooltip.bottom="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canEdit, showOnDisabledElements: true }"
+            variant="primary"
+            :disabled="!canEdit || undefined"
+            @click="openCreate"
+        >
+            <mt-icon name="regular-plus-xs" size="16px" />
+            {{ $tc('ld-proba.profiles.buttonAdd') }}
+        </mt-button>
+    </template>
+
+    <template #content>
+        <div class="lp-check-profile-list__content">
+            <lp-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
+                {{ $tc('ld-proba.profiles.info') }}
+            </lp-info-card>
+
+            <div class="lp-filters" role="group" :aria-label="$tc('ld-proba.profiles.filterLabel')">
+                <button
+                    v-for="item in filterItems"
+                    :key="item.name"
+                    type="button"
+                    class="lp-filter"
+                    :class="{ 'is--active': filter === item.name }"
+                    :aria-pressed="filter === item.name ? 'true' : 'false'"
+                    @click="setFilter(item.name)"
+                >
+                    {{ item.label }}
+                    <b v-if="item.count !== null">{{ item.count }}</b>
+                </button>
+            </div>
+
+            <mt-card v-if="loading || total > 0" class="lp-check-profile-list__card">
+                <sw-entity-listing
+                    identifier="lp-check-profile-list"
+                    :full-page="false"
+                    :is-loading="loading"
+                    :columns="columns"
+                    :repository="repository"
+                    :items="items"
+                    :criteria-limit="limit"
+                    :disable-data-fetching="true"
+                    :allow-inline-edit="false"
+                    :allow-edit="false"
+                    :allow-delete="false"
+                    :show-selection="false"
+                    @page-change="onPageChange"
+                >
+                    <template #column-name="{ item }">
+                        <div class="lp-namecell">
+                            <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-check-square" size="16px" /></span>
+                            <span>
+                                <a href="#" @click.prevent="openEdit(item)">{{ item.name }}</a>
+                                <small v-if="item.isDefault">{{ $tc('ld-proba.profiles.defaultLabel') }}</small>
+                                <small v-else-if="item.description">{{ item.description }}</small>
+                            </span>
+                        </div>
+                    </template>
+                    <template #column-assignment="{ item }">
+                        <span v-if="item.isDefault" class="lp-muted">{{ $tc('ld-proba.profiles.assignment.all') }}</span>
+                        <template v-else>
+                            <lp-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" />
+                            <lp-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" />
+                            <lp-chip v-if="item.checkOption" color="c3" icon="regular-check-circle" :label="$tc('ld-proba.queue.checkOption.' + item.checkOption)" />
+                            <lp-status v-if="!item.calculationId && !item.materialId && !item.checkOption" state="warn" :label="$tc('ld-proba.profiles.assignment.none')" />
+                        </template>
+                    </template>
+                    <template #column-values="{ item }">
+                        <span class="lp-check-profile-list__values">{{ valuesLine(item) }}</span>
+                        <lp-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
+                    </template>
+                    <template #column-active="{ item }">
+                        <lp-status
+                            :state="item.active === false ? 'off' : 'ok'"
+                            :label="$tc(item.active === false ? 'ld-proba.profiles.status.inactive' : 'ld-proba.profiles.status.active')"
+                        />
+                    </template>
+                    <template #actions="{ item }">
+                        <sw-context-menu-item @click="openEdit(item)">
+                            {{ $tc(canEdit ? 'global.default.edit' : 'global.default.view') }}
+                        </sw-context-menu-item>
+                        <sw-context-menu-item
+                            v-tooltip="{ message: disabledReason(item), disabled: canChange(item), showOnDisabledElements: true }"
+                            :disabled="!canChange(item) || undefined"
+                            @click="setActive(item, item.active === false)"
+                        >
+                            {{ $tc(item.active === false ? 'ld-proba.profiles.activate' : 'ld-proba.profiles.deactivate') }}
+                        </sw-context-menu-item>
+                        <sw-context-menu-divider />
+                        <sw-context-menu-item
+                            v-tooltip="{ message: disabledReason(item), disabled: canChange(item), showOnDisabledElements: true }"
+                            variant="danger"
+                            :disabled="!canChange(item) || undefined"
+                            @click="deleteItem = item"
+                        >
+                            {{ $tc('global.default.delete') }}
+                        </sw-context-menu-item>
+                    </template>
+                </sw-entity-listing>
+            </mt-card>
+
+            <sw-empty-state
+                v-else-if="term"
+                :title="$tc('ld-proba.profiles.noResultsTitle')"
+                :subline="$tc('ld-proba.profiles.noResultsSubline', { term }, 0)"
+                icon="regular-search"
+                :absolute="false"
+            />
+            <sw-empty-state
+                v-else-if="filter !== 'all'"
+                :title="$tc('ld-proba.profiles.emptyFilterTitle')"
+                :subline="$tc('ld-proba.profiles.emptyFilterSubline')"
+                icon="regular-filter"
+                :absolute="false"
+            />
+            <sw-empty-state
+                v-else
+                :title="$tc('ld-proba.profiles.emptyTitle')"
+                :subline="$tc('ld-proba.profiles.emptySubline')"
+                icon="regular-check-square"
+                :absolute="false"
+            >
+                <template #actions>
+                    <mt-button variant="primary" :disabled="!canEdit || undefined" @click="openCreate">
+                        {{ $tc('ld-proba.profiles.buttonAdd') }}
+                    </mt-button>
+                </template>
+            </sw-empty-state>
+        </div>
+
+        <!-- sw-modal hängt sich an body; die v-if-Hülle hält den Platzhalter in der Seite (sonst scheitert das erneute Öffnen) -->
+        <div v-if="showModal" class="lp-check-profile-list__modal">
+            <lp-check-profile-modal
+                :profile-id="editId"
+                @close="showModal = false"
+                @saved="onSaved"
+            />
+        </div>
+
+        <div v-if="deleteItem" class="lp-check-profile-list__modal">
+            <sw-modal
+                :title="$tc('ld-proba.profiles.delete.title')"
+                variant="small"
+                @modal-close="deleteItem = null"
+            >
+                <p>{{ $tc('ld-proba.profiles.delete.text', { name: deleteItem.name }, 0) }}</p>
+                <template #modal-footer>
+                    <mt-button variant="secondary" size="small" @click="deleteItem = null">{{ $tc('global.default.cancel') }}</mt-button>
+                    <mt-button v-if="deleteItem.active !== false" variant="secondary" size="small" :disabled="working" @click="setActive(deleteItem, false)">
+                        {{ $tc('ld-proba.profiles.delete.deactivateInstead') }}
+                    </mt-button>
+                    <mt-button variant="critical" size="small" :is-loading="working" :disabled="working" @click="confirmDelete">
+                        {{ $tc('ld-proba.profiles.delete.confirm') }}
+                    </mt-button>
+                </template>
+            </sw-modal>
+        </div>
+    </template>
+</sw-page>`,inject:["acl"],mixins:[Shopware.Mixin.getByName("lp-design"),Shopware.Mixin.getByName("notification")],data(){return{items:null,total:0,loading:!0,page:1,limit:n,term:"",filter:"all",counts:{all:null,active:null,inactive:null},names:{calculation:{},material:{}},showModal:!1,editId:null,deleteItem:null,working:!1}},metaInfo(){return{title:this.$tc("ld-proba.profiles.title")}},computed:{repository(){return r()},canEdit(){return this.acl.can("ld_proba.admin")},columns(){return[{property:"name",label:this.$tc("ld-proba.profiles.field.name"),primary:!0,sortable:!1,width:"220px"},{property:"assignment",label:this.$tc("ld-proba.profiles.column.assignment"),sortable:!1,width:"240px"},{property:"values",label:this.$tc("ld-proba.profiles.column.values"),sortable:!1,width:"220px"},{property:"active",label:this.$tc("ld-proba.profiles.field.active"),sortable:!1,width:"110px"}]},filterItems(){return["all","active","inactive"].map(e=>({name:e,label:this.$tc("ld-proba.profiles.filter."+e),count:this.counts[e]}))}},created(){this.load()},methods:{baseCriteria(e,t){const l=new a(e,t);return this.term&&l.addFilter(a.multi("OR",[a.contains("name",this.term),a.contains("description",this.term)])),l},async load(){this.loading=!0;try{const e=this.baseCriteria(this.page,this.limit);this.filter!=="all"&&e.addFilter(a.equals("active",this.filter==="active")),e.addSorting(a.sort("isDefault","DESC")),e.addSorting(a.sort("name","ASC")),e.setTotalCountMode(1);const[t]=await Promise.all([this.repository.search(e,Shopware.Context.api),this.loadCounts()]),[l,s]=await Promise.all([o("calculation",t.map(i=>i.calculationId)),o("material",t.map(i=>i.materialId))]);this.names={calculation:l,material:s},this.items=t,this.total=t.total}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.loadError")})}finally{this.loading=!1}},async loadCounts(){const e=async s=>{const i=this.baseCriteria(1,1);return i.addFilter(a.equals("active",s)),i.setTotalCountMode(1),(await this.repository.searchIds(i,Shopware.Context.api)).total},[t,l]=await Promise.all([e(!0),e(!1)]);this.counts={all:t+l,active:t,inactive:l}},nameOf(e,t){return this.names[e][t]||`${this.$tc("ld-proba.profiles.field."+e)} ${t.slice(0,8)}…`},valuesLine(e){const t=[],l=s=>String(s).replace(".",",");return e.bleedMm!=null&&t.push(this.$tc("ld-proba.profiles.values.bleed",{value:l(e.bleedMm)},0)),e.safetyMm!=null&&t.push(this.$tc("ld-proba.profiles.values.safety",{value:l(e.safetyMm)},0)),(e.minDpi!=null||e.warnDpi!=null)&&t.push(this.$tc("ld-proba.profiles.values.dpi",{min:e.minDpi??"–",warn:e.warnDpi??"–"},0)),t.length?t.join(" · "):this.$tc("ld-proba.profiles.values.inherit")},canChange(e){return this.canEdit&&!e.isDefault},disabledReason(e){return this.canEdit?this.$tc("ld-proba.profiles.defaultLocked"):this.$tc("sw-privileges.tooltip.warning")},onSearch(e){this.term=(e||"").trim(),this.page=1,this.load()},setFilter(e){this.filter=e,this.page=1,this.load()},onPageChange({page:e,limit:t}){this.page=e,this.limit=t,this.load()},openCreate(){this.editId=null,this.showModal=!0},openEdit(e){this.editId=e.id,this.showModal=!0},onSaved(){this.showModal=!1,this.load()},async setActive(e,t){if(!e.isDefault){this.working=!0;try{await this.repository.save(Object.assign(e,{active:t}),Shopware.Context.api),this.createNotificationSuccess({message:this.$tc(t?"ld-proba.profiles.activated":"ld-proba.profiles.deactivated",{name:e.name},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.saveError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}},async confirmDelete(){const e=this.deleteItem;if(!(!e||e.isDefault)){this.working=!0;try{await this.repository.delete(e.id,Shopware.Context.api),this.createNotificationSuccess({message:this.$tc("ld-proba.profiles.deleted",{name:e.name},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.deleteError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}}}};export{p as default};

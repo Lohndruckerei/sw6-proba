@@ -518,3 +518,45 @@
     gap: 4px;
     color: var(--color-text-secondary-default);
 }
+
+/* Prüfprofile (B9a) */
+.lp-check-profile-list {
+    &__content {
+        padding: 24px;
+        max-width: 1200px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    &__card .mt-card__content {
+        padding: 0;
+    }
+
+    &__values {
+        display: block;
+        white-space: normal;
+        max-width: 200px;
+        color: var(--color-text-secondary-default);
+    }
+}
+
+.lp-check-profile-modal {
+    &__section {
+        margin: 16px 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 0 16px;
+        align-items: start;
+    }
+
+    &__hint {
+        margin: -8px 0 16px;
+        font-size: 12px;
+    }
+}

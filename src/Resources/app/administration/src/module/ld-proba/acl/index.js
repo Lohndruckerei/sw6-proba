@@ -65,6 +65,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'ld_proba_check_profile:create',
                 'ld_proba_check_profile:update',
                 'ld_proba_check_profile:delete',
+                // Zuordnung der Prüfprofile (B9a): nur Name/Nummer, EK schützt Mensura (PurchaseFieldGuard)
+                'ld_mensura_calculation:read',
+                'ld_mensura_material:read',
             ],
             dependencies: ['ld_proba.viewer'],
         },

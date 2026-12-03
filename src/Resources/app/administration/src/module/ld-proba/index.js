@@ -15,6 +15,8 @@ Shopware.Component.register('lp-workspace-page', () => import('./page/lp-workspa
 Shopware.Component.register('lp-index-page', () => import('./page/lp-index-page'));
 Shopware.Component.register('lp-message-block-list', () => import('./page/lp-message-block-list'));
 Shopware.Component.register('lp-message-block-modal', () => import('./component/lp-message-block-modal'));
+Shopware.Component.register('lp-check-profile-list', () => import('./page/lp-check-profile-list'));
+Shopware.Component.register('lp-check-profile-modal', () => import('./component/lp-check-profile-modal'));
 
 /**
  * Modul „Proba“ (Druckdaten): Vollbild-Arbeitsplatz `#/proba/<bereich>` und Akte `#/proba/<bereich>/akte/<id>`
@@ -40,6 +42,12 @@ Shopware.Module.register('ld-proba', {
             component: 'lp-message-block-list',
             path: 'message-blocks',
             meta: { privilege: 'ld_proba.viewer', parentPath: 'ld.proba.index' },
+        },
+        // Prüfprofile pflegen (B9a): nur mit ld_proba.admin (check_profile:read gehört zu admin)
+        checkProfiles: {
+            component: 'lp-check-profile-list',
+            path: 'check-profiles',
+            meta: { privilege: 'ld_proba.admin', parentPath: 'ld.proba.index' },
         },
         ...workspaceRoutes({ component: 'lp-workspace-page', path: '/proba', privilege: 'ld_proba.viewer' }),
     },

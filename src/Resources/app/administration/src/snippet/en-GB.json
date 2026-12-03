@@ -579,6 +579,123 @@
             "emptyFilterSubline": "Choose “All” to see all message blocks.",
             "noResultsTitle": "No results",
             "noResultsSubline": "No message block matches “{term}”."
+        },
+        "profiles": {
+            "title": "Check profiles",
+            "cardText": "Print data requirements per calculation, material or data option: bleed, safety margin, resolution, mandatory review and cut contour names. The most specific profile wins, empty values inherit from the default.",
+            "openList": "Manage check profiles",
+            "infoTitle": "How check profiles work",
+            "info": "For each position Proba looks for the matching active profile: calculation and material before material before calculation before data option before the default profile. What a profile leaves empty is taken from the less specific profile. Changes apply to new checks; files already checked stay unchanged.",
+            "searchPlaceholder": "Search check profiles by name or description …",
+            "filterLabel": "Filter check profiles",
+            "filter": {
+                "all": "All",
+                "active": "Active",
+                "inactive": "Inactive"
+            },
+            "status": {
+                "active": "Active",
+                "inactive": "Inactive"
+            },
+            "buttonAdd": "Add profile",
+            "defaultLabel": "Default profile – applies when no other matches",
+            "assignment": {
+                "all": "all positions (default)",
+                "none": "no assignment"
+            },
+            "column": {
+                "assignment": "Applies to",
+                "values": "Requirements"
+            },
+            "values": {
+                "bleed": "Bleed {value} mm",
+                "safety": "Margin {value} mm",
+                "dpi": "{min}/{warn} dpi",
+                "inherit": "all from default"
+            },
+            "activate": "Activate",
+            "deactivate": "Deactivate",
+            "defaultLocked": "The default profile cannot be deactivated or deleted; you can edit its values.",
+            "activated": "“{name}” is active again.",
+            "deactivated": "“{name}” is deactivated and no longer used for new checks.",
+            "saved": "Check profile “{name}” saved.",
+            "deleted": "Check profile “{name}” deleted.",
+            "loadError": "Check profiles could not be loaded. Reload the page; if that does not help, check the “Proba – settings” permission.",
+            "saveError": "Saving failed. Check your input and save again.",
+            "deleteError": "Deleting failed. Reload the page and try again.",
+            "delete": {
+                "title": "Delete check profile?",
+                "text": "The profile “{name}” will be deleted. New checks then use the next matching profile or the default; files already checked stay unchanged.",
+                "confirm": "Delete profile",
+                "deactivateInstead": "Deactivate instead"
+            },
+            "emptyTitle": "No check profiles yet",
+            "emptySubline": "Add requirements for a material or calculation, e.g. 5 mm bleed for panels.",
+            "emptyFilterTitle": "No profiles in this filter",
+            "emptyFilterSubline": "Choose “All” to see all check profiles.",
+            "noResultsTitle": "No results",
+            "noResultsSubline": "No check profile matches “{term}”.",
+            "mensuraMissing": "Mensura missing: enter the ID of the calculation or material, or leave empty.",
+            "idInvalid": "Invalid ID: 32 characters of 0–9 and a–f, e.g. 0190f3a2b4c5d6e7f8091a2b3c4d5e6f.",
+            "checkOption": {
+                "any": "all data options"
+            },
+            "modal": {
+                "titleCreate": "Add check profile",
+                "titleEdit": "Edit check profile",
+                "save": "Save profile",
+                "saveAnyway": "Save anyway",
+                "defaultHint": "This is the default profile: it applies to all positions without another matching profile. Assignment and status are fixed, you can change the values.",
+                "sectionBase": "Basics",
+                "sectionAssignment": "Applies to",
+                "sectionValues": "Print data requirements",
+                "assignmentIntro": "Choose at least one. If several are set, all must match; the more specific profile wins.",
+                "assignmentDefault": "The default profile applies to all positions without a matching profile.",
+                "valuesIntro": "Empty fields take the value of the default profile (see placeholder).",
+                "valuesDefault": "Empty fields use Proba's default (see placeholder)."
+            },
+            "warn": {
+                "noAssignment": "The profile has no assignment and will therefore never be used. Choose a calculation, a material or a data option.",
+                "sameAssignment": "The active profile “{name}” has exactly the same assignment. Then it is undefined which one applies – deactivate one or change the assignment.",
+                "dpiOrder": "Notice dpi ({warnDpi}) is below minimum dpi ({minDpi}). Usual: notice from e.g. 150 dpi, customer approval below 72 dpi."
+            },
+            "field": {
+                "name": "Name",
+                "nameHelp": "Short name for the list. Example: “Panels 5 mm bleed”.",
+                "namePlaceholder": "e.g. Panels 5 mm bleed",
+                "description": "Description",
+                "descriptionHelp": "What the profile is for, for colleagues. Example: “Alu-Dibond and Forex, bleed per panel cut”.",
+                "descriptionPlaceholder": "e.g. Alu-Dibond and Forex",
+                "active": "Active",
+                "activeHelp": "Only active profiles are used for new checks. Example: deactivate a seasonal profile after the promotion instead of deleting it.",
+                "activeDefaultHelp": "The default profile is always active so every position has requirements.",
+                "calculation": "Calculation",
+                "calculationHelp": "Profile applies to positions of this Mensura calculation. Example: “Roll-up” with mandatory review.",
+                "calculationIdHelp": "ID of the Mensura calculation (Mensura is not installed). Example: 0190f3a2b4c5d6e7f8091a2b3c4d5e6f; empty = all.",
+                "material": "Material",
+                "materialHelp": "Profile applies to positions with this Mensura material. Example: “Alu-Dibond 3 mm” with 5 mm bleed.",
+                "materialIdHelp": "ID of the Mensura material (Mensura is not installed). Example: 0190f3a2b4c5d6e7f8091a2b3c4d5e6f; empty = all.",
+                "anyPlaceholder": "all",
+                "idPlaceholder": "empty = all",
+                "checkOption": "Data option",
+                "checkOptionHelp": "Option “data” from Mensura (no check, check, data takeover). Example: always review manually for “data takeover”.",
+                "bleedMm": "Bleed (mm)",
+                "bleedMmHelp": "Bleed per side the file must have. Example: panels 5 mm, foils 2 mm, banners 10 mm.",
+                "safetyMm": "Safety margin (mm)",
+                "safetyMmHelp": "Distance of important content inside the final format. Example: 3 mm, banners with eyelets 30 mm.",
+                "minDpi": "Minimum resolution (dpi)",
+                "minDpiHelp": "Below this the customer must explicitly approve the resolution. Example: 72 dpi; large format viewed from afar also 50 dpi.",
+                "warnDpi": "Notice from (dpi)",
+                "warnDpiHelp": "Below this a notice appears without approval requirement. Example: 150 dpi; must be above the minimum resolution.",
+                "alwaysManual": "Always review manually",
+                "alwaysManualHelp": "Every file goes to review by an employee, even if the quick check is all green. Example: roll-ups or data takeover.",
+                "contourNames": "Cut contour names",
+                "contourNamesHelp": "Spot colours recognised as cut line; case does not matter. Example: “CutContour”, “Thru-cut”. Empty = list below.",
+                "contourNamesPlaceholder": "Type a name and press Enter",
+                "contourNamesInherited": "If empty: {names}",
+                "inherited": "empty = {value} (default profile)",
+                "coreDefault": "empty = {value} (Proba default)"
+            }
         }
     },
     "sw-flow": {

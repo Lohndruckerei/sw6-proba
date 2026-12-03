@@ -579,6 +579,123 @@
             "emptyFilterSubline": "Wählen Sie „Alle“, um alle Textbausteine zu sehen.",
             "noResultsTitle": "Keine Treffer",
             "noResultsSubline": "Kein Textbaustein passt zu „{term}“."
+        },
+        "profiles": {
+            "title": "Prüfprofile",
+            "cardText": "Druckdaten-Vorgaben je Kalkulation, Material oder Daten-Option: Beschnitt, Sicherheitsabstand, Auflösung, Pflicht-Sichtung und Namen der Schneidkontur. Das spezifischste Profil gewinnt, leere Werte erben vom Standard.",
+            "openList": "Prüfprofile pflegen",
+            "infoTitle": "So wirken Prüfprofile",
+            "info": "Für jede Position sucht Proba das passende aktive Profil: Kalkulation und Material vor Material vor Kalkulation vor Daten-Option vor dem Standardprofil. Was ein Profil leer lässt, übernimmt es vom weniger spezifischen Profil. Änderungen gelten für neue Prüfungen, bereits geprüfte Dateien bleiben unverändert.",
+            "searchPlaceholder": "Prüfprofile nach Name oder Beschreibung durchsuchen …",
+            "filterLabel": "Prüfprofile filtern",
+            "filter": {
+                "all": "Alle",
+                "active": "Aktiv",
+                "inactive": "Inaktiv"
+            },
+            "status": {
+                "active": "Aktiv",
+                "inactive": "Inaktiv"
+            },
+            "buttonAdd": "Profil anlegen",
+            "defaultLabel": "Standardprofil – gilt, wenn kein anderes passt",
+            "assignment": {
+                "all": "alle Positionen (Standard)",
+                "none": "ohne Zuordnung"
+            },
+            "column": {
+                "assignment": "Gilt für",
+                "values": "Vorgaben"
+            },
+            "values": {
+                "bleed": "Beschnitt {value} mm",
+                "safety": "Abstand {value} mm",
+                "dpi": "{min}/{warn} dpi",
+                "inherit": "alles vom Standard"
+            },
+            "activate": "Aktivieren",
+            "deactivate": "Deaktivieren",
+            "defaultLocked": "Das Standardprofil lässt sich nicht deaktivieren oder löschen; seine Werte können Sie bearbeiten.",
+            "activated": "„{name}“ ist wieder aktiv.",
+            "deactivated": "„{name}“ ist deaktiviert und wird bei neuen Prüfungen nicht mehr verwendet.",
+            "saved": "Prüfprofil „{name}“ gespeichert.",
+            "deleted": "Prüfprofil „{name}“ gelöscht.",
+            "loadError": "Prüfprofile konnten nicht geladen werden. Seite neu laden; hilft das nicht, Recht „Proba – Einstellungen“ prüfen.",
+            "saveError": "Speichern fehlgeschlagen. Eingaben prüfen und erneut speichern.",
+            "deleteError": "Löschen fehlgeschlagen. Seite neu laden und erneut versuchen.",
+            "delete": {
+                "title": "Prüfprofil löschen?",
+                "text": "Das Profil „{name}“ wird gelöscht. Neue Prüfungen nutzen dann das nächste passende Profil bzw. den Standard; bereits geprüfte Dateien bleiben unverändert.",
+                "confirm": "Profil löschen",
+                "deactivateInstead": "Stattdessen deaktivieren"
+            },
+            "emptyTitle": "Noch keine Prüfprofile",
+            "emptySubline": "Legen Sie Vorgaben für ein Material oder eine Kalkulation an, z. B. 5 mm Beschnitt für Platten.",
+            "emptyFilterTitle": "Keine Profile in diesem Filter",
+            "emptyFilterSubline": "Wählen Sie „Alle“, um alle Prüfprofile zu sehen.",
+            "noResultsTitle": "Keine Treffer",
+            "noResultsSubline": "Kein Prüfprofil passt zu „{term}“.",
+            "mensuraMissing": "Mensura fehlt: ID der Kalkulation bzw. des Materials eintragen oder leer lassen.",
+            "idInvalid": "Ungültige ID: 32 Zeichen aus 0–9 und a–f, z. B. 0190f3a2b4c5d6e7f8091a2b3c4d5e6f.",
+            "checkOption": {
+                "any": "alle Daten-Optionen"
+            },
+            "modal": {
+                "titleCreate": "Prüfprofil anlegen",
+                "titleEdit": "Prüfprofil bearbeiten",
+                "save": "Profil speichern",
+                "saveAnyway": "Trotzdem speichern",
+                "defaultHint": "Das ist das Standardprofil: Es gilt für alle Positionen, zu denen kein anderes Profil passt. Zuordnung und Status sind fest, die Werte können Sie ändern.",
+                "sectionBase": "Grunddaten",
+                "sectionAssignment": "Gilt für",
+                "sectionValues": "Druckdaten-Vorgaben",
+                "assignmentIntro": "Mindestens eins wählen. Sind mehrere gesetzt, muss alles passen; das spezifischere Profil gewinnt.",
+                "assignmentDefault": "Das Standardprofil gilt für alle Positionen ohne passendes Profil.",
+                "valuesIntro": "Leere Felder übernehmen den Wert des Standardprofils (siehe Platzhalter).",
+                "valuesDefault": "Leere Felder nutzen die Vorgabe von Proba (siehe Platzhalter)."
+            },
+            "warn": {
+                "noAssignment": "Das Profil hat keine Zuordnung und wird deshalb nie verwendet. Wählen Sie eine Kalkulation, ein Material oder eine Daten-Option.",
+                "sameAssignment": "Das aktive Profil „{name}“ hat genau dieselbe Zuordnung. Dann ist nicht festgelegt, welches gilt – deaktivieren Sie eins oder ändern Sie die Zuordnung.",
+                "dpiOrder": "Hinweis-dpi ({warnDpi}) liegt unter Mindest-dpi ({minDpi}). Üblich ist: Hinweis ab z. B. 150 dpi, Kundenfreigabe unter 72 dpi."
+            },
+            "field": {
+                "name": "Name",
+                "nameHelp": "Kurzer Name für die Liste. Beispiel: „Platten 5 mm Beschnitt“.",
+                "namePlaceholder": "z. B. Platten 5 mm Beschnitt",
+                "description": "Beschreibung",
+                "descriptionHelp": "Wofür das Profil gedacht ist, für Kollegen. Beispiel: „Alu-Dibond und Forex, Beschnitt laut Plattenzuschnitt“.",
+                "descriptionPlaceholder": "z. B. Alu-Dibond und Forex",
+                "active": "Aktiv",
+                "activeHelp": "Nur aktive Profile werden bei neuen Prüfungen verwendet. Beispiel: ein Saisonprofil nach der Aktion deaktivieren statt löschen.",
+                "activeDefaultHelp": "Das Standardprofil ist immer aktiv, damit jede Position Vorgaben hat.",
+                "calculation": "Kalkulation",
+                "calculationHelp": "Profil gilt für Positionen dieser Mensura-Kalkulation. Beispiel: „Roll-up“ mit Pflicht-Sichtung.",
+                "calculationIdHelp": "ID der Mensura-Kalkulation (Mensura ist nicht installiert). Beispiel: 0190f3a2b4c5d6e7f8091a2b3c4d5e6f; leer = alle.",
+                "material": "Material",
+                "materialHelp": "Profil gilt für Positionen mit diesem Mensura-Material. Beispiel: „Alu-Dibond 3 mm“ mit 5 mm Beschnitt.",
+                "materialIdHelp": "ID des Mensura-Materials (Mensura ist nicht installiert). Beispiel: 0190f3a2b4c5d6e7f8091a2b3c4d5e6f; leer = alle.",
+                "anyPlaceholder": "alle",
+                "idPlaceholder": "leer = alle",
+                "checkOption": "Daten-Option",
+                "checkOptionHelp": "Option „Daten“ aus Mensura (keine Prüfung, Prüfung, Datenübernahme). Beispiel: bei „Datenübernahme“ immer manuell prüfen.",
+                "bleedMm": "Beschnitt (mm)",
+                "bleedMmHelp": "Beschnittzugabe je Seite, die die Datei haben muss. Beispiel: Platten 5 mm, Folien 2 mm, Banner 10 mm.",
+                "safetyMm": "Sicherheitsabstand (mm)",
+                "safetyMmHelp": "Abstand wichtiger Inhalte vom Endformat nach innen. Beispiel: 3 mm, bei Bannern mit Ösen 30 mm.",
+                "minDpi": "Mindestauflösung (dpi)",
+                "minDpiHelp": "Darunter muss der Kunde die Auflösung ausdrücklich freigeben. Beispiel: 72 dpi; bei Großformat aus der Ferne auch 50 dpi.",
+                "warnDpi": "Hinweis ab (dpi)",
+                "warnDpiHelp": "Darunter erscheint ein Hinweis ohne Freigabe-Pflicht. Beispiel: 150 dpi; muss über der Mindestauflösung liegen.",
+                "alwaysManual": "Immer manuell prüfen",
+                "alwaysManualHelp": "Jede Datei geht in die Prüfung durch einen Mitarbeiter, auch wenn die Schnellprüfung alles grün meldet. Beispiel: Roll-ups oder Datenübernahme.",
+                "contourNames": "Namen der Schneidkontur",
+                "contourNamesHelp": "Volltonfarben, die als Schneidlinie erkannt werden; Groß-/Kleinschreibung egal. Beispiel: „CutContour“, „Thru-cut“. Leer = Liste darunter.",
+                "contourNamesPlaceholder": "Namen eingeben und Enter drücken",
+                "contourNamesInherited": "Leer gilt: {names}",
+                "inherited": "leer = {value} (Standardprofil)",
+                "coreDefault": "leer = {value} (Vorgabe von Proba)"
+            }
         }
     },
     "sw-flow": {

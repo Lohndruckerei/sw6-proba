@@ -33,6 +33,8 @@ final class ProbaAcl
             'ld_proba_message_block:create', 'ld_proba_message_block:update', 'ld_proba_message_block:delete',
             'ld_proba_message_block_translation:create', 'ld_proba_message_block_translation:update', 'ld_proba_message_block_translation:delete',
             'ld_proba_check_profile:read', 'ld_proba_check_profile:create', 'ld_proba_check_profile:update', 'ld_proba_check_profile:delete',
+            // Zuordnung der Prüfprofile (B9a): nur Name/Nummer; EK schützt Mensura (PurchaseFieldGuard), lose
+            'ld_mensura_calculation:read', 'ld_mensura_material:read',
         ],
     ];
 
