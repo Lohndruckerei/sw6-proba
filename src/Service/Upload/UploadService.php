@@ -322,6 +322,7 @@ class UploadService
             'id' => $uploadId,
             'state' => UploadState::CHECKED,
             'type' => $check['type'],
+            'mimeType' => FileMime::resolve($check['type'], $upload->getMimeType()),
             'sha256' => $sha256,
             'storagePath' => $storagePath,
             'chunksReceived' => range(0, $upload->getChunkCount() - 1),

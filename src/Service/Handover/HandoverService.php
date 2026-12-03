@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Handover;
 
+use Lohndruckerei\Proba\Service\Upload\FileMime;
 use League\Flysystem\FilesystemOperator;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
@@ -51,11 +52,6 @@ class HandoverService
     public const DIR = 'ld-proba/handover/';
     public const DOWNLOAD_PATH = '/ld-proba/supplier-download/';
     public const CONFIG_LINK_DAYS = 'LdProba.config.supplierLinkDays';
-
-    private const MIME = [
-        'pdf' => 'application/pdf', 'ai' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png',
-        'tiff' => 'image/tiff', 'eps' => 'application/postscript', 'psd' => 'image/vnd.adobe.photoshop', 'zip' => 'application/zip',
-    ];
 
     public function __construct(
         private readonly EntityRepository $handoverRepository,
@@ -619,7 +615,7 @@ class HandoverService
 
         return [[
             'name' => $name, 'path' => $path, 'sha256' => $file->getSha256(), 'size' => $file->getSize(),
-            'mimeType' => self::MIME[$file->getType() ?? ''] ?? ($file->getMimeType() ?? 'application/octet-stream'),
+            'mimeType' => FileMime::resolve($file->getType(), $file->getMimeType()),
             'kind' => 'artwork', 'archiveFileId' => null,
         ]];
     }

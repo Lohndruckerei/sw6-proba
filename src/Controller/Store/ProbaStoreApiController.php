@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Controller\Store;
 
+use Lohndruckerei\Proba\Service\Upload\FileMime;
 use Lohndruckerei\Proba\Service\Account\ArtworkAccountService;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
@@ -31,11 +32,6 @@ use Symfony\Component\Routing\Attribute\Route;
 class ProbaStoreApiController
 {
     public const PREFIX = '/store-api/ld-proba';
-
-    private const MIME = [
-        'pdf' => 'application/pdf', 'ai' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png',
-        'tiff' => 'image/tiff', 'eps' => 'application/postscript', 'psd' => 'image/vnd.adobe.photoshop',
-    ];
 
     public function __construct(
         private readonly UploadService $uploads,
@@ -129,7 +125,7 @@ class ProbaStoreApiController
             }
             fclose($stream);
         });
-        $response->headers->set('Content-Type', self::MIME[$file->getType() ?? ''] ?? 'application/octet-stream');
+        $response->headers->set('Content-Type', FileMime::resolve($file->getType(), $file->getMimeType()));
         $response->headers->set('Content-Length', (string) $file->getSize());
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Content-Disposition', $response->headers->makeDisposition(ResponseHeaderBag::DISPOSITION_INLINE, $name, self::asciiFallback($name)));
@@ -261,7 +257,7 @@ class ProbaStoreApiController
                 }
                 fclose($stream);
             });
-            $response->headers->set('Content-Type', self::MIME[$upload->getType() ?? ''] ?? 'application/octet-stream');
+            $response->headers->set('Content-Type', FileMime::resolve($upload->getType(), $upload->getMimeType()));
             $response->headers->set('Content-Length', (string) $upload->getSize());
             $response->headers->set('X-Content-Type-Options', 'nosniff');
             $response->headers->set('Content-Disposition', $response->headers->makeDisposition(

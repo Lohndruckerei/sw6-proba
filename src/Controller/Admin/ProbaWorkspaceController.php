@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Controller\Admin;
 
+use Lohndruckerei\Proba\Service\Upload\FileMime;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverEntity;
 use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
@@ -46,11 +47,6 @@ class ProbaWorkspaceController
     public const RELEASE = 'ld_proba.release';
 
     private const PREFIX = '/api/_action/ld-proba';
-
-    private const MIME = [
-        'pdf' => 'application/pdf', 'ai' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png',
-        'tiff' => 'image/tiff', 'eps' => 'application/postscript', 'psd' => 'image/vnd.adobe.photoshop', 'zip' => 'application/zip',
-    ];
 
     /** @var array<string, string> Sprach-ID => Locale */
     private array $locales = [];
@@ -100,7 +96,7 @@ class ProbaWorkspaceController
                 }
                 fclose($stream);
             });
-            $response->headers->set('Content-Type', self::MIME[$file->getType() ?? ''] ?? 'application/octet-stream');
+            $response->headers->set('Content-Type', FileMime::resolve($file->getType(), $file->getMimeType()));
             $response->headers->set('Content-Length', (string) $file->getSize());
             $response->headers->set('X-Content-Type-Options', 'nosniff');
             $response->headers->set('Content-Disposition', $response->headers->makeDisposition(

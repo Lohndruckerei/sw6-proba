@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Account;
 
+use Lohndruckerei\Proba\Service\Upload\FileMime;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
@@ -118,7 +119,7 @@ class CustomerApprovalService
         [$approval] = $this->find($approvalId, $customerIds, $context->getContext());
         ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($approval->getArtworkFileId(), $context->getContext());
 
-        return ['stream' => $stream, 'fileName' => $name, 'mimeType' => (string) ($file->getMimeType() ?? 'application/octet-stream'), 'size' => (int) $file->getSize()];
+        return ['stream' => $stream, 'fileName' => $name, 'mimeType' => FileMime::resolve($file->getType(), $file->getMimeType()), 'size' => (int) $file->getSize()];
     }
 
     /**
