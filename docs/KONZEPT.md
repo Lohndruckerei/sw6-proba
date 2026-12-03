@@ -385,17 +385,18 @@ Ordo, LieferLotse und Opus):
 | Q42 | MIME-Typ fehlender Uploads | **Proba leitet ihn ab**, aus der erkannten Dateiart (Tabelle wie `HandoverService::MIME`), beim Upload und beim Ausliefern |
 | Q43 | Server-Vorschaubilder mit Ghostscript (F6) | **nein**: Vorschau wird im Browser erzeugt und in reduzierter Auflösung dargestellt, damit große Dateien keine Probleme machen; **keine** dauerhaft gespeicherten Vorschaubilder auf dem Server |
 | Q44 | Store-API-Routen für Partnerportal und Konto (F7) | **Proba liefert die Routen**, das Partnerportal nutzt sie mit |
-| Q45 | Hinweis in der Bestellübersicht ohne Handlungsbedarf (F5) | vorläufig **nein** (nur bei Handlungsbedarf); Rückfrage an den Benutzer läuft |
+| Q45 | Hinweis in der Bestellübersicht ohne Handlungsbedarf (F5) | **ja**, nach der Rückfrage (3. Runde): Die Übersicht zeigt den Proba-Stand auch ohne Handlungsbedarf, **sichtbar, nicht grau** (Store-API 0.7.1 `summary.status`). Vorläufig mit den Proba-Ständen; der Benutzer wünscht ein **übergreifendes Statusmodell** (Ordo/Proba/Opus/Versand, für Kunde, Partnerportal, Ordo und Chefansicht, kundensichtbar und intern, editierbar, per Event oder manuell). Den Vorschlag macht **Ordo**; Proba liefert seine Stände und Events zu und passt die Anzeige danach an |
 | Q46 | Fehlerformat `meta.parameters` | beim nächsten Vertragsschritt **vereinheitlichen** (`{}` statt `[]`) |
 | — | Arbeitsplatz B8 | Sitzung „Proba Arbeitsplatz“ erst **nach** dem Übergabe-Ziel (Q41) und dem Übergabe-Test |
 | — | Kundenkonto im Browser (F8) | vom Benutzer durchgeklickt, **erledigt** |
 | Q47 | Kundenservice-Fälle (Q34) doppelt, seit Ordo eine Aufgabenliste hat | **mit Ordo blendet Proba die eigene Kundenservice-Ampel aus** (Ordo-Aufgabe bei `reminders_exhausted`/`approval_reminders_exhausted`); abgelaufene Freigabe-Links bleiben in Proba, weil Ordo dafür keine Aufgabe anlegt; ohne Ordo bleibt sie wie in Q34; danach B9 Prüfprofile |
+| Q48 | `manualItems` im Prüfprofil (feste Punkte der Checkliste, vgl. Q17) | **ja** (3. Runde): Der Kern baut daraus Checklisten-Punkte (`manual.<Hash>`, immer vom Mitarbeiter abzuhaken, nur intern), danach werden sie im Arbeitsplatz pflegbar |
+| — | Kasse „Kommt auf anderem Weg“ | Mensura prüft beim nächsten Shop-Test mit gewähltem Dienst nach; Proba behebt es, falls es ein Fehler ist |
 
 ## 7. Offene Fragen
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
 
-| Q48 | `manualItems` im Prüfprofil (feste Punkte der Checkliste je Profil, vgl. Q17) wird gespeichert, aber von keinem Dienst gelesen | Kern: Checkliste baut daraus Punkte; erst danach im Arbeitsplatz pflegbar (nicht Teil von B9) |
 
-Q45 wartet auf die Rückfrage. Neue Fragen bekommen fortlaufende Nummern ab Q49.
+Neue Fragen bekommen fortlaufende Nummern ab Q49.
