@@ -8,6 +8,8 @@ import { apiError, probaApi } from '../../api';
  *   Knopf gesperrt. 409 PROBA__TARGET_OPEN mit `meta.suppliers`: Wahl im Dialog nachholen.
  * - resend: eine Übergabe an den Lieferanten erneut senden bzw. den Link verlängern (prop handover)
  * - exchange_decide: Datentausch nach der Übergabe annehmen oder ablehnen (offene Anfrage in `exchange`)
+ * Q49: Bei einer Nachbestellung (`artwork.reuse`) erinnert der Dialog, dass die Daten übernommen und nicht neu
+ * hochgeladen wurden.
  */
 const MODES = ['release', 'resend', 'exchange_decide'];
 
@@ -17,6 +19,9 @@ export default {
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 
     <template v-if="mode === 'release'">
+        <mt-banner v-if="artwork.reuse" :variant="artwork.reuse.sameTarget ? 'info' : 'attention'">
+            {{ $t('ld-proba.reorder.releaseHint', { orderNumber: artwork.reuse.sourceOrderNumber, fileName: artwork.reuse.fileName }) }}
+        </mt-banner>
         <mt-banner v-if="blockedText" variant="attention">{{ blockedText }}</mt-banner>
         <dl v-else class="lp-handover-modal__target">
             <dt>{{ $tc('ld-proba.file.destination') }}</dt>

@@ -1,5 +1,6 @@
 import { apiError, fileBlob, probaApi } from '../../api';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
+import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
 
 /**
  * Akte einer Position, lesend (B3, Admin-API GET artwork/{id}, KONZEPT 2.6 W2).
@@ -9,6 +10,9 @@ import { CHECK_STATE, STATUS_STATE } from '../../status';
  * freigaben, Korrekturabzug, Ziel und Übergaben, Datentausch, Kommunikation, Protokoll).
  * B4: Aktionsleiste (lp-artwork-actions) und Abhaken der Checkliste; neue Akte bzw. 409 gehen als update/conflict
  * an die Seite.
+ * Q49 (Admin-API 0.10): Nachbestellung mit übernommenen Druckdaten (`reuse`) bzw. ohne Daten (`reorderWithoutData`)
+ * als Chip in der Kopfkarte und Hinweiskarte oben; Versionen mit Quelle `reorder`; Protokoll artwork.reused bzw.
+ * artwork.reorder_without_data. Die Übergabe bleibt ein Klick des Mitarbeiters (Hinweis auch im Übergabe-Dialog).
  */
 const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
 const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
@@ -24,6 +28,14 @@ export default {
             <p class="lp-header__title">
                 {{ artwork.lineItem.label }}
                 <lp-status :state="statusState(artwork.status)" :label="$tc('ld-proba.status.' + artwork.status)" />
+                <lp-chip
+                    v-if="reorderNumber"
+                    class="lp-reorder-chip"
+                    color="c3"
+                    icon="regular-copy"
+                    :label="$t('ld-proba.reorder.chip', { orderNumber: reorderNumber })"
+                    :title="$tc('ld-proba.reorder.chipHelp')"
+                />
             </p>
             <div class="lp-header__meta">
                 <span>{{ customerLine }}</span>
@@ -46,6 +58,40 @@ export default {
             </div>
             <div class="lp-header__stat" :class="{ 'is--warn': dueWarn }">
                 <span>{{ $tc('ld-proba.file.stat.due') }}</span><b>{{ artwork.dueDate ? date(artwork.dueDate) : '–' }}</b>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="artwork.reuse" class="lp-reorder-card" :class="{ 'is--changed': !artwork.reuse.sameTarget }">
+        <mt-icon name="regular-copy" size="20px" class="lp-reorder-card__icon" />
+        <div class="lp-reorder-card__main">
+            <p class="lp-reorder-card__title">{{ reuseLine }}</p>
+            <p v-if="!artwork.reuse.sameTarget" class="lp-reorder-card__changed">
+                <strong>{{ $t('ld-proba.reorder.changed', { fields: changedFields }) }}</strong>
+                {{ $tc('ld-proba.reorder.pleaseReview') }}
+            </p>
+            <p v-else class="lp-muted">{{ $tc('ld-proba.reorder.sameTarget') }}</p>
+            <p class="lp-muted">{{ $t('ld-proba.reorder.reusedAt', { date: dateTime(artwork.reuse.reusedAt) }) }} · {{ $tc('ld-proba.reorder.handoverHint') }}</p>
+            <div class="lp-reorder-card__links">
+                <router-link :to="sourceSearch(artwork.reuse.sourceOrderNumber)" :title="$tc('ld-proba.reorder.openSourceHelp')">
+                    {{ $tc('ld-proba.reorder.openSource') }}
+                </router-link>
+                <a v-if="canOpenOrder" :href="'#/sw/order/detail/' + artwork.reuse.sourceOrderId" target="_blank" rel="noopener">
+                    {{ $t('ld-proba.reorder.openSourceOrder', { orderNumber: artwork.reuse.sourceOrderNumber }) }}
+                </a>
+            </div>
+        </div>
+    </div>
+    <div v-else-if="artwork.reorderWithoutData" class="lp-reorder-card is--changed">
+        <mt-icon name="regular-copy" size="20px" class="lp-reorder-card__icon" />
+        <div class="lp-reorder-card__main">
+            <p class="lp-reorder-card__title">
+                {{ $t('ld-proba.reorder.withoutData', { orderNumber: artwork.reorderWithoutData.sourceOrderNumber || '–' }) }}
+            </p>
+            <div v-if="artwork.reorderWithoutData.sourceOrderNumber" class="lp-reorder-card__links">
+                <router-link :to="sourceSearch(artwork.reorderWithoutData.sourceOrderNumber)" :title="$tc('ld-proba.reorder.openSourceHelp')">
+                    {{ $tc('ld-proba.reorder.openSource') }}
+                </router-link>
             </div>
         </div>
     </div>
@@ -155,7 +201,11 @@ export default {
                     <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
                         <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
                         <lp-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
+                        <lp-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
                         <div>{{ file.fileName }} <span class="lp-muted">· {{ size(file.size) }}</span></div>
+                        <div v-if="file.source === 'reorder' && artwork.reuse" class="lp-muted">
+                            {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
+                        </div>
                         <div class="lp-muted">
                             {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
                         </div>
@@ -373,6 +423,31 @@ export default {
             return (this.currentFile?.spotColors || []).map((spot) => (typeof spot === 'string' ? spot : spot.name)).join(', ');
         },
 
+        /** Bestellnummer der Quelle für den Chip (mit oder ohne übernommene Daten) */
+        reorderNumber() {
+            return this.artwork.reuse?.sourceOrderNumber || this.artwork.reorderWithoutData?.sourceOrderNumber || null;
+        },
+
+        reuseLine() {
+            const r = this.artwork.reuse;
+
+            return this.$t('ld-proba.reorder.reused', {
+                orderNumber: r.sourceOrderNumber,
+                position: r.sourcePosition ?? '–',
+                version: r.sourceVersionNumber,
+                fileName: r.fileName,
+            });
+        },
+
+        changedFields() {
+            const changed = this.artwork.reuse?.changed || [];
+            if (!changed.length) {
+                return this.$tc('ld-proba.reorder.changedUnknown');
+            }
+
+            return changed.map((field) => this.known('ld-proba.reorder.field.' + field, field)).join(', ');
+        },
+
         destinationLine() {
             const d = this.artwork.destination;
             if (!d.target) {
@@ -508,7 +583,19 @@ export default {
                 });
             }
 
+            const key = 'ld-proba.file.logAction.' + String(entry.action).replace(/\./g, '_');
+            if (this.$te(key)) {
+                const orderNumber = entry.newValue?.sourceOrderNumber || entry.newValue?.reuse?.sourceOrderNumber;
+
+                return orderNumber ? this.$t(key + 'From', { orderNumber }) : this.$tc(key);
+            }
+
             return entry.action;
+        },
+
+        /** Quell-Akte: Archiv mit Suche nach der Bestellnummer (die Akte der Quelle hat keine eigene ID im Vertrag) */
+        sourceSearch(orderNumber) {
+            return { name: WORKSPACE_ROUTE, params: { area: ARCHIVE_AREA }, query: { term: orderNumber } };
         },
 
         size(bytes) {

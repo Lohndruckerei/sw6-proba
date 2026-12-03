@@ -7,6 +7,8 @@ import { CHECK_STATE, STATUS_STATE } from '../../status';
  * Suche, Sortierung und Seiten. Der Zustand steht in der Adresse (query), damit „Zurück“ aus der Akte und Links
  * (z. B. der Kundenservice-Hinweis mit ?urgency=customer_service) genau diese Liste wieder öffnen.
  * Eine Hauptaktion je Zeile: „Akte öffnen“.
+ * Q49: Chip „Nachbestellung aus …“ in allen Bereichen (queueItem.reuse); in der Freigabe zusätzlich markierte Zeile
+ * und Hinweis, damit übernommene Daten nicht unbemerkt an die Produktion gehen.
  */
 export default {
     template: `
@@ -90,7 +92,7 @@ export default {
                     <tr
                         v-for="item in items"
                         :key="item.artworkId"
-                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue' }"
+                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe' }"
                     >
                         <td>
                             <div class="lp-namecell">
@@ -101,6 +103,17 @@ export default {
                                     <small>{{ customerLine(item) }}</small>
                                     <small>{{ $t('ld-proba.queue.orderedAt', { date: formatDate(item.order.orderDate) }) }}</small>
                                 </div>
+                            </div>
+                            <lp-chip
+                                v-if="item.reuse && item.reuse.sourceOrderNumber"
+                                class="lp-queue__chip lp-reorder-chip"
+                                color="c3"
+                                icon="regular-copy"
+                                :label="$t('ld-proba.reorder.chip', { orderNumber: item.reuse.sourceOrderNumber })"
+                                :title="$tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.chipChangedHelp' : 'ld-proba.reorder.chipHelp')"
+                            />
+                            <div v-if="item.reuse && area === 'freigabe'" class="lp-queue__reorder">
+                                {{ $tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.listChanged' : 'ld-proba.reorder.listReview') }}
                             </div>
                         </td>
                         <td>
