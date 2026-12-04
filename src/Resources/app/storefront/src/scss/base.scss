@@ -27,7 +27,7 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-upload .btn:focus-visible { box-shadow: $lp-focus; }
 .lp-upload__drop-icon { display: inline-flex; line-height: 1; color: $lp-brand; }
 /* Gleiche Mindesthöhe beim Laden und fertig: die Seite springt nicht (Wunsch Theme 04.12.) */
-.lp-upload__drop { min-height: 11.5rem; align-content: center; }
+.lp-upload__drop { min-height: 12.5rem; align-content: center; }
 .lp-upload__drop--loading:hover { border-color: $sw-border-color; background: var(--bs-tertiary-bg); }
 .lp-upload__drop-text { margin: 0; font-weight: 600; }
 .lp-upload__hint { margin: 0; font-size: .8125rem; color: var(--bs-secondary-color); max-width: 42rem; }
