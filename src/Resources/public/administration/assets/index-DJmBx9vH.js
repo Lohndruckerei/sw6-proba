@@ -1,4 +1,4 @@
-import{f as u,a as c,p as m}from"./api-COFxZPzj.js";import{C as f,S as h}from"./status-DRGHm7l_.js";import{d as k,W as v}from"./ld-proba-CE_LJfw-.js";const p={ok:"ok",warning:"warn",error:"err",not_checked:"off"},b={queued:"off",done:null,failed:"err",skipped:"off"},w={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},g={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},y={template:`
+import{f as u,a as c,p as m}from"./api-COFxZPzj.js";import{C as f,S as h}from"./status-DRGHm7l_.js";import{d as k,W as v}from"./ld-proba-B6_vRN9I.js";const p={ok:"ok",warning:"warn",error:"err",not_checked:"off"},b={queued:"off",done:null,failed:"err",skipped:"off"},w={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},g={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},y={template:`
 <div class="lp-artwork-file">
     <div class="lp-header">
         <div class="lp-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
