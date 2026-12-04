@@ -79,6 +79,8 @@
             <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\PagesCheck"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\ContextTokenSubscriber"/>
+        <!-- Testbericht F4: im Warenkorb statt roter Shopware-Meldung der neutrale Hinweis von Proba -->
+        <service id="Lohndruckerei\Proba\Subscriber\CartArtworkNoticeSubscriber"/>
 
         <!-- Warenkorb: Lieferweg, Aufteilung, Kundenfreigaben, Bestellsperre -->
         <service id="Lohndruckerei\Proba\Service\Cart\CartArtworkService">
