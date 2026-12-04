@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -49,6 +49,12 @@ info:
     bzw. `reorderWithoutData` {sourceOrderNumber, sourceLineItemId}; Listen `reuse` {sourceOrderNumber, sameTarget} für den
     Chip „Nachbestellung aus …“; Version mit `source` `reorder` (Datei der Quelle, gleicher Name und sha256). Protokoll
     `artwork.reused` bzw. `artwork.reorder_without_data`. Nur Ergänzungen.
+    **0.11 (Zurück aus der Produktion, Q50, Opus-Vertrag 0.8, Benutzer 2026-12-04)**: Akte `productionReturn`
+    {returnedAt, stationName, jobNumber, reasonCode, reason, actorName, versionId, versionNumber, count} oder null; Listen
+    `productionReturn` {stationName, reason, returnedAt} für den Chip „Zurück aus der Produktion“, solange die Position
+    nicht wieder übergeben ist. Status `released` → `manual_review` mit reason `production_data_error`. Protokoll
+    `artwork.production_returned` bzw. `artwork.production_return_ignored` (Version nicht mehr aktuell, Position nicht
+    übergeben). Nur Ergänzungen.
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
