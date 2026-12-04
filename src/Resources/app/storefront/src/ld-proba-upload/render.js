@@ -44,7 +44,7 @@ export function renderShell({ formats, options, t, locale, dataOption = null, fa
     <div class="lp-upload__drop" data-lp-drop>
         <span class="lp-upload__drop-icon" aria-hidden="true">⇪</span>
         <p class="lp-upload__drop-text">${esc(t('drop'))}</p>
-        <button type="button" class="btn btn-outline-primary btn-sm" data-lp-choose aria-describedby="${esc(inputId)}-hint">${esc(t('choose'))}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-lp-choose aria-describedby="${esc(inputId)}-hint">${esc(t('choose'))}</button>
         <input type="file" id="${esc(inputId)}" class="lp-sr" tabindex="-1" aria-hidden="true" accept="${esc(acceptAttribute(formats))}" data-lp-input>
         <p class="lp-upload__hint" id="${esc(inputId)}-hint">
             ${esc(t('formats', { formats: formatList(formats, t) }))} · ${esc(t('maxSize', { size: formatBytes(options.maxSize, locale) }))}<br>
@@ -120,20 +120,20 @@ export function renderItem(entry, ctx) {
     const uploading = entry.status === 'uploading';
     const actions = [];
     if (entry.status === 'interrupted') {
-        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-choose aria-label="${esc(t('chooseAgainLabel', { name: entry.name }))}">${esc(t('chooseAgain'))}</button>`);
-        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('discardLabel', { name: entry.name }))}">${esc(t('discard'))}</button>`);
+        actions.push(`<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-choose aria-label="${esc(t('chooseAgainLabel', { name: entry.name }))}">${esc(t('chooseAgain'))}</button>`);
+        actions.push(`<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('discardLabel', { name: entry.name }))}">${esc(t('discard'))}</button>`);
         return renderRow(entry, ctx, line, '', external, actions);
     }
     if (entry.code === 'tooLarge') {
         // Über der Größengrenze den anderen Lieferweg vorschlagen (U5)
-        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-suggest-external>${esc(t('delivery.suggestExternal'))}</button>`);
+        actions.push(`<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-suggest-external>${esc(t('delivery.suggestExternal'))}</button>`);
     }
     if (entry.status === 'failed' && entry.code !== 'tooLarge' && entry.code !== 'format') {
-        actions.push(`<button type="button" class="btn btn-link btn-sm" data-lp-retry="${esc(entry.id)}" aria-label="${esc(t('retryLabel', { name: entry.name }))}">${esc(t('retry'))}</button>`);
+        actions.push(`<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-retry="${esc(entry.id)}" aria-label="${esc(t('retryLabel', { name: entry.name }))}">${esc(t('retry'))}</button>`);
     }
     actions.push(uploading
-        ? `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
-        : `<button type="button" class="btn btn-link btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
+        ? `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
+        : `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
     const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) + renderContour(entry, ctx) + renderPages(entry, ctx) + renderPreviewToggle(entry, ctx) : '');
     return renderRow(entry, ctx, line, below, external, actions);
 }

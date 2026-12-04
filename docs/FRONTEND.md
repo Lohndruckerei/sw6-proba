@@ -10,6 +10,10 @@ in `contract/fixtures/` (Fake-Antworten im JS, abschaltbar).
 - Wortwahl für Kunden: „Druckdaten“, „hochladen“, „Schneidlinie“, kein Fachjargon ohne Erklärung. Texte de-DE und en-GB.
 - Barrierefrei: per Tastatur bedienbar, Status nie nur als Farbe (Symbol + Text), Fortschritt mit `aria-live`.
 - Optik aus LdTheme (Storefront-Theme); keine eigenen Farben außerhalb der Theme-Variablen.
+- Upload-Box (Shop-CI, abgestimmt mit Theme 04.12.): Überschrift `$sw-font-family-headline`, Rahmen `$sw-border-color`,
+  Text `$sw-text-color`, gestrichelte Ablage mit leichtem Hover und Fokusring in `$sw-color-brand-primary`,
+  Radius `var(--bs-border-radius)`; „Datei auswählen“ `btn btn-primary`, Zeilenaktionen `btn btn-outline-secondary`.
+  Proba ändert keine Theme-Klassen; in der breiten Kaufbox (`ld-pd-buy-wide`, Design V3) nutzt der Hinweis die volle Breite.
 
 ## Stand (2026-11-30, Version 0.2.0)
 Erledigt und im Shop getestet: F1–F8, die Link-Seite „Neue Daten hochladen“ (K1) und die Freigabeseite des
@@ -30,7 +34,7 @@ Antwort von `approval`), bis dahin bleibt das Feld leer.
 | Schritt | Inhalt | Anforderungen |
 |---|---|---|
 | F5 | Upload im Mensura-Konfigurator (optionaler Block, Twig-Block von Mensura), Sollwerte aus der Konfiguration, Schnellprüfung erneut bei Änderung (`/ld-proba/quick-check`, entprellt), `uploadIds` mit „In den Warenkorb“ | V1, S2 |
-| F6 | Vorschau: PDF über pdf.js, JPG/PNG direkt, sonst Platzhalter mit Maßen. Linien für Endformat, Beschnitt, Sicherheitsabstand; Ereignis `ldProba:preview` für die Teilungsvorschau von Mensura | V2 |
+| F6 | Vorschau: PDF über pdf.js, JPG/PNG direkt, sonst Platzhalter mit Maßen. Linien für Endformat, Beschnitt, Sicherheitsabstand; Ereignis `ldProba:preview` für die Teilungsvorschau von Mensura; auf `ldMensura:previewRequest` { productId } sendet der Konfigurator-Baustein den letzten Stand erneut (vorerst Seite 1, später je Motiv) | V2 |
 | F7 | Aufteilung mehrseitiger Daten: Vorschlag bestätigen (`even`) oder Stückzahl je Seite eintragen (`manual`), Summe live geprüft. Bei Unstimmigkeit zu Farbigkeit/Seiten (`mode: ask`) die Frage mit Antwortknöpfen stellen | M1–M5 |
 | F8 | Schneidlinie: bei `cutContour.status = choose` Auswahl der gefundenen Volltonfarben (mit Farbmuster und Vorschau), bei `missing` Hinweis mit Anleitung | S7, V3 |
 

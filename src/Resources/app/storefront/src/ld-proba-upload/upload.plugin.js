@@ -27,7 +27,7 @@
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
 import { PROBA_LINK_ARTWORK } from './link.js';
-import { DEFAULT_SAFETY_MM, previewDetail, PROBA_PREVIEW } from './preview.js';
+import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
 import { renderPdfPage } from './pdf-render.js';
 import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
@@ -161,6 +161,17 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             timer = window.setTimeout(() => this.recheck(), this.options.recheckDelayMs);
         });
         document.addEventListener(MENSURA_CART_ADDED, (e) => this.attachToCart(e.detail || {}));
+        // Mensura fragt die Vorschau nach (Teilungsvorschau lädt später): letzten Stand erneut senden
+        document.addEventListener(MENSURA_PREVIEW_REQUEST, (e) => {
+            const detail = previewReply(e.detail || {}, { productId: this.options.productId, last: this.lastPreviewDetail });
+            if (detail) document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail }));
+        });
+    }
+
+    /** ldProba:preview senden und für Nachfragen merken. */
+    emitPreview(detail) {
+        this.lastPreviewDetail = detail;
+        document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail }));
     }
 
     /** Fertige Datei gegen die aktuelle Konfiguration neu prüfen (veraltete Antworten werden verworfen). */
@@ -691,7 +702,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const detail = previewDetail(done.upload, {
             storefrontUrl: this.options.storefrontUrl, productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null,
         });
-        if (detail) document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail: { ...detail, imageUrl: src, imageSource: 'pdf' } }));
+        if (detail) this.emitPreview({ ...detail, imageUrl: src, imageSource: 'pdf' });
     }
 
     renderList() {
@@ -724,9 +735,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (key !== this.lastPreview) {
             // Für Mensura (Teilungsvorschau F17): Bild und Maße der aktuellen Datei, null = keine Datei mehr
             this.lastPreview = key;
-            document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail: preview || {
+            this.emitPreview(preview || {
                 uploadId: null, productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null,
-            } }));
+            });
         }
         if (this.onLinkPage) {
             // Für die Link-Seite: „Neue Daten senden“ erst mit fertiger Datei und bestätigten Hinweisen

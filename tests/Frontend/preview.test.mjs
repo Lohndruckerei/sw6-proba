@@ -106,3 +106,14 @@ test('Vertrag 0.4: Sicherheitsabstand je Seite aus dem Prüfprofil geht vor dem 
     assert.match(P.renderPreview(old, ctx), /Sicherheitsabstand 3 mm/, 'ohne Wert: Standard');
 });
 
+
+test('Nachfrage ldMensura:previewRequest: letzter Stand, fremdes Produkt ignoriert', () => {
+    assert.equal(P.MENSURA_PREVIEW_REQUEST, 'ldMensura:previewRequest');
+    const last = P.previewDetail(fx.uploads.pdfOk, { productId: 'p1', storefrontUrl: 'http://shop.test/de' });
+    const reply = P.previewReply({ productId: 'p1' }, { productId: 'p1', last });
+    assert.deepEqual(reply, last);
+    assert.notEqual(reply, last, 'Kopie, nicht derselbe Gegenstand');
+    assert.equal(P.previewReply({ productId: 'p2' }, { productId: 'p1', last }), null);
+    assert.deepEqual(P.previewReply({}, { productId: 'p1', last }), last, 'ohne productId: antworten');
+    assert.deepEqual(P.previewReply({ productId: 'p1' }, { productId: 'p1' }), { uploadId: null, productId: 'p1', lineItemId: null });
+});

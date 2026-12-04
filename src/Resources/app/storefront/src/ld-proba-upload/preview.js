@@ -7,11 +7,14 @@
  * data-lp-preview-pdf und wird beim Aufklappen ersetzt), sonst Platzhalter mit Maßen.
  *
  * Ereignis an Mensura (Teilungsvorschau F17): `ldProba:preview` auf document,
- * detail { uploadId, productId, lineItemId, page, pages, imageUrl, trimMm, bleedMm, mediaMm }.
+ * detail { uploadId, productId, lineItemId, page, pages, imageUrl, trimMm, bleedMm, mediaMm, safetyMm }.
+ * Fragt Mensura nach (`ldMensura:previewRequest` { productId }, z. B. wenn die Teilungsvorschau später geladen wird),
+ * sendet der Konfigurator-Baustein dieses Produkts den zuletzt gesendeten Stand erneut (previewReply). Vorerst Seite 1.
  */
 import { esc } from './render.js';
 
 export const PROBA_PREVIEW = 'ldProba:preview';
+export const MENSURA_PREVIEW_REQUEST = 'ldMensura:previewRequest';
 /** Sicherheitsabstand, wenn die Seite keinen Wert mitbringt (mm, innen am Endformat). Ab Vertrag 0.4 kommt er aus
  *  dem Prüfprofil je Material: pageList[].safetyMm. */
 export const DEFAULT_SAFETY_MM = 3;
@@ -125,4 +128,14 @@ export function previewDetail(upload, { storefrontUrl = '', productId = null, li
         imageUrl: imageUrl(upload, { storefrontUrl, page }), trimMm: info.trimMm, bleedMm: info.bleedMm, mediaMm: info.mediaMm,
         safetyMm: info.safetyMm ?? DEFAULT_SAFETY_MM,
     };
+}
+
+/**
+ * Antwort auf ldMensura:previewRequest: der zuletzt gesendete detail (bei PDF mit dem gezeichneten Bild), ohne Datei
+ * { uploadId: null }. null = Anfrage gilt einem anderen Produkt.
+ */
+export function previewReply(request, { productId = null, last = null } = {}) {
+    const wanted = request?.productId || null;
+    if (wanted && productId && wanted !== productId) return null;
+    return last ? { ...last } : { uploadId: null, productId, lineItemId: null };
 }
