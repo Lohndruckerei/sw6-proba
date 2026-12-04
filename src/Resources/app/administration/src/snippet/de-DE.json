@@ -339,7 +339,15 @@
                 "artwork_reused": "Nachbestellung: Druckdaten übernommen",
                 "artwork_reusedFrom": "Nachbestellung: Druckdaten übernommen aus Bestellung {orderNumber}",
                 "artwork_reorder_without_data": "Nachbestellung ohne Druckdaten: nichts übernommen",
-                "artwork_reorder_without_dataFrom": "Nachbestellung aus Bestellung {orderNumber} ohne freigegebene Druckdaten: nichts übernommen"
+                "artwork_reorder_without_dataFrom": "Nachbestellung aus Bestellung {orderNumber} ohne freigegebene Druckdaten: nichts übernommen",
+                "artwork_production_returned": "Zurück aus der Produktion: Daten fehlerhaft",
+                "artwork_production_returnedFrom": "Zurück aus der Produktion ({stationName}): Daten fehlerhaft",
+                "artwork_production_return_ignored": "Rückmeldung aus der Produktion nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)",
+                "artwork_production_return_ignoredFrom": "Rückmeldung aus der Produktion ({stationName}) nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)"
+            },
+            "logReason": {
+                "production_data_error": "Daten fehlerhaft (Rückmeldung aus der Produktion)",
+                "reorder_reused": "Nachbestellung: Druckdaten übernommen"
             }
         },
         "action": {
@@ -783,6 +791,17 @@
                 "duplicate": "Steht schon weiter oben und wird nur einmal gespeichert.",
                 "duplicateStandard": "Steht schon im Standardprofil und kommt dort ohnehin."
             }
+        },
+        "productionReturn": {
+            "chip": "Zurück aus der Produktion",
+            "chipHelp": "Die Produktion hat die Druckdaten als fehlerhaft zurückgemeldet. Bitte sichten: Fehlermeldung an den Kunden, selbst korrigieren oder wieder freigeben. Der Kunde wurde nicht automatisch informiert.",
+            "title": "Zurück aus der Produktion ({station}): Daten fehlerhaft",
+            "titleAgain": "Zurück aus der Produktion ({station}): Daten fehlerhaft – bereits {count}-mal",
+            "meta": "Gemeldet von {who} am {date} · Job {job} · Version {version}",
+            "todo": "Bitte sichten: Fehlermeldung an den Kunden, selbst korrigieren oder wieder freigeben und übergeben. Der Kunde wurde nicht automatisch informiert.",
+            "done": "Erledigt: Die Position wurde danach wieder an die Produktion übergeben.",
+            "unknownStation": "Produktion",
+            "unknownActor": "Produktion"
         },
         "reorder": {
             "chip": "Nachbestellung aus {orderNumber}",

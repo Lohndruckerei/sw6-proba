@@ -13,6 +13,9 @@ import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
  * Q49 (Admin-API 0.10): Nachbestellung mit übernommenen Druckdaten (`reuse`) bzw. ohne Daten (`reorderWithoutData`)
  * als Chip in der Kopfkarte und Hinweiskarte oben; Versionen mit Quelle `reorder`; Protokoll artwork.reused bzw.
  * artwork.reorder_without_data. Die Übergabe bleibt ein Klick des Mitarbeiters (Hinweis auch im Übergabe-Dialog).
+ * Q50 (Admin-API 0.11): Rückmeldung „Daten fehlerhaft“ aus der Produktion (`productionReturn`) als Status-Hinweis in der
+ * Kopfkarte (solange nicht wieder übergeben) und Hinweiskarte oben (Station, Grund, wer, wann, Version); Protokoll
+ * artwork.production_returned bzw. artwork.production_return_ignored.
  */
 const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
 const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
@@ -35,6 +38,13 @@ export default {
                     icon="regular-copy"
                     :label="$t('ld-proba.reorder.chip', { orderNumber: reorderNumber })"
                     :title="$tc('ld-proba.reorder.chipHelp')"
+                />
+                <lp-status
+                    v-if="returnOpen"
+                    class="lp-return-status"
+                    state="warn"
+                    :label="$tc('ld-proba.productionReturn.chip')"
+                    :title="$tc('ld-proba.productionReturn.chipHelp')"
                 />
             </p>
             <div class="lp-header__meta">
@@ -59,6 +69,17 @@ export default {
             <div class="lp-header__stat" :class="{ 'is--warn': dueWarn }">
                 <span>{{ $tc('ld-proba.file.stat.due') }}</span><b>{{ artwork.dueDate ? date(artwork.dueDate) : '–' }}</b>
             </div>
+        </div>
+    </div>
+
+    <div v-if="artwork.productionReturn" class="lp-reorder-card lp-return-card" :class="{ 'is--changed': returnOpen }">
+        <mt-icon name="regular-exclamation-triangle" size="20px" class="lp-reorder-card__icon" />
+        <div class="lp-reorder-card__main">
+            <p class="lp-reorder-card__title">{{ returnLine }}</p>
+            <p v-if="artwork.productionReturn.reason">{{ artwork.productionReturn.reason }}</p>
+            <p class="lp-muted">{{ returnMeta }}</p>
+            <p v-if="returnOpen" class="lp-reorder-card__changed">{{ $tc('ld-proba.productionReturn.todo') }}</p>
+            <p v-else class="lp-muted">{{ $tc('ld-proba.productionReturn.done') }}</p>
         </div>
     </div>
 
@@ -332,7 +353,7 @@ export default {
                         <li v-for="(entry, index) in artwork.log" :key="index">
                             <strong>{{ logAction(entry) }}</strong>
                             <span class="lp-muted"> · {{ entry.actor }} · {{ dateTime(entry.createdAt) }}</span>
-                            <div v-if="entry.reason">{{ entry.reason }}</div>
+                            <div v-if="entry.reason">{{ known('ld-proba.file.logReason.' + entry.reason, entry.reason) }}</div>
                         </li>
                     </ul>
                 </details>
@@ -426,6 +447,31 @@ export default {
         /** Bestellnummer der Quelle für den Chip (mit oder ohne übernommene Daten) */
         reorderNumber() {
             return this.artwork.reuse?.sourceOrderNumber || this.artwork.reorderWithoutData?.sourceOrderNumber || null;
+        },
+
+        /** Rückmeldung aus der Produktion noch offen (Position nicht wieder übergeben) */
+        returnOpen() {
+            return !!this.artwork.productionReturn && !['released', 'exchange_requested'].includes(this.artwork.status);
+        },
+
+        returnLine() {
+            const r = this.artwork.productionReturn;
+            const station = r.stationName || this.$tc('ld-proba.productionReturn.unknownStation');
+
+            return r.count > 1
+                ? this.$t('ld-proba.productionReturn.titleAgain', { station, count: r.count })
+                : this.$t('ld-proba.productionReturn.title', { station });
+        },
+
+        returnMeta() {
+            const r = this.artwork.productionReturn;
+
+            return this.$t('ld-proba.productionReturn.meta', {
+                who: r.actorName || this.$tc('ld-proba.productionReturn.unknownActor'),
+                date: this.dateTime(r.returnedAt),
+                job: r.jobNumber || '–',
+                version: r.versionNumber ?? '–',
+            });
         },
 
         reuseLine() {
@@ -586,8 +632,9 @@ export default {
             const key = 'ld-proba.file.logAction.' + String(entry.action).replace(/\./g, '_');
             if (this.$te(key)) {
                 const orderNumber = entry.newValue?.sourceOrderNumber || entry.newValue?.reuse?.sourceOrderNumber;
+                const stationName = entry.newValue?.stationName;
 
-                return orderNumber ? this.$t(key + 'From', { orderNumber }) : this.$tc(key);
+                return orderNumber || stationName ? this.$t(key + 'From', { orderNumber, stationName }) : this.$tc(key);
             }
 
             return entry.action;

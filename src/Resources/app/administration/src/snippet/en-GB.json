@@ -339,7 +339,15 @@
                 "artwork_reused": "Reorder: print data taken over",
                 "artwork_reusedFrom": "Reorder: print data taken over from order {orderNumber}",
                 "artwork_reorder_without_data": "Reorder without print data: nothing taken over",
-                "artwork_reorder_without_dataFrom": "Reorder from order {orderNumber} without approved print data: nothing taken over"
+                "artwork_reorder_without_dataFrom": "Reorder from order {orderNumber} without approved print data: nothing taken over",
+                "artwork_production_returned": "Returned from production: artwork faulty",
+                "artwork_production_returnedFrom": "Returned from production ({stationName}): artwork faulty",
+                "artwork_production_return_ignored": "Production feedback not applied (item not handed over or version outdated)",
+                "artwork_production_return_ignoredFrom": "Production feedback ({stationName}) not applied (item not handed over or version outdated)"
+            },
+            "logReason": {
+                "production_data_error": "Artwork faulty (feedback from production)",
+                "reorder_reused": "Reorder: artwork reused"
             }
         },
         "action": {
@@ -783,6 +791,17 @@
                 "duplicate": "Already listed above and saved only once.",
                 "duplicateStandard": "Already in the default profile and added from there anyway."
             }
+        },
+        "productionReturn": {
+            "chip": "Returned from production",
+            "chipHelp": "Production reported the artwork as faulty. Please review: send an error message to the customer, correct it yourself or approve again. The customer was not notified automatically.",
+            "title": "Returned from production ({station}): artwork faulty",
+            "titleAgain": "Returned from production ({station}): artwork faulty – {count} times so far",
+            "meta": "Reported by {who} on {date} · job {job} · version {version}",
+            "todo": "Please review: send an error message to the customer, correct it yourself or approve and hand over again. The customer was not notified automatically.",
+            "done": "Done: the item was handed over to production again afterwards.",
+            "unknownStation": "Production",
+            "unknownActor": "production"
         },
         "reorder": {
             "chip": "Reorder from {orderNumber}",
