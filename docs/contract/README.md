@@ -63,6 +63,7 @@ Partnerportal und Apps.
 | `fixtures/upload/pdf-3-seiten-30-stueck.json` | 3 Seiten, 30 Stück → Vorschlag 3 × 10 zum Bestätigen |
 | `fixtures/upload/pdf-freiform-konturfarbe-unklar.json` | Freiformschnitt, zwei Volltonfarben, keine eindeutig → Kunde wählt |
 | `fixtures/upload/pdf-freiform-ohne-kontur.json` | Freiformschnitt ohne Volltonfarbe → Fehler mit Anleitung |
+| `fixtures/upload/pdf-bohrungen-4.json` | ab 0.8: PDF mit Volltonfarbe „Bohrung“, 4 Bohrungen Ø 5 mm gezählt (`contours.hole`) |
 | `fixtures/upload/jpg-aufloesung-gering.json` | Banner-Foto mit 30 dpi und RGB: Hinweise mit Kundenfreigabe; 10 mm Beschnitt wird ergänzt |
 | `fixtures/upload/pdf-4-4-nur-vorderseite.json` | Flyer 4/4 gewählt, aber nur 1 Seite → Frage an den Kunden (`mode: ask`) |
 | `fixtures/upload/zip-uebernahme-offener-daten.json` | „Übernahme offener Daten“: ZIP ohne Vorprüfung |

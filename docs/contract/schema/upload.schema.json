@@ -182,6 +182,23 @@
         }
       }
     },
+    "contours": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "ab 0.8: Konturen zählen (Bohrungen für den Preis in Mensura, I8 b; Schneidlinie als Hinweis). Nur PDF; null = nicht ausgewertet (kein PDF, nicht lesbar). Gleich im Payload ldProba.contours der Position.",
+      "properties": {
+        "hole": {
+          "$ref": "#/$defs/contourCount",
+          "description": "Bohrkontur: Volltonfarbe mit Bohr-Namen (Liste im Prüfprofil), nur Linie"
+        },
+        "cut": {
+          "$ref": "#/$defs/contourCount",
+          "description": "Schneidlinie (Name wie cut.contour bzw. die gewählte cutContourColor)"
+        }
+      }
+    },
     "preview": {
       "type": "object",
       "properties": {
@@ -401,6 +418,100 @@
           "type": "boolean",
           "default": false,
           "description": "Hinweis muss der Kunde ausdrücklich bestätigen (RGB, Auflösung < 72 dpi …), KONZEPT S9"
+        }
+      }
+    },
+    "contourCount": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Zählung einer Konturart. null = keine passende Volltonfarbe in der Datei.",
+      "required": [
+        "count",
+        "color",
+        "closed",
+        "open",
+        "pages",
+        "warnings"
+      ],
+      "properties": {
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Konturen je Stück (geschlossene Konturen eines Motivs; bei 4/4 nur Vorderseiten). null = Farbe gefunden, aber nicht sicher zählbar (dann gilt die manuelle Eingabe)."
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "erkannte Volltonfarbe (Name wie in spotColors)"
+        },
+        "closed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "geschlossene Konturen in der ganzen Datei"
+        },
+        "open": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "offene Linienstücke, die sich nicht zu einer Kontur schließen ließen (Toleranz 0,1 mm)"
+        },
+        "pages": {
+          "type": "array",
+          "description": "je Seite mit dieser Farbe",
+          "items": {
+            "type": "object",
+            "required": [
+              "page",
+              "count"
+            ],
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "diameters": {
+          "type": "array",
+          "description": "nur hole: Durchmesser je Bohrung in mm (Mittel aus Breite und Höhe der Kontur, auf 0,1 mm), Reihenfolge wie in der Datei; Seite 1 bzw. erstes Motiv",
+          "items": {
+            "type": "object",
+            "required": [
+              "diameterMm",
+              "round"
+            ],
+            "properties": {
+              "diameterMm": {
+                "type": "number"
+              },
+              "round": {
+                "type": "boolean",
+                "description": "Breite und Höhe weichen höchstens 0,2 mm voneinander ab"
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Schlüssel der Hinweise aus PRUEFREGELN.md (z. B. hole.open, hole.filled, hole.not_round, hole.count_differs, hole.count_mismatch); Text und Status stehen in quickCheck.results"
         }
       }
     }

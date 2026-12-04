@@ -37,6 +37,7 @@ Antwort von `approval`), bis dahin bleibt das Feld leer.
 | F6 | Vorschau: PDF über pdf.js, JPG/PNG direkt, sonst Platzhalter mit Maßen. Linien für Endformat, Beschnitt, Sicherheitsabstand; Ereignis `ldProba:preview` für die Teilungsvorschau von Mensura; auf `ldMensura:previewRequest` { productId } sendet der Konfigurator-Baustein den letzten Stand erneut (vorerst Seite 1, später je Motiv) | V2 |
 | F7 | Aufteilung mehrseitiger Daten: Vorschlag bestätigen (`even`) oder Stückzahl je Seite eintragen (`manual`), Summe live geprüft. Bei Unstimmigkeit zu Farbigkeit/Seiten (`mode: ask`) die Frage mit Antwortknöpfen stellen | M1–M5 |
 | F8 | Schneidlinie: bei `cutContour.status = choose` Auswahl der gefundenen Volltonfarben (mit Farbmuster und Vorschau), bei `missing` Hinweis mit Anleitung | S7, V3 |
+| F20 | Konturen zählen (Vertrag 0.8, Mensura I8 b): Ergebnis `contours` aus dem Upload als Ereignis `ldProba:analysis` {productId, lineItemId, uploadId, contours} im Konfigurator und Warenkorb; Antwort auf `ldMensura:analysisRequest` {productId} wie beim previewRequest; Hinweise `hole.*` in der Prüfliste | geplant |
 
 ## Später
 - Partnerportal: Status „Warten auf Druckdaten“ mit Upload, Kundenfreigabe von Hinweisen und Korrekturabzügen (Übernahme offener Daten) – mit dem Partnerportal abstimmen

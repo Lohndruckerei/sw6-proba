@@ -1,0 +1,163 @@
+{
+  "id": "0190a1b2c3d4e5f60718293a4b5c6d80",
+  "fileName": "schild-bohrungen-4.pdf",
+  "size": 4823112,
+  "type": "pdf",
+  "pageCount": 1,
+  "pageList": [
+    {
+      "page": 1,
+      "trimMm": {
+        "width": 1000,
+        "height": 700
+      },
+      "bleedMm": {
+        "top": 5,
+        "right": 5,
+        "bottom": 5,
+        "left": 5
+      },
+      "effectiveDpi": null,
+      "safetyMm": 3
+    }
+  ],
+  "colorSpace": "cmyk",
+  "spotColors": [
+    {
+      "name": "Bohrung",
+      "pages": [
+        1
+      ],
+      "alternate": {
+        "space": "cmyk",
+        "values": [
+          1,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "cutContour": null,
+  "contours": {
+    "hole": {
+      "count": 4,
+      "color": "Bohrung",
+      "closed": 4,
+      "open": 0,
+      "pages": [
+        {
+          "page": 1,
+          "count": 4
+        }
+      ],
+      "diameters": [
+        {
+          "diameterMm": 5.0,
+          "round": true,
+          "page": 1
+        },
+        {
+          "diameterMm": 5.0,
+          "round": true,
+          "page": 1
+        },
+        {
+          "diameterMm": 5.0,
+          "round": true,
+          "page": 1
+        },
+        {
+          "diameterMm": 5.2,
+          "round": true,
+          "page": 1
+        }
+      ],
+      "warnings": []
+    },
+    "cut": null
+  },
+  "preview": {
+    "browser": true,
+    "server": false,
+    "fileUrl": "/ld-proba/upload/0190a1b2c3d4e5f60718293a4b5c6d80/file"
+  },
+  "quickCheck": {
+    "status": "ok",
+    "results": [
+      {
+        "key": "file.type",
+        "status": "ok",
+        "message": "PDF erkannt."
+      },
+      {
+        "key": "format.size",
+        "status": "ok",
+        "message": "Format passt: 1000 × 700 mm.",
+        "value": {
+          "widthMm": 1000,
+          "heightMm": 700
+        },
+        "expected": {
+          "widthMm": 1000,
+          "heightMm": 700
+        }
+      },
+      {
+        "key": "bleed.present",
+        "status": "ok",
+        "message": "Beschnitt 5 mm an allen Seiten vorhanden (Plattenmaterial).",
+        "value": 5,
+        "expected": 5
+      },
+      {
+        "key": "color.space",
+        "status": "ok",
+        "message": "Farbraum CMYK."
+      },
+      {
+        "key": "pages.count",
+        "status": "ok",
+        "message": "1 Seite für 1 Motiv."
+      },
+      {
+        "key": "hole.contour",
+        "status": "ok",
+        "message": "4 Bohrungen erkannt (Volltonfarbe „Bohrung“, Ø 5 mm).",
+        "value": {
+          "count": 4,
+          "diameterMm": [
+            5.0,
+            5.0,
+            5.0,
+            5.2
+          ]
+        },
+        "expected": {
+          "count": 4,
+          "diameterMm": 5
+        }
+      }
+    ]
+  },
+  "pages": {
+    "total": 1,
+    "quantity": 5,
+    "motifs": 1,
+    "perMotif": 5,
+    "mode": "match",
+    "suggestion": [
+      {
+        "uploadId": "0190a1b2c3d4e5f60718293a4b5c6d80",
+        "page": 1,
+        "quantity": 5
+      }
+    ],
+    "sides": 1,
+    "expected": 1,
+    "question": null
+  },
+  "state": "checked",
+  "expiresAt": "2026-12-29T10:00:00+01:00"
+}
