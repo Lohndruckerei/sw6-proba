@@ -190,6 +190,27 @@ try {
 
             return true;
         })(),
+        'opusRerouted' => (function () use ($c, $cmd, $sys) {
+            // Opus 0.8 (Q50): Ereignis wie OpusStepEvent, Proba liest nur getValues()['opus'] und getContext()
+            $event = new class($cmd['values'], $sys) {
+                public function __construct(private readonly array $values, private readonly Context $context)
+                {
+                }
+
+                public function getValues(): array
+                {
+                    return ['opus' => $this->values];
+                }
+
+                public function getContext(): Context
+                {
+                    return $this->context;
+                }
+            };
+            $c->get('event_dispatcher')->dispatch($event, 'opus.step.rerouted');
+
+            return true;
+        })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };

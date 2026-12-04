@@ -1231,6 +1231,78 @@ def test_reorder():
     R.check('übernommene Datei herunterladbar (PDF)', st == 200 and isinstance(raw, bytes) and raw.startswith(b'%PDF'), st)
 
 
+def test_production_return():
+    section('Zurück aus der Produktion: opus.step.rerouted mit toDataCheck (Q50, Opus 0.8)')
+    valid = schema_validator()
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    li = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')
+    st, up = s.upload('folie.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s)
+    if not o:
+        return
+    p = artworks(o['id'])[li]
+    line = p['lineItemId']
+    OPUS_LINES.append(line)
+
+    def values(event_id, version, to_data_check=True):
+        return {'name': 'opus.step.rerouted', 'eventId': event_id, 'occurredAt': '2026-12-04T09:30:00+01:00',
+                'actor': {'type': 'user', 'name': 'Max Muster', 'userId': None}, 'jobId': uuid.uuid4().hex, 'jobNumber': o['orderNumber'] + '-1',
+                'orderId': o['id'], 'lineItemId': line, 'stationName': 'Laminieren', 'note': 'Schnittkontur fehlt',
+                'reroute': {'toStationName': 'Datenprüfung', 'reasonCode': 'data_error', 'reason': 'Daten fehlerhaft: Schnittkontur fehlt',
+                            'toDataCheck': to_data_check, 'versionId': version}}
+
+    ev1 = uuid.uuid4().hex
+    r = kernel({'action': 'opusRerouted', 'values': values(ev1, p['versionId'])})
+    R.check('noch nicht übergeben: nichts geändert', r['ok'] and artworks(o['id'])[li]['status'] == p['status'], r)
+    if artworks(o['id'])[li]['status'] != 'approved':
+        kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
+    ta = kernel({'action': 'target', 'artworkId': p['id']})['result']
+    intern = None if by_ordo(ta) else next((x['id'] for x in ta.get('choices', []) if x['internal']), None)
+    r = kernel({'action': 'release', 'artworkId': p['id'], 'versionId': p['versionId'], 'supplierId': intern})
+    R.check('übergeben (released)', r['ok'] and artworks(o['id'])[li]['status'] == 'released', r)
+
+    r = kernel({'action': 'opusRerouted', 'values': values(uuid.uuid4().hex, p['versionId'], to_data_check=False)})
+    R.check('Umleiten ohne toDataCheck: bleibt released', artworks(o['id'])[li]['status'] == 'released', r.get('events'))
+    r = kernel({'action': 'opusRerouted', 'values': values(uuid.uuid4().hex, 'ffff' + p['versionId'][4:])})
+    R.check('fremde Version: bleibt released', artworks(o['id'])[li]['status'] == 'released', r.get('events'))
+
+    ev2 = uuid.uuid4().hex
+    r = kernel({'action': 'opusRerouted', 'values': values(ev2, p['versionId'])})
+    sc = [e for e in r.get('events', []) if e['name'] == 'status_changed' and e['artworkId'] == p['id']]
+    R.check('Rückmeldung: released → manual_review, status_changed (production_data_error)', artworks(o['id'])[li]['status'] == 'manual_review'
+            and sc and sc[-1]['previousStatus'] == 'released' and sc[-1]['status'] == 'manual_review' and sc[-1].get('reason') == 'production_data_error', sc)
+    R.check('keine Nachricht an den Kunden', not [e for e in r.get('events', []) if e['name'] in ('rejected', 'question')], r.get('events'))
+    r = kernel({'action': 'opusRerouted', 'values': values(ev2, p['versionId'])})
+    R.check('dasselbe Ereignis nochmal: nichts doppelt', not [e for e in r.get('events', []) if e.get('artworkId') == p['id']], r.get('events'))
+
+    akte = kernel({'action': 'artwork', 'artworkId': p['id']}).get('result') or {}
+    pr = akte.get('productionReturn') or {}
+    R.check('Akte: productionReturn (Station, Grund, wer, Version 1, count 1)', pr.get('stationName') == 'Laminieren' and pr.get('reason') == 'Daten fehlerhaft: Schnittkontur fehlt'
+            and pr.get('actorName') == 'Max Muster' and pr.get('versionNumber') == 1 and pr.get('count') == 1 and 'eventIds' not in pr, pr)
+    acts = [x['action'] for x in akte.get('log', [])]
+    R.check('Protokoll: production_returned einmal, production_return_ignored zweimal (nicht übergeben, fremde Version)', acts.count('artwork.production_returned') == 1
+            and acts.count('artwork.production_return_ignored') == 2, acts)
+    R.check('Akte: wieder freigeben erlaubt', 'approve' in akte.get('allowedActions', []), akte.get('allowedActions'))
+    if valid:
+        R.check('Schema Akte (0.11)', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+    lst = kernel({'action': 'list', 'area': 'pruefung', 'request': {'term': o['orderNumber']}}).get('result') or {}
+    row = next((i for i in lst.get('items', []) if i.get('artworkId') == p['id']), {})
+    R.check('Liste Prüfung: Chip productionReturn', (row.get('productionReturn') or {}).get('stationName') == 'Laminieren', row.get('productionReturn'))
+    if valid and lst:
+        R.check('Schema Liste (0.11)', not valid(lst, 'admin-queue.schema.json'), valid(lst, 'admin-queue.schema.json'))
+
+    kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
+    r = kernel({'action': 'release', 'artworkId': p['id'], 'versionId': p['versionId'], 'supplierId': intern})
+    rel = [e for e in r.get('events', []) if e['name'] == 'released']
+    R.check('wieder übergeben ohne neue Datei: released, gleiche versionId', r['ok'] and rel and rel[0].get('versionId') == p['versionId'], r)
+    akte = kernel({'action': 'artwork', 'artworkId': p['id']}).get('result') or {}
+    lst = kernel({'action': 'list', 'area': 'freigabe', 'request': {'term': o['orderNumber']}}).get('result') or {}
+    row = next((i for i in lst.get('items', []) if i.get('artworkId') == p['id']), {})
+    R.check('danach: Akte behält productionReturn, Liste ohne Chip', (akte.get('productionReturn') or {}).get('count') == 1 and row.get('productionReturn') is None, (akte.get('productionReturn'), row))
+
+
 def test_opus():
     section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
     mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
@@ -1447,6 +1519,7 @@ if __name__ == '__main__':
         test_account()
         test_portal()
         test_reorder()
+        test_production_return()
         test_opus()
     finally:
         cleanup()

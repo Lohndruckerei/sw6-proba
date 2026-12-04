@@ -35,6 +35,9 @@ class ProbaArtworkEntity extends Entity
 
     /** @var array<string, mixed>|null */
     protected ?array $reuse = null;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $productionReturn = null;
     protected ?\DateTimeInterface $receivedAt = null;
     protected int $reminderCount = 0;
     protected ?\DateTimeInterface $lastReminderAt = null;
@@ -89,6 +92,22 @@ class ProbaArtworkEntity extends Entity
     public function setReuse(?array $reuse): void
     {
         $this->reuse = $reuse;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getProductionReturn(): ?array
+    {
+        return $this->productionReturn;
+    }
+
+    /**
+     * @param array<string, mixed>|null $productionReturn
+     */
+    public function setProductionReturn(?array $productionReturn): void
+    {
+        $this->productionReturn = $productionReturn;
     }
     public function getReceivedAt(): ?\DateTimeInterface { return $this->receivedAt; }
     public function setReceivedAt(?\DateTimeInterface $receivedAt): void { $this->receivedAt = $receivedAt; }
