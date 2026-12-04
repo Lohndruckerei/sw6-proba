@@ -1,31 +1,39 @@
 /*
  * Proba-Upload im Storefront. Präfix lp-.
  * Gestaltung = Shopware-Theme (LdTheme): Bedienelemente nutzen Bootstrap-Klassen, Farben ausschließlich aus den
- * Theme-Variablen (--bs-*). Hier steht nur das Layout. Kein Admin-Designsystem, keine eigenen Farben.
+ * Theme-Variablen ($sw-* bzw. --bs-*). Hier steht nur das Layout. Kein Admin-Designsystem, keine eigenen Farben.
+ * Upload-Box (Shop-CI, Wunsch Theme 04.12.): Überschrift in $sw-font-family-headline, gestrichelte Ablage in
+ * $sw-border-color mit leichtem Hover in $sw-color-brand-primary, Fokusring wie im Theme, Radius var(--bs-border-radius).
  */
+$lp-brand: $sw-color-brand-primary;
+$lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .lp-line-artwork { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--bs-border-color); }
-.lp-line-artwork__title { font-weight: 700; font-size: .9375rem; margin: 0 0 .5rem; }
+.lp-line-artwork__title { font-family: $sw-font-family-headline; font-weight: 700; font-size: 1rem; color: $sw-text-color; margin: 0 0 .5rem; }
 
 .lp-upload { display: grid; gap: .75rem; }
 .lp-upload__loading, .lp-upload__fake { margin: 0; font-size: .8125rem; color: var(--bs-secondary-color); }
 
 .lp-upload__drop {
     display: grid; justify-items: center; gap: .5rem; padding: 1.25rem 1rem; text-align: center;
-    border: 2px dashed var(--bs-border-color); border-radius: var(--bs-border-radius);
-    background: var(--bs-tertiary-bg);
-    transition: border-color .15s, background-color .15s;
+    border: 2px dashed $sw-border-color; border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg); color: $sw-text-color;
+    transition: border-color .15s, background-color .15s, box-shadow .15s;
 }
-.lp-upload__drop.is-dragover { border-color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+.lp-upload__drop:hover { border-color: $lp-brand; background: rgba($lp-brand, .04); }
+.lp-upload__drop.is-dragover { border-color: $lp-brand; background: rgba($lp-brand, .08); }
+.lp-upload__drop:focus-within { border-color: $lp-brand; box-shadow: $lp-focus; }
+.lp-upload__drop:hover .lp-upload__drop-icon, .lp-upload__drop.is-dragover .lp-upload__drop-icon { color: $lp-brand; }
+.lp-upload .btn:focus-visible { box-shadow: $lp-focus; }
 .lp-upload__drop-icon { font-size: 1.5rem; line-height: 1; color: var(--bs-secondary-color); }
-.lp-upload__drop-text { margin: 0; }
+.lp-upload__drop-text { margin: 0; font-weight: 600; }
 .lp-upload__hint { margin: 0; font-size: .8125rem; color: var(--bs-secondary-color); max-width: 42rem; }
 
 .lp-upload__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .lp-upload__item {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: start;
-    padding: .625rem .75rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius);
+    padding: .625rem .75rem; border: 1px solid $sw-border-color; border-radius: var(--bs-border-radius);
 }
 .lp-upload__item.is-rejected { border-color: var(--bs-danger-border-subtle); background: var(--bs-danger-bg-subtle); }
 .lp-upload__item-icon { font-weight: 700; width: 1.25rem; text-align: center; }
@@ -103,10 +111,12 @@
 .lp-guard__title { margin: 0 0 .25rem; }
 .lp-guard__list { margin: 0; padding-left: 1.125rem; }
 .lp-guard__list a { font-weight: 700; }
-.lp-line-artwork:focus { outline: 2px solid var(--bs-primary); outline-offset: 4px; }
+.lp-line-artwork:focus { outline: 2px solid $lp-brand; outline-offset: 4px; }
 
 /* Konfigurator (F5) */
-.lp-configurator-artwork { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid var(--bs-border-color); }
+.lp-configurator-artwork { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid $sw-border-color; }
+/* Kaufbox in Design V3 breiter (ld-pd-buy-wide): Ablage und Liste nutzen die volle Breite, Hinweis ohne Zeilenbegrenzung */
+.ld-pd-buy-wide .lp-configurator-artwork .lp-upload__hint { max-width: none; }
 .lp-artwork__hint { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }
 
 /* Link-Seite „Neue Druckdaten hochladen“ (K1) */
