@@ -41,7 +41,7 @@ import { checkSummary } from './render-check.js';
 import { createResumeStore, targetKey } from './resume-store.js';
 import { bytesDone, errorCode, uploadFile } from './uploader.js';
 import { allowedFormats } from './validate.js';
-import { esc, progressText, rejectMessage, renderItem, renderShell, translator } from './render.js';
+import { esc, progressText, rejectMessage, renderItem, renderLoading, renderShell, translator } from './render.js';
 
 export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     static options = {
@@ -77,7 +77,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
         this.resumeKey = targetKey(this.options.target);
         this.t = translator(this.options.texts);
-        this.el.innerHTML = `<p class="lp-upload__loading">${esc(this.t('loading'))}</p>`;
+        this.el.innerHTML = renderLoading(this.t);
         this.ready = this.start().catch((e) => {
             this.el.innerHTML = `<div class="alert alert-warning" role="alert">${esc(this.t('loadError'))}</div>`;
             console.error('[LdProbaUpload]', e);

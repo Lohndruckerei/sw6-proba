@@ -34,6 +34,14 @@ const ICON = { queued: '…', uploading: '⇪', done: '✓', failed: '!', reject
 /** Fertige Datei: Symbol und Farbe nach dem Ergebnis der Schnellprüfung (kein grünes ✓ vor einer fehlerhaften Datei). */
 const DONE_CHECK = { ok: ['✓', 'ok'], skipped: ['✓', 'ok'], warning: ['!', 'warning'], error: ['✕', 'error'], not_checked: ['○', 'later'] };
 
+/** Upload-Symbol als Strich-Icon (currentColor, Farbe aus dem Theme), Wunsch Theme 04.12. statt des Zeichens ⇪. */
+export const UPLOAD_ICON = '<svg class="lp-upload__drop-svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
+
+/** Platzhalter beim Laden: schon die gestrichelte Fläche in voller Höhe, damit die Seite nicht springt. */
+export function renderLoading(t) {
+    return `<div class="lp-upload__drop lp-upload__drop--loading" aria-busy="true"><p class="lp-upload__loading">${esc(t('loading'))}</p></div>`;
+}
+
 /** Grundgerüst: Ablagefläche mit Dateiauswahl, Liste, Live-Region. */
 export function renderShell({ formats, options, t, locale, dataOption = null, fake = false, inputId }) {
     // Offene Daten hängen an der Daten-Option der Position, nicht am Format: dann prüfen wir keine Datei automatisch
@@ -42,7 +50,7 @@ export function renderShell({ formats, options, t, locale, dataOption = null, fa
     return `
 <div class="lp-upload">
     <div class="lp-upload__drop" data-lp-drop>
-        <span class="lp-upload__drop-icon" aria-hidden="true">⇪</span>
+        <span class="lp-upload__drop-icon" aria-hidden="true">${UPLOAD_ICON}</span>
         <p class="lp-upload__drop-text">${esc(t('drop'))}</p>
         <button type="button" class="btn btn-primary btn-sm" data-lp-choose aria-describedby="${esc(inputId)}-hint">${esc(t('choose'))}</button>
         <input type="file" id="${esc(inputId)}" class="lp-sr" tabindex="-1" aria-hidden="true" accept="${esc(acceptAttribute(formats))}" data-lp-input>
