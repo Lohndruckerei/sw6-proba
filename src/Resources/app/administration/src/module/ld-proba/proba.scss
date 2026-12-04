@@ -120,6 +120,11 @@
             background: color-mix(in srgb, var(--lp-c3) 8%, transparent);
         }
 
+        // Zurück aus der Produktion (Q50): Balken in Warnfarbe
+        tr.is--return td:first-child {
+            box-shadow: inset 4px 0 0 var(--lp-warn);
+        }
+
         tr.is--reorder td:first-child {
             box-shadow: inset 4px 0 0 var(--lp-c3);
         }
@@ -138,6 +143,17 @@
     &__next {
         margin-top: 4px;
         font-size: 13px;
+    }
+
+    &__return {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        margin-top: 4px;
+        color: var(--lp-warn);
+        font-size: 12px;
+        overflow-wrap: anywhere;
     }
 
     &__reorder {
@@ -859,6 +875,7 @@
     }
 }
 
-.lp-header__title .lp-reorder-chip {
+.lp-header__title .lp-reorder-chip,
+.lp-header__title .lp-return-status {
     margin-left: 8px;
 }

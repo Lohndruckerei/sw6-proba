@@ -9,6 +9,8 @@ import { CHECK_STATE, STATUS_STATE } from '../../status';
  * Eine Hauptaktion je Zeile: „Akte öffnen“.
  * Q49: Chip „Nachbestellung aus …“ in allen Bereichen (queueItem.reuse); in der Freigabe zusätzlich markierte Zeile
  * und Hinweis, damit übernommene Daten nicht unbemerkt an die Produktion gehen.
+ * Q50: Hinweis „Zurück aus der Produktion“ (queueItem.productionReturn, nur solange nicht wieder übergeben) mit
+ * Station und Grund; die Zeile ist wie bei Fristen markiert.
  */
 export default {
     template: `
@@ -92,7 +94,7 @@ export default {
                     <tr
                         v-for="item in items"
                         :key="item.artworkId"
-                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe' }"
+                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn }"
                     >
                         <td>
                             <div class="lp-namecell">
@@ -112,6 +114,10 @@ export default {
                                 :label="$t('ld-proba.reorder.chip', { orderNumber: item.reuse.sourceOrderNumber })"
                                 :title="$tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.chipChangedHelp' : 'ld-proba.reorder.chipHelp')"
                             />
+                            <div v-if="item.productionReturn" class="lp-queue__return">
+                                <lp-status state="warn" :label="$tc('ld-proba.productionReturn.chip')" :title="$tc('ld-proba.productionReturn.chipHelp')" />
+                                <span>{{ returnText(item.productionReturn) }}</span>
+                            </div>
                             <div v-if="item.reuse && area === 'freigabe'" class="lp-queue__reorder">
                                 {{ $tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.listChanged' : 'ld-proba.reorder.listReview') }}
                             </div>
@@ -327,6 +333,13 @@ export default {
     },
 
     methods: {
+        /** Q50: „Laminieren: Daten fehlerhaft …“ (Station und Grund aus Opus) */
+        returnText(r) {
+            const station = r.stationName || this.$tc('ld-proba.productionReturn.unknownStation');
+
+            return r.reason ? `${station}: ${r.reason}` : station;
+        },
+
         async load() {
             if (this.needsSearch) {
                 this.items = [];
