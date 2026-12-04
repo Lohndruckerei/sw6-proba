@@ -36,6 +36,14 @@ Reines PHP, nur Kopfdaten. Sind die freien Werkzeuge installiert, werden sie gen
 | `review.required` | Produkt verlangt immer manuelle Sichtung (z. B. Roll-up; Kennzeichen „immer manuell prüfen“ im **Proba-Prüfprofil**) | Info → Arbeitsplatz | – |
 | `spot.colors` | Liste der Volltonfarben (Name, Seiten) | Info | PHP (`/Separation`, `/DeviceN`) |
 | `cut.contour` | bei Freiformschnitt: Konturfarbe vorhanden und erkannt | fehlt = error, unklar = Kunde wählt | PHP |
+| `hole.contour` | Bohrkontur (ab Vertrag 0.8, Mensura I8 b): Volltonfarbe „Bohrung“ gefunden, geschlossene Konturen je Stück gezählt (`contours.hole`) | ok mit Anzahl; fehlt bei „frei nach Bohrkontur“ = error (Datei oder Anzahl nötig) | PHP (Inhaltsstrom) |
+| `hole.open` | Linienstücke der Bohrfarbe, die sich nicht schließen (Toleranz 0,1 mm) | warning, count = null | PHP |
+| `hole.filled` | Bohrfarbe als Fläche statt Linie | warning | PHP |
+| `hole.not_round` | Bohrkontur nicht rund (Breite/Höhe > 0,2 mm verschieden) | warning | PHP |
+| `hole.diameter_mismatch` | Durchmesser weicht vom gewählten ab (Vorschlag ± 0,5 mm, offen) | warning | PHP |
+| `hole.count_mismatch` | Anzahl aus der Datei ≠ `holes.count` der Konfiguration (z. B. „4 Ecken“, Datei hat 6) | warning | PHP |
+| `hole.count_differs` | Motive mit unterschiedlicher Bohrungszahl | warning, count = höchste Zahl (offen) | PHP |
+| `hole.cyan_unnamed` | Linien in 100 % Cyan ohne Bohr-Namen (Zusatzhinweis, zählt nicht) | Info | PHP |
 
 **Konturfarbe erkennen** (`cut.contour`): Volltonfarben-Namen ohne Groß-/Kleinschreibung und Leerzeichen
 vergleichen mit der Liste `cutcontour, cutcontur, contour, kontur, konturschnitt, schnitt, schneidlinie, stanze,
@@ -43,6 +51,15 @@ stanzkontur, cut, thru-cut, cutline, plotter, perfcut, kisscut`. Die Liste ist i
 - genau ein Treffer → übernommen (`ok`)
 - mehrere Treffer oder nur fremde Volltonfarben → Kunde wählt (`warning`, Auswahl im Frontend)
 - keine Volltonfarbe → `error`: „Für den Konturschnitt brauchen wir eine Schneidlinie als Volltonfarbe …“
+
+**Konturen zählen** (`contours`, ab Vertrag 0.8, Mensura I8 b): nur PDF. Proba liest die Inhaltsströme (auch
+Form-XObjects, mit q/Q/cm), verfolgt die Strichfarbe (CS/SCN mit der Separation) und die Pfade (m l c v y h re) bis
+zum Malbefehl. Gezählt wird jeder geschlossene Unterpfad, der nur gestrichelt bzw. gezogen wird (S, s); ein Kreis aus
+mehreren Bézier-Segmenten ist eine Kontur. Offene Stücke werden über ihre Endpunkte (Toleranz 0,1 mm) zusammengesetzt;
+was offen bleibt, gibt `hole.open`. Füllung (f, F, B, b) gibt `hole.filled`. Durchmesser = Mittel aus Breite und Höhe
+der Kontur in mm. Bohrfarbe nach Namen (Vorschlag `bohrung, bohrloch, bohrungen, drill, hole, holes, lochung`,
+erweiterbar im Prüfprofil, Liste offen für den Benutzer); 100 % Cyan als Ersatzfarbe ist nur Zusatzhinweis. Bei 4/4
+zählen nur die Vorderseiten. Dieselbe Zählung für die Schneidlinie (`contours.cut`), vorerst nur als Hinweis.
 
 ## 3. Tiefenprüfung (nach der Bestellung, bei „Mit Datencheck“)
 

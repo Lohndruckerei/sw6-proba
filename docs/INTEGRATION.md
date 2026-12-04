@@ -19,7 +19,7 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 | Store-API | `docs/contract/store-api.yaml` (Upload, Schnellprüfung, Lieferweg, Aufteilung, Konturfarbe, Status) | Storefront, Partnerportal |
 | Datei der freigegebenen Version | Service `ArtworkFileProvider::releasedFiles($lineItemId)` (Pfad im privaten Dateisystem, Prüfsumme, Aufteilung) | Opus, LieferLotse |
 | Druckdatenpaket für Lieferanten | Service `SupplierPackageProvider::forOrder($orderId, $supplierId)` (Lieferdateien, Auftragsblatt, Download-Link) und Storefront-Route `GET /ld-proba/supplier-download/{token}` (signiert, ohne Login, begrenzt gültig) | LieferLotse, Lieferanten |
-| Payload `ldProba` an der Warenkorb-/Bestellposition | `{delivery, uploadIds, external, distribution, cutContourColor}` | Mensura (Verweis in `ldMensura.artwork`) |
+| Payload `ldProba` an der Warenkorb-/Bestellposition | `{delivery, uploadIds, external, distribution, cutContourColor, contours}` (`contours` ab 0.8, nur Proba schreibt) | Mensura (Verweis in `ldMensura.artwork`) |
 
 ## 2. Mensura (Konfigurator, Sollwerte)
 
@@ -31,6 +31,7 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 | Sollwerte | `ConfigurationReader::fromLineItem()` bzw. Schnappschuss: Endformat (mm), Schnittart (`cutType`: rechteckig, Freiform …), Motive, `perMotif`, Seiten je Motiv, Kalkulations- und Material-ID (für die Zuordnung des Proba-Prüfprofils), Teilung, max. Druckmaß, Daten-Option | Felder `cutType`, `sides`, `checkOption` im Payload ergänzen, falls noch nicht vorhanden (F16) |
 | Beschnitt je Material (Q10, Q18) | wird **in Proba** am Prüfprofil gepflegt (Platten 5 mm, Folien 2 mm, Banner/Planen 10 mm, Etiketten auf Rolle 3 mm) | nichts |
 | Seiten je Motiv (Q6) | aus der Option **Farbigkeit** (4/0 → 1, 4/4 → 2, auch 1/0, 1/1 …) | Optionswert bekommt `sides` (1/2), im Payload als `sides` |
+| Bohrungen nach Bohrkontur (I8 b, abgestimmt 2026-12-04) | Proba zählt in der PDF die Bohrkontur (Volltonfarbe „Bohrung“, nur Linie) und schreibt `contours` {hole, cut} an den Upload und ins Payload `ldProba.contours` der Position (beim Anhängen/Tauschen), danach Neuberechnung des Warenkorbs. Im Browser `ldProba:analysis` {productId, lineItemId, uploadId, contours}; auf `ldMensura:analysisRequest` {productId} sendet Proba den letzten Stand erneut. Proba warnt bei `hole.count_mismatch` gegen `holes.count` | Mensura: Optionen und `holes = {count, edgeMm, source: manual\|file}`, liest `payload.ldProba.contours.hole.count` im CartProcessor (fehlt/null → manuelle Eingabe bzw. „frei, automatisch“ nicht bestellbar). Mensura baut nach den Antworten I8-1…6 |
 | Daten-Option (Q5) | Optionsgruppe **„Daten“** mit den Werten Kein Datencheck / Mit Datencheck / Übernahme offener Daten (Preise in Mensura) | Werte bekommen einen technischen Schlüssel `checkOption` = `none` / `check` / `takeover` |
 | Pflicht-Sichtung (Q17) | wird **in Proba** am Prüfprofil gepflegt („immer manuell prüfen“, z. B. Roll-ups) | nichts |
 | Liefertermin ab Dateneingang (Q1) | Proba braucht den Termin bei Eingang zu einem Zeitpunkt X | Service `DeliveryDateCalculator::fromArtworkReceived($lineItemId, $receivedAt)` (Produktionszeit, Annahmeschluss); Hinweis „gilt ab Eingang der Druckdaten“ im Konfigurator/Warenkorb |

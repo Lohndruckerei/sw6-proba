@@ -80,6 +80,10 @@
       ],
       "description": "vom Kunden gewählte Volltonfarbe der Schneidlinie"
     },
+    "contours": {
+      "$ref": "upload.schema.json#/properties/contours",
+      "description": "ab 0.8: von Proba geschrieben (nur lesen) beim Anhängen, Tauschen oder Ändern der Konturfarbe, aus der aktuellen Datei der Position. Mensura liest contours.hole.count im CartProcessor; fehlt der Schlüssel oder ist count null, gilt die manuelle Eingabe. Danach stößt Proba eine Neuberechnung des Warenkorbs an."
+    },
     "acknowledgements": {
       "type": "array",
       "description": "Kundenfreigaben von Hinweisen mit customerApproval (S9); der Server speichert Zeitpunkt, Wortlaut und IP",
