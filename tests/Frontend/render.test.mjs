@@ -79,3 +79,10 @@ test('jeder Ablehnungsgrund hat einen eigenen Text', () => {
         assert.notEqual(msg, t('error.generic'));
     }
 });
+
+test('Ablage: Strich-Icon statt Zeichen, Ladefläche in voller Höhe (Theme 04.12.)', () => {
+    assert.match(R.UPLOAD_ICON, /^<svg[^>]*stroke="currentColor"[^>]*aria-hidden="true"/);
+    const load = R.renderLoading((k) => k);
+    assert.match(load, /class="lp-upload__drop lp-upload__drop--loading" aria-busy="true"/);
+    assert.match(load, /lp-upload__loading">loading</);
+});
