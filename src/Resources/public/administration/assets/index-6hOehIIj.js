@@ -1,4 +1,4 @@
-import{p as i,a as c}from"./api-COFxZPzj.js";import{W as s,F as n,e as u,f as p,g as d,Q as h,D as m,h as f}from"./ld-proba-EYQw3X3w.js";import{S as w}from"./status-DRGHm7l_.js";const y={template:`
+import{p as i,a as c}from"./api-COFxZPzj.js";import{W as s,F as n,e as u,f as p,g as d,Q as h,D as m,h as f}from"./ld-proba-MqtP26Qv.js";import{S as w}from"./status-DRGHm7l_.js";const y={template:`
 <lp-workspace-frame
     class="lp-workspace-page"
     route="${s}"
