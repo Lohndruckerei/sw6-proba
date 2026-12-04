@@ -119,6 +119,9 @@
     "reuse": {
       "$ref": "#/$defs/reuse"
     },
+    "productionReturn": {
+      "$ref": "#/$defs/productionReturn"
+    },
     "reorderWithoutData": {
       "type": [
         "object",
@@ -1329,6 +1332,25 @@
             "null"
           ]
         }
+      }
+    },
+    "productionReturn": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "ab Admin-API 0.11 (Q50, Opus 0.8): zuletzt aus der Produktion zurückgemeldet („Daten fehlerhaft“, opus.step.rerouted mit toDataCheck). null = nie zurückgemeldet. Bleibt nach erneuter Übergabe als Verlauf stehen; der Arbeitsplatz hebt es hervor, solange die Position nicht wieder übergeben ist.",
+      "required": ["returnedAt", "stationName", "reasonCode", "reason", "count"],
+      "properties": {
+        "returnedAt": {"type": "string", "format": "date-time"},
+        "stationName": {"type": ["string", "null"], "description": "von welcher Station (z. B. „Laminieren“)"},
+        "jobNumber": {"type": ["string", "null"]},
+        "reasonCode": {"type": ["string", "null"], "description": "Grund aus Opus, z. B. data_error"},
+        "reason": {"type": ["string", "null"], "description": "Text aus Opus, z. B. „Daten fehlerhaft: Schnittkontur fehlt“"},
+        "actorName": {"type": ["string", "null"], "description": "wer in Opus zurückgemeldet hat"},
+        "versionId": {"type": ["string", "null"], "description": "Version, mit der die Produktion gearbeitet hat"},
+        "versionNumber": {"type": ["integer", "null"]},
+        "count": {"type": "integer", "minimum": 1, "description": "wie oft insgesamt zurückgemeldet"}
       }
     },
     "reuse": {

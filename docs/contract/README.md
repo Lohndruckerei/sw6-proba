@@ -32,7 +32,7 @@ und der aktuellen Akte (W5).
 | `schema/admin-queue.schema.json` | Zähler, Listenanfrage, Listeneintrag |
 | `schema/admin-artwork.schema.json` | Akte: Versionen, Checkliste, Kundenfreigaben, Nachrichten, Protokoll, erlaubte Aktionen |
 | `schema/admin-action.schema.json` | Bodies der Aktionen |
-| `fixtures/admin/` | Zähler, Liste „Prüfung“, Akte vor/nach Mitarbeiter-Korrektur, Fehlermeldung, Textbausteine, Konflikt (veraltete Version), Akte mit Tiefenprüfung (`artwork-deep-check.json`, 0.8: Schrift nicht eingebettet, kein Ausgabeprofil, Gesamtfarbauftrag noch offen), Nachbestellung mit übernommenen Druckdaten (`artwork-reuse.json`, 0.10: `reuse` mit geändertem Material, Version mit Quelle `reorder`, Protokoll `artwork.reused`) |
+| `fixtures/admin/` | Zähler, Liste „Prüfung“, Akte vor/nach Mitarbeiter-Korrektur, Fehlermeldung, Textbausteine, Konflikt (veraltete Version), Akte mit Tiefenprüfung (`artwork-deep-check.json`, 0.8: Schrift nicht eingebettet, kein Ausgabeprofil, Gesamtfarbauftrag noch offen), Nachbestellung mit übernommenen Druckdaten (`artwork-reuse.json`, 0.10: `reuse` mit geändertem Material, Version mit Quelle `reorder`, Protokoll `artwork.reused`), Rückmeldung aus der Produktion (`artwork-production-return.json`, 0.11: `productionReturn` aus Opus „Laminieren“, Status zurück auf `manual_review`, Protokoll `artwork.production_returned`) |
 
 | Datei | Inhalt |
 |---|---|
