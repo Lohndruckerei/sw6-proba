@@ -10,7 +10,11 @@
             "info": "Print file checks run in the full-screen workspace without the Shopware menu. Best open it in its own window, e.g. on a second screen.",
             "workspaceText": "Incoming, check, outgoing, release and archive with counters and a file per item.",
             "openHere": "Open workspace",
-            "openWindow": "Open in own window"
+            "openWindow": "Open in own window",
+            "countsLoading": "Loading counts …",
+            "nothingDue": "Nothing overdue, nothing due today.",
+            "dueLine": "{overdue} overdue · {dueToday} due today",
+            "openArea": "Open “{area}” in the workspace"
         },
         "workspace": {
             "title": "Print file check",

@@ -483,6 +483,26 @@
         flex-wrap: wrap;
         gap: 12px;
     }
+
+    // Testbericht I12: Kopfkarte mit Zählern; jede Zahl öffnet ihren Bereich
+    &__header {
+        margin-bottom: 24px;
+    }
+
+    &__stat {
+        color: inherit;
+        text-decoration: none;
+        border-radius: 6px;
+
+        &:hover,
+        &:focus-visible {
+            background: color-mix(in srgb, var(--lp-brand) 8%, transparent);
+        }
+    }
+
+    &__error {
+        color: var(--lp-err);
+    }
 }
 
 /* Übergabe-Dialog (B7) */

@@ -1,9 +1,11 @@
 import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
-import { CHECK_PROFILE_ROUTE, DEFAULT_AREA, MESSAGE_BLOCK_ROUTE, WORKSPACE_ROUTE } from '../../constants';
+import { apiError, probaApi } from '../../api';
+import { AREA_NAMES, CHECK_PROFILE_ROUTE, DEFAULT_AREA, MESSAGE_BLOCK_ROUTE, WORKSPACE_ROUTE } from '../../constants';
 
 /**
  * Menüpunkt „Druckdaten (Proba)“ in der normalen Administration: erklärt den Arbeitsplatz und öffnet ihn
  * hier oder in einem eigenen Fenster (KONZEPT 3.6). Dazu die Einstellungen: Textbausteine (B8) und Prüfprofile (B9a, nur mit ld_proba.admin).
+ * Testbericht 04.12. I12: Kopfkarte mit den Zählern der Bereiche (Admin-API counts), jede Zahl öffnet ihren Bereich.
  */
 export default {
     template: `
@@ -16,6 +18,29 @@ export default {
     </template>
     <template #content>
         <div class="lp-index-page__content">
+            <div v-if="canView" class="lp-header lp-index-page__header">
+                <div class="lp-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
+                <div class="lp-header__main">
+                    <p class="lp-header__title">{{ $tc('ld-proba.workspace.title') }}</p>
+                    <div class="lp-header__meta">
+                        <span v-if="countsError" class="lp-index-page__error">{{ countsError }}</span>
+                        <span v-else-if="!counts">{{ $tc('ld-proba.index.countsLoading') }}</span>
+                        <span v-else>{{ dueLine }}</span>
+                    </div>
+                </div>
+                <div v-if="counts" class="lp-header__stats">
+                    <router-link
+                        v-for="area in areaStats"
+                        :key="area.name"
+                        class="lp-header__stat lp-index-page__stat"
+                        :class="{ 'is--warn': area.overdue > 0 }"
+                        :to="{ name: workspaceRoute, params: { area: area.name } }"
+                        :title="$t('ld-proba.index.openArea', { area: area.label })"
+                    >
+                        <span>{{ area.label }}</span><b>{{ area.total }}</b>
+                    </router-link>
+                </div>
+            </div>
             <lp-info-card name="index" :title="$tc('ld-proba.index.infoTitle')">
                 {{ $tc('ld-proba.index.info') }}
             </lp-info-card>
@@ -61,9 +86,40 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Shopware.Mixin.getByName('lp-design')],
+    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('lp-page-title')],
+
+    data() {
+        return { counts: null, countsError: null, workspaceRoute: WORKSPACE_ROUTE };
+    },
 
     computed: {
+        canView() {
+            return this.acl.can('ld_proba.viewer');
+        },
+
+        /** Bereiche des Arbeitsplatzes mit Zahl (ohne Archiv) */
+        areaStats() {
+            const areas = this.counts?.areas || {};
+
+            return AREA_NAMES.filter((name) => areas[name]).map((name) => ({
+                name,
+                label: this.$tc(`ld-proba.workspace.areas.${name}.title`),
+                total: areas[name].total || 0,
+                overdue: areas[name].overdue || 0,
+            }));
+        },
+
+        dueLine() {
+            const areas = Object.values(this.counts?.areas || {});
+            const overdue = areas.reduce((sum, a) => sum + (a.overdue || 0), 0);
+            const dueToday = areas.reduce((sum, a) => sum + (a.dueToday || 0), 0);
+            if (!overdue && !dueToday) {
+                return this.$tc('ld-proba.index.nothingDue');
+            }
+
+            return this.$t('ld-proba.index.dueLine', { overdue, dueToday });
+        },
+
         canProfiles() {
             return this.acl.can('ld_proba.admin');
         },
@@ -73,7 +129,21 @@ export default {
         return { title: this.$tc('ld-proba.general.mainMenuItem') };
     },
 
+    created() {
+        if (this.canView) {
+            this.loadCounts();
+        }
+    },
+
     methods: {
+        async loadCounts() {
+            try {
+                this.counts = await probaApi.counts();
+            } catch (error) {
+                this.countsError = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+            }
+        },
+
         openHere() {
             this.$router.push({ name: WORKSPACE_ROUTE, params: { area: DEFAULT_AREA } });
         },

@@ -1,4 +1,4 @@
-import{p as o,a as n}from"./api-COFxZPzj.js";import{A as a,b as s,U as i,c as u,P as c}from"./ld-proba-CE_LJfw-.js";import{C as p,S as d}from"./status-DRGHm7l_.js";const v={template:`
+import{p as o,a as n}from"./api-COFxZPzj.js";import{A as a,b as s,U as i,c as u,P as c}from"./ld-proba-B6_vRN9I.js";import{C as p,S as d}from"./status-DRGHm7l_.js";const v={template:`
 <div class="lp-queue">
     <div class="lp-queue__tools">
         <mt-text-field

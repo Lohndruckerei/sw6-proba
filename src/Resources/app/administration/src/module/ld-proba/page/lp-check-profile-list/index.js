@@ -192,7 +192,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('notification')],
+    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('notification'), Shopware.Mixin.getByName('lp-page-title')],
 
     data() {
         return {

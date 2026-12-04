@@ -10,7 +10,11 @@
             "info": "Die Datenprüfung arbeitet im Vollbild-Arbeitsplatz ohne Shopware-Menü. Öffnen Sie ihn am besten in einem eigenen Fenster, z. B. auf dem zweiten Bildschirm.",
             "workspaceText": "Eingang, Prüfung, Ausgang, Freigabe und Archiv mit Zählern und Akte je Position.",
             "openHere": "Arbeitsplatz öffnen",
-            "openWindow": "In eigenem Fenster öffnen"
+            "openWindow": "In eigenem Fenster öffnen",
+            "countsLoading": "Zähler werden geladen …",
+            "nothingDue": "Nichts überfällig, nichts heute fällig.",
+            "dueLine": "{overdue} überfällig · {dueToday} heute fällig",
+            "openArea": "„{area}“ im Arbeitsplatz öffnen"
         },
         "workspace": {
             "title": "Datenprüfung",
