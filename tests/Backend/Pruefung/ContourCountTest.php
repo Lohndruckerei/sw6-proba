@@ -56,7 +56,7 @@ final class ContourCountTest extends TestCase
         self::assertSame('Bohrung', $hole['color']);
         self::assertSame([5.0, 5.0, 5.0, 5.2], array_column($hole['diameters'], 'diameterMm'), 'Kreise aus Béziers: Box der Kurve, nicht der Kontrollpunkte');
         self::assertSame([true, true, true, true], array_column($hole['diameters'], 'round'));
-        self::assertSame([['page' => 1, 'count' => 4]], $hole['pages']);
+        self::assertSame([['page' => 1, 'motif' => 1, 'count' => 4]], $hole['pages']);
         self::assertSame([], $hole['warnings']);
         self::assertSame('ok', $this->results($check)['hole.contour']['status']);
         self::assertNull($check['contours']['cut']);
@@ -123,13 +123,55 @@ final class ContourCountTest extends TestCase
 
         $twoSided = $this->check($raw, ['options' => ['farbigkeit' => '4-4']])['contours']['hole'];
         self::assertSame(2, $twoSided['count'], 'bei 4/4 nur Vorderseiten');
-        self::assertSame([['page' => 1, 'count' => 2], ['page' => 2, 'count' => 1]], $twoSided['pages']);
+        self::assertSame([['page' => 1, 'motif' => 1, 'count' => 2], ['page' => 2, 'motif' => null, 'count' => 1]], $twoSided['pages'], 'Rückseite ohne Motiv');
         self::assertSame(3, $twoSided['closed']);
 
         $oneSided = $this->check($raw, ['motifs' => 2]);
-        self::assertSame(2, $oneSided['contours']['hole']['count'], 'verschiedene Motive: höchste Zahl');
-        self::assertContains('hole.count_differs', $oneSided['contours']['hole']['warnings']);
-        self::assertSame([2, 1], $this->results($oneSided)['hole.count_differs']['value']);
+        self::assertSame(2, $oneSided['contours']['hole']['count'], 'verschiedene Motive: höchste Zahl (nur Anzeige)');
+        self::assertSame([['page' => 1, 'motif' => 1, 'count' => 2], ['page' => 2, 'motif' => 2, 'count' => 1]], $oneSided['contours']['hole']['pages']);
+        $differs = $this->results($oneSided)['hole.count_differs'];
+        self::assertSame(['ok', [2, 1]], [$differs['status'], $differs['value']], 'ab 0.8.2 Info');
+        self::assertNotContains('hole.count_differs', $oneSided['contours']['hole']['warnings']);
+    }
+
+    public function testHolesPerMotifWithFourFour(): void
+    {
+        // 3 Motive bei 4/4: Vorderseiten 4, 2, 0 Bohrungen, Rückseiten zählen nicht; Seite 6 ohne Bohrfarbe
+        $front4 = self::HOLE . TestFiles::circle(20, 20, 5) . TestFiles::circle(80, 20, 5) . TestFiles::circle(20, 80, 5) . TestFiles::circle(80, 80, 5) . "S Q\n";
+        $front2 = self::HOLE . TestFiles::circle(20, 20, 5) . TestFiles::circle(80, 20, 5) . "S Q\n";
+        $back = self::HOLE . TestFiles::circle(20, 20, 5) . "S Q\n";
+        $empty = "0 0 0 1 k 0 0 10 10 re f\n";
+        $raw = $this->raw(['spots' => ['Bohrung'], 'pages' => 6, 'pageContents' => [$front4, $back, $front2, $back, $empty, $empty]]);
+
+        $check = $this->check($raw, ['motifs' => 3, 'options' => ['farbigkeit' => '4-4']], ['pattern' => 'corners', 'perPiece' => 4, 'countSource' => 'fixed']);
+        $hole = $check['contours']['hole'];
+        self::assertSame([
+            ['page' => 1, 'motif' => 1, 'count' => 4], ['page' => 2, 'motif' => null, 'count' => 1],
+            ['page' => 3, 'motif' => 2, 'count' => 2], ['page' => 4, 'motif' => null, 'count' => 1],
+            ['page' => 5, 'motif' => 3, 'count' => 0], ['page' => 6, 'motif' => null, 'count' => 0],
+        ], $hole['pages'], 'jede Seite, auch mit 0');
+        self::assertSame(4, $hole['count']);
+        $results = $this->results($check);
+        self::assertSame('warning', $results['hole.count_mismatch']['status'], 'Motive 2 und 3 weichen vom Bohrbild ab');
+        self::assertSame([2, 4], [$results['hole.count_mismatch']['value'], $results['hole.count_mismatch']['expected']]);
+        self::assertStringContainsString('Motiv 2, 3', $results['hole.count_mismatch']['message']);
+        self::assertSame([4, 2, 0], $results['hole.count_differs']['value']);
+        self::assertSame(['hole.count_mismatch'], $hole['warnings']);
+        $fixture = json_decode((string) file_get_contents(self::FIXTURE), true, 512, \JSON_THROW_ON_ERROR);
+        $fixture['contours']['hole'] = $hole;
+        self::assertSame([], JsonSchema::validate(self::SCHEMA, $fixture), 'pages mit motif null passt zum Schema');
+
+        // alle Motive wie das Bohrbild → kein Hinweis, auch wenn die Rückseiten anders sind
+        $same = $this->raw(['spots' => ['Bohrung'], 'pages' => 4, 'pageContents' => [$front2, $back, $front2, $empty]]);
+        $ok = $this->results($this->check($same, ['motifs' => 2, 'options' => ['farbigkeit' => '4-4']], ['pattern' => 'top', 'perPiece' => 2, 'countSource' => 'fixed']));
+        self::assertArrayNotHasKey('hole.count_mismatch', $ok);
+        self::assertArrayNotHasKey('hole.count_differs', $ok);
+
+        // nach der Bestellung: je Motiv aus dem Payload, auch wenn count (höchste Zahl) passt
+        self::assertSame(['hole.count_mismatch'], ContourCheck::deviations($hole, ['holes' => ['pattern' => 'corners', 'perPiece' => 4, 'countSource' => 'fixed']]));
+        self::assertSame([1 => 4, 2 => 2, 3 => 0], ContourCheck::motifCounts($hole));
+        self::assertSame([1 => 4, 2 => 2], ContourCheck::motifCounts(['count' => 4, 'pages' => [['page' => 1, 'count' => 4], ['page' => 2, 'count' => 2]]]), 'ohne motif: Reihenfolge');
+        self::assertSame([1 => 6], ContourCheck::motifCounts(['count' => 6]), 'ohne pages: count');
     }
 
     public function testFormXObjectWithMatrixAndCm(): void

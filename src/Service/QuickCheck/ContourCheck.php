@@ -13,8 +13,11 @@ use Lohndruckerei\Proba\Service\Analysis\Pdf\ContourScanner;
  *
  * - Bohrfarbe nach Namen (HOLE_NAMES, im Prüfprofil unter rules['hole.contour'].names erweiterbar); 100 % Cyan ohne
  *   Namen zählt nicht, gibt nur den Hinweis `hole.cyan_unnamed`
- * - count = Konturen je Stück: bei 4/4 nur Vorderseiten; verschiedene Motive → höchste Zahl + `hole.count_differs`
- *   (I8-10 offen); offene Stücke → count null + `hole.open`
+ * - je Motiv gezählt (Vertrag 0.8.2, Benutzer i8-10 a): `pages[]` {page, motif, count} listet jede Seite, Motiv nach
+ *   der Reihenfolge der Seiten (bei 4/4 Vorderseite = Motiv, Rückseite motif null); Mensura rechnet Σ je Motiv × Stück.
+ *   count = höchste Zahl eines Motivs, nur Anzeige; verschiedene Motive → Info `hole.count_differs`;
+ *   offene Stücke → count null + `hole.open`
+ * - `hole.count_mismatch` gegen ein festes Bohrbild je Motiv (ein Motiv weicht ab → Hinweis)
  * - Mindestdurchmesser (rules['hole.min_diameter'].threshold, 4 mm) und Toleranz (rules['hole.diameter_mismatch']
  *   .threshold, ± 0,5 mm); Vergleich mit Mensura: Warenkorb `ldMensura.holes`, Konfigurator `configuration.holes`
  *   (Sollwert `holes`, TargetResolver). Kein Anzahlvergleich bei countSource file/pending bzw. source auto.
@@ -107,13 +110,16 @@ final class ContourCheck
                         $t('hole.diameter_mismatch.fix', ['e' => self::n($expect['diameterMm'])]), $off[0], $expect['diameterMm']);
                 }
             }
-            if ($expect['count'] !== null && $hole['count'] !== null && $hole['count'] !== $expect['count']) {
-                $results[] = self::rule($rules, 'hole.count_mismatch', CheckResult::WARNING, $t('hole.count_mismatch', ['count' => $hole['count'], 'e' => $expect['count']]),
-                    $t('hole.count_mismatch.fix'), $hole['count'], $expect['count']);
+            $off = $expect['count'] !== null && $hole['count'] !== null ? self::motifsOff($counts, $expect['count']) : [];
+            if ($off !== []) {
+                $results[] = self::rule($rules, 'hole.count_mismatch', CheckResult::WARNING, \count(array_unique($counts)) > 1
+                    ? $t('hole.count_mismatch.motif', ['motifs' => self::list(array_keys($off)), 'list' => self::list(array_values($off)), 'e' => $expect['count']])
+                    : $t('hole.count_mismatch', ['count' => $hole['count'], 'e' => $expect['count']]),
+                    $t('hole.count_mismatch.fix'), array_values($off)[0], $expect['count']);
             }
             if (\count(array_unique($counts)) > 1) {
-                $results[] = self::rule($rules, 'hole.count_differs', CheckResult::WARNING, $t('hole.count_differs', ['list' => self::list($counts), 'count' => max($counts)]),
-                    null, $counts);
+                $results[] = self::rule($rules, 'hole.count_differs', CheckResult::OK, $t('hole.count_differs', ['list' => self::list(array_values($counts)), 'count' => max($counts)]),
+                    null, array_values($counts));
             }
             $hole['warnings'] = array_values(array_unique(array_column(array_filter($results, static fn (?array $r): bool => $r !== null && $r['status'] !== CheckResult::OK && $r['key'] !== 'hole.contour'), 'key')));
         } elseif ($expect['auto']) {
@@ -157,7 +163,7 @@ final class ContourCheck
         $expect = self::expectations($target);
         $found = [];
         $count = $hole['count'] ?? null;
-        if (\is_int($count) && $expect['count'] !== null && $count !== $expect['count'] && self::enabled($rules, 'hole.count_mismatch')) {
+        if (\is_int($count) && $expect['count'] !== null && self::motifsOff(self::motifCounts($hole), $expect['count']) !== [] && self::enabled($rules, 'hole.count_mismatch')) {
             $found[] = 'hole.count_mismatch';
         }
         $tolerance = self::threshold($rules, 'hole.diameter_mismatch', self::TOLERANCE);
@@ -280,27 +286,32 @@ final class ContourCheck
      *
      * @param array<int, array<string, array<string, mixed>>> $byPage
      *
-     * @return array{0: array<string, mixed>, 1: list<array{0: float, 1: float}>, 2: list<int>}
+     * @return array{0: array<string, mixed>, 1: list<array{0: float, 1: float}>, 2: array<int, int>} [2]: Motiv → Zahl
      */
     private static function count(string $color, array $byPage, int $pageCount, int $sides, bool $diameters): array
     {
-        $pages = [];
         $closed = 0;
         $open = 0;
-        foreach ($byPage as $page => $colors) {
+        foreach ($byPage as $colors) {
             if (isset($colors[$color])) {
-                $pages[] = ['page' => $page, 'count' => (int) $colors[$color]['closed']];
                 $closed += (int) $colors[$color]['closed'];
                 $open += (int) $colors[$color]['open'];
             }
+        }
+        // jede Seite mit ihrem Motiv (0.8.2): Reihenfolge der Seiten, bei 4/4 Vorder- und Rückseite je Motiv
+        $pages = [];
+        $last = max([$pageCount, ...array_keys($byPage)]);
+        for ($page = 1; $page <= $last; ++$page) {
+            $front = $sides === 1 || $page % 2 === 1;
+            $pages[] = ['page' => $page, 'motif' => $front ? intdiv($page - 1, $sides) + 1 : null, 'count' => (int) ($byPage[$page][$color]['closed'] ?? 0)];
         }
         // je Stück: Vorderseiten (bei 4/4 jede zweite Seite), je Motiv eine Zahl
         $counts = [];
         $sizes = [];
         $first = null;
-        for ($page = 1; $page <= $pageCount; $page += $sides) {
+        for ($page = 1; $page <= $last; $page += $sides) {
             $entry = $byPage[$page][$color] ?? null;
-            $counts[] = (int) ($entry['closed'] ?? 0);
+            $counts[intdiv($page - 1, $sides) + 1] = (int) ($entry['closed'] ?? 0);
             foreach ((array) ($entry['sizes'] ?? []) as $size) {
                 if (\is_array($size) && \count($size) === 2) {
                     $sizes[] = [(float) $size[0], (float) $size[1]];
@@ -328,6 +339,46 @@ final class ContourCheck
         $result['warnings'] = [];
 
         return [$result, $sizes, $counts];
+    }
+
+    /**
+     * Zahl je Motiv aus `contours.hole` (Payload): `pages[].motif` (0.8.2), ohne Motiv die Reihenfolge der Einträge,
+     * ohne `pages` die eine Zahl `count`.
+     *
+     * @param array<string, mixed> $hole
+     *
+     * @return array<int, int> Motiv → Zahl
+     */
+    public static function motifCounts(array $hole): array
+    {
+        $counts = [];
+        $pages = \is_array($hole['pages'] ?? null) ? $hole['pages'] : [];
+        $withMotif = array_filter($pages, static fn ($p): bool => \is_array($p) && \array_key_exists('motif', $p));
+        foreach ($pages as $i => $p) {
+            if (!\is_array($p) || !is_numeric($p['count'] ?? null)) {
+                continue;
+            }
+            $motif = $withMotif !== [] ? ($p['motif'] ?? null) : $i + 1;
+            if (is_numeric($motif) && (int) $motif >= 1) {
+                $counts[(int) $motif] = max($counts[(int) $motif] ?? 0, (int) $p['count']);
+            }
+        }
+        if ($counts === [] && is_numeric($hole['count'] ?? null)) {
+            $counts[1] = (int) $hole['count'];
+        }
+        ksort($counts);
+
+        return $counts;
+    }
+
+    /**
+     * @param array<int, int> $counts Motiv → Zahl
+     *
+     * @return array<int, int> Motive, deren Zahl vom festen Bohrbild abweicht
+     */
+    private static function motifsOff(array $counts, int $expected): array
+    {
+        return array_filter($counts, static fn (int $c): bool => $c !== $expected);
     }
 
     /**
