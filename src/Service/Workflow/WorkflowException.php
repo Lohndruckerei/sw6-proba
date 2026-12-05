@@ -46,6 +46,14 @@ class WorkflowException extends \RuntimeException
     }
 
     /**
+     * Zahlungstor (Q51, Admin-API 0.12): Bestellung wartet auf die Zahlung, nur Notiz und neue Daten erlaubt.
+     */
+    public static function paymentHold(string $artworkId, string $action): self
+    {
+        return new self(409, 'PROBA__PAYMENT_HOLD', 'workflow.payment_hold', [], ['artworkId' => $artworkId, 'action' => $action, 'paymentHold' => true]);
+    }
+
+    /**
      * @return array{code: string, detail: string, meta?: array<string, mixed>}
      */
     public function toError(string $locale): array

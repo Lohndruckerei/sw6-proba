@@ -18,6 +18,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalDeclinedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovalRequestedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Service\Handover\TokenVault;
+use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -103,6 +104,10 @@ class ApprovalService
             }
             if (!\in_array($artwork->getStatus(), ApprovalRules::REQUEST_ALLOWED, true)) {
                 throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), 'approval_request');
+            }
+            // Zahlungstor (Q51): kein Korrekturabzug, solange die Bestellung auf die Zahlung wartet
+            if (!PaymentHoldRules::allows($artwork->getPaymentHold(), 'approval_request')) {
+                throw WorkflowException::paymentHold($artworkId, 'approval_request');
             }
             $order = $artwork->getOrder();
             if ($order === null) {

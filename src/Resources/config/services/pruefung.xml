@@ -109,6 +109,15 @@
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\ProductionReturnSubscriber"/>
 
+        <!-- Zahlungstor bei Vorkasse (Q51, Admin-API 0.12, Ordo E30): Lesedienst ordo.payment_clearance nur über den
+             Container (lose, ohne Ordo-Klasse), Ereignisse ordo.order.payment_cleared/_withdrawn nach dem Namen -->
+        <!-- öffentlich: Shop-Tests (kernel.php) prüfen den Lesedienst; sonst nur intern -->
+        <service id="Lohndruckerei\Proba\Service\Payment\PaymentHoldService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$container" type="service" id="service_container"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\PaymentHoldSubscriber"/>
+
         <!-- Arbeitsplatz: Aktionen an einer Position (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
         <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService" public="true">
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>

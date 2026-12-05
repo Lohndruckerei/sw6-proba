@@ -347,7 +347,10 @@
                 "artwork_production_returned": "Returned from production: artwork faulty",
                 "artwork_production_returnedFrom": "Returned from production ({stationName}): artwork faulty",
                 "artwork_production_return_ignored": "Production feedback not applied (item not handed over or version outdated)",
-                "artwork_production_return_ignoredFrom": "Production feedback ({stationName}) not applied (item not handed over or version outdated)"
+                "artwork_production_return_ignoredFrom": "Production feedback ({stationName}) not applied (item not handed over or version outdated)",
+                "artwork_payment_hold_set": "Payment gate: order is awaiting payment, check on hold",
+                "artwork_payment_hold_released": "Payment gate: payment cleared, check released",
+                "artwork_payment_hold_ignored": "Payment gate: payment no longer cleared, check had already started and continues"
             },
             "logReason": {
                 "production_data_error": "Artwork faulty (feedback from production)",

@@ -211,6 +211,49 @@ try {
 
             return true;
         })(),
+        // Zahlungstor (Q51, Ordo 1.1 5.3): Ereignis wie Ordo, Proba liest nur getValues()['payment'] und getContext()
+        'paymentEvent' => (function () use ($c, $cmd, $sys) {
+            $event = new class($cmd['values'], $sys) {
+                public function __construct(private readonly array $values, private readonly Context $context)
+                {
+                }
+
+                public function getValues(): array
+                {
+                    return ['payment' => $this->values];
+                }
+
+                public function getContext(): Context
+                {
+                    return $this->context;
+                }
+            };
+            $c->get('event_dispatcher')->dispatch($event, $cmd['name']);
+
+            return true;
+        })(),
+        // Lesedienst ordo.payment_clearance: ohne echten Ordo-Dienst ein Ersatz im Container (antwortet bzw. wirft)
+        'paymentClearance' => (function () use ($c, $cmd) {
+            $real = $c->has('ordo.payment_clearance');
+            if (!$real && \array_key_exists('fake', $cmd)) {
+                $c->set('ordo.payment_clearance', new class($cmd['fake']) {
+                    public function __construct(private readonly mixed $answer)
+                    {
+                    }
+
+                    public function forOrder(string $orderId): array
+                    {
+                        if ($this->answer === 'throw') {
+                            throw new RuntimeException('Ordo nicht erreichbar (Test)');
+                        }
+
+                        return $this->answer;
+                    }
+                });
+            }
+
+            return ['realService' => $real, 'clearance' => $c->get(\Lohndruckerei\Proba\Service\Payment\PaymentHoldService::class)->clearance($cmd['orderId'])];
+        })(),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };
