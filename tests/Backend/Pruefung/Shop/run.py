@@ -21,12 +21,25 @@ def section(name):
     print('\n== ' + name)
 
 
-def order(store):
+def order(store, clear_payment=True):
     st, o = store('POST', '/checkout/order', {})
     if R.check('Bestellung angelegt', st == 200 and isinstance(o, dict) and 'id' in o, o):
         ORDERS.append(o['id'])
+        if clear_payment:
+            clear_payment_hold(o['id'])
         return o
     return None
+
+
+def clear_payment_hold(order_id):
+    """Zahlungstor (Q51): Ordos Lesedienst hält Gast-Bestellungen mit Vorkasse schon beim Bestellabschluss an. Für alle
+    Tests außer test_payment_hold gilt die Zahlung als geklärt: ein payment_cleared wie von Ordo (nur Proba-Kennzeichen,
+    Ordos eigener Stand bleibt). Ohne Kennzeichen ändert das Ereignis nichts."""
+    r = kernel({'action': 'paymentEvent', 'name': 'ordo.order.payment_cleared', 'values': {
+        'orderId': order_id, 'eventId': uuid.uuid4().hex, 'occurredAt': None, 'cleared': True, 'reason': 'shoptest',
+        'actor': {'type': 'system', 'userId': None, 'name': 'Proba-Shoptest'}}})
+    if not r.get('ok'):
+        print('  (Zahlungstor nicht gelöst: ' + str(r.get('message'))[:200] + ')')
 
 
 def artworks(order_id):
@@ -1309,13 +1322,13 @@ def test_payment_hold():
     s = Store(KEY)
     CUSTOMERS.append(s.guest(ADMIN))
     a = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')   # später: missing, Prüfung nicht begonnen
-    b = s.mensura(ALU, 1000, 700, per=5)                          # Datei, ohne Daten-Option: manual_review, keine Tiefenprüfung
+    b = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')    # Datei ohne Beschnitt, kein Datencheck: manual_review, nie Tiefenprüfung
     c = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')    # Datei ok: approved (Prüfung beendet)
     s('PATCH', f'/ld-proba/cart/line-item/{a}/artwork', {'delivery': 'later'})
-    for li, data in ((b, pdf(1000, 700, bleed=2)), (c, pdf(1000, 1000, bleed=2))):
+    for li, data in ((b, pdf(1000, 1000, bleed=0)), (c, pdf(1000, 1000, bleed=2))):
         st, up = s.upload('datei.pdf', data, {'lineItemId': li})
         s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
-    o = order(s)
+    o = order(s, clear_payment=False)   # nur hier soll das Zahlungstor greifen
     if not o:
         return
     arts = artworks(o['id'])
@@ -1417,8 +1430,10 @@ def test_payment_hold():
         R.check('Schema Akte nach Klärung', not valid(kb, 'admin-artwork.schema.json'), valid(kb, 'admin-artwork.schema.json'))
 
     event('ordo.order.payment_withdrawn', uuid.uuid4().hex)
+    # a: Mitarbeiter-Version und Tiefenprüfung = begonnen; b: kein Datencheck, nichts gearbeitet = nicht begonnen
     R.check('erneut zurückgenommen: Position mit Mitarbeiter-Version läuft weiter, unberührte wieder angehalten',
-            akte(a).get('paymentHold') is None and 'artwork.payment_hold_ignored' in acts(a) and akte(b).get('paymentHold'), (acts(a), akte(b).get('paymentHold')))
+            akte(a).get('paymentHold') is None and 'artwork.payment_hold_ignored' in acts(a) and akte(b).get('paymentHold'),
+            (acts(a), acts(b), [f.get('deepCheck') for f in akte(b).get('files', [])], akte(b).get('checkOption')))
     event('ordo.order.payment_cleared', uuid.uuid4().hex)
 
 
