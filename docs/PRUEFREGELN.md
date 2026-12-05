@@ -61,7 +61,10 @@ mehreren Bézier-Segmenten ist eine Kontur. Offene Stücke werden über ihre End
 was offen bleibt, gibt `hole.open`. Füllung (f, F, B, b) gibt `hole.filled`. Durchmesser = Mittel aus Breite und Höhe
 der Kontur in mm. Bohrfarbe nach Namen `bohrung, bohrloch, drill, hole, lochung` (Benutzer i8-7, erweiterbar im Prüfprofil);
 100 % Cyan als Ersatzfarbe ist nur Ersatz mit Hinweis. Mindestdurchmesser 4 mm, Toleranz ± 0,5 mm (Prüfprofil). Bei 4/4
-zählen nur die Vorderseiten. Dieselbe Zählung für die Schneidlinie (`contours.cut`): Hinweis für die Produktion, später auch für den Preis.
+zählen nur die Vorderseiten. Ab 0.8.2 je Motiv (i8-10 a): `pages[]` listet jede Seite mit `{page, motif, count}`, Motiv
+nach der Reihenfolge der Seiten (1/1 bzw. 4/0: Seite = Motiv; 4/4: Seiten 1/2 = Motiv 1, Rückseite `motif` null), auch mit
+count 0; `hole.count_mismatch` vergleicht jedes Motiv mit dem festen Bohrbild (Text nennt die abweichenden Motive), nach der
+Bestellung ebenso aus dem Payload (`ContourCheck::motifCounts`, ohne `motif` die Reihenfolge, ohne `pages` die Zahl `count`). Dieselbe Zählung für die Schneidlinie (`contours.cut`): Hinweis für die Produktion, später auch für den Preis.
 Umsetzung (Kern, `ContourScanner` und `ContourCheck`): Einstellungen im Prüfprofil unter `rules` – zusätzliche Namen
 der Bohrfarbe in `rules['hole.contour'].names` (ergänzen die Vorgabe), Mindestdurchmesser in
 `rules['hole.min_diameter'].threshold` (Vorgabe 4), Toleranz in `rules['hole.diameter_mismatch'].threshold` (Vorgabe 0,5);
