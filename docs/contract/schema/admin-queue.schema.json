@@ -92,6 +92,10 @@
         "customerService": {
           "type": "integer",
           "description": "davon Fälle für den Kundenservice (0.5): nach drei Erinnerungen bzw. Freigabe-Link abgelaufen"
+        },
+        "paymentHold": {
+          "type": "integer",
+          "description": "ab 0.12 (Zahlungstor, Ordo E30): davon Positionen, deren Bestellung auf die Zahlung wartet (nur im Eingang)"
         }
       }
     },
@@ -158,6 +162,10 @@
                   "normal"
                 ]
               }
+            },
+            "paymentHold": {
+              "type": "boolean",
+              "description": "ab 0.12: true = nur Positionen, die auf die Zahlung warten; false = ohne sie; ohne Angabe beide (nur im Eingang und Archiv wirksam)"
             }
           }
         },
@@ -360,6 +368,9 @@
               "description": "seit wann (dritte Erinnerung bzw. Ablauf des Links)"
             }
           }
+        },
+        "paymentHold": {
+          "$ref": "admin-artwork.schema.json#/$defs/paymentHold"
         },
         "productionReturn": {
           "type": ["object", "null"],

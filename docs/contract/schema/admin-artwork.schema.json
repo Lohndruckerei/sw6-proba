@@ -119,6 +119,9 @@
     "reuse": {
       "$ref": "#/$defs/reuse"
     },
+    "paymentHold": {
+      "$ref": "#/$defs/paymentHold"
+    },
     "productionReturn": {
       "$ref": "#/$defs/productionReturn"
     },
@@ -1332,6 +1335,15 @@
             "null"
           ]
         }
+      }
+    },
+    "paymentHold": {
+      "type": ["object", "null"],
+      "description": "ab 0.12 (Zahlungstor, Ordo E30, Benutzer ordo-14 a): Bestellung wartet auf die Zahlung (Vorkasse). Solange gesetzt: keine Tiefenprüfung, keine Fehlermeldung, kein Korrekturabzug, keine Übergabe; die Position steht nur im Eingang (Chip „Wartet auf Zahlung“). Schnellprüfung und Upload des Kunden laufen weiter. null = geklärt bzw. ohne Ordo",
+      "required": ["since"],
+      "properties": {
+        "since": {"type": "string", "format": "date-time"},
+        "reason": {"type": ["string", "null"], "description": "Grund laut Ordo-Lesedienst, z. B. null bei offener Vorkasse"}
       }
     },
     "productionReturn": {
