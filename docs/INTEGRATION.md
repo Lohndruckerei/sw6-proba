@@ -118,6 +118,15 @@ entschieden (dieselbe Freigabe).
 
 ## 5. Ordo
 - Ordo-Status `artwork_check` liest `ArtworkStatusProvider`; Proba-Ereignisse bewegen den Ordo-Status.
+- **Zahlungstor (Ordo E30, Benutzer ordo-14 a, abgestimmt 2026-12-05, Admin-API 0.12 Entwurf)**: Bei Vorkasse beginnt
+  die Prüfung erst nach Zahlungseingang oder Freigabe der ganzen Bestellung durch einen Mitarbeiter (in Ordo). Ordo
+  entscheidet je Bestellung; Lesedienst Service-ID `ordo.payment_clearance`, `forOrder(orderId): array{cleared, reason,
+  at}` (rechnet bei jedem Aufruf neu, unbekannt/Fehler = cleared). Proba fragt ihn in `createForOrder` (nur mit
+  `container->has()`, keine Ordo-Klasse) und setzt sonst `paymentHold`. Ereignisse per Namen, Werte in
+  `getValues()['payment']` {orderId, eventId, occurredAt, cleared, reason, actor}: `ordo.order.payment_cleared` →
+  Kennzeichen löschen, Tiefenprüfung einplanen; `ordo.order.payment_withdrawn` → nur Positionen ohne begonnene Prüfung
+  wieder anhalten, Rest als ignoriert protokollieren. Je eventId einmal. Kein eigener Proba-Status; Ordo zeigt
+  „Wartet auf Zahlung“ selbst. Schnellprüfung und Upload laufen weiter. Ohne Ordo gilt alles als geklärt.
 - **Freigabe-Tor (Ordo Schritt 6a, `sw6-ordo/docs/INTEGRATION.md` „Proba (Schritt 6a)“)**: Ordo liest den Stand nur
   über `ArtworkStatusProvider::forLineItem()`. Ereignisse `proba.artwork.*` sind nur der Anlass zum Neulesen, vor allem
   `proba.artwork.status_changed` (1.). Die Druckdaten-Hälfte des Tors öffnet bei `approved`. Rückfall ist der Abgleich
