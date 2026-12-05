@@ -42,8 +42,8 @@ Reines PHP, nur Kopfdaten. Sind die freien Werkzeuge installiert, werden sie gen
 | `hole.not_round` | Bohrkontur nicht rund (Breite/Höhe > 0,2 mm verschieden) | warning | PHP |
 | `hole.min_diameter` | Bohrung kleiner als der Mindestdurchmesser (4 mm, im Prüfprofil; Benutzer i8-1) | error | PHP |
 | `hole.diameter_mismatch` | Durchmesser weicht vom gewählten bzw. angegebenen freien Durchmesser ab (± 0,5 mm, Benutzer i8-8) | warning | PHP |
-| `hole.count_mismatch` | Anzahl aus der Datei ≠ `holes.count` der Konfiguration (z. B. „4 Ecken“, Datei hat 6) | warning; nach der Bestellung geht die Position mit diesem Hinweis an die Freigabe (Korrekturabzug, i8-5 a) | PHP |
-| `hole.count_differs` | Motive mit unterschiedlicher Bohrungszahl | warning, count = höchste Zahl (vorläufig, Frage offen) | PHP |
+| `hole.count_mismatch` | Anzahl aus der Datei ≠ `holes.count` der Konfiguration (z. B. „4 Ecken“, Datei hat 6); ab 0.8.2 je Motiv geprüft (ein Motiv weicht ab → Hinweis) | warning; nach der Bestellung geht die Position mit diesem Hinweis an die Freigabe (Korrekturabzug, i8-5 a) | PHP |
+| `hole.count_differs` | Motive mit unterschiedlicher Bohrungszahl | Info (ab 0.8.2, Benutzer i8-10 a): je Motiv gezählt, Preis = Σ je Motiv × Stück; `count` = höchste Zahl nur zur Anzeige | PHP |
 | `hole.cyan_unnamed` | Linien in 100 % Cyan ohne Bohr-Namen: Ersatz mit Hinweis (Benutzer i8-7), zählt nicht automatisch | Info | PHP |
 | `cut.count` | Anzahl der Schneidkonturen (`contours.cut`): Hinweis für die Produktion, später auch für den Preis je Kontur (Benutzer i8-9 „A und B“) | Info | PHP |
 
