@@ -1,4 +1,4 @@
-import { apiError, probaApi } from '../../api';
+import { apiError, isConflict, probaApi } from '../../api';
 
 /**
  * Kleine Aktionsdialoge mit einem Textfeld (B4, B6):
@@ -81,7 +81,7 @@ export default {
                     // Freigabe gesperrt: im Dialog bleiben und die offenen Fehler nennen (kein veralteter Stand)
                     this.error = this.$tc('ld-proba.action.approve.blocked');
                     this.openItems = failure.meta.items || [];
-                } else if (failure.status === 409 && failure.meta.artwork) {
+                } else if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
                     this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');

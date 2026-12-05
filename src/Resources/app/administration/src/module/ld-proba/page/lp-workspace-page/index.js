@@ -11,6 +11,8 @@ import { STATUS_STATE } from '../../status';
  * B2: Liste je Bereich (lp-queue) mit Filtern, Suche, Sortierung und Seiten; der Zustand steht in der Adresse.
  * B3: Akte lesend (lp-artwork-file). Aktionen folgen mit B4 ff.
  * Q47: Mit Ordo (handledByOrdo) erscheint der Kundenservice-Hinweis nur noch bei abgelaufenen Freigabe-Links.
+ * Q51 (Admin-API 0.12): Zähler „warten auf Zahlung“ im Kurzstand des Eingangs (Klick setzt den Filter) und am Reiter
+ * als Tooltip; ein 409 PROBA__PAYMENT_HOLD (ohne meta.artwork) lädt die Akte neu und erklärt die Sperre.
  */
 export default {
     template: `
@@ -72,6 +74,12 @@ export default {
             <span v-if="areaCount.overdue"> · {{ $tc('ld-proba.workspace.summary.overdue', areaCount.overdue, { count: areaCount.overdue }) }}</span>
             <span v-if="areaCount.dueToday"> · {{ $tc('ld-proba.workspace.summary.dueToday', areaCount.dueToday, { count: areaCount.dueToday }) }}</span>
             <span v-if="areaCount.customerService"> · {{ $tc('ld-proba.workspace.summary.customerService', areaCount.customerService, { count: areaCount.customerService }) }}</span>
+            <span v-if="areaCount.paymentHold" class="lp-workspace-page__hold">
+                ·
+                <a href="#" :title="$tc('ld-proba.paymentHold.summaryHelp')" @click.prevent="setListQuery({ paymentHold: 'yes' })">
+                    {{ $tc('ld-proba.workspace.summary.paymentHold', areaCount.paymentHold, { count: areaCount.paymentHold }) }}
+                </a>
+            </span>
             <span v-if="ordoHint" class="lp-workspace-page__ordo-hint">
                 · {{ $tc('ld-proba.workspace.customerService.ordoHint') }}
                 <sw-help-text :text="$tc('ld-proba.workspace.customerService.ordoHintHelp')" />
@@ -83,6 +91,7 @@ export default {
             :query="listQuery"
             :refresh-key="refreshKey"
             :customer-service="showCustomerService"
+            :payment-hold-count="paymentHoldCount"
             @update-query="setListQuery"
             @open="openFile"
         />
@@ -132,6 +141,11 @@ export default {
             return AREAS.map(({ name, icon }) => {
                 const count = this.counts?.areas?.[name] || null;
                 const overdue = count?.overdue || 0;
+                const hold = count?.paymentHold || 0;
+                const warnText = [
+                    overdue > 0 ? this.$tc('ld-proba.workspace.overdueWarn', overdue, { count: overdue }) : '',
+                    hold > 0 ? this.$tc('ld-proba.workspace.summary.paymentHold', hold, { count: hold }) : '',
+                ].filter(Boolean).join(' · ');
 
                 return {
                     name,
@@ -140,8 +154,8 @@ export default {
                     count: name === 'archiv' || !count ? null : count.total,
                     urgent: count?.customerService || 0,
                     urgentLabel: this.$tc('ld-proba.workspace.urgentLabel'),
-                    warn: overdue > 0,
-                    warnText: overdue > 0 ? this.$tc('ld-proba.workspace.overdueWarn', overdue, { count: overdue }) : '',
+                    warn: overdue > 0 || hold > 0,
+                    warnText,
                 };
             });
         },
@@ -152,6 +166,11 @@ export default {
 
         customerService() {
             return this.counts?.customerService || null;
+        },
+
+        /** Q51: Positionen, deren Bestellung auf die Zahlung wartet (stehen nur im Eingang) */
+        paymentHoldCount() {
+            return this.counts?.areas?.eingang?.paymentHold || 0;
         },
 
         /**
@@ -289,7 +308,23 @@ export default {
         },
 
         /** 409 (W5): Aktion nicht ausgeführt, die aktuelle Akte aus meta.artwork anzeigen und sagen, warum */
-        onConflict(failure) {
+        async onConflict(failure) {
+            if (failure.code === 'PROBA__PAYMENT_HOLD' && !failure.meta?.artwork) {
+                // Zahlungstor (Q51): Die Antwort enthält keine Akte; neu laden, damit Hinweiskarte und Aktionen stimmen
+                this.staleNotice = this.$tc('ld-proba.paymentHold.conflict');
+                try {
+                    const fresh = await probaApi.artwork(this.fileId);
+                    if (this.artwork && fresh.artworkId === this.artwork.artworkId) {
+                        this.artwork = fresh;
+                    }
+                } catch {
+                    // Hinweis bleibt; beim nächsten stillen Neuladen erneut
+                }
+                this.loadCounts();
+                this.refreshKey += 1;
+
+                return;
+            }
             const fresh = failure.meta.artwork;
             const before = this.artwork;
             this.artwork = fresh;
@@ -310,6 +345,10 @@ export default {
                     this.artwork = fresh;
                 } else if (fresh.status !== this.artwork.status) {
                     this.staleNotice = this.$t('ld-proba.workspace.stale.changed', { status: this.$tc('ld-proba.status.' + fresh.status) });
+                    this.artwork = fresh;
+                } else if (!!fresh.paymentHold !== !!this.artwork.paymentHold) {
+                    // Q51: Ordo hat die Zahlung geklärt bzw. zurückgenommen
+                    this.staleNotice = this.$tc(fresh.paymentHold ? 'ld-proba.paymentHold.changedHold' : 'ld-proba.paymentHold.changedReleased');
                     this.artwork = fresh;
                 }
             } catch {

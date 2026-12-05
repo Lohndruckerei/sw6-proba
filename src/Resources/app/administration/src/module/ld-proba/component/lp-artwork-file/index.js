@@ -1,4 +1,4 @@
-import { apiError, fileBlob, probaApi } from '../../api';
+import { apiError, isConflict, fileBlob, probaApi } from '../../api';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
 
@@ -16,6 +16,8 @@ import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
  * Q50 (Admin-API 0.11): Rückmeldung „Daten fehlerhaft“ aus der Produktion (`productionReturn`) als Status-Hinweis in der
  * Kopfkarte (solange nicht wieder übergeben) und Hinweiskarte oben (Station, Grund, wer, wann, Version); Protokoll
  * artwork.production_returned bzw. artwork.production_return_ignored.
+ * Q51 (Admin-API 0.12): Zahlungstor (`paymentHold` {since, reason}) als Status „Wartet auf Zahlung“ in der Kopfkarte und
+ * Hinweiskarte oben (seit wann, Grund, was gesperrt ist); Protokoll artwork.payment_hold_set/_released/_ignored.
  */
 const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
 const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
@@ -38,6 +40,13 @@ export default {
                     icon="regular-copy"
                     :label="$t('ld-proba.reorder.chip', { orderNumber: reorderNumber })"
                     :title="$tc('ld-proba.reorder.chipHelp')"
+                />
+                <lp-status
+                    v-if="artwork.paymentHold"
+                    class="lp-return-status"
+                    state="warn"
+                    :label="$tc('ld-proba.paymentHold.chip')"
+                    :title="$tc('ld-proba.paymentHold.chipHelp')"
                 />
                 <lp-status
                     v-if="returnOpen"
@@ -69,6 +78,16 @@ export default {
             <div class="lp-header__stat" :class="{ 'is--warn': dueWarn }">
                 <span>{{ $tc('ld-proba.file.stat.due') }}</span><b>{{ artwork.dueDate ? date(artwork.dueDate) : '–' }}</b>
             </div>
+        </div>
+    </div>
+
+    <div v-if="artwork.paymentHold" class="lp-reorder-card lp-hold-card is--changed" role="status">
+        <mt-icon name="regular-clock" size="20px" class="lp-reorder-card__icon" />
+        <div class="lp-reorder-card__main">
+            <p class="lp-reorder-card__title">{{ holdLine }}</p>
+            <p v-if="artwork.paymentHold.reason">{{ $t('ld-proba.paymentHold.reason', { reason: artwork.paymentHold.reason }) }}</p>
+            <p>{{ $tc('ld-proba.paymentHold.text') }}</p>
+            <p class="lp-muted">{{ $tc('ld-proba.paymentHold.release') }}</p>
         </div>
     </div>
 
@@ -449,6 +468,11 @@ export default {
             return this.artwork.reuse?.sourceOrderNumber || this.artwork.reorderWithoutData?.sourceOrderNumber || null;
         },
 
+        /** Q51: „Wartet auf Zahlung seit 05.12.2026, 09:12“ */
+        holdLine() {
+            return this.$t('ld-proba.paymentHold.title', { date: this.dateTime(this.artwork.paymentHold.since) });
+        },
+
         /** Rückmeldung aus der Produktion noch offen (Position nicht wieder übergeben) */
         returnOpen() {
             return !!this.artwork.productionReturn && !['released', 'exchange_requested'].includes(this.artwork.status);
@@ -518,7 +542,7 @@ export default {
                 this.$emit('update', { ...this.artwork, checklist, checklistSummary: result.checklist || this.artwork.checklistSummary });
             } catch (error) {
                 const failure = apiError(error);
-                if (failure.status === 409 && failure.meta.artwork) {
+                if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
                     // Kästchen auf den gespeicherten Stand zurück (Vue setzt es nicht neu, weil sich item.done nicht ändert)

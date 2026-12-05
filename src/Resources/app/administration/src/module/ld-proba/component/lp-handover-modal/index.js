@@ -1,4 +1,4 @@
-import { apiError, probaApi } from '../../api';
+import { apiError, isConflict, probaApi } from '../../api';
 
 /**
  * Dialoge der Übergabe (B7, Admin-API 0.2/0.6, Recht ld_proba.release):
@@ -285,7 +285,7 @@ export default {
                     // Ziel offen: Lieferanten zur Wahl nachreichen und im Dialog bleiben
                     this.extraSuppliers = failure.meta.suppliers;
                     this.error = this.$tc('ld-proba.action.release.chooseNow');
-                } else if (failure.status === 409 && failure.meta.artwork) {
+                } else if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
                     this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');

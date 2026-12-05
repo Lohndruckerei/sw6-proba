@@ -37,6 +37,14 @@ export function apiError(error) {
     };
 }
 
+/**
+ * 409, bei dem die Seite die Akte neu zeigen soll: veraltete Version bzw. Stand (meta.artwork, W5) oder Zahlungstor
+ * (PROBA__PAYMENT_HOLD, Q51, ohne Akte in der Antwort; die Seite lädt sie neu).
+ */
+export function isConflict(failure) {
+    return failure.status === 409 && (!!failure.meta?.artwork || failure.code === 'PROBA__PAYMENT_HOLD');
+}
+
 export async function get(path) {
     const { data } = await client().get(PREFIX + path, { headers: headers() });
 

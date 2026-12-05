@@ -125,6 +125,11 @@
             box-shadow: inset 4px 0 0 var(--lp-warn);
         }
 
+        // Wartet auf Zahlung (Q51): Balken in Warnfarbe, zusätzlich zu Status und Text
+        tr.is--hold td:first-child {
+            box-shadow: inset 4px 0 0 var(--lp-warn);
+        }
+
         tr.is--reorder td:first-child {
             box-shadow: inset 4px 0 0 var(--lp-c3);
         }
@@ -143,6 +148,21 @@
     &__next {
         margin-top: 4px;
         font-size: 13px;
+    }
+
+    &__group-help {
+        align-self: center;
+    }
+
+    // Wartet auf Zahlung (Q51): Status-Pill und „seit …“ unter der Bestellung
+    &__hold {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        margin-top: 4px;
+        font-size: 12px;
+        overflow-wrap: anywhere;
     }
 
     &__return {
@@ -204,6 +224,14 @@
 
     .mt-icon {
         margin-right: 4px;
+    }
+
+    // Zahlungstor (Q51): warum nur Notiz und Upload angeboten werden
+    &__hold {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
     }
 }
 

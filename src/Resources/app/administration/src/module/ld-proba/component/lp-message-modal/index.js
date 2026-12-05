@@ -1,4 +1,4 @@
-import { apiError, probaApi } from '../../api';
+import { apiError, isConflict, probaApi } from '../../api';
 
 /**
  * Fehlermeldung bzw. Rückfrage an den Kunden (B4, Admin-API reject / question; KONZEPT 2.7 K1).
@@ -145,7 +145,7 @@ export default {
                 this.$emit('done', artwork);
             } catch (error) {
                 const failure = apiError(error);
-                if (failure.status === 409 && failure.meta.artwork) {
+                if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else if (failure.code === 'PROBA__MESSAGE_BLOCK_UNKNOWN') {
                     await this.refreshBlocks();

@@ -4,6 +4,9 @@
  * B6: Freigeben (Hauptaktion in der Prüfung), Korrekturabzug senden, Erinnerungen neu starten.
  * B7: Übergeben (Hauptaktion nach der Freigabe) und Datentausch entscheiden; erneut senden steht an der Übergabe.
  *
+ * Q51: Wartet die Bestellung auf die Zahlung (paymentHold), liefert der Server nur note und upload; ein Hinweis sagt,
+ * warum Prüfung, Fehlermeldung, Freigabe und Übergabe fehlen.
+ *
  * Ereignisse: done(artwork) nach Erfolg, conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
  */
 const PRIMARY = {
@@ -37,7 +40,12 @@ export default {
             {{ $tc('ld-proba.action.' + action + '.button') }}
         </mt-button>
     </template>
-    <span v-if="!actions.length" class="lp-muted">{{ $tc('ld-proba.action.none') }}</span>
+    <span v-if="artwork.paymentHold" class="lp-artwork-actions__hold lp-muted">
+        <mt-icon name="regular-lock" size="12px" />
+        {{ $tc('ld-proba.paymentHold.actionsHint') }}
+        <sw-help-text :text="$tc('ld-proba.paymentHold.actionsHelp')" />
+    </span>
+    <span v-else-if="!actions.length" class="lp-muted">{{ $tc('ld-proba.action.none') }}</span>
 
     <lp-message-modal
         v-if="open === 'reject' || open === 'question'"
