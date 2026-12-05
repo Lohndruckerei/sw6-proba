@@ -17,7 +17,9 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * keine Mensura-Klassen, keine Mensura-Tabellen. Ohne Mensura bleibt nur die Stückzahl der Position.
  *
  * Sollwerte: widthMm, heightMm, motifs, perMotif, quantity, sides (1|2), cutType (rectangular|trim|freeform|roll|null),
- * checkOption (none|check|takeover|null), materialId, calculationId, productId.
+ * checkOption (none|check|takeover|null), materialId, calculationId, productId, holes (Bohrungen, Mensura I8: Eingaben
+ * aus `configuration.holes` {count, source, diameterMm, edgeMm}, im Warenkorb ergänzt um `ldMensura.holes`
+ * {pattern, perPiece, total, countSource, diameterMm, edgeMm}; null ohne Bohrungen).
  *
  * Bis Mensura die technischen Schlüssel `sides`, `cutType`, `checkOption` liefert (INTEGRATION.md 2), gilt die
  * Zuordnung über die technischen Namen der Optionsgruppen unten.
@@ -171,22 +173,23 @@ class TargetResolver
         $payload = $lineItem->getPayloadValue('ldMensura');
         $configuration = \is_array($payload) ? ($payload['configuration'] ?? null) : null;
         if (\is_array($configuration)) {
-            return self::fromConfiguration($configuration, $lineItem->getQuantity());
+            return self::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($payload['holes'] ?? null) ? $payload['holes'] : null);
         }
 
         return [
             'widthMm' => null, 'heightMm' => null, 'motifs' => 1, 'perMotif' => $lineItem->getQuantity(),
             'quantity' => $lineItem->getQuantity(), 'sides' => 1, 'cutType' => null, 'checkOption' => null,
-            'materialId' => null, 'calculationId' => null, 'productId' => $lineItem->getReferencedId(),
+            'materialId' => null, 'calculationId' => null, 'productId' => $lineItem->getReferencedId(), 'holes' => null,
         ];
     }
 
     /**
-     * @param array<string, mixed> $c Mensura-Konfiguration (sw6-mensura docs/contract/schema/configuration.schema.json)
+     * @param array<string, mixed>      $c            Mensura-Konfiguration (sw6-mensura docs/contract/schema/configuration.schema.json)
+     * @param array<string, mixed>|null $mensuraHoles `ldMensura.holes` der Position (Warenkorb, Bestellung)
      *
      * @return array<string, mixed>
      */
-    public static function fromConfiguration(array $c, ?int $quantity): array
+    public static function fromConfiguration(array $c, ?int $quantity, ?array $mensuraHoles = null): array
     {
         $options = \is_array($c['options'] ?? null) ? $c['options'] : [];
         $motifs = max(1, (int) ($c['motifs'] ?? 1));
@@ -213,6 +216,35 @@ class TargetResolver
             'materialId' => \is_string($c['materialId'] ?? null) ? $c['materialId'] : null,
             'calculationId' => \is_string($c['calculationId'] ?? null) ? $c['calculationId'] : null,
             'productId' => \is_string($c['productId'] ?? null) ? $c['productId'] : null,
+            'holes' => self::holes($c['holes'] ?? null, $mensuraHoles),
         ];
+    }
+
+    /**
+     * Bohrungen tolerant lesen: nur bekannte Felder mit passendem Typ; ohne beides null.
+     *
+     * @param array<string, mixed>|null $mensuraHoles
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function holes(mixed $input, ?array $mensuraHoles): ?array
+    {
+        $holes = [];
+        foreach ([\is_array($input) ? $input : [], $mensuraHoles ?? []] as $source) {
+            foreach (['count' => 'int', 'source' => 'string', 'diameterMm' => 'number', 'edgeMm' => 'number',
+                'pattern' => 'string', 'perPiece' => 'int', 'total' => 'int', 'countSource' => 'string'] as $key => $type) {
+                $value = $source[$key] ?? null;
+                $valid = match ($type) {
+                    'int' => \is_int($value) || (\is_float($value) && floor($value) === $value),
+                    'number' => \is_int($value) || \is_float($value),
+                    default => \is_string($value) && $value !== '',
+                };
+                if ($valid) {
+                    $holes[$key] = $type === 'int' ? (int) $value : ($type === 'number' ? (float) $value : $value);
+                }
+            }
+        }
+
+        return $holes === [] ? null : $holes;
     }
 }

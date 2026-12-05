@@ -9,6 +9,9 @@ use Lohndruckerei\Proba\Core\Content\Artwork\DeliveryType;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Service\LogWriter;
+use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
+use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -29,6 +32,10 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * Bestellen ist gesperrt, solange eine Position mit Druckdaten keinen Lieferweg hat (Q1), Hinweise mit
  * Kundenfreigabe offen sind (S9) oder eine Frage zu den Seiten unbeantwortet ist. Fehler der Schnellprüfung
  * sperren nicht: Der Kunde darf bestellen, Proba meldet sich nach der Bestellung (KONZEPT 1).
+ *
+ * `contours` (Vertrag 0.8) schreibt nur Proba: beim Anhängen, Tauschen und Ändern der Konturfarbe aus der Datei der
+ * Position, verglichen mit `ldMensura.holes`. Mensura liest `contours.hole.count` im CartProcessor; deshalb wird der
+ * Warenkorb danach neu berechnet.
  */
 class CartArtworkService
 {
@@ -46,7 +53,7 @@ class CartArtworkService
 
     private const EMPTY_ARTWORK = [
         'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [],
-        'cutContourColor' => null, 'acknowledgements' => [], 'answers' => [],
+        'cutContourColor' => null, 'acknowledgements' => [], 'answers' => [], 'contours' => null,
     ];
 
     public function __construct(
@@ -56,6 +63,7 @@ class CartArtworkService
         private readonly UploadOptions $options,
         private readonly EntityRepository $acknowledgementRepository,
         private readonly LogWriter $log,
+        private readonly CheckProfileResolver $profiles,
     ) {
     }
 
@@ -195,6 +203,10 @@ class CartArtworkService
         if (\array_key_exists('acknowledgements', $patch)) {
             $new['acknowledgements'] = $this->acknowledge($patch['acknowledgements'], $uploads, $context, $source, $ip);
         }
+        if (\array_key_exists('uploadIds', $patch) || \array_key_exists('cutContourColor', $patch) || \array_key_exists('contours', $patch)) {
+            // Konturen gehören Proba: aus der Datei berechnet, ein mitgeschicktes `contours` wird überschrieben
+            $new['contours'] = $this->contours($lineItem, $uploads, $new['cutContourColor'], $context);
+        }
         if ($new['delivery'] === DeliveryType::EXTERNAL && $new['external'] === null && \array_key_exists('delivery', $patch)) {
             throw new UploadException(422, 'PROBA__EXTERNAL_INVALID', 'error.external_invalid');
         }
@@ -229,9 +241,50 @@ class CartArtworkService
      */
     public static function artwork(LineItem $lineItem): array
     {
-        $payload = $lineItem->getPayload()[self::PAYLOAD_KEY] ?? [];
+        return self::artworkOf($lineItem->getPayload()[self::PAYLOAD_KEY] ?? []);
+    }
 
+    /**
+     * Payload `ldProba` auf die Felder des Vertrags beschränken (fehlende mit Vorgabe). Was hier fehlt, verschwindet
+     * beim nächsten PATCH – deshalb steht auch `contours` in EMPTY_ARTWORK.
+     *
+     * @return array<string, mixed>
+     */
+    public static function artworkOf(mixed $payload): array
+    {
         return array_intersect_key(\is_array($payload) ? $payload : [], self::EMPTY_ARTWORK) + self::EMPTY_ARTWORK;
+    }
+
+    /**
+     * `contours` der Position aus der (ersten) Datei: Rohdaten der Schnellprüfung neu bewertet mit den Sollwerten der
+     * Position (`ldMensura.configuration` und `ldMensura.holes`) und der gewählten Schneidlinie. null ohne Datei bzw.
+     * wenn die Datei nicht ausgewertet werden kann (kein PDF).
+     *
+     * @param array<string, ProbaUploadEntity> $uploads
+     *
+     * @return array<string, mixed>|null
+     */
+    private function contours(LineItem $lineItem, array $uploads, ?string $cutContourColor, SalesChannelContext $context): ?array
+    {
+        $upload = $uploads === [] ? null : reset($uploads);
+        $analysis = $upload?->getAnalysis();
+        if ($analysis === null) {
+            return null;
+        }
+        $raw = $analysis['raw'] ?? null;
+        if (!\is_array($raw)) {
+            return \is_array($analysis['contours'] ?? null) ? $analysis['contours'] : null;
+        }
+        $mensura = $lineItem->getPayload()[self::MENSURA_KEY] ?? [];
+        $configuration = \is_array($mensura['configuration'] ?? null) ? $mensura['configuration'] : null;
+        $target = $configuration !== null
+            ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($mensura['holes'] ?? null) ? $mensura['holes'] : null)
+            : null;
+        $profile = $this->profiles->resolve($target, $context->getContext());
+        $locale = $context->getLanguageInfo()->localeCode;
+        $t = static fn (string $key, array $params = []): string => ProbaTexts::get($key, $locale, array_map('strval', $params));
+
+        return ContourCheck::evaluate($raw, $target, $profile, $cutContourColor ?? ($analysis['cutContour']['selected'] ?? null), $t)['contours'];
     }
 
     /**

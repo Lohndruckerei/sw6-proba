@@ -59,6 +59,14 @@ final class QuickCheckContractTest extends TestCase
             $alu(['format' => ['width' => 2000, 'height' => 1000], 'perMotif' => 1]), 10.0];
         yield 'pdf-4-4-nur-vorderseite' => ['pdf-4-4-nur-vorderseite', static fn () => TestFiles::pdf(['width' => 148, 'height' => 210, 'bleed' => 2]), 'flyer.pdf',
             $alu(['format' => ['width' => 148, 'height' => 210], 'perMotif' => 500, 'options' => ['farbigkeit' => '4-4']]), 2.0];
+        yield 'pdf-bohrungen-4' => ['pdf-bohrungen-4', static function (): string {
+            $content = "q /CS0 CS 1 SCN 0.5 w\n";
+            foreach ([[25, 25, 5], [985, 25, 5], [25, 685, 5], [985, 685, 5.2]] as [$x, $y, $d]) {
+                $content .= TestFiles::circle($x, $y, $d);
+            }
+
+            return TestFiles::pdf(['bleed' => 5, 'spots' => ['Bohrung'], 'content' => $content . "S Q\n0 0 0 1 k 0 0 100 100 re f\n"]);
+        }, 'schild-bohrungen-4.pdf', $alu(), 5.0];
         yield 'eps-ohne-vorschau' => ['eps-ohne-vorschau', static fn () => TestFiles::eps(1000, 700), 'logo.eps', $alu(['perMotif' => 1]), 2.0];
         yield 'zip-uebernahme-offener-daten' => ['zip-uebernahme-offener-daten', static fn () => TestFiles::zip(), 'offene-daten.zip',
             $alu(['perMotif' => 100, 'options' => ['datencheck' => 'offen']]), 2.0];
@@ -106,6 +114,14 @@ final class QuickCheckContractTest extends TestCase
         if (($expected['cutContour'] ?? null) !== null) {
             self::assertSame($expected['cutContour']['status'], $check['analysis']['cutContour']['status'] ?? null, 'Kontur');
             self::assertSame($expected['cutContour']['candidates'], $check['analysis']['cutContour']['candidates'] ?? null, 'Kontur-Kandidaten');
+        }
+        if (($expected['contours'] ?? null) !== null) {
+            foreach (['hole', 'cut'] as $kind) {
+                $want = $expected['contours'][$kind];
+                $got = $check['analysis']['contours'][$kind] ?? null;
+                self::assertSame($want === null ? null : [$want['count'], $want['closed'], $want['open']],
+                    $got === null ? null : [$got['count'], $got['closed'], $got['open']], 'Konturen ' . $kind);
+            }
         }
         if (($expected['pageList'][0]['effectiveDpi'] ?? null) !== null) {
             self::assertSame($expected['pageList'][0]['effectiveDpi'], $check['analysis']['pageList'][0]['effectiveDpi'] ?? null, 'effektive Auflösung');

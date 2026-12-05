@@ -6,7 +6,8 @@ namespace Lohndruckerei\Proba\Service\Analysis\Pdf;
 
 /**
  * Wertet ein PDF (oder PDF-kompatibles AI) für die Schnellprüfung aus: Seiten mit Endformat und Beschnitt aus
- * TrimBox/BleedBox, Farbräume und Volltonfarben aus den Seitenressourcen und Inhaltsströmen.
+ * TrimBox/BleedBox, Farbräume und Volltonfarben aus den Seitenressourcen und Inhaltsströmen, dazu die Konturen
+ * je Volltonfarbe (bzw. 100 % Cyan) für das Zählen von Bohrungen und Schneidlinien (ContourScanner, Vertrag 0.8).
  */
 final class PdfAnalyzer
 {
@@ -35,8 +36,14 @@ final class PdfAnalyzer
     /** @var array<int, true> bereits ausgewertete Form-XObjects */
     private array $forms = [];
 
+    /** Inhalt der aktuellen Seite enthält eine Strichfarbe 100 % Cyan (Kandidat für Konturen ohne Volltonfarbe) */
+    private bool $cyan = false;
+
     /**
-     * @return array{pageCount: int, pageList: list<array<string, mixed>>, boxes: list<array<string, mixed>>, colorSpace: string, spotColors: list<array{name: string, pages: list<int>}>}
+     * `contours`: je Seite mit Volltonfarbe (oder Cyan) die Konturen je Farbe (ContourScanner::page()); `truncated`,
+     * wenn eine Grenze (Laufzeit, Größe) erreicht wurde – dann ist die Zählung nicht sicher.
+     *
+     * @return array{pageCount: int, pageList: list<array<string, mixed>>, boxes: list<array<string, mixed>>, colorSpace: string, spotColors: list<array{name: string, pages: list<int>}>, contours: array{pages: list<array{page: int, colors: list<array<string, mixed>>}>, truncated: bool}}
      */
     public function analyze(string $path): array
     {
@@ -47,10 +54,13 @@ final class PdfAnalyzer
         $this->decoded = false;
         $pageList = [];
         $boxes = [];
+        $scanner = new ContourScanner($this->doc);
+        $contours = [];
 
         foreach ($this->doc->pages() as $index => $page) {
             $this->page = $index + 1;
             $this->forms = [];
+            $this->cyan = false;
             [$entry, $box] = $this->boxes($page);
             $pageList[] = ['page' => $this->page] + $entry + ['effectiveDpi' => null];
             $boxes[] = ['page' => $this->page] + $box;
@@ -58,6 +68,13 @@ final class PdfAnalyzer
             $resources = $this->doc->dict($page['Resources'] ?? null) ?? [];
             $this->resources($resources, 0);
             $this->contents($page['Contents'] ?? null, $resources);
+
+            if ($this->cyan || $this->pageHasSpot()) {
+                $colors = $scanner->page($page, $resources);
+                if ($colors !== []) {
+                    $contours[] = ['page' => $this->page, 'colors' => $colors];
+                }
+            }
         }
 
         $spotColors = [];
@@ -71,7 +88,19 @@ final class PdfAnalyzer
             'boxes' => $boxes,
             'colorSpace' => $this->spaces === [] && $this->decoded ? 'gray' : self::summary($this->spaces),
             'spotColors' => $spotColors,
+            'contours' => ['pages' => $contours, 'truncated' => $scanner->truncated()],
         ];
+    }
+
+    private function pageHasSpot(): bool
+    {
+        foreach ($this->spots as $pages) {
+            if (isset($pages[$this->page])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -214,6 +243,10 @@ final class PdfAnalyzer
             }
             if (preg_match('/(?:^|[\s\]])' . $number . '\s+(?:g|G)(?![A-Za-z])/', $data) === 1) {
                 $this->spaces['gray'] = true;
+            }
+            $zero = '(?:0+(?:\.0*)?|\.0+)';
+            if (!$this->cyan && preg_match('/(?:^|[\s\]])1(?:\.0*)?\s+' . $zero . '\s+' . $zero . '\s+' . $zero . '\s+(?:K|SCN?)(?![A-Za-z])/', $data) === 1) {
+                $this->cyan = true;
             }
             if (preg_match_all('#/(DeviceRGB|DeviceCMYK|DeviceGray)\s+(?:cs|CS)(?![A-Za-z])#', $data, $m) > 0) {
                 foreach ($m[1] as $name) {

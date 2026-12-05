@@ -142,6 +142,11 @@ class QuickCheckService
             $results[] = $this->contour($kind, $failed, $view, $profile, $t);
         }
 
+        // Konturen zählen (Bohrungen, Schneidlinie; Vertrag 0.8): nur PDF, sonst contours null
+        $contours = ContourCheck::evaluate($raw, $target, $profile, $view['cutContour']['selected'] ?? null, $t);
+        $view['contours'] = $contours['contours'];
+        $results = array_merge($results, $contours['results']);
+
         $pageCount = $kind === 'raster' ? 1 : (int) ($raw['pageCount'] ?? 0);
         if ($target !== null) {
             [$pages, $pagesResult] = $this->pagesCheck->check([['uploadId' => $uploadId, 'pageCount' => max(1, $pageCount)]], $target, $locale);
@@ -374,7 +379,8 @@ class QuickCheckService
             return self::result('cut.contour', CheckResult::NOT_CHECKED, $t('contour.not_checked'));
         }
         $known = array_map(static fn (string $n): string => self::normalize($n), $profile['contourNames']);
-        $names = array_column($view['spotColors'] ?? [], 'name');
+        // die Bohrfarbe ist nie die Schneidlinie
+        $names = array_values(array_filter(array_column($view['spotColors'] ?? [], 'name'), static fn (string $n): bool => !ContourCheck::isHoleName($n, $profile)));
         $matches = array_values(array_filter($names, static fn (string $n): bool => \in_array(self::normalize($n), $known, true)));
 
         if (\count($matches) === 1) {
