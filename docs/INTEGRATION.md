@@ -127,6 +127,10 @@ entschieden (dieselbe Freigabe).
   Kennzeichen löschen, Tiefenprüfung einplanen; `ordo.order.payment_withdrawn` → nur Positionen ohne begonnene Prüfung
   wieder anhalten, Rest als ignoriert protokollieren. Je eventId einmal. Kein eigener Proba-Status; Ordo zeigt
   „Wartet auf Zahlung“ selbst. Schnellprüfung und Upload laufen weiter. Ohne Ordo gilt alles als geklärt.
+  Ordo-Vertrag: sw6-ordo `contract/zahlungstor` 597a7f2 (Admin-API 1.1, 5.3). Ergänzt von Ordo: `payment_withdrawn` kommt bei
+  jedem Wechsel geklärt → nicht geklärt (auch Zahlung failed, refunded, chargeback ohne Freigabe von Hand); Proba hält
+  dann ebenso nur Positionen ohne begonnene Prüfung wieder an. Bestellung ohne Zahlung = geklärt. „Als bezahlt
+  markieren“ löst genau ein `cleared` mit reason `marked_paid` aus.
 - **Freigabe-Tor (Ordo Schritt 6a, `sw6-ordo/docs/INTEGRATION.md` „Proba (Schritt 6a)“)**: Ordo liest den Stand nur
   über `ArtworkStatusProvider::forLineItem()`. Ereignisse `proba.artwork.*` sind nur der Anlass zum Neulesen, vor allem
   `proba.artwork.status_changed` (1.). Die Druckdaten-Hälfte des Tors öffnet bei `approved`. Rückfall ist der Abgleich
