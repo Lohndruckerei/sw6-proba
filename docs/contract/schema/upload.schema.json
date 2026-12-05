@@ -442,7 +442,7 @@
             "null"
           ],
           "minimum": 0,
-          "description": "Konturen je Stück (geschlossene Konturen eines Motivs; bei 4/4 nur Vorderseiten). null = Farbe gefunden, aber nicht sicher zählbar (dann gilt die manuelle Eingabe)."
+          "description": "Konturen je Stück: höchste Zahl eines Motivs (bei 4/4 nur Vorderseiten). Ab 0.8.2 nur Anzeige; für den Preis gilt pages[].count je Motiv (Benutzer i8-10 a). null = Farbe gefunden, aber nicht sicher zählbar (dann gilt die manuelle Eingabe)."
         },
         "color": {
           "type": [
@@ -463,7 +463,7 @@
         },
         "pages": {
           "type": "array",
-          "description": "je Seite mit dieser Farbe",
+          "description": "je Seite. Ab 0.8.2: Kommt die Farbe in der Datei vor, steht jede Motivseite drin, auch mit count 0; Rückseiten bei 4/4 mit motif null (zählen nicht). Mensura rechnet Σ count je Motiv × Stück je Motiv.",
           "items": {
             "type": "object",
             "required": [
@@ -474,6 +474,14 @@
               "page": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "motif": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "description": "ab 0.8.2: Motiv dieser Seite (1-basiert, Reihenfolge der Motive); null = Rückseite bei 4/4. Fehlt es, gilt die Reihenfolge im Array."
               },
               "count": {
                 "type": "integer",
