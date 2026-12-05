@@ -62,6 +62,15 @@ was offen bleibt, gibt `hole.open`. Füllung (f, F, B, b) gibt `hole.filled`. Du
 der Kontur in mm. Bohrfarbe nach Namen `bohrung, bohrloch, drill, hole, lochung` (Benutzer i8-7, erweiterbar im Prüfprofil);
 100 % Cyan als Ersatzfarbe ist nur Ersatz mit Hinweis. Mindestdurchmesser 4 mm, Toleranz ± 0,5 mm (Prüfprofil). Bei 4/4
 zählen nur die Vorderseiten. Dieselbe Zählung für die Schneidlinie (`contours.cut`): Hinweis für die Produktion, später auch für den Preis.
+Umsetzung (Kern, `ContourScanner` und `ContourCheck`): Einstellungen im Prüfprofil unter `rules` – zusätzliche Namen
+der Bohrfarbe in `rules['hole.contour'].names` (ergänzen die Vorgabe), Mindestdurchmesser in
+`rules['hole.min_diameter'].threshold` (Vorgabe 4), Toleranz in `rules['hole.diameter_mismatch'].threshold` (Vorgabe 0,5);
+je Regel `enabled` und `severity` wie bei den übrigen Regeln. Vergleich im Warenkorb mit `ldMensura.holes` (kein
+Anzahlvergleich bei `countSource` file/pending), im Konfigurator mit `configuration.holes` (keiner bei `source` auto).
+Die Bohrfarbe gilt nie als Schneidlinie. Grenzen für die Atom-CPU: 6 s und 3 Mio. Operatoren je Datei, danach
+`contours` null und `hole.contour` not_checked; 100 % Cyan wird nach 2 s nicht mehr verfolgt (nur Hinweis).
+Nach der Bestellung: Weichen Anzahl oder Durchmesser von `ldMensura.holes` ab, geht die Position zur Sichtung
+(`manual_review`, Checklisten-Punkt `hole.proof`: Korrekturabzug zur Freigabe senden).
 
 ## 3. Tiefenprüfung (nach der Bestellung, bei „Mit Datencheck“)
 

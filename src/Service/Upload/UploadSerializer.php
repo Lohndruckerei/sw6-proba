@@ -15,7 +15,7 @@ use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
 class UploadSerializer
 {
     /** Felder aus analysis in der Reihenfolge des Vertrags */
-    private const ANALYSIS_FIELDS = ['pageList', 'colorSpace', 'spotColors', 'cutContour'];
+    private const ANALYSIS_FIELDS = ['pageList', 'colorSpace', 'spotColors', 'cutContour', 'contours'];
 
     /**
      * @param string $routePrefix `/ld-proba` (Storefront) oder `/store-api/ld-proba`

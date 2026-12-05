@@ -65,6 +65,7 @@ class FileAnalyzer
             'pages' => $pages,
             'colorSpace' => $result['colorSpace'],
             'spotColors' => $result['spotColors'],
+            'contours' => $result['contours'],
             'failed' => $result['pageCount'] === 0,
         ];
     }

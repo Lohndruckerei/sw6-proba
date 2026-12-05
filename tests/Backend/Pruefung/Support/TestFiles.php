@@ -18,8 +18,10 @@ final class TestFiles
     /**
      * @param array{
      *     pages?: int, width?: float, height?: float, bleed?: float, trimBox?: bool, content?: string,
+     *     pageContents?: list<string>, forms?: array<string, array{content: string, matrix?: string}>,
      *     spots?: list<string>, rotate?: int, objectStreams?: bool, encrypt?: bool, truncate?: bool
-     * } $o
+     * } $o pageContents: Inhalt je Seite (statt content); forms: Form-XObjects (Name → Inhalt, Matrix) mit den
+     *      Farbräumen der Seite
      */
     public static function pdf(array $o = []): string
     {
@@ -30,26 +32,34 @@ final class TestFiles
         $content = $o['content'] ?? '0 0 0 1 k 0 0 100 100 re f';
         $r = static fn (float $mm): string => rtrim(rtrim(number_format($mm * self::PT, 3, '.', ''), '0'), '.');
 
-        $resources = '<< ';
+        $colorSpaces = '';
         if (($o['spots'] ?? []) !== []) {
-            $resources .= '/ColorSpace << ';
+            $colorSpaces .= '/ColorSpace << ';
             foreach ($o['spots'] as $i => $name) {
-                $resources .= '/CS' . $i . ' [/Separation /' . str_replace(' ', '#20', $name)
+                $colorSpaces .= '/CS' . $i . ' [/Separation /' . str_replace(' ', '#20', $name)
                     . ' /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>] ';
             }
-            $resources .= '>> ';
+            $colorSpaces .= '>> ';
         }
-        $resources .= '>>';
 
-        // Objekte: 1 Katalog, 2 Seitenbaum, dann je Seite Inhalt + Seite
+        // Objekte: 1 Katalog, 2 Seitenbaum, dann Form-XObjects, dann je Seite Inhalt + Seite
         $objects = [1 => '<< /Type /Catalog /Pages 2 0 R >>'];
         $kids = [];
         $streams = [];
+        $streamDicts = [];
         $next = 3;
+        $xobjects = '';
+        foreach ($o['forms'] ?? [] as $formName => $form) {
+            $formId = $next++;
+            $streams[$formId] = $form['content'];
+            $streamDicts[$formId] = '/Type /XObject /Subtype /Form /BBox [0 0 10000 10000] /Matrix [' . ($form['matrix'] ?? '1 0 0 1 0 0') . '] /Resources << ' . $colorSpaces . '>> ';
+            $xobjects .= '/' . $formName . ' ' . $formId . ' 0 R ';
+        }
+        $resources = '<< ' . $colorSpaces . ($xobjects !== '' ? '/XObject << ' . $xobjects . '>> ' : '') . '>>';
         for ($p = 0; $p < $pages; ++$p) {
             $contentId = $next++;
             $pageId = $next++;
-            $streams[$contentId] = $content;
+            $streams[$contentId] = $o['pageContents'][$p] ?? $content;
             $media = '[0 0 ' . $r($w + 2 * $b) . ' ' . $r($h + 2 * $b) . ']';
             $boxes = ($o['trimBox'] ?? true)
                 ? '/TrimBox [' . $r($b) . ' ' . $r($b) . ' ' . $r($w + $b) . ' ' . $r($h + $b) . '] /BleedBox ' . $media . ' '
@@ -65,7 +75,7 @@ final class TestFiles
         $out = "%PDF-1.5\n%\xE2\xE3\xCF\xD3\n";
         foreach ($streams as $id => $data) {
             $z = (string) gzcompress($data);
-            $out .= $id . " 0 obj\n<< /Length " . \strlen($z) . " /Filter /FlateDecode >>\nstream\n" . $z . "\nendstream\nendobj\n";
+            $out .= $id . " 0 obj\n<< " . ($streamDicts[$id] ?? '') . '/Length ' . \strlen($z) . " /Filter /FlateDecode >>\nstream\n" . $z . "\nendstream\nendobj\n";
         }
         if ($o['objectStreams'] ?? false) {
             // Wörterbücher im Objektstrom (wie Acrobat/InDesign), Inhalt direkt
@@ -92,6 +102,47 @@ final class TestFiles
         }
 
         return self::write($out, '.pdf');
+    }
+
+    /**
+     * Kreis als Pfad aus vier Bézier-Segmenten (Mittelpunkt und Durchmesser in mm), ohne Malbefehl.
+     * $close: mit h schließen (sonst endet der Pfad nur am Startpunkt).
+     */
+    public static function circle(float $cxMm, float $cyMm, float $diameterMm, bool $close = true, ?float $heightMm = null): string
+    {
+        $rx = $diameterMm / 2 * self::PT;
+        $ry = ($heightMm ?? $diameterMm) / 2 * self::PT;
+        $x = $cxMm * self::PT;
+        $y = $cyMm * self::PT;
+        $k = 0.5523;
+        $f = static fn (float ...$v): string => implode(' ', array_map(static fn (float $n): string => number_format($n, 3, '.', ''), $v));
+
+        return $f($x + $rx, $y) . " m\n"
+            . $f($x + $rx, $y + $k * $ry, $x + $k * $rx, $y + $ry, $x, $y + $ry) . " c\n"
+            . $f($x - $k * $rx, $y + $ry, $x - $rx, $y + $k * $ry, $x - $rx, $y) . " c\n"
+            . $f($x - $rx, $y - $k * $ry, $x - $k * $rx, $y - $ry, $x, $y - $ry) . " c\n"
+            . $f($x + $k * $rx, $y - $ry, $x + $rx, $y - $k * $ry, $x + $rx, $y) . " c\n"
+            . ($close ? "h\n" : '');
+    }
+
+    /**
+     * Kreis aus zwei getrennt gezogenen, offenen Hälften (je zwei Bézier-Segmente, eigener Malbefehl S).
+     */
+    public static function halfCircles(float $cxMm, float $cyMm, float $diameterMm): string
+    {
+        $r = $diameterMm / 2 * self::PT;
+        $x = $cxMm * self::PT;
+        $y = $cyMm * self::PT;
+        $k = 0.5523;
+        $f = static fn (float ...$v): string => implode(' ', array_map(static fn (float $n): string => number_format($n, 3, '.', ''), $v));
+
+        return $f($x + $r, $y) . " m\n"
+            . $f($x + $r, $y + $k * $r, $x + $k * $r, $y + $r, $x, $y + $r) . " c\n"
+            . $f($x - $k * $r, $y + $r, $x - $r, $y + $k * $r, $x - $r, $y) . " c S\n"
+            // zweite Hälfte rückwärts gezeichnet (Start am rechten Punkt)
+            . $f($x + $r, $y) . " m\n"
+            . $f($x + $r, $y - $k * $r, $x + $k * $r, $y - $r, $x, $y - $r) . " c\n"
+            . $f($x - $k * $r, $y - $r, $x - $r, $y - $k * $r, $x - $r, $y) . " c S\n";
     }
 
     public static function jpg(int $width, int $height): string

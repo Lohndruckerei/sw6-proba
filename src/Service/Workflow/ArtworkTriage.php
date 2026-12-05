@@ -16,6 +16,8 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
  *   sonst nichts beanstandet; Hinweise mit Kundenfreigabe (RGB, geringe Auflösung) hat der Kunde bestätigt und
  *   zählen nicht. Sonst manual_review. Die Übergabe an Produktion bzw. Lieferant bleibt ein Klick (Q7, Q15).
  * - Ohne Mensura (keine Daten-Option) → manual_review
+ * - Bohrungen weichen von der Bestellung ab (hole.count_mismatch, hole.diameter_mismatch; i8-5 a) → manual_review:
+ *   Die Zahl aus der Datei gilt, der Mitarbeiter schickt einen Korrekturabzug zur Freigabe
  */
 final class ArtworkTriage
 {
@@ -25,13 +27,17 @@ final class ArtworkTriage
 
     /**
      * @param array<string, mixed>|null $quickCheck Schnellprüfung der Version
+     * @param list<string>              $deviations Abweichungen der Bohrungen gegen die Bestellung (ContourCheck::deviations)
      *
      * @return array{status: string, reason: string}
      */
-    public static function decide(?string $checkOption, ?array $quickCheck): array
+    public static function decide(?string $checkOption, ?array $quickCheck, array $deviations = []): array
     {
         if ($checkOption === CheckOption::TAKEOVER) {
             return ['status' => ArtworkStatus::IN_WORK, 'reason' => 'Übernahme offener Daten: Mitarbeiter bearbeitet'];
+        }
+        if ($deviations !== []) {
+            return ['status' => ArtworkStatus::MANUAL_REVIEW, 'reason' => 'Bohrungen weichen von der Bestellung ab (' . implode(', ', $deviations) . '): Korrekturabzug zur Freigabe'];
         }
         if ($checkOption === CheckOption::CHECK) {
             return ['status' => ArtworkStatus::MANUAL_REVIEW, 'reason' => 'Mit Datencheck: Mitarbeiter sichtet immer'];
