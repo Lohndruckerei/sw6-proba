@@ -19,8 +19,11 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
+use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
+use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkTriage;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
@@ -60,6 +63,7 @@ class OrderArtworkService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly DeepCheckService $deepCheck,
         private readonly ArtworkWorkflowService $workflow,
+        private readonly CheckProfileResolver $profiles,
     ) {
     }
 
@@ -122,10 +126,13 @@ class OrderArtworkService
     {
         $payload = $lineItem->getPayload() ?? [];
         $artwork = (\is_array($payload[CartArtworkService::PAYLOAD_KEY] ?? null) ? $payload[CartArtworkService::PAYLOAD_KEY] : []) + [
-            'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [], 'cutContourColor' => null, 'answers' => [],
+            'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [], 'cutContourColor' => null, 'answers' => [], 'contours' => null,
         ];
-        $configuration = $payload[CartArtworkService::MENSURA_KEY]['configuration'] ?? null;
-        $target = \is_array($configuration) ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity()) : null;
+        $mensura = \is_array($payload[CartArtworkService::MENSURA_KEY] ?? null) ? $payload[CartArtworkService::MENSURA_KEY] : [];
+        $configuration = $mensura['configuration'] ?? null;
+        $target = \is_array($configuration)
+            ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($mensura['holes'] ?? null) ? $mensura['holes'] : null)
+            : null;
         $checkOption = $target['checkOption'] ?? null;
 
         $uploads = $artwork['delivery'] === DeliveryType::UPLOAD
@@ -133,8 +140,14 @@ class OrderArtworkService
             : [];
         $uploads = array_values(array_filter($uploads, static fn (ProbaUploadEntity $u): bool => $u->getArtworkFileId() === null && $u->getStoragePath() !== null));
 
+        // Bohrungen aus der Datei gegen die Bestellung (i8-5 a): Abweichung → Sichtung mit Korrekturabzug
+        $hole = \is_array($artwork['contours']['hole'] ?? null) ? $artwork['contours']['hole'] : null;
+        $deviations = $uploads !== [] && $hole !== null
+            ? ContourCheck::deviations($hole, $target, $this->profiles->resolve($target, $context->getContext())['rules'])
+            : [];
+
         // Mit Daten: Einordnung nach Daten-Option und Schnellprüfung (K3); ohne Daten: warten
-        $triage = $uploads !== [] ? ArtworkTriage::decide($checkOption, $uploads[0]->getQuickCheck()) : null;
+        $triage = $uploads !== [] ? ArtworkTriage::decide($checkOption, $uploads[0]->getQuickCheck(), $deviations) : null;
         $status = match (true) {
             $triage !== null => $triage['status'],
             $artwork['delivery'] === DeliveryType::EXTERNAL => ArtworkStatus::EXTERNAL_PENDING,
@@ -172,7 +185,7 @@ class OrderArtworkService
                 'quickCheckStatus' => $upload->getQuickCheckStatus(),
                 'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
                 'answers' => array_values(array_filter((array) ($artwork['answers'] ?? []), static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
-                'checkItems' => self::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? []),
+                'checkItems' => self::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? [], $index === 0 ? $deviations : []),
             ];
         }
 
@@ -286,10 +299,11 @@ class OrderArtworkService
      *
      * @param array<string, mixed> $quickCheck
      * @param mixed                $manualItems Texte aus der Analyse des Uploads (`manualItems`)
+     * @param list<string>         $deviations  Abweichungen der Bohrungen (ContourCheck::deviations) → Punkt `hole.proof`
      *
      * @return list<array<string, mixed>>
      */
-    public static function checkItems(array $quickCheck, mixed $manualItems = []): array
+    public static function checkItems(array $quickCheck, mixed $manualItems = [], array $deviations = []): array
     {
         $items = [];
         $seen = [];
@@ -313,6 +327,20 @@ class OrderArtworkService
             ];
         }
         $position = \count($quickCheck['results'] ?? []);
+        if ($deviations !== []) {
+            // i8-5 a: Die Zahl aus der Datei gilt, der Kunde gibt den Korrekturabzug frei
+            $items[] = [
+                'ruleKey' => 'hole.proof',
+                'result' => CheckResult::WARNING,
+                'origin' => CheckOrigin::QUICK_CHECK,
+                'manual' => false,
+                'message' => ProbaTexts::get('hole.proof', 'de-DE', ['list' => implode(', ', array_map(static fn (string $k): string => ProbaTexts::get('rule.' . $k, 'de-DE'), $deviations))]),
+                'value' => ['deviations' => $deviations],
+                'done' => false,
+                'position' => $position++,
+            ];
+            $seen['hole.proof'] = true;
+        }
         foreach (ManualItems::normalize($manualItems) as $label) {
             $key = ManualItems::key($label);
             if (isset($seen[$key])) {
