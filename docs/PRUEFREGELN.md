@@ -36,14 +36,16 @@ Reines PHP, nur Kopfdaten. Sind die freien Werkzeuge installiert, werden sie gen
 | `review.required` | Produkt verlangt immer manuelle Sichtung (z. B. Roll-up; Kennzeichen „immer manuell prüfen“ im **Proba-Prüfprofil**) | Info → Arbeitsplatz | – |
 | `spot.colors` | Liste der Volltonfarben (Name, Seiten) | Info | PHP (`/Separation`, `/DeviceN`) |
 | `cut.contour` | bei Freiformschnitt: Konturfarbe vorhanden und erkannt | fehlt = error, unklar = Kunde wählt | PHP |
-| `hole.contour` | Bohrkontur (ab Vertrag 0.8, Mensura I8 b): Volltonfarbe „Bohrung“ gefunden, geschlossene Konturen je Stück gezählt (`contours.hole`) | ok mit Anzahl; fehlt bei „frei nach Bohrkontur“ = error (Datei oder Anzahl nötig) | PHP (Inhaltsstrom) |
+| `hole.contour` | Bohrkontur (ab Vertrag 0.8, Mensura I8 b, nur Platten): Volltonfarbe „Bohrung“ gefunden, geschlossene Konturen je Stück gezählt (`contours.hole`). Die Zahl aus der Datei gilt (i8-5 a) | ok mit Anzahl; fehlt bei „frei nach Bohrkontur“ = error (Datei oder Anzahl nötig) | PHP (Inhaltsstrom) |
 | `hole.open` | Linienstücke der Bohrfarbe, die sich nicht schließen (Toleranz 0,1 mm) | warning, count = null | PHP |
 | `hole.filled` | Bohrfarbe als Fläche statt Linie | warning | PHP |
 | `hole.not_round` | Bohrkontur nicht rund (Breite/Höhe > 0,2 mm verschieden) | warning | PHP |
-| `hole.diameter_mismatch` | Durchmesser weicht vom gewählten ab (Vorschlag ± 0,5 mm, offen) | warning | PHP |
-| `hole.count_mismatch` | Anzahl aus der Datei ≠ `holes.count` der Konfiguration (z. B. „4 Ecken“, Datei hat 6) | warning | PHP |
-| `hole.count_differs` | Motive mit unterschiedlicher Bohrungszahl | warning, count = höchste Zahl (offen) | PHP |
-| `hole.cyan_unnamed` | Linien in 100 % Cyan ohne Bohr-Namen (Zusatzhinweis, zählt nicht) | Info | PHP |
+| `hole.min_diameter` | Bohrung kleiner als der Mindestdurchmesser (4 mm, im Prüfprofil; Benutzer i8-1) | error | PHP |
+| `hole.diameter_mismatch` | Durchmesser weicht vom gewählten bzw. angegebenen freien Durchmesser ab (± 0,5 mm, Benutzer i8-8) | warning | PHP |
+| `hole.count_mismatch` | Anzahl aus der Datei ≠ `holes.count` der Konfiguration (z. B. „4 Ecken“, Datei hat 6) | warning; nach der Bestellung geht die Position mit diesem Hinweis an die Freigabe (Korrekturabzug, i8-5 a) | PHP |
+| `hole.count_differs` | Motive mit unterschiedlicher Bohrungszahl | warning, count = höchste Zahl (vorläufig, Frage offen) | PHP |
+| `hole.cyan_unnamed` | Linien in 100 % Cyan ohne Bohr-Namen: Ersatz mit Hinweis (Benutzer i8-7), zählt nicht automatisch | Info | PHP |
+| `cut.count` | Anzahl der Schneidkonturen (`contours.cut`): Hinweis für die Produktion, später auch für den Preis je Kontur (Benutzer i8-9 „A und B“) | Info | PHP |
 
 **Konturfarbe erkennen** (`cut.contour`): Volltonfarben-Namen ohne Groß-/Kleinschreibung und Leerzeichen
 vergleichen mit der Liste `cutcontour, cutcontur, contour, kontur, konturschnitt, schnitt, schneidlinie, stanze,
@@ -57,9 +59,9 @@ Form-XObjects, mit q/Q/cm), verfolgt die Strichfarbe (CS/SCN mit der Separation)
 zum Malbefehl. Gezählt wird jeder geschlossene Unterpfad, der nur gestrichelt bzw. gezogen wird (S, s); ein Kreis aus
 mehreren Bézier-Segmenten ist eine Kontur. Offene Stücke werden über ihre Endpunkte (Toleranz 0,1 mm) zusammengesetzt;
 was offen bleibt, gibt `hole.open`. Füllung (f, F, B, b) gibt `hole.filled`. Durchmesser = Mittel aus Breite und Höhe
-der Kontur in mm. Bohrfarbe nach Namen (Vorschlag `bohrung, bohrloch, bohrungen, drill, hole, holes, lochung`,
-erweiterbar im Prüfprofil, Liste offen für den Benutzer); 100 % Cyan als Ersatzfarbe ist nur Zusatzhinweis. Bei 4/4
-zählen nur die Vorderseiten. Dieselbe Zählung für die Schneidlinie (`contours.cut`), vorerst nur als Hinweis.
+der Kontur in mm. Bohrfarbe nach Namen `bohrung, bohrloch, drill, hole, lochung` (Benutzer i8-7, erweiterbar im Prüfprofil);
+100 % Cyan als Ersatzfarbe ist nur Ersatz mit Hinweis. Mindestdurchmesser 4 mm, Toleranz ± 0,5 mm (Prüfprofil). Bei 4/4
+zählen nur die Vorderseiten. Dieselbe Zählung für die Schneidlinie (`contours.cut`): Hinweis für die Produktion, später auch für den Preis.
 
 ## 3. Tiefenprüfung (nach der Bestellung, bei „Mit Datencheck“)
 
