@@ -1,5 +1,5 @@
 import { apiError, probaApi } from '../../api';
-import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, SORTS, URGENCIES } from '../../constants';
+import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES } from '../../constants';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 
 /**
@@ -11,6 +11,8 @@ import { CHECK_STATE, STATUS_STATE } from '../../status';
  * und Hinweis, damit übernommene Daten nicht unbemerkt an die Produktion gehen.
  * Q50: Hinweis „Zurück aus der Produktion“ (queueItem.productionReturn, nur solange nicht wieder übergeben) mit
  * Station und Grund; die Zeile ist wie bei Fristen markiert.
+ * Q51 (Admin-API 0.12): Hinweis „Wartet auf Zahlung“ (queueItem.paymentHold, Vorkasse ohne Zahlungseingang) und Filter
+ * „Zahlung“ (filter.paymentHold) im Eingang und Archiv, mit Zähler aus areas.eingang.paymentHold.
  */
 export default {
     template: `
@@ -42,6 +44,7 @@ export default {
 
     <div v-for="group in filterGroups" :key="group.name" class="lp-filters" role="group" :aria-label="group.label">
         <span class="lp-queue__group-label">{{ group.label }}</span>
+        <sw-help-text v-if="group.help" class="lp-queue__group-help" :text="group.help" />
         <button
             type="button"
             class="lp-filter"
@@ -61,6 +64,7 @@ export default {
             @click="update({ [group.name]: query[group.name] === value ? null : value })"
         >
             {{ $tc(group.snippet + value) }}
+            <b v-if="group.counts && group.counts[value]">{{ group.counts[value] }}</b>
         </button>
     </div>
 
@@ -94,7 +98,7 @@ export default {
                     <tr
                         v-for="item in items"
                         :key="item.artworkId"
-                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn }"
+                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold }"
                     >
                         <td>
                             <div class="lp-namecell">
@@ -114,6 +118,10 @@ export default {
                                 :label="$t('ld-proba.reorder.chip', { orderNumber: item.reuse.sourceOrderNumber })"
                                 :title="$tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.chipChangedHelp' : 'ld-proba.reorder.chipHelp')"
                             />
+                            <div v-if="item.paymentHold" class="lp-queue__hold">
+                                <lp-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
+                                <span class="lp-muted">{{ holdText(item.paymentHold) }}</span>
+                            </div>
                             <div v-if="item.productionReturn" class="lp-queue__return">
                                 <lp-status state="warn" :label="$tc('ld-proba.productionReturn.chip')" :title="$tc('ld-proba.productionReturn.chipHelp')" />
                                 <span>{{ returnText(item.productionReturn) }}</span>
@@ -223,6 +231,8 @@ export default {
         refreshKey: { type: Number, required: false, default: 0 },
         /** Filter „Kundenservice“ anbieten (aus, wenn mit Ordo kein Proba-Fall offen ist, Q47) */
         customerService: { type: Boolean, required: false, default: true },
+        /** Q51: Anzahl der Positionen, die auf die Zahlung warten (areas.eingang.paymentHold), für den Filter */
+        paymentHoldCount: { type: Number, required: false, default: 0 },
     },
 
     data() {
@@ -274,12 +284,32 @@ export default {
                 ? URGENCIES
                 : URGENCIES.filter((value) => value !== 'customer_service');
             groups.push({ name: 'urgency', label: this.$tc('ld-proba.queue.filter.urgency'), values: urgencies, snippet: 'ld-proba.queue.urgency.' });
+            if (this.paymentHoldFilter) {
+                groups.push({
+                    name: 'paymentHold',
+                    label: this.$tc('ld-proba.queue.filter.paymentHold'),
+                    help: this.$tc('ld-proba.queue.filter.paymentHoldHelp'),
+                    values: PAYMENT_HOLD_VALUES,
+                    snippet: 'ld-proba.queue.paymentHold.',
+                    counts: this.area === 'eingang' ? { yes: this.paymentHoldCount } : null,
+                });
+            }
 
             return groups;
         },
 
+        /** Filter „Zahlung“ nur, wo er wirkt (Eingang, Archiv); im Eingang nur, wenn gerade etwas wartet oder er gesetzt ist */
+        paymentHoldFilter() {
+            if (!PAYMENT_HOLD_AREAS.includes(this.area)) {
+                return false;
+            }
+
+            return this.area !== 'eingang' || this.paymentHoldCount > 0 || !!this.query.paymentHold;
+        },
+
         filtered() {
-            return !!(this.query.status || this.query.option || this.query.urgency || this.query.term);
+            return !!(this.query.status || this.query.option || this.query.urgency || this.query.term
+                || (this.paymentHoldFilter && this.query.paymentHold));
         },
 
         /** Archiv nur mit Suchbegriff oder Filter (Admin-API: „nur mit Suchbegriff oder Filter sinnvoll“) */
@@ -297,6 +327,9 @@ export default {
             }
             if (URGENCIES.includes(this.query.urgency)) {
                 filter.urgency = [this.query.urgency];
+            }
+            if (PAYMENT_HOLD_AREAS.includes(this.area) && PAYMENT_HOLD_VALUES.includes(this.query.paymentHold)) {
+                filter.paymentHold = this.query.paymentHold === 'yes';
             }
 
             return { page: this.page, limit: this.limit, term: this.query.term || undefined, sort: this.activeSort, filter };
@@ -338,6 +371,13 @@ export default {
             const station = r.stationName || this.$tc('ld-proba.productionReturn.unknownStation');
 
             return r.reason ? `${station}: ${r.reason}` : station;
+        },
+
+        /** Q51: „seit 05.12.2026 · Vorkasse offen“ (Grund laut Ordo, sonst nur das Datum) */
+        holdText(hold) {
+            const since = this.$t('ld-proba.paymentHold.since', { date: this.formatDate(hold.since) });
+
+            return hold.reason ? `${since} · ${hold.reason}` : since;
         },
 
         async load() {

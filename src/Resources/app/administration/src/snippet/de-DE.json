@@ -36,7 +36,8 @@
                 "total": "{count} Position | {count} Positionen",
                 "overdue": "{count} überfällig | {count} überfällig",
                 "dueToday": "{count} heute fällig | {count} heute fällig",
-                "customerService": "{count} für den Kundenservice | {count} für den Kundenservice"
+                "customerService": "{count} für den Kundenservice | {count} für den Kundenservice",
+                "paymentHold": "{count} wartet auf Zahlung | {count} warten auf Zahlung"
             },
             "file": {
                 "loading": "Akte wird geladen …",
@@ -117,7 +118,9 @@
             "filter": {
                 "status": "Stand",
                 "option": "Daten-Option",
-                "urgency": "Dringlichkeit"
+                "urgency": "Dringlichkeit",
+                "paymentHold": "Zahlung",
+                "paymentHoldHelp": "Vorkasse-Bestellungen ohne Zahlungseingang. Die Prüfung beginnt erst, wenn Ordo die Zahlung meldet, z. B. „Wartet auf Zahlung“ für Bestellungen per Überweisung, die noch nicht bezahlt sind."
             },
             "checkOption": {
                 "none": "Kein Datencheck",
@@ -172,7 +175,11 @@
             "next": "Weiter",
             "pageOf": "Seite {page} von {pages} · {total} Positionen",
             "assign": "Datei zuordnen …",
-            "assignHelp": "Öffnet die Akte mit dem Upload, z. B. für eine Datei, die per Mail kam."
+            "assignHelp": "Öffnet die Akte mit dem Upload, z. B. für eine Datei, die per Mail kam.",
+            "paymentHold": {
+                "yes": "Wartet auf Zahlung",
+                "no": "Bezahlt bzw. ohne Vorkasse"
+            }
         },
         "file": {
             "customerNumber": "Kd.-Nr. {number}",
@@ -238,7 +245,8 @@
             "deepSkipped": {
                 "superseded": "Nicht geprüft: Die Version wurde inzwischen ersetzt.",
                 "type": "Nicht geprüft: Dieser Dateityp wird nicht tiefengeprüft, z. B. JPG.",
-                "not_found": "Nicht geprüft: Die Version wurde nicht gefunden."
+                "not_found": "Nicht geprüft: Die Version wurde nicht gefunden.",
+                "payment_hold": "Noch nicht geprüft: Die Bestellung wartet auf die Zahlung. Die Tiefenprüfung startet automatisch nach dem Zahlungseingang."
             },
             "deepTools": "Werkzeuge: {tools}",
             "toolMissing": "{name} fehlt",
@@ -809,6 +817,21 @@
             "done": "Erledigt: Die Position wurde danach wieder an die Produktion übergeben.",
             "unknownStation": "Produktion",
             "unknownActor": "Produktion"
+        },
+        "paymentHold": {
+            "chip": "Wartet auf Zahlung",
+            "chipHelp": "Vorkasse ohne Zahlungseingang: Die Position bleibt im Eingang, geprüft, freigegeben und übergeben wird erst nach dem Zahlungseingang. Neue Druckdaten und Notizen sind schon möglich.",
+            "since": "seit {date}",
+            "title": "Wartet auf Zahlung seit {date}",
+            "reason": "Grund laut Ordo: {reason}",
+            "text": "Die Bestellung ist per Vorkasse bestellt und noch nicht bezahlt. Bis dahin keine Tiefenprüfung, keine Fehlermeldung, kein Korrekturabzug und keine Übergabe an die Produktion. Die Schnellprüfung läuft, der Kunde kann Druckdaten hochladen.",
+            "release": "Geht automatisch weiter, sobald Ordo den Zahlungseingang meldet oder die Bestellung dort freigegeben wird – z. B. wenn die Buchhaltung die Überweisung verbucht. Danach wandert die Position in ihren Bereich und die Tiefenprüfung startet.",
+            "actionsHint": "Prüfen, Fehlermeldung, Freigabe und Übergabe erst nach dem Zahlungseingang",
+            "actionsHelp": "Solange die Bestellung auf die Zahlung wartet, sind nur Notiz und Datei-Upload möglich. Beispiel: Der Kunde schickt seine Daten per E-Mail – Sie können sie schon hochladen, geprüft wird nach dem Zahlungseingang.",
+            "conflict": "Die Aktion wurde nicht ausgeführt: Die Bestellung wartet auf die Zahlung (Vorkasse). Bis zum Zahlungseingang sind nur Notizen und neue Druckdaten möglich. Die Akte zeigt jetzt den aktuellen Stand.",
+            "changedHold": "Die Bestellung wartet jetzt wieder auf die Zahlung (Meldung aus Ordo). Prüfung, Fehlermeldung, Freigabe und Übergabe sind bis zum Zahlungseingang gesperrt.",
+            "changedReleased": "Die Zahlung ist inzwischen geklärt (Meldung aus Ordo). Die Prüfung kann weitergehen.",
+            "summaryHelp": "Nur diese Positionen zeigen (Filter „Zahlung: Wartet auf Zahlung“)."
         },
         "reorder": {
             "chip": "Nachbestellung aus {orderNumber}",

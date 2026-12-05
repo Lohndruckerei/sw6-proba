@@ -1,4 +1,4 @@
-import { apiError, probaApi, uploadChunk } from '../../api';
+import { apiError, isConflict, probaApi, uploadChunk } from '../../api';
 
 /**
  * Datei hochladen bzw. zuordnen durch einen Mitarbeiter (B5, Admin-API upload; KONZEPT 2.6 W3).
@@ -163,7 +163,7 @@ export default {
                 this.$emit('done', artwork);
             } catch (error) {
                 const failure = apiError(error);
-                if (failure.status === 409 && failure.meta.artwork) {
+                if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
                     this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');

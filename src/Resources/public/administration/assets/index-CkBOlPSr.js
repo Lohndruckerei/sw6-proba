@@ -1,4 +1,4 @@
-import{o as a,w as i,i as s}from"./ld-proba-B6_vRN9I.js";const l={template:`
+import{o as a,w as i,i as s}from"./ld-proba-C8JlXEBg.js";const l={template:`
 <div class="lp-workspace-frame" :class="lpDesignClass">
     <header class="lp-workspace-frame__bar">
         <slot name="brand">
