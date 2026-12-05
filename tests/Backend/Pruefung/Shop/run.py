@@ -21,12 +21,25 @@ def section(name):
     print('\n== ' + name)
 
 
-def order(store):
+def order(store, clear_payment=True):
     st, o = store('POST', '/checkout/order', {})
     if R.check('Bestellung angelegt', st == 200 and isinstance(o, dict) and 'id' in o, o):
         ORDERS.append(o['id'])
+        if clear_payment:
+            clear_payment_hold(o['id'])
         return o
     return None
+
+
+def clear_payment_hold(order_id):
+    """Zahlungstor (Q51): Ordos Lesedienst hält Gast-Bestellungen mit Vorkasse schon beim Bestellabschluss an. Für alle
+    Tests außer test_payment_hold gilt die Zahlung als geklärt: ein payment_cleared wie von Ordo (nur Proba-Kennzeichen,
+    Ordos eigener Stand bleibt). Ohne Kennzeichen ändert das Ereignis nichts."""
+    r = kernel({'action': 'paymentEvent', 'name': 'ordo.order.payment_cleared', 'values': {
+        'orderId': order_id, 'eventId': uuid.uuid4().hex, 'occurredAt': None, 'cleared': True, 'reason': 'shoptest',
+        'actor': {'type': 'system', 'userId': None, 'name': 'Proba-Shoptest'}}})
+    if not r.get('ok'):
+        print('  (Zahlungstor nicht gelöst: ' + str(r.get('message'))[:200] + ')')
 
 
 def artworks(order_id):
@@ -1303,6 +1316,127 @@ def test_production_return():
     R.check('danach: Akte behält productionReturn, Liste ohne Chip', (akte.get('productionReturn') or {}).get('count') == 1 and row.get('productionReturn') is None, (akte.get('productionReturn'), row))
 
 
+def test_payment_hold():
+    section('Zahlungstor bei Vorkasse: paymentHold (Q51, Admin-API 0.12, Ordo 1.1)')
+    valid = schema_validator()
+    s = Store(KEY)
+    CUSTOMERS.append(s.guest(ADMIN))
+    a = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')   # später: missing, Prüfung nicht begonnen
+    b = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')    # Datei ohne Beschnitt, kein Datencheck: manual_review, nie Tiefenprüfung
+    c = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='kein')    # Datei ok: approved (Prüfung beendet)
+    s('PATCH', f'/ld-proba/cart/line-item/{a}/artwork', {'delivery': 'later'})
+    for li, data in ((b, pdf(1000, 1000, bleed=0)), (c, pdf(1000, 1000, bleed=2))):
+        st, up = s.upload('datei.pdf', data, {'lineItemId': li})
+        s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']], 'acknowledgements': [{'uploadId': up['id'], 'key': x['key']} for x in up['quickCheck']['results'] if x.get('customerApproval')]})
+    o = order(s, clear_payment=False)   # nur hier soll das Zahlungstor greifen
+    if not o:
+        return
+    arts = artworks(o['id'])
+    R.check('Ausgangslage: missing, manual_review, approved', [arts[x]['status'] for x in (a, b, c)] == ['missing', 'manual_review', 'approved'], arts)
+
+    def akte(li):
+        return kernel({'action': 'artwork', 'artworkId': arts[li]['id']}).get('result') or {}
+
+    def acts(li):
+        return [x['action'] for x in akte(li).get('log', [])]
+
+    def event(name, event_id, actor=None):
+        return kernel({'action': 'paymentEvent', 'name': name, 'values': {
+            'orderId': o['id'], 'eventId': event_id, 'occurredAt': '2026-12-05T10:15:00+01:00', 'cleared': name.endswith('cleared'),
+            'reason': 'marked_paid' if name.endswith('cleared') else None, 'actor': actor or {'type': 'system', 'userId': None, 'name': None}}})
+
+    # Lesedienst (nur über den Container): Ersatzdienst, wenn Ordo ihn (noch) nicht hat
+    r = kernel({'action': 'paymentClearance', 'orderId': o['id'], 'fake': {'cleared': False, 'reason': None, 'at': None}})
+    real = (r.get('result') or {}).get('realService') is True
+    if real:
+        print('  (Ordo liefert ordo.payment_clearance selbst: Ersatzdienst nicht geprüft)')
+    else:
+        R.check('Lesedienst cleared false → nicht geklärt', (r.get('result') or {}).get('clearance', {}).get('cleared') is False, r)
+        r = kernel({'action': 'paymentClearance', 'orderId': o['id'], 'fake': 'throw'})
+        R.check('Lesedienst wirft → gilt als geklärt', (r.get('result') or {}).get('clearance', {}).get('cleared') is True, r)
+        r = kernel({'action': 'paymentClearance', 'orderId': o['id']})
+        R.check('ohne Ordo-Dienst → geklärt', (r.get('result') or {}).get('clearance', {}).get('cleared') is True, r)
+
+    first = akte(a).get('paymentHold')
+    if first:
+        # Ordo hält schon beim Bestellabschluss an (Vorkasse offen): alle Positionen, Protokoll payment_hold_set
+        R.check('Bestellabschluss mit Ordo: alle Positionen angehalten', all(akte(x).get('paymentHold') for x in (a, b, c)), first)
+        event('ordo.order.payment_cleared', uuid.uuid4().hex)
+    else:
+        R.check('ohne Ordo-Lesedienst: nichts angehalten', not any(akte(x).get('paymentHold') for x in (a, b, c)), None)
+
+    ev1 = uuid.uuid4().hex
+    r = event('ordo.order.payment_withdrawn', ev1)
+    R.check('payment_withdrawn: Positionen ohne begonnene Prüfung angehalten (missing, manual_review), approved nicht',
+            r['ok'] and akte(a).get('paymentHold') and akte(b).get('paymentHold') and akte(c).get('paymentHold') is None, r)
+    R.check('kein Statuswechsel, keine Nachricht', not [e for e in r.get('events', []) if e.get('orderId') == o['id']], r.get('events'))
+    R.check('Protokoll: payment_hold_set bzw. payment_hold_ignored', 'artwork.payment_hold_set' in acts(b) and 'artwork.payment_hold_ignored' in acts(c), (acts(b), acts(c)))
+    ak = akte(b)
+    R.check('Akte: paymentHold {since}, Bereich eingang, Status bleibt manual_review', (ak.get('paymentHold') or {}).get('since') and ak.get('area') == 'eingang'
+            and ak.get('status') == 'manual_review', {k: ak.get(k) for k in ('paymentHold', 'area', 'status')})
+    R.check('Akte: allowedActions nur note, upload', set(ak.get('allowedActions', [])) <= {'note', 'upload'} and 'note' in ak.get('allowedActions', []), ak.get('allowedActions'))
+    if valid:
+        R.check('Schema Akte (0.12)', not valid(ak, 'admin-artwork.schema.json'), valid(ak, 'admin-artwork.schema.json'))
+
+    for name, cmd in (('Fehlermeldung', {'action': 'reject', 'text': 'Test'}), ('Rückfrage', {'action': 'question', 'text': 'Test'}),
+                      ('Freigeben', {'action': 'approve'}), ('Korrekturabzug', {'action': 'approvalRequest'})):
+        r = kernel({**cmd, 'artworkId': arts[b]['id'], 'versionId': arts[b]['versionId']})
+        R.check(f'{name} gesperrt: 409 PROBA__PAYMENT_HOLD', not r['ok'] and r.get('code') == 'PROBA__PAYMENT_HOLD' and r.get('status') == 409, r)
+    R.check('approved ohne Kennzeichen: Übergabe weiter möglich', 'release' in akte(c).get('allowedActions', []), akte(c).get('allowedActions'))
+    r = kernel({'action': 'note', 'artworkId': arts[b]['id'], 'text': 'Kunde zahlt per Überweisung'})
+    R.check('Notiz erlaubt', r['ok'], r)
+
+    r = kernel({'action': 'staffUpload', 'artworkId': arts[a]['id'], 'versionId': None, 'fileName': 'folie.pdf', 'data': b64(pdf(1000, 1000, bleed=2)), 'reason': 'staff_correction'})
+    na = artworks(o['id'])[a]
+    R.check('neue Datei angenommen (Version, Schnellprüfung), noch angehalten', r['ok'] and na['versionId'] and akte(a).get('paymentHold'), r)
+    rep = kernel({'action': 'fileReport', 'fileId': na['versionId']})['result']
+    R.check('neue Datei: keine Tiefenprüfung eingeplant', rep['report'] is None, rep['report'])
+
+    lst = kernel({'action': 'list', 'area': 'eingang', 'request': {'term': o['orderNumber']}}).get('result') or {}
+    rows = {i['artworkId']: i for i in lst.get('items', [])}
+    R.check('Liste Eingang: beide angehaltenen Positionen mit paymentHold und nextAction', all((rows.get(arts[x]['id']) or {}).get('paymentHold') for x in (a, b))
+            and rows[arts[b]['id']].get('area') == 'eingang' and rows[arts[b]['id']].get('nextAction') in ('Zahlung abwarten', 'Wait for payment'), rows)
+    if valid and lst:
+        R.check('Schema Liste (0.12)', not valid(lst, 'admin-queue.schema.json'), valid(lst, 'admin-queue.schema.json'))
+    lst = kernel({'action': 'list', 'area': 'pruefung', 'request': {'term': o['orderNumber']}}).get('result') or {}
+    R.check('Liste Prüfung: angehaltene Positionen fehlen', not [i for i in lst.get('items', []) if i['artworkId'] in (arts[a]['id'], arts[b]['id'])], lst.get('items'))
+    for area, flag, want in (('eingang', True, {a, b}), ('eingang', False, set()), ('archiv', True, {a, b}), ('archiv', False, {c})):
+        lst = kernel({'action': 'list', 'area': area, 'request': {'term': o['orderNumber'], 'filter': {'paymentHold': flag}}}).get('result') or {}
+        got = {li for li in (a, b, c) if arts[li]['id'] in {i['artworkId'] for i in lst.get('items', [])}}
+        R.check(f'Filter paymentHold {flag} im Bereich {area}', got == want, got)
+    cnt = kernel({'action': 'counts'}).get('result') or {}
+    R.check('Zähler: areas.eingang.paymentHold ≥ 2', (cnt.get('areas', {}).get('eingang', {}).get('paymentHold') or 0) >= 2, cnt.get('areas', {}).get('eingang'))
+    if valid and cnt:
+        R.check('Schema Zähler (0.12)', not valid(cnt, 'admin-queue.schema.json#/$defs/counts'), valid(cnt, 'admin-queue.schema.json#/$defs/counts'))
+
+    n = acts(b).count('artwork.payment_hold_set')
+    event('ordo.order.payment_withdrawn', ev1)
+    R.check('dasselbe Ereignis nochmal: nichts doppelt', acts(b).count('artwork.payment_hold_set') == n, acts(b))
+
+    ev2 = uuid.uuid4().hex
+    r = event('ordo.order.payment_cleared', ev2, {'type': 'user', 'userId': None, 'name': 'Erika Muster'})
+    ka, kb = akte(a), akte(b)
+    R.check('payment_cleared: Kennzeichen gelöscht, Positionen zurück in ihren Bereichen', r['ok'] and ka.get('paymentHold') is None and kb.get('paymentHold') is None
+            and kb.get('area') == 'pruefung' and ka.get('area') == 'pruefung', (ka.get('area'), kb.get('area'), ka.get('status')))
+    rel = next((x for x in kb.get('log', []) if x['action'] == 'artwork.payment_hold_released'), {})
+    R.check('Protokoll payment_hold_released mit Akteur aus Ordo', rel.get('actor') == 'Erika Muster' and (rel.get('newValue') or {}).get('paymentReason') == 'marked_paid', rel)
+    R.check('Akte: wieder alle Aktionen (z. B. reject, approve)', {'reject', 'approve'} <= set(kb.get('allowedActions', [])), kb.get('allowedActions'))
+    rep = kernel({'action': 'fileReport', 'fileId': na['versionId']})['result']
+    R.check('Tiefenprüfung für die vorhandene Datei nachgeholt (Mit Datencheck)', (rep['report'] or {}).get('status') in ('queued', 'done'), rep['report'])
+    n = acts(b).count('artwork.payment_hold_released')
+    event('ordo.order.payment_cleared', ev2)
+    R.check('dasselbe Ereignis nochmal: nichts doppelt', acts(b).count('artwork.payment_hold_released') == n, acts(b))
+    if valid:
+        R.check('Schema Akte nach Klärung', not valid(kb, 'admin-artwork.schema.json'), valid(kb, 'admin-artwork.schema.json'))
+
+    event('ordo.order.payment_withdrawn', uuid.uuid4().hex)
+    # a: Mitarbeiter-Version und Tiefenprüfung = begonnen; b: kein Datencheck, nichts gearbeitet = nicht begonnen
+    R.check('erneut zurückgenommen: Position mit Mitarbeiter-Version läuft weiter, unberührte wieder angehalten',
+            akte(a).get('paymentHold') is None and 'artwork.payment_hold_ignored' in acts(a) and akte(b).get('paymentHold'),
+            (acts(a), acts(b), [f.get('deepCheck') for f in akte(b).get('files', [])], akte(b).get('checkOption')))
+    event('ordo.order.payment_cleared', uuid.uuid4().hex)
+
+
 def test_opus():
     section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
     mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
@@ -1520,6 +1654,7 @@ if __name__ == '__main__':
         test_portal()
         test_reorder()
         test_production_return()
+        test_payment_hold()
         test_opus()
     finally:
         cleanup()

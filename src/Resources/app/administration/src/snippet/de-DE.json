@@ -347,7 +347,10 @@
                 "artwork_production_returned": "Zurück aus der Produktion: Daten fehlerhaft",
                 "artwork_production_returnedFrom": "Zurück aus der Produktion ({stationName}): Daten fehlerhaft",
                 "artwork_production_return_ignored": "Rückmeldung aus der Produktion nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)",
-                "artwork_production_return_ignoredFrom": "Rückmeldung aus der Produktion ({stationName}) nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)"
+                "artwork_production_return_ignoredFrom": "Rückmeldung aus der Produktion ({stationName}) nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)",
+                "artwork_payment_hold_set": "Zahlungstor: Bestellung wartet auf die Zahlung, Prüfung angehalten",
+                "artwork_payment_hold_released": "Zahlungstor: Zahlung geklärt, Prüfung freigegeben",
+                "artwork_payment_hold_ignored": "Zahlungstor: Zahlung nicht mehr geklärt, Prüfung hatte schon begonnen, läuft weiter"
             },
             "logReason": {
                 "production_data_error": "Daten fehlerhaft (Rückmeldung aus der Produktion)",

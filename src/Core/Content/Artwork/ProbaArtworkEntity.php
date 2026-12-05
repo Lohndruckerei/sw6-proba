@@ -38,6 +38,9 @@ class ProbaArtworkEntity extends Entity
 
     /** @var array<string, mixed>|null */
     protected ?array $productionReturn = null;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $paymentHold = null;
     protected ?\DateTimeInterface $receivedAt = null;
     protected int $reminderCount = 0;
     protected ?\DateTimeInterface $lastReminderAt = null;
@@ -108,6 +111,24 @@ class ProbaArtworkEntity extends Entity
     public function setProductionReturn(?array $productionReturn): void
     {
         $this->productionReturn = $productionReturn;
+    }
+
+    /**
+     * Zahlungstor (Q51): {since, reason, eventIds?} oder null. Gesperrt nur, solange `since` gesetzt ist.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getPaymentHold(): ?array
+    {
+        return $this->paymentHold;
+    }
+
+    /**
+     * @param array<string, mixed>|null $paymentHold
+     */
+    public function setPaymentHold(?array $paymentHold): void
+    {
+        $this->paymentHold = $paymentHold;
     }
     public function getReceivedAt(): ?\DateTimeInterface { return $this->receivedAt; }
     public function setReceivedAt(?\DateTimeInterface $receivedAt): void { $this->receivedAt = $receivedAt; }

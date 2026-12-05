@@ -20,6 +20,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkQuestionEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRejectedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkStatusChangedEvent;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
+use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -32,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+
 
 /**
  * Aktionen des Arbeitsplatzes an einer Position (Vertrag admin-api.yaml 0.1): Checkliste abhaken, Fehlermeldung mit
@@ -333,6 +335,10 @@ class ArtworkWorkflowService
         }
         if (isset(self::ALLOWED[$action]) && !\in_array($artwork->getStatus(), self::ALLOWED[$action], true)) {
             throw WorkflowException::statusNotAllowed($artworkId, $artwork->getStatus(), $action);
+        }
+        // Zahlungstor (Q51, Admin-API 0.12): solange die Bestellung auf die Zahlung wartet, nur Notiz und neue Daten
+        if (!PaymentHoldRules::allows($artwork->getPaymentHold(), $action)) {
+            throw WorkflowException::paymentHold($artworkId, $action);
         }
 
         return $artwork;

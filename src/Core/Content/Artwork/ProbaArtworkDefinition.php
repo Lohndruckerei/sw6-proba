@@ -72,6 +72,7 @@ class ProbaArtworkDefinition extends EntityDefinition
             new JsonField('target', 'target'), // Sollwerte aus der Konfiguration (Schnappschuss)
             new JsonField('reuse', 'reuse'), // Nachbestellung: Herkunft übernommener Druckdaten bzw. withoutData (Q49)
             new JsonField('production_return', 'productionReturn'), // Zurück aus der Produktion (Q50, Opus 0.8)
+            new JsonField('payment_hold', 'paymentHold'), // Zahlungstor (Q51, Admin-API 0.12, Ordo E30)
             new DateTimeField('received_at', 'receivedAt'), // Daten eingegangen am
             new IntField('reminder_count', 'reminderCount', 0),
             new DateTimeField('last_reminder_at', 'lastReminderAt'),

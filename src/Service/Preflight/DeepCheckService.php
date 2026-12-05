@@ -15,6 +15,7 @@ use Lohndruckerei\Proba\Core\Content\ArtworkFile\ProbaArtworkFileEntity;
 use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Message\DeepCheckMessage;
+use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\LogWriter;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Psr\Log\LoggerInterface;
@@ -124,6 +125,12 @@ class DeepCheckService
 
             return $report;
         }
+        if (!$force && PaymentHoldRules::active($artwork->getPaymentHold())) {
+            // vor dem Anhalten eingeplant (payment_withdrawn): nicht prüfen, Stand zurücksetzen; nach der Klärung neu
+            $this->artworkFileRepository->update([['id' => $file->getId(), 'report' => null]], $context);
+
+            return ['status' => PreflightReport::SKIPPED, 'reason' => 'payment_hold'];
+        }
         if (!$this->engine->supports((string) $file->getType())) {
             $report = ['status' => PreflightReport::SKIPPED, 'reason' => 'type', 'type' => $file->getType(), 'engine' => $this->engine->name()];
             $this->saveReport($file, $report, $context);
@@ -179,7 +186,9 @@ class DeepCheckService
 
     private function schedule(ProbaArtworkEntity $artwork, ProbaArtworkFileEntity $file, Context $context): bool
     {
-        if (!self::applies($artwork->getCheckOption(), $file->getSource())) {
+        // Zahlungstor (Q51): solange die Bestellung auf die Zahlung wartet, keine Tiefenprüfung; sie wird bei
+        // ordo.order.payment_cleared für die vorhandenen Dateien nachgeholt (PaymentHoldService)
+        if (!self::applies($artwork->getCheckOption(), $file->getSource()) || PaymentHoldRules::active($artwork->getPaymentHold())) {
             return false;
         }
         $this->saveReport($file, [

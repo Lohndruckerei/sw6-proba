@@ -21,6 +21,7 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
+use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
@@ -35,6 +36,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -91,7 +93,7 @@ class ArtworkQueryService
             }
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT a.`status`, a.`updated_at`, a.`created_at`,
+            'SELECT a.`status`, a.`updated_at`, a.`created_at`, a.`payment_hold`,
                     JSON_UNQUOTE(JSON_EXTRACT(oli.`payload`, \'$.ldDeliveryDate\')) AS due
                FROM `ld_proba_artwork` a
                JOIN `order_line_item` oli ON oli.`id` = a.`order_line_item_id` AND oli.`version_id` = a.`order_line_item_version_id`
@@ -100,12 +102,19 @@ class ArtworkQueryService
             ['statuses' => ArrayParameterType::STRING]
         );
         $releasedSince = (new \DateTimeImmutable('-' . self::RELEASED_DAYS . ' days'))->format('Y-m-d H:i:s');
+        // Zahlungstor (Admin-API 0.12): angehaltene Positionen zählen nur im Eingang
+        $areas['eingang']['paymentHold'] = 0;
         foreach ($rows as $row) {
-            if ($row['status'] === ArtworkStatus::RELEASED && ($row['updated_at'] ?? $row['created_at']) < $releasedSince) {
+            $hold = \is_string($row['payment_hold'] ?? null) ? json_decode($row['payment_hold'], true) : null;
+            $held = PaymentHoldRules::active(\is_array($hold) ? $hold : null);
+            if (!$held && $row['status'] === ArtworkStatus::RELEASED && ($row['updated_at'] ?? $row['created_at']) < $releasedSince) {
                 continue;
             }
-            $area = $statusArea[$row['status']];
+            $area = $held ? 'eingang' : $statusArea[$row['status']];
             ++$areas[$area]['total'];
+            if ($held) {
+                ++$areas['eingang']['paymentHold'];
+            }
             $urgency = self::urgency(\is_string($row['due']) && $row['due'] !== 'null' ? $row['due'] : null);
             if ($urgency === 'overdue') {
                 ++$areas[$area]['overdue'];
@@ -127,7 +136,7 @@ class ArtworkQueryService
             $case = $this->customerService($artwork);
             if ($case !== null) {
                 $reasons[] = $case['reason'];
-                ++$areas[self::areaOf($artwork->getStatus())]['customerService'];
+                ++$areas[self::areaOf($artwork->getStatus(), $artwork->getPaymentHold())]['customerService'];
             }
         }
 
@@ -184,8 +193,22 @@ class ArtworkQueryService
 
         $criteria = $this->baseCriteria();
         $criteria->setLimit(self::MAX_LIST);
-        if ($area !== 'archiv') {
+        // Zahlungstor (Admin-API 0.12): angehaltene Positionen nur im Eingang (unabhängig vom Status), sonst nirgends
+        $held = $this->heldIds();
+        if ($area === 'eingang') {
+            $criteria->addFilter($held === [] ? new EqualsAnyFilter('status', self::AREAS[$area]) : new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsAnyFilter('status', self::AREAS[$area]), new EqualsAnyFilter('id', $held),
+            ]));
+        } elseif ($area !== 'archiv') {
             $criteria->addFilter(new EqualsAnyFilter('status', self::AREAS[$area]));
+            if ($held !== []) {
+                $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $held)]));
+            }
+        }
+        if (\is_bool($filter['paymentHold'] ?? null)) {
+            $criteria->addFilter($filter['paymentHold']
+                ? new EqualsAnyFilter('id', $held === [] ? [Uuid::randomHex()] : $held)
+                : new NotFilter(NotFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $held === [] ? [Uuid::randomHex()] : $held)]));
         }
         if ($area === 'freigabe') {
             $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
@@ -310,7 +333,8 @@ class ArtworkQueryService
         return [
             'artworkId' => $artwork->getId(),
             'status' => $artwork->getStatus(),
-            'area' => self::areaOf($artwork->getStatus()),
+            'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
+            'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),
             'order' => [
                 'id' => $artwork->getOrderId(),
                 'orderNumber' => (string) $order?->getOrderNumber(),
@@ -415,8 +439,16 @@ class ArtworkQueryService
         return ['blocks' => $blocks];
     }
 
-    public static function areaOf(string $status): string
+    /**
+     * Bereich der Position; mit Zahlungstor (Admin-API 0.12) immer der Eingang.
+     *
+     * @param array<string, mixed>|null $paymentHold
+     */
+    public static function areaOf(string $status, ?array $paymentHold = null): string
     {
+        if (PaymentHoldRules::active($paymentHold)) {
+            return 'eingang';
+        }
         foreach (self::AREAS as $area => $statuses) {
             if (\in_array($status, $statuses, true)) {
                 return $area;
@@ -435,6 +467,21 @@ class ArtworkQueryService
         $due = substr($dueDate, 0, 10);
 
         return $due < $today ? 'overdue' : ($due === $today ? 'today' : 'normal');
+    }
+
+    /**
+     * IDs der Positionen, deren Bestellung auf die Zahlung wartet (Zahlungstor, Admin-API 0.12).
+     *
+     * @return list<string>
+     */
+    private function heldIds(): array
+    {
+        $ids = $this->connection->fetchFirstColumn(
+            'SELECT LOWER(HEX(`id`)) FROM `ld_proba_artwork`
+              WHERE `payment_hold` IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(`payment_hold`, \'$.since\')) = \'STRING\''
+        );
+
+        return array_values(array_map('strval', $ids));
     }
 
     /**
@@ -526,7 +573,8 @@ class ArtworkQueryService
         return [
             'artworkId' => $artwork->getId(),
             'status' => $artwork->getStatus(),
-            'area' => self::areaOf($artwork->getStatus()),
+            'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
+            'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),
             'order' => [
                 'id' => $artwork->getOrderId(),
                 'orderNumber' => (string) $order?->getOrderNumber(),
@@ -555,9 +603,11 @@ class ArtworkQueryService
             'customerService' => $case,
             'reuse' => ($r = ReuseRules::view($artwork->getReuse())) !== null ? ['sourceOrderNumber' => $r['sourceOrderNumber'], 'sameTarget' => $r['sameTarget']] : null,
             'productionReturn' => ProductionReturnRules::queueView($artwork->getProductionReturn(), $artwork->getStatus()),
-            'nextAction' => $case !== null
+            'nextAction' => PaymentHoldRules::active($artwork->getPaymentHold())
+                ? ProbaTexts::get('next.payment_hold', $locale)
+                : ($case !== null
                 ? ProbaTexts::get(CustomerServiceRules::nextActionKey($case['reason']), $locale)
-                : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale)),
+                : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale))),
         ];
     }
 
@@ -748,7 +798,8 @@ class ArtworkQueryService
             $actions = array_values(array_diff($actions, ['release', 'resend', 'exchange_decide']));
         }
 
-        return array_values(array_unique($actions));
+        // Zahlungstor (Admin-API 0.12): nur Notiz und neue Daten
+        return PaymentHoldRules::filterActions(array_values(array_unique($actions)), $artwork->getPaymentHold());
     }
 
     /**

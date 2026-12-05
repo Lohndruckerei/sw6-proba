@@ -18,6 +18,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
+use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
+use Lohndruckerei\Proba\Service\Payment\PaymentHoldService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
@@ -63,6 +65,7 @@ class OrderArtworkService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly DeepCheckService $deepCheck,
         private readonly ArtworkWorkflowService $workflow,
+        private readonly PaymentHoldService $paymentHold,
         private readonly CheckProfileResolver $profiles,
     ) {
     }
@@ -80,12 +83,17 @@ class OrderArtworkService
 
         $existing = $this->existingLineItems(array_map(static fn (OrderLineItemEntity $li): string => $li->getId(), $printable), $context);
         $created = [];
+        // Zahlungstor (Q51, Admin-API 0.12): Ordo sagt, ob die Bestellung auf die Zahlung wartet; ohne Ordo nie
+        $hold = null;
+        if (array_diff_key(array_flip(array_map(static fn (OrderLineItemEntity $li): string => $li->getId(), $printable)), $existing) !== []) {
+            $hold = PaymentHoldRules::onCreate($this->paymentHold->clearance($order->getId()), (new \DateTimeImmutable())->format(\DATE_ATOM));
+        }
         foreach ($printable as $lineItem) {
             if (isset($existing[$lineItem->getId()])) {
                 continue;
             }
             try {
-                $artwork = $this->createForLineItem($order, $lineItem, $context);
+                $artwork = $this->createForLineItem($order, $lineItem, $context, $hold);
                 $created[] = $artwork['id'];
             } catch (\Throwable $e) {
                 $this->logger->error('Proba: Druckdaten der Position nicht übernommen', [
@@ -100,8 +108,8 @@ class OrderArtworkService
                     'artworkId' => $artwork['id'], 'status' => $artwork['status'], 'error' => $e->getMessage(),
                 ]);
             }
-            if ($artwork['receivedAt'] !== null) {
-                // Tiefenprüfung bei „Mit Datencheck“ (asynchron, wirft nie)
+            if ($artwork['receivedAt'] !== null && $hold === null) {
+                // Tiefenprüfung bei „Mit Datencheck“ (asynchron, wirft nie); bei Zahlungstor erst nach der Klärung
                 $this->deepCheck->scheduleArtwork($artwork['id'], $context->getContext());
             }
         }
@@ -120,9 +128,11 @@ class OrderArtworkService
     }
 
     /**
+     * @param array<string, mixed>|null $hold Zahlungstor (PaymentHoldRules::onCreate) oder null
+     *
      * @return array<string, mixed> Werte für die Ereignisse (id, status, delivery, lineItemId, …)
      */
-    private function createForLineItem(OrderEntity $order, OrderLineItemEntity $lineItem, SalesChannelContext $context): array
+    private function createForLineItem(OrderEntity $order, OrderLineItemEntity $lineItem, SalesChannelContext $context, ?array $hold = null): array
     {
         $payload = $lineItem->getPayload() ?? [];
         $artwork = (\is_array($payload[CartArtworkService::PAYLOAD_KEY] ?? null) ? $payload[CartArtworkService::PAYLOAD_KEY] : []) + [
@@ -203,13 +213,20 @@ class OrderArtworkService
             'receivedAt' => $uploads !== [] ? $now : null,
             'files' => $files,
             'currentFileId' => null,
-            'logs' => [[
+            'paymentHold' => $hold,
+            'logs' => array_merge([[
                 'action' => 'artwork.created',
                 'newValue' => ['status' => $status, 'delivery' => $artwork['delivery'], 'files' => \count($files), 'orderNumber' => $order->getOrderNumber()],
                 'reason' => 'Bestellung ' . $order->getOrderNumber() . ($triage !== null ? ' – ' . $triage['reason'] : ''),
                 'actorType' => $customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM,
                 'customerId' => $customerId,
-            ]],
+            ]], $hold === null ? [] : [[
+                // Zahlungstor (Q51): Bestellung wartet auf die Zahlung (Ordo-Lesedienst)
+                'action' => 'artwork.payment_hold_set',
+                'newValue' => ['paymentHold' => PaymentHoldRules::view($hold), 'orderNumber' => $order->getOrderNumber(), 'channel' => 'ordo'],
+                'reason' => 'Bestellung wartet auf die Zahlung (Ordo)',
+                'actorType' => LogActor::INTEGRATION,
+            ]]),
         ]], $context->getContext());
 
         if ($files !== []) {
