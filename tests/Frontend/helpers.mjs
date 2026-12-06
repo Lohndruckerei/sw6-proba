@@ -29,6 +29,7 @@ export const UPLOAD_FIXTURES = {
     konturUnklar: 'pdf-freiform-konturfarbe-unklar', freiformOhneKontur: 'pdf-freiform-ohne-kontur',
     jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite',
     zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau',
+    bohrungen: 'pdf-bohrungen-4',
 };
 /** Beispielfälle der Druckfreigabe (Vertrag 0.5) unter den Namen aus fake-fixtures.js. */
 export const APPROVAL_FIXTURES = {

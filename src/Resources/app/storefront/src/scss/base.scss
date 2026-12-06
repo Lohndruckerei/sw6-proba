@@ -81,6 +81,11 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-check__fix { margin-top: .125rem; }
 .lp-check__pages { color: var(--bs-secondary-color); }
 .lp-check__approval { margin-top: .375rem; }
+/* Bohrungen je Motiv (F20) */
+.lp-check__motifs { margin-top: .25rem; font-size: .875rem; }
+.lp-check__motifs-title { margin: 0; font-weight: 700; }
+.lp-check__motifs ul { margin: 0; padding-left: 1.125rem; }
+.lp-check__motif.is-off { font-weight: 700; }
 .lp-check__ok summary { font-size: .8125rem; color: var(--bs-secondary-color); cursor: pointer; }
 .lp-check__ok .lp-check__list { margin-top: .375rem; }
 

@@ -14,7 +14,8 @@
                 <p class="lp-line-artwork__title">{{ 'ldProba.lineItem.title'|trans|sw_sanitize }}</p>
                 {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
                     lpTarget: { lineItemId: lineItem.id },
-                    lpDataOption: null
+                    lpDataOption: null,
+                    lpProductId: lineItem.referencedId
                 } %}
             </div>
         {% endblock %}
