@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.8.3
+  version: 0.8.4
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -53,6 +53,11 @@ info:
     `productId` + `configuration`) = `holes` aus `ldMensura:configurationChange` (wie `ldMensura.holes`); Proba prüft
     damit `hole.count_mismatch` schon im Konfigurator. Im Warenkorb prüft der Upload-Baustein beim Laden und nach dem
     Anhängen einmal mit `lineItemId` nach (Soll aus `ldMensura.holes` der Position). Nur Ergänzungen.
+    0.8.4 (Entwurf, 2026-12-06, mit Partnerportal abgestimmt): Nachbestellung „Dieselben Druckdaten“ im Warenkorb.
+    Trägt die Position `ldPartnerportalReorder.artwork = reuse` und hat die Quellposition freigegebene Daten des Kunden,
+    meldet `/ld-proba/cart/artwork` je Position `state: reuse` und `reuse` {sourceOrderNumber, sourceLineItemId,
+    fileName, versionNumber}; keine Pflichtfrage, `canOrder` bleibt frei, Hinweis „Druckdaten aus Bestellung …
+    werden übernommen (Datei)“. Sonst `reuse` null und alles wie bisher. Neuer `state`-Wert `reuse`.
     Neue Daten im Konto je Status (feste Tabelle, Backend und Frontend leiten gleich ab):
       canUpload true:  missing, external_pending, customer_action, question, checking, manual_review,
                        approved (die Freigabe verfällt mit der neuen Version, es folgt eine neue Prüfung)

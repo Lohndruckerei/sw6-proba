@@ -49,9 +49,10 @@
             "upload_warning",
             "upload_error",
             "not_required",
-            "approval_missing"
+            "approval_missing",
+            "reuse"
           ],
-          "description": "zusammengefasst für die Anzeige im Warenkorb"
+          "description": "zusammengefasst für die Anzeige im Warenkorb. ab 0.8.4: reuse = Nachbestellung „Dieselben Druckdaten“ aus dem Partnerportal, übernehmbar; keine Pflichtfrage, blockiert canOrder nicht"
         },
         "uploads": {
           "type": "array",
@@ -100,6 +101,37 @@
               }
             }
           }
+        },
+        "reuse": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "ab 0.8.4: Nachbestellung mit „Dieselben Druckdaten“ (Payload ldPartnerportalReorder {sourceOrderId, sourceLineItemId, artwork: reuse}, nach dem Namen gelesen). Gesetzt, wenn die Quellposition dem Kunden gehört und freigegebene Daten hat (approved, released, exchange_requested); dann state reuse. Sonst null und state wie ohne Nachbestellung, reminder erklärt, warum neu geliefert werden muss. Übernommen wird beim Bestellabschluss über reorder.placed (INTEGRATION Q49).",
+          "required": [
+            "sourceOrderNumber",
+            "sourceLineItemId",
+            "fileName",
+            "versionNumber"
+          ],
+          "properties": {
+            "sourceOrderNumber": {
+              "type": "string"
+            },
+            "sourceLineItemId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "fileName": {
+              "type": "string",
+              "description": "Dateiname der freigegebenen Version, wie er dem Kunden angezeigt wird"
+            },
+            "versionNumber": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
         }
       }
     }
