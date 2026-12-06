@@ -87,10 +87,26 @@ class TargetResolver
                 throw UploadException::invalid('target.configuration');
             }
 
-            return self::fromConfiguration($target['configuration'] + ['productId' => $target['productId'] ?? null], null);
+            return self::fromConfigurationTarget($target);
         }
 
         return null;
+    }
+
+    /**
+     * Konfigurator: `productId` + `configuration`, ab 0.8.3 mit `holes` (Bohrbild-Soll aus `ldMensura:configurationChange`,
+     * gleiche Form wie `ldMensura.holes`), damit `hole.count_mismatch` schon vor dem Warenkorb kommt.
+     *
+     * @param array<string, mixed> $target
+     *
+     * @return array<string, mixed>
+     */
+    public static function fromConfigurationTarget(array $target): array
+    {
+        $configuration = \is_array($target['configuration'] ?? null) ? $target['configuration'] : [];
+
+        return self::fromConfiguration($configuration + ['productId' => $target['productId'] ?? null], null,
+            \is_array($target['holes'] ?? null) ? $target['holes'] : null);
     }
 
     /**
