@@ -56,6 +56,9 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
   ein lose gekoppelter Dienst des Portals (Service-ID, z. B. `ld_partnerportal.customer_scope`, über `container->has()`),
   der die erlaubten `customerIds` liefert; Proba nutzt ihn wie `CustomerScope` beim `CustomerApprovalService` (3.1).
   Ohne Portal bleibt es beim Besteller. Vertrag dazu erst, wenn Stufe 4 ansteht.
+- **Nachbestellung im Warenkorb (0.8.4):** Proba liest das Payload `ldPartnerportalReorder` {sourceOrderId, sourceLineItemId,
+  artwork} der Warenkorbposition nach dem Namen. Bei `reuse` und übernehmbaren Daten zeigt der Druckdaten-Block statt der
+  Pflichtfrage „Druckdaten aus Bestellung {Nr.} werden übernommen ({Dateiname})“; `new` wie bisher.
 - Anzeige: Dateien mit Version, Vorschau, Checkliste in Kundensprache, Kommunikation (Fehlermeldungen, Rückfragen).
 
 ### 3.1 Freigaben für das Partnerportal: `CustomerApprovalService` (Entwurf 0.1, Benutzer 2026-12-01)
