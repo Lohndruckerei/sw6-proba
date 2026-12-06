@@ -81,7 +81,14 @@
                 "pages": "Seite %pages%",
                 "okCount": "%count% Punkte in Ordnung",
                 "approve": "Ich habe den Hinweis gelesen und möchte so drucken.",
-                "ackError": "Ihre Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+                "ackError": "Ihre Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+                "holes": {
+                    "title": "Bohrungen je Motiv",
+                    "motif": "Motiv %motif%: %count% Bohrungen je Stück",
+                    "motifOne": "Motiv %motif%: 1 Bohrung je Stück",
+                    "uncounted": "Motiv %motif%: nicht sicher gezählt",
+                    "differs": "(gewählt: %expected%)"
+                }
             },
             "delivery": {
                 "legend": "Wie kommen Ihre Druckdaten zu uns?",

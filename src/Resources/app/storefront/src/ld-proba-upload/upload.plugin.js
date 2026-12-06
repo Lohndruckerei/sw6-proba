@@ -24,9 +24,14 @@
  *
  * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals, delivery,
  * deliveryMissing }, ldProbaUpload/uploaded { entry, upload }
+ *
+ * Gezählte Bohrungen (F20, analysis.js): im Konfigurator und im Warenkorb `ldProba:analysis` { productId, lineItemId,
+ * uploadId, contours } auf document, sobald sich die Datei oder ihre Konturen ändern; auf `ldMensura:analysisRequest`
+ * { productId } der letzte Stand erneut.
  */
 import { FakeClient, StorefrontClient } from './api-client.js';
 import { PROBA_LINK_ARTWORK } from './link.js';
+import { analysisDetail, analysisReply, MENSURA_ANALYSIS_REQUEST, PROBA_ANALYSIS } from './analysis.js';
 import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
 import { renderPdfPage } from './pdf-render.js';
 import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
@@ -72,6 +77,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.inConfigurator = this.options.context === 'configurator';
         this.onLinkPage = this.options.context === 'link';
         this.configuration = null;
+        this.lineArtwork = null; // Warenkorb: artwork der Position (contours aus dem Payload, F20)
+        this.sendsAnalysis = ['cart', 'configurator'].includes(this.options.context);
         this.recheckSeq = 0;
         this.pdfImages = new Map(); // URL#Seite → Bild (data:) bzw. Promise
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
@@ -116,6 +123,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         };
         this.bind();
         if (this.inConfigurator) this.bindConfigurator();
+        if (this.sendsAnalysis) this.bindAnalysis();
         else if (!this.onLinkPage) this.renderDelivery();
         this.restore();
         this.$emitter?.publish('ldProbaUpload/ready', { plugin: this });
@@ -139,6 +147,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (item) this.delivery = deliveryFromItem(item);
             this.notRequired = item?.requiresArtwork === false;
             this.cartItem = item || null;
+            this.lineArtwork = item?.artwork || null;
         } catch (e) {
             console.warn('[LdProbaUpload] Lieferweg laden', e);
         }
@@ -166,6 +175,40 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             const detail = previewReply(e.detail || {}, { productId: this.options.productId, last: this.lastPreviewDetail });
             if (detail) document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail }));
         });
+    }
+
+    /**
+     * F20: Mensura fragt die gezählten Bohrungen nach; im Warenkorb kommen neue `contours` der Position mit jeder
+     * Speicherung (ldProba:artworkChanged dieser Position).
+     */
+    bindAnalysis() {
+        document.addEventListener(MENSURA_ANALYSIS_REQUEST, (e) => {
+            const detail = analysisReply(e.detail || {}, {
+                productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null, last: this.lastAnalysisDetail,
+            });
+            if (detail) document.dispatchEvent(new CustomEvent(PROBA_ANALYSIS, { detail }));
+        });
+        const lineItemId = this.options.target?.lineItemId;
+        if (!lineItemId) return;
+        document.addEventListener('ldProba:artworkChanged', (e) => {
+            if (e.detail?.lineItemId !== lineItemId || !e.detail.item?.artwork) return;
+            this.lineArtwork = e.detail.item.artwork;
+            this.emitAnalysis();
+        });
+    }
+
+    /** ldProba:analysis senden, wenn sich Datei oder Konturen geändert haben (und für Nachfragen merken). */
+    emitAnalysis() {
+        if (!this.sendsAnalysis) return;
+        const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
+        const detail = analysisDetail(done?.upload || null, {
+            productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null, artwork: this.lineArtwork,
+        });
+        const key = JSON.stringify(detail);
+        if (key === this.lastAnalysis) return;
+        this.lastAnalysis = key;
+        this.lastAnalysisDetail = detail;
+        document.dispatchEvent(new CustomEvent(PROBA_ANALYSIS, { detail }));
     }
 
     /** ldProba:preview senden und für Nachfragen merken. */
@@ -739,6 +782,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 uploadId: null, productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null,
             });
         }
+        this.emitAnalysis();
         if (this.onLinkPage) {
             // Für die Link-Seite: „Neue Daten senden“ erst mit fertiger Datei und bestätigten Hinweisen
             const pages = this.pagesPayload();

@@ -5,6 +5,7 @@
  */
 import { esc } from './render.js';
 import { groupResults, openApprovals, overallStatus } from './quick-check.js';
+import { holeMotifs } from './analysis.js';
 
 const ICON = { ok: '✓', warning: '!', error: '✕', not_checked: '○', skipped: '–' };
 const CLS = { ok: 'is-ok', warning: 'is-warning', error: 'is-error', not_checked: 'is-later', skipped: 'is-later' };
@@ -16,6 +17,35 @@ export function checkSummary(entry, { t }) {
     const open = openApprovals(entry).length;
     const text = t(`check.summary.${status}`);
     return open ? `${text} ${t('check.approvalsOpen', { count: open })}` : text;
+}
+
+/** Bei diesem Prüfpunkt steht die Liste „Bohrungen je Motiv“ (F20): Abweichung vor „verschieden“ vor „erkannt“. */
+const HOLE_ANCHORS = ['hole.count_mismatch', 'hole.count_differs', 'hole.contour'];
+
+/** Schlüssel des Prüfpunkts, unter dem die Bohrungen je Motiv stehen; null = keine Liste (nur ein Motiv). */
+export function holeAnchor(upload) {
+    if (holeMotifs(upload?.contours).length < 2) return null;
+    const keys = (upload?.quickCheck?.results || []).map((r) => r.key);
+    return HOLE_ANCHORS.find((k) => keys.includes(k)) || null;
+}
+
+/**
+ * Bohrungen je Motiv (contours.hole.pages, Vertrag 0.8.2) als kurze Liste; Motive, die von der gewählten Zahl
+ * abweichen (expected des Hinweises hole.count_mismatch), sind markiert – mit Text, nicht nur farbig.
+ */
+export function renderHoleMotifs(upload, { t }) {
+    const motifs = holeMotifs(upload?.contours);
+    if (motifs.length < 2) return '';
+    const mismatch = (upload?.quickCheck?.results || []).find((r) => r.key === 'hole.count_mismatch');
+    const expected = Number.isFinite(+mismatch?.expected) && mismatch?.expected !== null ? +mismatch.expected : null;
+    const rows = motifs.map(({ motif, count }) => {
+        let text = count === null ? t('check.holes.uncounted', { motif })
+            : t(count === 1 ? 'check.holes.motifOne' : 'check.holes.motif', { motif, count });
+        const off = expected !== null && count !== null && count !== expected;
+        if (off) text += ` ${t('check.holes.differs', { expected })}`;
+        return `<li class="lp-check__motif${off ? ' is-off' : ''}">${esc(text)}</li>`;
+    }).join('');
+    return `<div class="lp-check__motifs"><p class="lp-check__motifs-title">${esc(t('check.holes.title'))}</p><ul>${rows}</ul></div>`;
 }
 
 function renderResult(entry, r, idx, { t }) {
@@ -33,7 +63,7 @@ function renderResult(entry, r, idx, { t }) {
             <span class="lp-check__icon" aria-hidden="true">${ICON[r.status] || ''}</span>
             <div class="lp-check__body">
                 <p class="lp-check__message"><span class="lp-sr">${esc(t(`check.status.${r.status}`))}: </span>${esc(r.message)}${pages}</p>
-                ${fix}${approval}
+                ${fix}${r.key === holeAnchor(entry.upload) ? renderHoleMotifs(entry.upload, { t }) : ''}${approval}
             </div>
         </li>`;
 }

@@ -166,6 +166,7 @@ export const FAKE_APPROVALS = {
  * keine automatische Prüfung (Beispielfall zipTakeover). Eine ZIP ohne diese Option ist eine normale Datei.
  */
 export const FAKE_CASES = [
+    { match: /bohr/i, fixture: 'bohrungen' },
     { match: /ohne-?kontur/i, fixture: 'freiformOhneKontur' },
     { match: /kontur|freiform/i, fixture: 'konturUnklar' },
     { match: /rgb|ohne-?beschnitt/i, fixture: 'ohneBeschnittRgb' },

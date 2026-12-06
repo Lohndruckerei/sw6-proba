@@ -81,7 +81,14 @@
                 "pages": "page %pages%",
                 "okCount": "%count% points fine",
                 "approve": "I have read the note and want it printed like this.",
-                "ackError": "Your confirmation could not be saved. Please try again."
+                "ackError": "Your confirmation could not be saved. Please try again.",
+                "holes": {
+                    "title": "Holes per design",
+                    "motif": "Design %motif%: %count% holes per piece",
+                    "motifOne": "Design %motif%: 1 hole per piece",
+                    "uncounted": "Design %motif%: could not be counted reliably",
+                    "differs": "(selected: %expected%)"
+                }
             },
             "delivery": {
                 "legend": "How will your print files reach us?",

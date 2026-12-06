@@ -10,7 +10,7 @@ const twigKeys = [...twig.match(/lpTextKeys = \[([\s\S]*?)\]/)[1].matchAll(/'([^
 
 function usedKeys() {
     const keys = new Set();
-    for (const file of ['render.js', 'upload.plugin.js']) {
+    for (const file of ['render.js', 'render-check.js', 'upload.plugin.js']) {
         const src = readSource(`src/Resources/app/storefront/src/ld-proba-upload/${file}`);
         for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z.]+)'/g)) keys.add(m[1]);
     }

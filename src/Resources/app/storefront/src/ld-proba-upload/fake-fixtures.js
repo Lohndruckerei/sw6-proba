@@ -13,6 +13,7 @@ import jpgAufloesung from '../../../../../../docs/contract/fixtures/upload/jpg-a
 import beidseitigEineSeite from '../../../../../../docs/contract/fixtures/upload/pdf-4-4-nur-vorderseite.json';
 import zipTakeover from '../../../../../../docs/contract/fixtures/upload/zip-uebernahme-offener-daten.json';
 import epsOhneVorschau from '../../../../../../docs/contract/fixtures/upload/eps-ohne-vorschau.json';
+import bohrungen from '../../../../../../docs/contract/fixtures/upload/pdf-bohrungen-4.json';
 import formatGeaendert from '../../../../../../docs/contract/fixtures/quick-check/format-geaendert.json';
 import fehlermeldungOffen from '../../../../../../docs/contract/fixtures/link/fehlermeldung-offen.json';
 import datentausch from '../../../../../../docs/contract/fixtures/link/datentausch.json';
@@ -27,7 +28,7 @@ import uebersicht from '../../../../../../docs/contract/fixtures/account/uebersi
 
 export default {
     options,
-    uploads: { pdfOk, ohneBeschnittRgb, dreiSeiten, konturUnklar, freiformOhneKontur, jpgAufloesung, beidseitigEineSeite, zipTakeover, epsOhneVorschau },
+    uploads: { pdfOk, ohneBeschnittRgb, dreiSeiten, konturUnklar, freiformOhneKontur, jpgAufloesung, beidseitigEineSeite, zipTakeover, epsOhneVorschau, bohrungen },
     quickCheck: { formatGeaendert },
     link: { fehlermeldungOffen, datentausch },
     approval: { offen, offenMitHinweis, freigegeben, abgelehntMitNeuenDaten, abgelaufen, ueberholt },
