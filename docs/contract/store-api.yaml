@@ -615,8 +615,9 @@ components:
           type: [object, 'null']
           description: |
             ab 0.9 (m25-1 a), nur mit `productId` + `configuration`: Druckangaben aus Mensura, unverändert aus
-            `ldMensura:configurationChange` `detail.print` (gleiche Form wie Payload `ldMensura.print`): sides 1|2,
-            white none|partial|full, whiteOrder under|over|only|null. null bzw. fehlt = Rückfall auf die Farbigkeit.
+            `ldMensura:configurationChange` `detail.print` (gleiche Form wie Payload `ldMensura.print`, Mensura main
+            5450a82): sides 1|2|null, white none|partial|full|null, whiteOrder under|over|only|null. Je Feld gilt: null,
+            fehlt oder unbekannter Wert = Rückfall (Seiten aus der Farbigkeit `4-4`/`5-5-*`, Weiß unbekannt).
           additionalProperties: true
     Errors:
       type: object
