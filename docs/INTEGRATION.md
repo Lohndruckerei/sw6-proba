@@ -48,6 +48,14 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 - Freigaben über die geplanten Routen `POST /approvals/{id}/decide` (store-api.md Stufe 2). Proba stellt dafür
   den `CustomerApprovalService` bereit (3.1).
 - Neue Daten aus dem Portal: dieselbe Proba-Store-API wie im Shop (Upload + `attach` an eine Bestellposition).
+  Ab pp-s3-8 a (Benutzer, Runde 22): auch bei „Neue Daten“ beim Nachbestellen. Die Portal-App ruft direkt
+  `/store-api/ld-proba/account/order/{orderId}/artwork` (`canUpload`, `exchange`, `nextAction`, `uploadBlockedReason`),
+  die Upload-Kette `/store-api/ld-proba/upload…` (Start mit `target.orderLineItemId`, damit die Schnellprüfung die
+  Sollwerte der Position nutzt) und `…/account/line-item/{id}/attach` (`uploadId`, `currentVersionId`, Kundenfreigaben).
+- **Vorgemerkt für Stufe 4 (Kollegen im Firmenkonto):** Die Kundensicht lässt heute nur den Besteller zu. Geplant ist
+  ein lose gekoppelter Dienst des Portals (Service-ID, z. B. `ld_partnerportal.customer_scope`, über `container->has()`),
+  der die erlaubten `customerIds` liefert; Proba nutzt ihn wie `CustomerScope` beim `CustomerApprovalService` (3.1).
+  Ohne Portal bleibt es beim Besteller. Vertrag dazu erst, wenn Stufe 4 ansteht.
 - Anzeige: Dateien mit Version, Vorschau, Checkliste in Kundensprache, Kommunikation (Fehlermeldungen, Rückfragen).
 
 ### 3.1 Freigaben für das Partnerportal: `CustomerApprovalService` (Entwurf 0.1, Benutzer 2026-12-01)
