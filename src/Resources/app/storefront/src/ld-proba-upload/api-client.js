@@ -320,6 +320,7 @@ export class FakeClient {
     /**
      * Schnellprüfung gegen neue Sollwerte. Testbetrieb: Weicht das Format der Konfiguration vom Beispielfall
      * (1000 × 700 mm) ab, kommt der Beispielfall „Format geändert“, sonst die Ergebnisse der Datei.
+     * Mit `target.holes` (0.8.3, festes Bohrbild) kommt `hole.count_mismatch`, wenn ein Motiv der Datei abweicht.
      */
     async quickCheck({ uploadIds, target }) {
         await this.wait(this.delayMs);
@@ -330,9 +331,14 @@ export class FakeClient {
             const u = this.fakeUpload(id);
             if (!u) throw new ProbaApiError(404);
             const alt = this.fixtures.quickCheck?.formatGeaendert?.uploads?.[0];
-            const results = changed && alt ? alt.results : u.quickCheck.results;
-            const status = changed && alt ? alt.status : u.quickCheck.status;
-            return { uploadId: id, status, results: structuredClone(results) };
+            const results = structuredClone(changed && alt ? alt.results : u.quickCheck.results);
+            let status = changed && alt ? alt.status : u.quickCheck.status;
+            const mismatch = fakeHoleMismatch(u, target?.holes);
+            if (mismatch) {
+                results.push(mismatch);
+                if (status === 'ok') status = 'warning';
+            }
+            return { uploadId: id, status, results };
         });
         const order = ['error', 'warning', 'not_checked', 'skipped', 'ok'];
         const status = uploads.map((u) => u.status).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0] || 'ok';
@@ -567,4 +573,21 @@ export class FakeClient {
         } catch (e) { /* egal */ }
         this.memoryLineItems = items;
     }
+}
+
+/**
+ * Testbetrieb (Vertrag 0.8.3): `hole.count_mismatch` wie im Backend (ContourCheck), vereinfacht – festes Bohrbild
+ * (countSource fixed/manual) mit perPiece, gezählte Bohrungen je Motiv aus contours.hole.pages; sonst null.
+ */
+export function fakeHoleMismatch(upload, holes) {
+    const expected = Number(holes?.perPiece);
+    if (!holes || !['fixed', 'manual'].includes(holes.countSource) || !Number.isFinite(expected)) return null;
+    const off = (upload?.contours?.hole?.pages || []).filter((p) => p.count !== null && p.count !== expected);
+    if (!off.length) return null;
+    const motifs = off.map((p) => p.motif ?? p.page).join(', ');
+    return {
+        key: 'hole.count_mismatch', status: 'warning', customerApproval: false,
+        message: `Bohrungen weichen ab: Motiv ${motifs} hat ${off.map((p) => p.count).join(', ')}, bestellt sind ${expected} je Stück.`,
+        fix: 'Es gilt die Zahl aus der Datei, sonst Datei oder Bohrbild anpassen.', value: off[0].count, expected,
+    };
 }
