@@ -6,12 +6,15 @@ namespace Lohndruckerei\Proba\Service\Cart;
 
 use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
 use Lohndruckerei\Proba\Core\Content\Artwork\DeliveryType;
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Service\LogWriter;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
+use Lohndruckerei\Proba\Service\Reorder\CartReuseRules;
+use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -36,6 +39,10 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * `contours` (Vertrag 0.8) schreibt nur Proba: beim Anhängen, Tauschen und Ändern der Konturfarbe aus der Datei der
  * Position, verglichen mit `ldMensura.holes`. Mensura liest `contours.hole.count` im CartProcessor; deshalb wird der
  * Warenkorb danach neu berechnet.
+ *
+ * Nachbestellung „Dieselben Druckdaten“ (Vertrag 0.8.4): Trägt die Position `ldPartnerportalReorder.artwork = reuse` und
+ * hat die Quellposition freigegebene Daten des Kunden, ist der Stand `reuse` (keine Pflichtfrage, sperrt nicht).
+ * Übernommen wird erst beim Bestellabschluss über `ld_partnerportal.reorder.placed` (ReorderService, Q49).
  */
 class CartArtworkService
 {
@@ -50,6 +57,7 @@ class CartArtworkService
     public const STATE_UPLOAD_ERROR = 'upload_error';
     public const STATE_NOT_REQUIRED = 'not_required';
     public const STATE_APPROVAL_MISSING = 'approval_missing';
+    public const STATE_REUSE = 'reuse';
 
     private const EMPTY_ARTWORK = [
         'delivery' => null, 'uploadIds' => [], 'external' => null, 'distribution' => [],
@@ -64,6 +72,7 @@ class CartArtworkService
         private readonly EntityRepository $acknowledgementRepository,
         private readonly LogWriter $log,
         private readonly CheckProfileResolver $profiles,
+        private readonly EntityRepository $artworkRepository,
     ) {
     }
 
@@ -82,13 +91,14 @@ class CartArtworkService
     {
         $lineItems = $this->printable($cart);
         $uploads = $this->uploadsFor($lineItems, $context);
+        $sources = $this->reuseSourcesFor($lineItems, $context);
         $items = [];
         $canOrder = true;
         foreach ($cart->getLineItems() as $lineItem) {
             if ($lineItem->getType() !== LineItem::PRODUCT_LINE_ITEM_TYPE && !self::requiresArtwork($lineItem)) {
                 continue; // Rabatte, Gutscheine …
             }
-            $item = $this->item($lineItem, $uploads, $context, $routePrefix);
+            $item = $this->item($lineItem, $uploads, $sources, $context, $routePrefix);
             $canOrder = $canOrder && !$item['blocking'];
             unset($item['blocking']);
             $items[] = $item;
@@ -109,9 +119,10 @@ class CartArtworkService
             return [];
         }
         $uploads = $this->uploadsFor($lineItems, $context);
+        $sources = $this->reuseSourcesFor($lineItems, $context);
         $blocking = [];
         foreach ($lineItems as $lineItem) {
-            $item = $this->item($lineItem, $uploads, $context, '');
+            $item = $this->item($lineItem, $uploads, $sources, $context, '');
             if ($item['blocking']) {
                 $blocking[] = ['lineItemId' => $lineItem->getId(), 'label' => (string) $lineItem->getLabel(), 'state' => $item['state']];
             }
@@ -220,7 +231,7 @@ class CartArtworkService
         }
 
         $lineItem = $cart->getLineItems()->get($lineItemId) ?? $lineItem;
-        $item = $this->item($lineItem, $this->uploadsFor([$lineItem], $context), $context, $routePrefix);
+        $item = $this->item($lineItem, $this->uploadsFor([$lineItem], $context), $this->reuseSourcesFor([$lineItem], $context), $context, $routePrefix);
         unset($item['blocking']);
 
         return $item;
@@ -288,11 +299,12 @@ class CartArtworkService
     }
 
     /**
-     * @param array<string, ProbaUploadEntity> $uploads
+     * @param array<string, ProbaUploadEntity>    $uploads
+     * @param array<string, array<string, mixed>> $sources Quellpositionen von Nachbestellungen (reuseSourcesFor)
      *
      * @return array<string, mixed>
      */
-    private function item(LineItem $lineItem, array $uploads, SalesChannelContext $context, string $routePrefix): array
+    private function item(LineItem $lineItem, array $uploads, array $sources, SalesChannelContext $context, string $routePrefix): array
     {
         $locale = $context->getLanguageInfo()->localeCode;
         $t = static fn (string $key, array $params = []): string => ProbaTexts::get($key, $locale, $params);
@@ -307,6 +319,7 @@ class CartArtworkService
             'checkOption' => null,
             'deliveryNote' => null,
             'openApprovals' => [],
+            'reuse' => null,
             'blocking' => false,
         ];
         if (!self::requiresArtwork($lineItem)) {
@@ -338,9 +351,29 @@ class CartArtworkService
             $item['deliveryNote'] = $note;
         }
 
+        // Nachbestellung „Dieselben Druckdaten“: ohne eigene Datei gilt die Position als versorgt (0.8.4)
+        $reuseReminder = null;
+        $origin = CartReuseRules::origin($lineItem->getPayload()[CartReuseRules::PAYLOAD_KEY] ?? null);
+        if ($origin !== null) {
+            $decision = CartReuseRules::decide($origin, $sources[$origin['sourceLineItemId']] ?? null, $context->getCustomer()?->getId());
+            if ($decision['reuse'] !== null && $own === []) {
+                $item['state'] = self::STATE_REUSE;
+                $item['reuse'] = $decision['reuse'];
+                $item['reminder'] = $t('cart.reminder.reuse', ['order' => $decision['reuse']['sourceOrderNumber'], 'file' => $decision['reuse']['fileName']]);
+                $item['deliveryNote'] = null;
+
+                return $item;
+            }
+            if ($decision['reason'] !== null) {
+                $reuseReminder = $decision['orderNumber'] !== null
+                    ? $t('cart.reminder.reuse_' . $decision['reason'], ['order' => $decision['orderNumber']])
+                    : $t('cart.reminder.reuse_' . $decision['reason']);
+            }
+        }
+
         if ($delivery === null || ($delivery === DeliveryType::UPLOAD && $own === []) || ($delivery === DeliveryType::EXTERNAL && $artwork['external'] === null)) {
             $item['state'] = self::STATE_CHOICE_MISSING;
-            $item['reminder'] = $t('cart.reminder.choice_missing');
+            $item['reminder'] = $reuseReminder ?? $t('cart.reminder.choice_missing');
             $item['blocking'] = true;
 
             return $item;
@@ -489,6 +522,48 @@ class CartArtworkService
     private function printable(Cart $cart): array
     {
         return array_values(array_filter($cart->getLineItems()->getElements(), static fn (LineItem $li): bool => self::requiresArtwork($li)));
+    }
+
+    /**
+     * Druckdaten der Quellpositionen von Nachbestellungen (Payload `ldPartnerportalReorder`), je Quellposition als
+     * einfache Werte für CartReuseRules::decide. Nur Positionen mit Wahl `reuse`; ohne solche keine Abfrage.
+     *
+     * @param list<LineItem> $lineItems
+     *
+     * @return array<string, array{orderId: string, orderNumber: string, customerId: ?string, status: string, fileName: ?string, versionNumber: ?int}>
+     */
+    private function reuseSourcesFor(array $lineItems, SalesChannelContext $context): array
+    {
+        $ids = [];
+        foreach ($lineItems as $lineItem) {
+            $origin = CartReuseRules::origin($lineItem->getPayload()[CartReuseRules::PAYLOAD_KEY] ?? null);
+            if ($origin !== null && $origin['artwork'] === ReuseRules::REUSE) {
+                $ids[] = $origin['sourceLineItemId'];
+            }
+        }
+        if ($ids === [] || $context->getCustomer() === null) {
+            return [];
+        }
+        $criteria = (new Criteria())->addFilter(new EqualsAnyFilter('orderLineItemId', array_values(array_unique($ids))));
+        $criteria->addAssociation('order.orderCustomer');
+        $criteria->addAssociation('currentFile');
+        $sources = [];
+        foreach ($this->artworkRepository->search($criteria, $context->getContext())->getEntities() as $artwork) {
+            if (!$artwork instanceof ProbaArtworkEntity) {
+                continue;
+            }
+            $file = $artwork->getCurrentFileId() !== null ? $artwork->getCurrentFile() : null;
+            $sources[$artwork->getOrderLineItemId()] = [
+                'orderId' => $artwork->getOrderId(),
+                'orderNumber' => (string) $artwork->getOrder()?->getOrderNumber(),
+                'customerId' => $artwork->getOrder()?->getOrderCustomer()?->getCustomerId(),
+                'status' => $artwork->getStatus(),
+                'fileName' => $file?->getFileName(),
+                'versionNumber' => $file?->getVersionNumber(),
+            ];
+        }
+
+        return $sources;
     }
 
     /**
