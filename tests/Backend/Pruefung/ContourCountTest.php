@@ -280,6 +280,15 @@ final class ContourCountTest extends TestCase
         self::assertSame(['holes' => false, 'auto' => false, 'count' => null, 'diameterMm' => null], ContourCheck::expectations(['holes' => 'kaputt']));
     }
 
+    public function testConfiguratorTargetTakesHolesFromMensura(): void
+    {
+        $holes = ['pattern' => 'corners', 'perPiece' => 4, 'total' => 24, 'countSource' => 'fixed', 'diameterMm' => 5.5, 'edgeMm' => 11];
+        $t = TargetResolver::fromConfigurationTarget(['productId' => 'p', 'configuration' => ['format' => ['width' => 1000, 'height' => 700]], 'holes' => $holes]);
+        self::assertSame(['holes' => true, 'auto' => false, 'count' => 4, 'diameterMm' => 5.5], ContourCheck::expectations($t), 'festes Bohrbild aus Mensura (0.8.3)');
+        self::assertNull(TargetResolver::fromConfigurationTarget(['productId' => 'p', 'configuration' => [], 'holes' => null])['holes'], 'ohne Bohrung');
+        self::assertNull(TargetResolver::fromConfigurationTarget(['productId' => 'p', 'configuration' => []])['holes'], 'ältere Mensura ohne holes');
+    }
+
     public function testCartPayloadKeepsContours(): void
     {
         $contours = ['hole' => ['count' => 4], 'cut' => null];
