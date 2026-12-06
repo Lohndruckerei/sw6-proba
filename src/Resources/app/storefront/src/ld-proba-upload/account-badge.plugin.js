@@ -3,7 +3,7 @@
  * („Druckdaten fehlen“, „Freigabe offen“, „Rückfrage“; Vertrag 0.7). Alle Hinweise einer Seite holen ihren Stand mit
  * einer Anfrage GET /ld-proba/account/artwork?orderIds[]=… (gesammelt im selben Durchlauf).
  */
-import { FakeClient, StorefrontClient } from './api-client.js';
+import { StorefrontClient } from './api-client.js';
 import { renderBadge } from './account.js';
 import { translator } from './render.js';
 
@@ -36,6 +36,7 @@ export default class LdProbaAccountBadgePlugin extends window.PluginBaseClass {
 
     async createClient() {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
+        const { FakeClient } = await import('./fake-client.js');
         return new FakeClient({ fixtures: (await import('./fake-fixtures.js')).default });
     }
 

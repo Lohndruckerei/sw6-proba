@@ -4,7 +4,7 @@
  * darunter den Upload-Baustein (context: link, Ziel { linkToken }) und „Neue Daten senden“ (attach).
  * Den Stand des Links liefert die Seitenroute gleich mit (Option `link`, null = unbekannt).
  */
-import { FakeClient, StorefrontClient } from './api-client.js';
+import { StorefrontClient } from './api-client.js';
 import { attachBlocker, attachPayload, isExchange, pageState, PROBA_LINK_ARTWORK, renderAttach, renderClosed, renderExchangeNotice, renderHead, renderProblem } from './link.js';
 import { esc, translator } from './render.js';
 
@@ -54,6 +54,7 @@ export default class LdProbaArtworkLinkPlugin extends window.PluginBaseClass {
     async createClient() {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         const { default: fixtures } = await import('./fake-fixtures.js');
+        const { FakeClient } = await import('./fake-client.js');
         let storage = null;
         try { storage = window.localStorage; } catch (e) { storage = null; }
         return new FakeClient({ fixtures, storage });

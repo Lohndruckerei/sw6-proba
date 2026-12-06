@@ -6,7 +6,7 @@
  * Stand aus /ld-proba/cart/artwork; neu geladen, sobald ein Upload-Baustein etwas an einer Position speichert
  * (Ereignis `ldProba:artworkChanged` auf document). Das Backend sperrt zusätzlich serverseitig.
  */
-import { FakeClient, StorefrontClient } from './api-client.js';
+import { StorefrontClient } from './api-client.js';
 import { anchorId, evaluate } from './order-guard.js';
 import { esc, translator } from './render.js';
 
@@ -62,6 +62,7 @@ export default class LdProbaOrderGuardPlugin extends window.PluginBaseClass {
     async createClient() {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         const { default: fixtures } = await import('./fake-fixtures.js');
+        const { FakeClient } = await import('./fake-client.js');
         let storage = null;
         try { storage = window.localStorage; } catch (e) { storage = null; }
         return new FakeClient({ fixtures, storage });

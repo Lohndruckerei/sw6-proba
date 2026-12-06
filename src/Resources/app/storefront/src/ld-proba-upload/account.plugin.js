@@ -8,7 +8,7 @@
  * Übergabe heißt das „Tausch anfragen“. Freigabe: der Baustein der Freigabeseite liegt als <template> bereit und wird
  * erst beim Klick eingesetzt (LdProbaApproval mit orderLineItemId).
  */
-import { FakeClient, StorefrontClient } from './api-client.js';
+import { StorefrontClient } from './api-client.js';
 import { attachBlocker, attachPayload, errorOutcome, PROBA_ACCOUNT_APPROVAL_DECIDED, renderLine, renderSend, renderSent } from './account.js';
 import { PROBA_LINK_ARTWORK, sameTarget } from './link.js';
 import { esc, translator } from './render.js';
@@ -71,6 +71,7 @@ export default class LdProbaAccountLinePlugin extends window.PluginBaseClass {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         if (!fakeClient) {
             const { default: fixtures } = await import('./fake-fixtures.js');
+            const { FakeClient } = await import('./fake-client.js');
             let storage = null;
             try { storage = window.localStorage; } catch (e) { storage = null; }
             fakeClient = new FakeClient({ fixtures, storage, delayMs: 150, chunkDelayMs: 120 });

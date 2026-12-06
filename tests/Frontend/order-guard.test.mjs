@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { flatten, loadFakeFixtures, loadFixture, loadSnippets, readSource, SRC } from './helpers.mjs';
 
 const G = await import(join(SRC, 'order-guard.js'));
-const { FakeClient } = await import(join(SRC, 'api-client.js'));
+const { FakeClient } = await import(join(SRC, 'fake-client.js'));
 const U = await import(join(SRC, 'uploader.js'));
 const fx = loadFakeFixtures();
 const MiB = 1024 * 1024;

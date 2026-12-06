@@ -1,7 +1,7 @@
 /**
  * Beispielfälle aus dem Vertrag für den Testbetrieb im Shop (nur geladen, wenn `fake: true`; eigener Chunk).
  * Webpack bündelt die JSON-Dateien direkt aus docs/contract/fixtures – keine Kopie, die veralten kann.
- * Welcher Fall zu welcher Datei passt: fakeFixtureFor() in api-client.js.
+ * Welcher Fall zu welcher Datei passt: fakeFixtureFor() in fake-client.js.
  */
 import options from '../../../../../../docs/contract/fixtures/options.json';
 import pdfOk from '../../../../../../docs/contract/fixtures/upload/pdf-ok.json';

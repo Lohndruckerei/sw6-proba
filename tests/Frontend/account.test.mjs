@@ -9,7 +9,7 @@ const K = await import(join(SRC, 'link.js'));
 const R = await import(join(SRC, 'render.js'));
 const U = await import(join(SRC, 'uploader.js'));
 const RS = await import(join(SRC, 'resume-store.js'));
-const { FakeClient } = await import(join(SRC, 'api-client.js'));
+const { FakeClient } = await import(join(SRC, 'fake-client.js'));
 const fx = loadFakeFixtures();
 const order = loadFixture('account/bestellung-gemischt');
 const byPos = (n) => order.items.find((i) => i.position === n);

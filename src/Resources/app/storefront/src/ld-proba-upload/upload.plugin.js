@@ -34,7 +34,7 @@
  * uploadId, contours } auf document, sobald sich die Datei oder ihre Konturen ändern; auf `ldMensura:analysisRequest`
  * { productId } der letzte Stand erneut.
  */
-import { FakeClient, StorefrontClient } from './api-client.js';
+import { StorefrontClient } from './api-client.js';
 import { PROBA_LINK_ARTWORK } from './link.js';
 import { analysisDetail, analysisReply, MENSURA_ANALYSIS_REQUEST, PROBA_ANALYSIS } from './analysis.js';
 import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
@@ -152,6 +152,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     async createClient() {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         const { default: fixtures } = await import('./fake-fixtures.js');
+        const { FakeClient } = await import('./fake-client.js');
         // Teilstücke im Testbetrieb: 5 MiB je 120 ms, damit der Fortschritt sichtbar ist
         // Stand im localStorage, damit Neuladen und Wiederaufnehmen auch im Testbetrieb gehen
         return new FakeClient({ fixtures, delayMs: 150, chunkDelayMs: 120, dataOption: this.dataOption, storage: safeStorage('localStorage') });

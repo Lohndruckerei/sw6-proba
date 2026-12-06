@@ -7,7 +7,7 @@ import { loadFakeFixtures, loadFixture, readSource, SRC } from './helpers.mjs';
 
 const C = await import(join(SRC, 'configurator.js'));
 const U = await import(join(SRC, 'uploader.js'));
-const { FakeClient } = await import(join(SRC, 'api-client.js'));
+const { FakeClient } = await import(join(SRC, 'fake-client.js'));
 const fx = loadFakeFixtures();
 const fakeFile = (name, size = 1024) => ({ name, size, type: '', slice: (a, b) => ({ size: b - a }) });
 const cfg = (width, height) => ({ materialId: 'alu-3mm', format: { width, height }, motifs: 1, perMotif: 5 });
