@@ -25,6 +25,8 @@ use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
+use Lohndruckerei\Proba\Service\Reorder\CartReuseRules;
+use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkTriage;
@@ -164,6 +166,11 @@ class OrderArtworkService
             default => ArtworkStatus::MISSING, // „später“, ohne Wahl (z. B. Bestellung aus der Administration) oder Uploads weg
         };
 
+        // Nachbestellung „Dieselben Druckdaten“ (0.8.4): ohne eigene Datei bleibt die Position `missing`; die Daten
+        // übernimmt danach ld_partnerportal.reorder.placed (ReorderService, Q49). Hier nur im Protokoll vermerken.
+        $origin = CartReuseRules::origin($payload[CartReuseRules::PAYLOAD_KEY] ?? null);
+        $reorderReuse = $origin !== null && $origin['artwork'] === ReuseRules::REUSE && $uploads === [];
+
         $artworkId = Uuid::randomHex();
         $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
         $customerId = $context->getCustomer()?->getId() ?? $order->getOrderCustomer()?->getCustomerId();
@@ -216,8 +223,10 @@ class OrderArtworkService
             'paymentHold' => $hold,
             'logs' => array_merge([[
                 'action' => 'artwork.created',
-                'newValue' => ['status' => $status, 'delivery' => $artwork['delivery'], 'files' => \count($files), 'orderNumber' => $order->getOrderNumber()],
-                'reason' => 'Bestellung ' . $order->getOrderNumber() . ($triage !== null ? ' – ' . $triage['reason'] : ''),
+                'newValue' => ['status' => $status, 'delivery' => $artwork['delivery'], 'files' => \count($files), 'orderNumber' => $order->getOrderNumber()]
+                    + ($reorderReuse ? ['reorderReuse' => ['sourceOrderId' => $origin['sourceOrderId'], 'sourceLineItemId' => $origin['sourceLineItemId']]] : []),
+                'reason' => 'Bestellung ' . $order->getOrderNumber() . ($triage !== null ? ' – ' . $triage['reason'] : '')
+                    . ($reorderReuse ? ' – Nachbestellung: Druckdaten der Quellposition werden übernommen' : ''),
                 'actorType' => $customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM,
                 'customerId' => $customerId,
             ]], $hold === null ? [] : [[
