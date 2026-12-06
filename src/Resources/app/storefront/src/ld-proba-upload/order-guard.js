@@ -4,6 +4,8 @@
  * (Warenkorb-Fehler `ld-proba-artwork-missing`); das Frontend zeigt nur früh und verständlich, was fehlt.
  * Rein funktional.
  *
+ * Positionen mit `state: reuse` (Nachbestellung mit übernommenen Druckdaten, Vertrag 0.8.4) sperren nie.
+ *
  * Gründe: choice (Lieferweg fehlt), approval (Hinweis nicht bestätigt), question (Frage zur Datei offen),
  *         contour (Konturfarbe bei Freiformschnitt nicht gewählt),
  *         other (Backend meldet canOrder: false ohne erkennbaren Grund).
@@ -20,6 +22,8 @@ export function openQuestions(item) {
 /** Grund, warum eine Position das Bestellen sperrt, oder null. */
 export function blockReason(item) {
     if (!item || item.requiresArtwork === false) return null;
+    // Nachbestellung „Dieselben Druckdaten“ (0.8.4): Daten werden übernommen, nichts zu tun
+    if (item.state === 'reuse') return null;
     if (item.state === 'choice_missing') return 'choice';
     if (item.state === 'approval_missing' || (item.openApprovals || []).length) return 'approval';
     if (openQuestions(item).length) return 'question';

@@ -24,6 +24,9 @@
  * Ab Vertrag 0.8.3 geht das Bohrbild-Soll (`detail.holes`) als `target.holes` mit; der Warenkorb prüft eine angehängte
  * Datei beim Laden und nach dem Anhängen einmal mit der Position nach (Soll aus `ldMensura.holes`).
  *
+ * Nachbestellung „Dieselben Druckdaten“ (Vertrag 0.8.4, reuse.js): meldet /cart/artwork `state: reuse`, zeigt der
+ * Baustein nur den Hinweis „Druckdaten aus Bestellung … werden übernommen“ statt Lieferweg und Ablagefläche.
+ *
  * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals, delivery,
  * deliveryMissing }, ldProbaUpload/uploaded { entry, upload }
  *
@@ -38,7 +41,8 @@ import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply
 import { renderPdfPage } from './pdf-render.js';
 import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
-import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
+import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset, renderReuse, renderReuseFallback } from './render-delivery.js';
+import { reuseFallbackReminder, reuseOf } from './reuse.js';
 import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
 import { distributionPayload, distributionStatus, parseQuantity } from './distribution.js';
 import { sumText } from './render-pages.js';
@@ -70,6 +74,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         recheckDelayMs: 600,
         /** Sicherheitsabstand für die Linie in der Vorschau (mm), bis Vertrag/Prüfprofil einen Wert liefern */
         safetyMm: DEFAULT_SAFETY_MM,
+        /** Warenkorb: ldPartnerportalReorder.artwork der Position ('reuse'|'new'|null), Vertrag 0.8.4 */
+        reorder: null,
     };
 
     init() {
@@ -107,8 +113,18 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             (this.el.closest('.lp-line-artwork') || this.el).hidden = true;
             return;
         }
+        const reuse = this.inConfigurator || this.onLinkPage ? null : reuseOf(this.cartItem);
+        if (reuse) {
+            // Nachbestellung „Dieselben Druckdaten“ (0.8.4): nur Hinweis, keine Pflichtfrage, kein Upload
+            this.reuse = reuse;
+            this.el.innerHTML = `<div class="lp-artwork">${renderReuse(reuse, this.ctx())}</div>`;
+            this.$emitter?.publish('ldProbaUpload/ready', { plugin: this });
+            return;
+        }
         const shell = renderShell({ ...this.ctx(), dataOption: this.dataOption, fake: !!this.client.isFake, inputId: this.inputId });
         let top = renderDeliveryFieldset(this.delivery, this.ctx(), this.inputId);
+        // Nachbestellung, deren Daten nicht übernommen werden können: Erklärung (reminder) über der Pflichtfrage
+        top = renderReuseFallback(reuseFallbackReminder(this.cartItem, this.options.reorder)) + top;
         if (this.inConfigurator) top = `<p class="lp-artwork__hint">${esc(this.t('configurator.hint'))}</p>`;
         if (this.onLinkPage) top = '';
         this.el.innerHTML = `<div class="lp-artwork">${top}<div class="lp-artwork__upload" data-lp-upload-area>${shell}</div></div>`;

@@ -107,6 +107,13 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-delivery__mail { font-weight: 700; overflow-wrap: anywhere; }
 .lp-delivery__date { padding: .375rem .625rem; border-radius: var(--bs-border-radius); background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); }
 
+/* Nachbestellung „Dieselben Druckdaten“ (0.8.4): Hinweis statt Pflichtfrage; Fallback-Erklärung über der Frage */
+.lp-reuse { display: flex; gap: .5rem; align-items: flex-start; padding: .5rem .75rem; border-left: 4px solid var(--bs-success); border-radius: var(--bs-border-radius); background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+.lp-reuse__icon { font-weight: 700; line-height: 1.5; }
+.lp-reuse__text { margin: 0; }
+.lp-reuse__file { overflow-wrap: anywhere; }
+.lp-reuse-fallback { margin: 0 0 .5rem; padding: .375rem .625rem; border-radius: var(--bs-border-radius); background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); font-size: .875rem; }
+
 @media (max-width: 575.98px) {
     .lp-delivery__choices { flex-direction: column; }
     .lp-delivery__external { grid-template-columns: minmax(0, 1fr); }

@@ -1,6 +1,7 @@
 {#
     Druckdaten-Upload (JS-Plugin LdProbaUpload, docs/FRONTEND.md). Ein Baustein für jede Stelle; die Stelle gibt nur
-    `lpTarget` (Ziel im Vertrag, z. B. { lineItemId }) und `lpDataOption` (Mensura „Daten“) mit.
+    `lpTarget` (Ziel im Vertrag, z. B. { lineItemId }) und `lpDataOption` (Mensura „Daten“) mit; im Warenkorb
+    `lpReorder` = ldPartnerportalReorder.artwork der Position (Nachbestellung, Vertrag 0.8.4).
     Das JS ruft die Storefront-Routen /ld-proba/… auf (Sitzungskontext, docs/contract/README.md) – nie context.token.
     Die Liste lpTextKeys muss zu den Snippets ldProba.upload.* passen (geprüft in tests/Frontend).
 
@@ -29,7 +30,7 @@
         'delivery.required', 'delivery.upload', 'delivery.later', 'delivery.external', 'delivery.laterText',
         'delivery.dateNote', 'delivery.channel', 'delivery.channelChoose', 'delivery.note',
         'delivery.notePlaceholder', 'delivery.externalText', 'delivery.missing.choose', 'delivery.missing.channel',
-        'delivery.suggestExternal', 'delivery.saveError', 'live.delivery'
+        'delivery.suggestExternal', 'delivery.saveError', 'live.delivery', 'reuse.text', 'reuse.file'
     ] %}
     {% set lpTexts = {} %}
     {% for key in lpTextKeys %}
@@ -44,7 +45,8 @@
         texts: lpTexts,
         fake: lpFake ?? false,
         context: lpContext ?? 'cart',
-        productId: lpProductId ?? null
+        productId: lpProductId ?? null,
+        reorder: lpReorder ?? null
     } %}
     <div class="lp-upload-host" data-ld-proba-upload data-ld-proba-upload-options="{{ lpOptions|json_encode }}"></div>
 {% endblock %}
