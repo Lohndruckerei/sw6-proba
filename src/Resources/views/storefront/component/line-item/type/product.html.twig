@@ -15,7 +15,8 @@
                 {% sw_include '@LdProba/storefront/component/ld-proba/upload.html.twig' with {
                     lpTarget: { lineItemId: lineItem.id },
                     lpDataOption: null,
-                    lpProductId: lineItem.referencedId
+                    lpProductId: lineItem.referencedId,
+                    lpReorder: lineItem.payload.ldPartnerportalReorder.artwork ?? null
                 } %}
             </div>
         {% endblock %}

@@ -110,6 +110,10 @@
                 "suggestExternal": "Auf anderem Weg senden",
                 "saveError": "Ihre Auswahl konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
             },
+            "reuse": {
+                "text": "Druckdaten aus Bestellung %order% werden übernommen",
+                "file": "(%file%)"
+            },
             "guard": {
                 "titleBlock": "Bitte vervollständigen Sie die Angaben zu den Druckdaten, bevor Sie bestellen:",
                 "titleRemind": "Bei %count% Position(en) fehlen noch Angaben zu den Druckdaten:",

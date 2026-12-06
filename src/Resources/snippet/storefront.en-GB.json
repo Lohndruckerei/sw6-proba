@@ -110,6 +110,10 @@
                 "suggestExternal": "Send another way",
                 "saveError": "Your choice could not be saved. Please try again."
             },
+            "reuse": {
+                "text": "Print files from order %order% will be reused",
+                "file": "(%file%)"
+            },
             "guard": {
                 "titleBlock": "Please complete the print file details before ordering:",
                 "titleRemind": "Print file details are still missing for %count% item(s):",

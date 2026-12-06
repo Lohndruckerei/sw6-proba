@@ -49,6 +49,24 @@ export function renderDeliveryDetail(state, { t, options }, prefix) {
         </div>${note}`;
 }
 
+/**
+ * Nachbestellung mit „Dieselben Druckdaten“ (0.8.4): Hinweis statt Pflichtfrage und Ablagefläche. Kein Formularfeld,
+ * daher ein Absatz mit role="status" (wird beim Laden vorgelesen) und Symbol nur für Sehende.
+ */
+export function renderReuse(reuse, { t }) {
+    const file = reuse.fileName ? t('reuse.file', { file: reuse.fileName }) : '';
+    return `
+<div class="lp-reuse" role="status" data-lp-reuse>
+    <span class="lp-reuse__icon" aria-hidden="true">✓</span>
+    <p class="lp-reuse__text">${esc(t('reuse.text', { order: reuse.sourceOrderNumber }))}${file ? ` <span class="lp-reuse__file">${esc(file)}</span>` : ''}</p>
+</div>`;
+}
+
+/** Nachbestellung, deren Daten nicht übernommen werden können: Erklärung des Backends über der Pflichtfrage. */
+export function renderReuseFallback(reminder) {
+    return reminder ? `<p class="lp-reuse-fallback" role="note" data-lp-reuse-fallback><span aria-hidden="true">ⓘ</span> ${esc(reminder)}</p>` : '';
+}
+
 /** Text „was fehlt noch“ (leer, wenn nichts fehlt). */
 export function deliveryMissingText(state, { t }) {
     const m = deliveryMissing(state);
