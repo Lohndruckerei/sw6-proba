@@ -59,3 +59,58 @@ test('Ereignisnamen stehen so im Plugin und in der Twig-Vorlage für den Mensura
     assert.match(twig, /block ld_mensura_configurator_artwork/);
     assert.match(twig, /lpContext: 'configurator'/);
 });
+
+// Vertrag 0.8.3: Bohrbild-Soll vor der Bestellung (holes aus ldMensura:configurationChange, Warenkorb-Nachprüfung)
+const holes4 = { pattern: 'corners', perPiece: 4, total: 8, countSource: 'fixed', diameterMm: 5, edgeMm: 10 };
+
+test('0.8.3 Ziel: holes nur zusammen mit Konfiguration, ältere Mensura ohne Feld wie bisher', () => {
+    assert.deepEqual(C.configuratorTarget('p1', cfg(600, 400), holes4), { productId: 'p1', configuration: cfg(600, 400), holes: holes4 });
+    assert.deepEqual(C.configuratorTarget('p1', cfg(600, 400), null), { productId: 'p1', configuration: cfg(600, 400) });
+    assert.deepEqual(C.configuratorTarget('p1', cfg(600, 400), undefined), { productId: 'p1', configuration: cfg(600, 400) });
+    assert.deepEqual(C.configuratorTarget('p1', null, holes4), {}, 'ohne Konfiguration kein Soll');
+});
+
+test('0.8.3 Änderung nur am Bohrbild zählt als Änderung (neue Prüfung), fehlend und null gelten als gleich', () => {
+    assert.equal(C.sameConfiguration(cfg(600, 400), cfg(600, 400), holes4, holes4), true);
+    assert.equal(C.sameConfiguration(cfg(600, 400), cfg(600, 400), holes4, { ...holes4, perPiece: 2 }), false);
+    assert.equal(C.sameConfiguration(cfg(600, 400), cfg(600, 400), holes4, null), false);
+    assert.equal(C.sameConfiguration(cfg(600, 400), cfg(600, 400), undefined, null), true);
+});
+
+test('0.8.3 Warenkorb-Nachprüfung: nur mit Position und nicht im Konfigurator bzw. auf der Link-Seite', () => {
+    assert.deepEqual(C.cartRecheckTarget('cart', { lineItemId: 'li1' }), { lineItemId: 'li1' });
+    assert.equal(C.cartRecheckTarget('cart', {}), null);
+    assert.equal(C.cartRecheckTarget('cart', undefined), null);
+    assert.equal(C.cartRecheckTarget('configurator', { lineItemId: 'li1' }), null);
+    assert.equal(C.cartRecheckTarget('link', { linkToken: 't' }), null);
+});
+
+test('0.8.3 Testbetrieb: festes Bohrbild 4 gegen Datei mit 4 Bohrungen ok, gegen Soll 2 Hinweis hole.count_mismatch', async () => {
+    const client = new FakeClient({ fixtures: fx });
+    const target = C.configuratorTarget('p1', cfg(1000, 700), holes4);
+    const { uploadId } = await U.uploadFile(client, fakeFile('bohrungen.pdf'), { target });
+    const ok = await client.quickCheck({ uploadIds: [uploadId], target });
+    assert.equal(ok.uploads[0].results.some((r) => r.key === 'hole.count_mismatch'), false);
+    const off = await client.quickCheck({ uploadIds: [uploadId], target: C.configuratorTarget('p1', cfg(1000, 700), { ...holes4, perPiece: 2 }) });
+    const hint = off.uploads[0].results.find((r) => r.key === 'hole.count_mismatch');
+    assert.equal(hint.status, 'warning');
+    assert.equal(hint.expected, 2);
+    assert.notEqual(off.status, 'ok');
+    const free = await client.quickCheck({ uploadIds: [uploadId], target: C.configuratorTarget('p1', cfg(1000, 700), { ...holes4, perPiece: 2, countSource: 'file' }) });
+    assert.equal(free.uploads[0].results.some((r) => r.key === 'hole.count_mismatch'), false, 'Zahl aus der Datei: kein Vergleich');
+});
+
+test('0.8.3 Plugin: holes gemerkt und mitgeschickt (auch beim ersten Upload), Warenkorb prüft einmal je Laden nach', () => {
+    const src = readSource('src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
+    assert.match(src, /sameConfiguration\(d\.configuration, this\.configuration, d\.holes, this\.holes\)/);
+    assert.match(src, /this\.holes = d\.holes \|\| null;/);
+    assert.match(src, /configuratorTarget\(this\.options\.productId, this\.configuration, this\.holes\)/);
+    // Erster Upload und Neuprüfung nutzen dasselbe Ziel
+    assert.match(src, /uploadFile\(this\.client, file, \{\s*target: this\.currentTarget\(\)/);
+    // Warenkorb: nach restore() genau einmal, ohne Ansage, mit options.target
+    assert.match(src, /this\.changed\(\);\s*this\.recheckCart\(\);\s*return;/);
+    assert.match(src, /if \(!target \|\| this\.cartRechecked\) return;\s*this\.cartRechecked = true;\s*this\.recheck\(\{ target, silent: true \}\);/);
+    assert.equal((src.match(/this\.recheckCart\(\)/g) || []).length, 1, 'nur aus restore()');
+    // Nach dem Anhängen aus dem Konfigurator: Nachprüfung mit der neuen Position
+    assert.match(src, /quickCheck\?\.\(\{ uploadIds: \[entry\.upload\.id\], target: \{ lineItemId \} \}\)/);
+});

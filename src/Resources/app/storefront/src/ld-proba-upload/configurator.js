@@ -2,7 +2,8 @@
  * Upload im Mensura-Konfigurator (F5, KONZEPT V1, S2; Absprache mit Mensura in docs/INTEGRATION.md „Mensura“).
  * Rein funktional. Schnittstelle zu Mensura (lose gekoppelt, nur DOM-Ereignisse auf document):
  *
- *   von Mensura  `ldMensura:configurationChange`  detail { productId, configuration }  – nach jeder Änderung
+ *   von Mensura  `ldMensura:configurationChange`  detail { productId, configuration, holes? } – nach jeder Änderung
+ *                (holes ab Vertrag 0.8.3 = Bohrbild-Soll wie Payload `ldMensura.holes`; ältere Mensura ohne Feld)
  *   von Mensura  `ldMensura:cartAdded`             detail { ok, cart, lineItemId? }    – nach „In den Warenkorb“
  *   an Mensura   `ldProba:configuratorArtwork`     detail { productId, uploadIds, acknowledgements, openApprovals }
  *
@@ -13,15 +14,34 @@ export const MENSURA_CHANGE = 'ldMensura:configurationChange';
 export const MENSURA_CART_ADDED = 'ldMensura:cartAdded';
 export const PROBA_CONFIGURATOR_ARTWORK = 'ldProba:configuratorArtwork';
 
-/** Ziel der Schnellprüfung im Konfigurator; ohne Konfiguration nur die Regeln ohne Sollwerte. */
-export function configuratorTarget(productId, configuration) {
-    if (configuration && typeof configuration === 'object') return { productId, configuration };
-    return {};
+/**
+ * Ziel der Schnellprüfung im Konfigurator; ohne Konfiguration nur die Regeln ohne Sollwerte.
+ * `holes` (Vertrag 0.8.3, nur zusammen mit Konfiguration) = Bohrbild-Soll aus Mensura → `hole.count_mismatch` vor der Bestellung.
+ */
+export function configuratorTarget(productId, configuration, holes = null) {
+    if (!configuration || typeof configuration !== 'object') return {};
+    const target = { productId, configuration };
+    if (holes && typeof holes === 'object') target.holes = holes;
+    return target;
 }
 
-/** Gleiche Konfiguration? (Mensura feuert evtl. öfter, ohne dass sich etwas ändert) */
-export function sameConfiguration(a, b) {
-    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/**
+ * Gleiche Konfiguration? (Mensura feuert evtl. öfter, ohne dass sich etwas ändert). Mit `holes`: eine Änderung nur am
+ * Bohrbild-Soll zählt ebenfalls als Änderung; fehlendes Feld und null gelten als gleich.
+ */
+export function sameConfiguration(a, b, holesA = null, holesB = null) {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+        && JSON.stringify(holesA ?? null) === JSON.stringify(holesB ?? null);
+}
+
+/**
+ * Warenkorb (Vertrag 0.8.3): Ziel für die einmalige Nachprüfung beim Laden bzw. nach dem Anhängen aus dem Konfigurator.
+ * Nur außerhalb des Konfigurators und mit Warenkorbposition, sonst null (das Soll kommt dann aus `ldMensura.holes`
+ * der Position, unabhängig vom Mensura-Frontend).
+ */
+export function cartRecheckTarget(context, target) {
+    if (context === 'configurator' || context === 'link') return null;
+    return target?.lineItemId ? target : null;
 }
 
 /**

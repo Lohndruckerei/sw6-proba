@@ -21,6 +21,8 @@
  * Konfigurator (F5, context: 'configurator'): ohne Lieferweg-Auswahl; Ziel der Schnellprüfung ist die aktuelle
  * Mensura-Konfiguration (Ereignis ldMensura:configurationChange), bei Änderung wird die Datei entprellt neu geprüft.
  * Nach „In den Warenkorb“ (ldMensura:cartAdded) hängt Proba die Datei an die neue Position. Schnittstelle: configurator.js.
+ * Ab Vertrag 0.8.3 geht das Bohrbild-Soll (`detail.holes`) als `target.holes` mit; der Warenkorb prüft eine angehängte
+ * Datei beim Laden und nach dem Anhängen einmal mit der Position nach (Soll aus `ldMensura.holes`).
  *
  * Ereignisse ($emitter): ldProbaUpload/ready, ldProbaUpload/change { entries, uploadIds, openApprovals, delivery,
  * deliveryMissing }, ldProbaUpload/uploaded { entry, upload }
@@ -34,7 +36,7 @@ import { PROBA_LINK_ARTWORK } from './link.js';
 import { analysisDetail, analysisReply, MENSURA_ANALYSIS_REQUEST, PROBA_ANALYSIS } from './analysis.js';
 import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
 import { renderPdfPage } from './pdf-render.js';
-import { addedLineItemId, applyQuickCheck, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
+import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset } from './render-delivery.js';
 import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
@@ -77,6 +79,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.inConfigurator = this.options.context === 'configurator';
         this.onLinkPage = this.options.context === 'link';
         this.configuration = null;
+        this.holes = null; // Bohrbild-Soll aus ldMensura:configurationChange (Vertrag 0.8.3)
+        this.cartRechecked = false; // Warenkorb: höchstens eine Nachprüfung je Laden
         this.lineArtwork = null; // Warenkorb: artwork der Position (contours aus dem Payload, F20)
         this.sendsAnalysis = ['cart', 'configurator'].includes(this.options.context);
         this.recheckSeq = 0;
@@ -155,7 +159,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
 
     /** Ziel der Schnellprüfung: im Warenkorb die Position, im Konfigurator Produkt + aktuelle Konfiguration. */
     currentTarget() {
-        return this.inConfigurator ? configuratorTarget(this.options.productId, this.configuration) : this.options.target;
+        return this.inConfigurator ? configuratorTarget(this.options.productId, this.configuration, this.holes) : this.options.target;
     }
 
     /** Konfigurator: auf Mensura hören (Konfiguration geändert, in den Warenkorb gelegt). */
@@ -164,8 +168,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         document.addEventListener(MENSURA_CHANGE, (e) => {
             const d = e.detail || {};
             if (d.productId && d.productId !== this.options.productId) return;
-            if (sameConfiguration(d.configuration, this.configuration)) return;
+            if (sameConfiguration(d.configuration, this.configuration, d.holes, this.holes)) return;
             this.configuration = d.configuration || null;
+            this.holes = d.holes || null;
             window.clearTimeout(timer);
             timer = window.setTimeout(() => this.recheck(), this.options.recheckDelayMs);
         });
@@ -217,19 +222,22 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail }));
     }
 
-    /** Fertige Datei gegen die aktuelle Konfiguration neu prüfen (veraltete Antworten werden verworfen). */
-    async recheck() {
+    /**
+     * Fertige Datei gegen die aktuelle Konfiguration neu prüfen (veraltete Antworten werden verworfen).
+     * `target` überschreibt das Ziel (Warenkorb-Nachprüfung), `silent` lässt die Ansage weg.
+     */
+    async recheck({ target = null, silent = false } = {}) {
         const entry = this.entries.find((e) => e.status === 'done' && e.upload?.id);
         if (!entry || !this.client.quickCheck) return;
         const seq = ++this.recheckSeq;
         try {
-            const res = await this.client.quickCheck({ uploadIds: [entry.upload.id], target: this.currentTarget() });
+            const res = await this.client.quickCheck({ uploadIds: [entry.upload.id], target: target || this.currentTarget() });
             if (seq !== this.recheckSeq || !this.entries.some((e) => e.id === entry.id)) return;
             const next = applyQuickCheck(entry.upload, entry.acks, res);
             if (!next) return;
             this.setEntry(entry.id, { upload: next.upload, acks: next.acks, ...pagesState(next.upload, entry.distSaved ? distributionPayload(next.upload.id, entry.distSaved) : [], answersPayload([entry])) }, true);
             const current = this.entries.find((e) => e.id === entry.id);
-            this.announce(`${this.t('configurator.rechecked')} ${checkSummary(current, this.ctx())}`);
+            if (!silent) this.announce(`${this.t('configurator.rechecked')} ${checkSummary(current, this.ctx())}`);
             this.changed();
         } catch (err) {
             console.warn('[LdProbaUpload] Schnellprüfung neu', err);
@@ -251,6 +259,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 delivery: 'upload', external: null, uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries),
                 ...this.pagesPayload(),
             });
+            // Vertrag 0.8.3: einmal mit der neuen Position nachprüfen, damit das Ergebnis das Bohrbild-Soll aus
+            // ldMensura.holes der Position enthält (auch ohne holes aus dem Mensura-Frontend); Fehler stören nicht
+            this.client.quickCheck?.({ uploadIds: [entry.upload.id], target: { lineItemId } })
+                ?.catch((err) => console.warn('[LdProbaUpload] Nachprüfung im Warenkorb', err));
             this.resumeStore.clear(this.resumeKey);
             this.entries = [];
             this.renderList();
@@ -321,6 +333,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.entries = [uploadedEntry(uploaded, a.acknowledgements || [], { distribution: a.distribution, answers: a.answers, cutContourColor: a.cutContourColor })];
             this.renderList();
             this.changed();
+            this.recheckCart();
             return;
         }
         const stored = this.resumeStore.get(this.resumeKey);
@@ -328,6 +341,17 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.entries = [restoredEntry(stored, bytesDone(stored.size, stored.chunkSize, stored.done))];
         this.renderList();
         this.changed();
+    }
+
+    /**
+     * Warenkorb (Vertrag 0.8.3): angehängte Datei beim Laden einmal mit der Position nachprüfen; das Soll (z. B.
+     * Bohrbild aus ldMensura.holes) kennt nur der Server, das Ergebnis aus dem Konfigurator kann veraltet sein.
+     */
+    recheckCart() {
+        const target = cartRecheckTarget(this.options.context, this.options.target);
+        if (!target || this.cartRechecked) return;
+        this.cartRechecked = true;
+        this.recheck({ target, silent: true });
     }
 
     /** Im Testbetrieb lässt sich „Übernahme offener Daten“ über ?ldProbaDataOption=takeover ausprobieren. */
