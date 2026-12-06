@@ -46,6 +46,9 @@ Reines PHP, nur Kopfdaten. Sind die freien Werkzeuge installiert, werden sie gen
 | `hole.count_differs` | Motive mit unterschiedlicher Bohrungszahl | Info (ab 0.8.2, Benutzer i8-10 a): je Motiv gezählt, Preis = Σ je Motiv × Stück; `count` = höchste Zahl nur zur Anzeige | PHP |
 | `hole.cyan_unnamed` | Linien in 100 % Cyan ohne Bohr-Namen: Ersatz mit Hinweis (Benutzer i8-7), zählt nicht automatisch | Info | PHP |
 | `cut.count` | Anzahl der Schneidkonturen (`contours.cut`): Hinweis für die Produktion, später auch für den Preis je Kontur (Benutzer i8-9 „A und B“) | Info | PHP |
+| `files.size_mismatch` | Mehrere Dateien einer Position (Teile a, b …, ab 0.9) mit unterschiedlichem Endformat (TrimBox, Toleranz wie `size.mismatch`) | error (p25-1 a: alle Teile gleiches Format) | PHP |
+| `files.parts_pdf_only` | Mehr als eine Datei, aber nicht alle PDF | error, 422 `PROBA__PARTS_PDF_ONLY` beim Anhängen | PHP |
+| `white.missing` | Weiß partiell bestellt (`ldMensura.print.white = partial`, ab 0.9), aber keine Volltonfarbe „Weiss“/„White“ (Namensliste im Prüfprofil) im Datenstand | error vor der Bestellung als Hinweis, nach der Bestellung an die Prüfung | PHP |
 
 **Konturfarbe erkennen** (`cut.contour`): Volltonfarben-Namen ohne Groß-/Kleinschreibung und Leerzeichen
 vergleichen mit der Liste `cutcontour, cutcontur, contour, kontur, konturschnitt, schnitt, schneidlinie, stanze,

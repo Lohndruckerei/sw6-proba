@@ -1,4 +1,4 @@
-# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.7
+# Übergabe an Produktion und Lieferanten (Stufe 5) – 1.8
 
 Stand: 2026-11-30 · **Freigegeben** (Benutzer, 2026-11-30), noch nicht umgesetzt. Q19–Q32 entschieden (Abschnitt 8);
 abgestimmt mit LieferLotse, Ordo (sw6-ordo 92a3df8, be4ce13) und Opus (sw6-opus 7d10a60), Abschnitt 9. Die Teile in den
@@ -52,9 +52,14 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
 
 ## 4. Paket (L1, L5)
 
-- **Dateien** der freigegebenen Version, einheitlich benannt: `{Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}`
-  (Vorlage je Lieferant später über LieferLotse, Q14). Mehrseitige PDF bleibt eine Datei; Aufteilung und Antworten
-  (z. B. Rückseite gleich) stehen im Auftragsblatt.
+- **Dateien** der freigegebenen Version, einheitlich benannt. **Ab 1.8 (Entwurf, p24-2 a, p25-2 c, Nummernschema
+  Stand 2):** `<Grundnummer>.<Endung>`, z. B. `270001 - 1.pdf` (Grundnummer = Bestellnummer + „ - “ + Position, Ordo F27).
+  Version und Präfix stehen nicht im Übergabenamen, die Version steht im Auftragsblatt. Bei einer aus mehreren Dateien
+  zusammengeführten Version je Lieferant einstellbar (Proba-Einstellung „Übergabe als Einzeldateien“, Liste der
+  Lieferanten; Vorgabe zusammengeführt): `merged` = ein PDF `270001 - 1.pdf`, `parts` = `270001 - 1_a.pdf`,
+  `270001 - 1_b.pdf` …
+  Bis 1.7: `{Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}`. Mehrseitige PDF bleibt eine Datei;
+  Aufteilung und Antworten (z. B. Rückseite gleich) stehen im Auftragsblatt.
 - **Auftragsblatt** (Q23) als **eigener Shopware-Dokumenttyp** „Auftragsblatt Druckdaten“ (technisch z. B.
   `ld_proba_job_sheet`) mit Twig-Vorlage, die sich anpassen lässt (Theme bzw. Dokument-Einstellungen in der
   Administration). Ein PDF je Übergabe, erscheint auch bei den Dokumenten der Bestellung. Inhalt: Bestellung, Position,
@@ -86,6 +91,7 @@ anderen Lieferanten aus der Liste und startet damit die Umleitung. Proba wählt 
   `deliveryDate` aus dem Mensura-Schnappschuss) und Versandart (Versandart der Lieferung; Vectura lose, nur was an der
   Bestellung steht). Bei intern keine Station und Maschine (Opus-Laufzettel, Q30).
 - **Im Paket** als eigener Eintrag in `ld_proba_handover.files` mit `kind: job_sheet` (Name
+  ab 1.8 `<Grundnummer>_Auftragsblatt.pdf`, z. B. `270001 - 1_Auftragsblatt.pdf`; bis 1.7
   `{Bestellnummer}_{Position}_auftragsblatt.pdf`), damit auch im Lieferanten-Download (einzeln und im ZIP), in den
   Dateien für `SupplierArtworkService::send`, im Ereignis `proba.artwork.released` (`files[]`, dort ebenfalls mit
   `kind`) und in `ArtworkFileProvider::releasedFiles()`. Druckdateien haben `kind: artwork`.
@@ -215,6 +221,10 @@ Protokoll `ld_proba_log`.
 
 `proba.artwork.released` (Ziel, Lieferant, Dateien, Download-Link) · `proba.artwork.handover_sent` ·
 `proba.artwork.handover_failed` (Fehlertext; Aufgabe im Arbeitsplatz, L8) · `proba.artwork.handover_downloaded`.
+
+Ab 1.8 (Nummernschema Stand 2) tragen alle Ereignisse mit Dateien neben `fileName` die getrennten Felder
+`{internalName, baseNumber, kind: "FG" | null, version, part: "a" | null}`, `files[]` in `proba.artwork.released`
+zusätzlich `part`; dazu `baseNumber` und `fileMode` (merged|parts|null) am Ereignis. Niemand muss Namen zerlegen.
 
 ## 8. Entscheidungen (Benutzer, 2026-11-30)
 

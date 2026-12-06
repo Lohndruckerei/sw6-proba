@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -64,6 +64,19 @@ info:
     `ordo.order.payment_cleared` (dann Tiefenprüfung einplanen, Positionen in ihre Bereiche); bei
     `ordo.order.payment_withdrawn` wieder gesetzt, nur für Positionen ohne begonnene Prüfung. Protokoll
     `artwork.payment_hold_set`, `artwork.payment_hold_released`, `artwork.payment_hold_ignored`. Ohne Ordo nie gesetzt.
+    **0.13 (Entwurf, 2026-12-06, Dateinamen und mehrere Dateien, Runden 24/25, Store-API 0.9)**: Akte `baseNumber`
+    („270001 - 1“); `files[]` mit `internalName` (`[FG_]<baseNumber>[-Version][_Teil]`, Nummernschema Stand 2),
+    `parts[]` {key, fileName (Kunde), internalName, pageCount, pageOffset, size, sha256, fileUrl} bei zusammengeführten
+    Versionen (sonst null) und den Zeitpunkten `checkedAt` (Tiefenprüfung bzw. Prüfung abgeschlossen), `approvedAt`
+    (freigegeben durch Kunde, Mitarbeiter oder Automatik), `handedOverAt` (erste Übergabe), je null solange offen.
+    `fileName` bleibt der Name des Kunden. Download `artwork-file/{fileId}/file?download=1` heißt jetzt
+    `<internalName>.<Endung>` (bis 0.12 `{Bestellnummer}_{Position}_v{Version}`), mit `?part=a` das Original eines Teils.
+    Übergabe (uebergabe.md 4., p24-2 a, p25-2 c): Druckdatei `<baseNumber>.pdf` (Version und Präfix stehen nicht im
+    Übergabenamen; die Version steht im Auftragsblatt), Auftragsblatt `<baseNumber>_Auftragsblatt.pdf`; je Lieferant
+    einstellbar `merged` (Vorgabe, zusammengeführtes PDF) oder `parts` (`<baseNumber>_a.pdf`, `_b` …).
+    `handovers[].files[]` um `part` (null = ganze Datei) und `fileMode` je Übergabe. Listen: Suche `term` findet die
+    Grundnummer mit und ohne Leerzeichen, mit und ohne Präfix/Version („270001-1“, „FG_270001 - 1-2“, „270001 1“);
+    Listeneintrag mit `baseNumber`. Nur Ergänzungen; die Namensänderung des Downloads ist gewollt (p24-1 b, o25-1 b).
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
@@ -148,12 +161,13 @@ paths:
   /_action/ld-proba/artwork-file/{fileId}/file:
     get:
       summary: Datei einer Version (Vorschau im Browser bzw. Download für PitStop)
-      description: '`?download=1` liefert die Datei als Anhang mit einheitlichem Namen ({Bestellnummer}_{Position}_v{Version}.{Endung}).'
+      description: '`?download=1` liefert die Datei als Anhang mit einheitlichem Namen: ab 0.13 `<internalName>.<Endung>` (z. B. „270001 - 1-2.pdf“), bis 0.12 {Bestellnummer}_{Position}_v{Version}.{Endung}. `?part=a` liefert das Original eines Teils (ab 0.13, `270001 - 1-2_a.pdf`).'
       operationId: probaArtworkFile
       x-acl: ld_proba.viewer
       parameters:
         - { name: fileId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
         - { name: download, in: query, required: false, schema: { type: boolean } }
+        - { name: part, in: query, required: false, schema: { type: string, pattern: '^[a-z]$' }, description: 'ab 0.13: Teil einer zusammengeführten Version' }
       responses:
         '200': { description: Datei }
         '404': { description: unbekannt }

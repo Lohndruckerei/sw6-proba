@@ -1,0 +1,69 @@
+{
+  "orderId": "0190d4e5f60718293a4b5c6d7e8f9090",
+  "orderNumber": "270001",
+  "items": [
+    {
+      "orderLineItemId": "0190d4e5f60718293a4b5c6d7e8fa090",
+      "baseNumber": "270001 - 1",
+      "position": 1,
+      "label": "Aluverbund 1000 × 700 mm, 4/4, 2 Stück",
+      "quantity": 2,
+      "status": "released",
+      "nextAction": null,
+      "canUpload": true,
+      "uploadBlockedReason": null,
+      "exchange": true,
+      "deliveryNote": null,
+      "message": null,
+      "currentFile": {
+        "versionId": "0190d4e5f60718293a4b5c6d7e8fb092",
+        "versionNumber": 2,
+        "fileName": "vorderseite.pdf",
+        "uploadedAt": "2026-12-06T10:15:00+01:00",
+        "source": "customer",
+        "fileUrl": "/account/line-item/0190d4e5f60718293a4b5c6d7e8fa090/file",
+        "pageCount": 2,
+        "parts": [
+          { "key": "a", "fileName": "vorderseite.pdf", "internalName": "270001 - 1-2_a", "pageCount": 1 },
+          { "key": "b", "fileName": "rueckseite.pdf", "internalName": "270001 - 1-2_b", "pageCount": 1 }
+        ]
+      },
+      "versions": [
+        {
+          "versionId": "0190d4e5f60718293a4b5c6d7e8fb092",
+          "versionNumber": 2,
+          "fileName": "vorderseite.pdf",
+          "internalName": "270001 - 1-2",
+          "parts": [
+            { "key": "a", "fileName": "vorderseite.pdf", "internalName": "270001 - 1-2_a", "pageCount": 1 },
+            { "key": "b", "fileName": "rueckseite.pdf", "internalName": "270001 - 1-2_b", "pageCount": 1 }
+          ],
+          "uploadedAt": "2026-12-06T10:15:00+01:00",
+          "source": "customer",
+          "state": "current",
+          "approved": true,
+          "approvedAt": "2026-12-06T11:02:00+01:00",
+          "approvedBy": "customer",
+          "proofUrl": "/account/line-item/0190d4e5f60718293a4b5c6d7e8fa090/approval/file"
+        },
+        {
+          "versionId": "0190d4e5f60718293a4b5c6d7e8fb091",
+          "versionNumber": 1,
+          "fileName": "alu-schild.pdf",
+          "internalName": "270001 - 1",
+          "parts": null,
+          "uploadedAt": "2026-12-05T17:40:00+01:00",
+          "source": "customer",
+          "state": "replaced",
+          "approved": false,
+          "approvedAt": null,
+          "approvedBy": null,
+          "proofUrl": null
+        }
+      ],
+      "exchangeRequest": null,
+      "target": { "widthMm": 1000, "heightMm": 700, "bleedMm": 3, "safetyMm": 3, "quantity": 2, "sides": 2, "cutType": "rectangular" },
+      "contactEmail": "daten@lohndruckerei.eu"
+    }
+  ]
+}

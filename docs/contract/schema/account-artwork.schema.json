@@ -28,13 +28,50 @@
       "type": "object",
       "allOf": [
         {
-          "if": { "properties": { "status": { "enum": ["customer_action", "question"] } } },
-          "then": { "properties": { "message": { "type": "object" } } }
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "customer_action",
+                  "question"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "message": {
+                "type": "object"
+              }
+            }
+          }
         },
         {
-          "if": { "properties": { "canUpload": { "const": true } } },
-          "then": { "properties": { "uploadBlockedReason": { "const": null } } },
-          "else": { "properties": { "uploadBlockedReason": { "enum": ["in_work", "awaiting_approval", "order_closed"] } } }
+          "if": {
+            "properties": {
+              "canUpload": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "uploadBlockedReason": {
+                "const": null
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "uploadBlockedReason": {
+                "enum": [
+                  "in_work",
+                  "awaiting_approval",
+                  "order_closed"
+                ]
+              }
+            }
+          }
         }
       ],
       "required": [
@@ -57,12 +94,21 @@
           "description": "ID der Bestellposition; Ziel für Upload (Target orderLineItemId) und attach"
         },
         "reuse": {
-          "type": ["object", "null"],
+          "type": [
+            "object",
+            "null"
+          ],
           "description": "ab 0.7.2 (Q49): Hinweis „Nachbestellung: Druckdaten aus Bestellung <sourceOrderNumber> übernommen“; die übernommene Datei steht in currentFile (source reorder) mit Namen und ist herunterladbar",
           "properties": {
-            "sourceOrderNumber": { "type": "string" },
-            "fileName": { "type": "string" },
-            "sameTarget": { "type": "boolean" }
+            "sourceOrderNumber": {
+              "type": "string"
+            },
+            "fileName": {
+              "type": "string"
+            },
+            "sameTarget": {
+              "type": "boolean"
+            }
           }
         },
         "position": {
@@ -182,7 +228,8 @@
               "minimum": 1
             },
             "fileName": {
-              "type": "string"
+              "type": "string",
+              "description": "Dateiname des Kunden (p24-1 b), nie der interne Name; bei source staff der Name der Mitarbeiter-Datei"
             },
             "uploadedAt": {
               "type": "string",
@@ -210,6 +257,16 @@
                 "integer",
                 "null"
               ]
+            },
+            "parts": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/part"
+              },
+              "description": "ab 0.9: Teile, wenn die Version aus mehreren Dateien zusammengeführt wurde; sonst null. fileName ist dann der Name von Teil a."
             }
           }
         },
@@ -261,6 +318,102 @@
         "contactEmail": {
           "type": "string",
           "description": "Pflicht: für Antworten auf Rückfragen (Q38), den anderen Weg und Fragen (options.externalEmail)"
+        },
+        "baseNumber": {
+          "type": "string",
+          "description": "ab 0.9: Grundnummer „Bestellnummer - Position“, z. B. „270001 - 1“ (Nummernschema, Ordo F27)"
+        },
+        "versions": {
+          "type": "array",
+          "description": "ab 0.9 (p24-1 b): Versionshistorie der Position, neueste zuerst. Nur Versionen, die der Kunde sehen darf.",
+          "items": {
+            "type": "object",
+            "required": [
+              "versionId",
+              "versionNumber",
+              "fileName",
+              "internalName",
+              "uploadedAt",
+              "source",
+              "state",
+              "approved"
+            ],
+            "properties": {
+              "versionId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "versionNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "fileName": {
+                "type": "string",
+                "description": "Dateiname des Kunden (bzw. der Mitarbeiter-Datei bei source staff)"
+              },
+              "internalName": {
+                "type": "string",
+                "description": "interner Name nach Nummernschema, z. B. „270001 - 1-2“; Version 1 ohne -1"
+              },
+              "parts": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/$defs/part"
+                }
+              },
+              "uploadedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "enum": [
+                  "customer",
+                  "staff",
+                  "link",
+                  "portal",
+                  "reorder"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "current",
+                  "replaced",
+                  "requested",
+                  "declined"
+                ],
+                "description": "current = aktuelle Version; replaced = abgelöst; requested = Anfrage zum Datentausch offen; declined = Datentausch abgelehnt"
+              },
+              "approved": {
+                "type": "boolean",
+                "description": "zum Druck freigegeben (Kunde, Mitarbeiter oder Automatik)"
+              },
+              "approvedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "approvedBy": {
+                "enum": [
+                  "customer",
+                  "staff",
+                  "automatic",
+                  null
+                ]
+              },
+              "proofUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Download der Freigabedatei FG_<internalName>.pdf, wenn es einen Korrekturabzug gab; sonst null"
+              }
+            }
+          }
         }
       }
     },
@@ -302,6 +455,34 @@
             null
           ],
           "description": "ab 0.7.1: Stand der Bestellung ohne Handlungsbedarf (F5/Q45), der früheste Stand aller Positionen mit Druck in der Reihenfolge in_work, checking/manual_review, approved, exchange_requested, released; null, solange nextAction gesetzt ist. Fehlt bei älteren Servern; Frontend zeigt dann nichts. Texte wie Positionsstand (ldProba.account.status.*)"
+        }
+      }
+    },
+    "part": {
+      "type": "object",
+      "required": [
+        "key",
+        "fileName",
+        "pageCount"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z]$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Dateiname des Kunden"
+        },
+        "internalName": {
+          "type": "string",
+          "description": "z. B. „270001 - 1-2_a“"
+        },
+        "pageCount": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       }
     }

@@ -440,6 +440,10 @@
           ]
         }
       }
+    },
+    "baseNumber": {
+      "type": "string",
+      "description": "ab 0.13: Grundnummer „Bestellnummer - Position“ (Nummernschema, Ordo F27)"
     }
   },
   "$defs": {
@@ -738,6 +742,14 @@
                   "job_sheet"
                 ],
                 "description": "artwork = Druckdatei der Version, job_sheet = Auftragsblatt (PDF, ab 0.3)"
+              },
+              "part": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z]$",
+                "description": "ab 0.13: Teil bei fileMode parts; sonst null"
               }
             }
           }
@@ -828,6 +840,14 @@
               "format": "date-time"
             }
           }
+        },
+        "fileMode": {
+          "enum": [
+            "merged",
+            "parts",
+            null
+          ],
+          "description": "ab 0.13 (p25-2 c): zusammengeführtes PDF oder einzelne Teile, je Lieferant einstellbar, Vorgabe merged; null bei einer Datei"
         }
       }
     },
@@ -1131,6 +1151,88 @@
               }
             }
           }
+        },
+        "internalName": {
+          "type": "string",
+          "description": "ab 0.13: interner Name nach Nummernschema, z. B. „270001 - 1-2“; Download-Name im Arbeitsplatz"
+        },
+        "parts": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "description": "ab 0.13: Teile einer aus mehreren Dateien zusammengeführten Version (Teile a, b …); null = eine Datei",
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "fileName",
+              "internalName",
+              "pageCount",
+              "pageOffset"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z]$"
+              },
+              "fileName": {
+                "type": "string",
+                "description": "Name des Kunden"
+              },
+              "internalName": {
+                "type": "string",
+                "description": "z. B. „270001 - 1-2_a“"
+              },
+              "pageCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "pageOffset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "size": {
+                "type": "integer"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "fileUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "…/file?part=<key>"
+              }
+            }
+          }
+        },
+        "checkedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "ab 0.13: Prüfung dieser Version abgeschlossen (Tiefenprüfung bzw. Freigabe ohne Datencheck); null = offen"
+        },
+        "approvedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "ab 0.13: zum Druck freigegeben (Kunde, Mitarbeiter oder Automatik); null = nicht freigegeben"
+        },
+        "handedOverAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "ab 0.13: erste Übergabe an Produktion bzw. Lieferant; null = nicht übergeben"
         }
       }
     },
@@ -1338,12 +1440,26 @@
       }
     },
     "paymentHold": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "description": "ab 0.12 (Zahlungstor, Ordo E30, Benutzer ordo-14 a): Bestellung wartet auf die Zahlung (Vorkasse). Solange gesetzt: keine Tiefenprüfung, keine Fehlermeldung, kein Korrekturabzug, keine Übergabe; die Position steht nur im Eingang (Chip „Wartet auf Zahlung“). Schnellprüfung und Upload des Kunden laufen weiter. null = geklärt bzw. ohne Ordo",
-      "required": ["since"],
+      "required": [
+        "since"
+      ],
       "properties": {
-        "since": {"type": "string", "format": "date-time"},
-        "reason": {"type": ["string", "null"], "description": "Grund laut Ordo-Lesedienst, z. B. null bei offener Vorkasse"}
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Grund laut Ordo-Lesedienst, z. B. null bei offener Vorkasse"
+        }
       }
     },
     "productionReturn": {
@@ -1352,17 +1468,70 @@
         "null"
       ],
       "description": "ab Admin-API 0.11 (Q50, Opus 0.8): zuletzt aus der Produktion zurückgemeldet („Daten fehlerhaft“, opus.step.rerouted mit toDataCheck). null = nie zurückgemeldet. Bleibt nach erneuter Übergabe als Verlauf stehen; der Arbeitsplatz hebt es hervor, solange die Position nicht wieder übergeben ist.",
-      "required": ["returnedAt", "stationName", "reasonCode", "reason", "count"],
+      "required": [
+        "returnedAt",
+        "stationName",
+        "reasonCode",
+        "reason",
+        "count"
+      ],
       "properties": {
-        "returnedAt": {"type": "string", "format": "date-time"},
-        "stationName": {"type": ["string", "null"], "description": "von welcher Station (z. B. „Laminieren“)"},
-        "jobNumber": {"type": ["string", "null"]},
-        "reasonCode": {"type": ["string", "null"], "description": "Grund aus Opus, z. B. data_error"},
-        "reason": {"type": ["string", "null"], "description": "Text aus Opus, z. B. „Daten fehlerhaft: Schnittkontur fehlt“"},
-        "actorName": {"type": ["string", "null"], "description": "wer in Opus zurückgemeldet hat"},
-        "versionId": {"type": ["string", "null"], "description": "Version, mit der die Produktion gearbeitet hat"},
-        "versionNumber": {"type": ["integer", "null"]},
-        "count": {"type": "integer", "minimum": 1, "description": "wie oft insgesamt zurückgemeldet"}
+        "returnedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "stationName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "von welcher Station (z. B. „Laminieren“)"
+        },
+        "jobNumber": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Grund aus Opus, z. B. data_error"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Text aus Opus, z. B. „Daten fehlerhaft: Schnittkontur fehlt“"
+        },
+        "actorName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "wer in Opus zurückgemeldet hat"
+        },
+        "versionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Version, mit der die Produktion gearbeitet hat"
+        },
+        "versionNumber": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "wie oft insgesamt zurückgemeldet"
+        }
       }
     },
     "reuse": {
