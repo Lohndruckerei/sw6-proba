@@ -85,6 +85,6 @@ test('Plugin sendet ldProba:analysis im Konfigurator und Warenkorb und beantwort
 });
 
 test('Testbetrieb: Dateiname mit „bohr“ liefert den Beispielfall mit gezählten Bohrungen', async () => {
-    const { fakeFixtureFor } = await import(join(SRC, 'api-client.js'));
+    const { fakeFixtureFor } = await import(join(SRC, 'fake-client.js'));
     assert.equal(fakeFixtureFor('schild-bohrungen.pdf'), 'bohrungen');
 });

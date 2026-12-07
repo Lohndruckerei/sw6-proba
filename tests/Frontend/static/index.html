@@ -42,7 +42,7 @@
     const flatten = (obj, prefix = '') => Object.entries(obj).reduce((acc, [k, v]) => (v && typeof v === 'object' ? { ...acc, ...flatten(v, prefix ? `${prefix}.${k}` : k) } : { ...acc, [prefix ? `${prefix}.${k}` : k]: v }), {});
     const snippets = await (await fetch(`/src/Resources/snippet/storefront.${locale}.json`)).json();
     const { default: Plugin } = await import('/src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
-    const { FakeClient } = await import('/src/Resources/app/storefront/src/ld-proba-upload/api-client.js');
+    const { FakeClient } = await import('/src/Resources/app/storefront/src/ld-proba-upload/fake-client.js');
     const F = '/docs/contract/fixtures';
     const get = async (p) => (await fetch(`${F}/${p}.json`)).json();
     const names = { pdfOk: 'pdf-ok', ohneBeschnittRgb: 'pdf-ohne-beschnitt-rgb', dreiSeiten: 'pdf-3-seiten-30-stueck', konturUnklar: 'pdf-freiform-konturfarbe-unklar', freiformOhneKontur: 'pdf-freiform-ohne-kontur', jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite', zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau' };

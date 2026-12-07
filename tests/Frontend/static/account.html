@@ -68,7 +68,7 @@
     const { default: Badge } = await import(base + 'account-badge.plugin.js');
     const { default: Upload } = await import(base + 'upload.plugin.js');
     const { default: Approval } = await import(base + 'approval.plugin.js');
-    const { FakeClient } = await import(base + 'api-client.js');
+    const { FakeClient } = await import(base + 'fake-client.js');
     const get = async (p) => (await fetch(`/docs/contract/fixtures/${p}.json`)).json();
     const uploadNames = { pdfOk: 'pdf-ok', ohneBeschnittRgb: 'pdf-ohne-beschnitt-rgb', dreiSeiten: 'pdf-3-seiten-30-stueck', konturUnklar: 'pdf-freiform-konturfarbe-unklar', freiformOhneKontur: 'pdf-freiform-ohne-kontur', jpgAufloesung: 'jpg-aufloesung-gering', beidseitigEineSeite: 'pdf-4-4-nur-vorderseite', zipTakeover: 'zip-uebernahme-offener-daten', epsOhneVorschau: 'eps-ohne-vorschau' };
     const uploads = {};

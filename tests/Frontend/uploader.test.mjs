@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { GB, loadFakeFixtures, loadFixture, SRC } from './helpers.mjs';
 
 const U = await import(join(SRC, 'uploader.js'));
-const { FakeClient, ProbaApiError } = await import(join(SRC, 'api-client.js'));
+const { FakeClient } = await import(join(SRC, 'fake-client.js'));
+const { ProbaApiError } = await import(join(SRC, 'api-client.js'));
 const fixtures = loadFakeFixtures();
 const MiB = 1024 * 1024;
 

@@ -9,7 +9,7 @@
  * (/ld-proba/account/line-item/{id}/approval…), Upload mit Ziel { orderLineItemId }; nach der Entscheidung meldet das
  * Plugin ldProba:accountApprovalDecided, damit die Position im Konto ihren Stand neu lädt.
  */
-import { FakeClient, StorefrontClient } from './api-client.js';
+import { StorefrontClient } from './api-client.js';
 import {
     APPROVE, decidePayload, decisionBlocker, emptyForm, errorOutcome, pageState, REJECT,
     renderApprovePanel, renderChoice, renderComment, renderHead, renderMessage, renderProof, renderStatus, renderSubmit, renderSummary,
@@ -80,6 +80,7 @@ export default class LdProbaApprovalPlugin extends window.PluginBaseClass {
     async createClient() {
         if (!this.options.fake) return new StorefrontClient({ baseUrl: this.options.storefrontUrl });
         const { default: fixtures } = await import('./fake-fixtures.js');
+        const { FakeClient } = await import('./fake-client.js');
         let storage = null;
         try { storage = window.localStorage; } catch (e) { storage = null; }
         return new FakeClient({ fixtures, storage, delayMs: 150 });

@@ -1,6 +1,6 @@
 /**
  * Upload einer Datei in Teilstücken (FRONTEND.md F1, KONZEPT U7, Vertrag: anmelden → Teilstücke → abschließen).
- * Ohne DOM; `client` ist StorefrontClient oder FakeClient (api-client.js), `file` ein File/Blob mit name, size, slice().
+ * Ohne DOM; `client` ist StorefrontClient oder FakeClient (fake-client.js), `file` ein File/Blob mit name, size, slice().
  *
  * - Teilstücke nacheinander (eine Verbindung je Datei schont die Leitung des Kunden)
  * - Fortschritt in Bytes über alle Teilstücke: onProgress({ loaded, total }); onChunk(index) nach jedem angekommenen
