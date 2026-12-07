@@ -21,6 +21,7 @@ class ProbaHandoverEntity extends Entity
     protected ?string $interfaceId = null;
     protected string $channel;
     protected ?array $files = null;
+    protected ?string $fileMode = null;
     protected ?array $jobSheet = null;
     protected ?string $linkTokenHash = null;
     protected ?string $linkToken = null;
@@ -60,4 +61,6 @@ class ProbaHandoverEntity extends Entity
     public function getSupersededById(): ?string { return $this->supersededById; }
     public function getUserId(): ?string { return $this->userId; }
     public function getArtwork(): ?ProbaArtworkEntity { return $this->artwork; }
+    public function getFileMode(): ?string { return $this->fileMode; }
+    public function setFileMode(?string $fileMode): void { $this->fileMode = $fileMode; }
 }

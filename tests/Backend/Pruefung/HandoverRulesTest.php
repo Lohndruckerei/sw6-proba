@@ -108,6 +108,41 @@ final class HandoverRulesTest extends TestCase
         self::assertSame('A1 2 - 1.jpg', HandoverRules::fileName('A/1 2 - 1', null, '.jpg'));
     }
 
+    public function testFileModeOnlyWithPartsAndListedSupplier(): void
+    {
+        $s1 = '0190d4e5f60718293a4b5c6d7e8f00a1';
+        self::assertNull(HandoverRules::fileMode(false, $s1, [$s1]), 'eine Datei: kein fileMode');
+        self::assertSame('merged', HandoverRules::fileMode(true, $s1, []), 'Vorgabe zusammengeführt');
+        self::assertSame('merged', HandoverRules::fileMode(true, null, [$s1]), 'Opus bekommt immer die zusammengeführte Datei');
+        self::assertSame('parts', HandoverRules::fileMode(true, $s1, [$s1]));
+        self::assertSame('parts', HandoverRules::fileMode(true, $s1, "andere,\n" . strtoupper($s1)), 'Text mit IDs');
+        self::assertSame('merged', HandoverRules::fileMode(true, $s1, null));
+    }
+
+    public function testEventFilesWithPartsAndJobSheet(): void
+    {
+        $a = '0190d4e5f60718293a4b5c6d7e8f0001';
+        $b = '0190d4e5f60718293a4b5c6d7e8f0002';
+        $files = [
+            ['name' => '270001 - 1_a.pdf', 'path' => 'p/a', 'sha256' => 'x', 'kind' => 'artwork', 'part' => 'a', 'internalName' => '270001 - 1-2_a', 'pageCount' => 2, 'uploadId' => $a],
+            ['name' => '270001 - 1_b.pdf', 'path' => 'p/b', 'sha256' => 'y', 'kind' => 'artwork', 'part' => 'b', 'internalName' => '270001 - 1-2_b', 'pageCount' => 1, 'uploadId' => $b],
+            ['name' => '270001 - 1_Auftragsblatt.pdf', 'path' => 'p/j', 'sha256' => 'z', 'kind' => 'job_sheet', 'documentId' => 'd'],
+        ];
+        $distribution = [['uploadId' => $a, 'quantity' => 5], ['uploadId' => $b, 'quantity' => 3]];
+        $event = HandoverRules::eventFiles($files, 2, 3, $distribution, [], '270001 - 1');
+
+        self::assertSame(['artwork', 'artwork', 'job_sheet'], array_column($event, 'kind'));
+        self::assertSame(['a', 'b', null], array_column($event, 'part'));
+        self::assertSame(['270001 - 1-2_a', '270001 - 1-2_b', '270001 - 1_Auftragsblatt'], array_column($event, 'internalName'));
+        self::assertSame([2, 1], [$event[0]['pageCount'], $event[1]['pageCount']], 'Seiten je Teil');
+        self::assertSame([[5], [3]], [array_column($event[0]['distribution'], 'quantity'), array_column($event[1]['distribution'], 'quantity')], 'Aufteilung je Teil');
+        self::assertSame(['270001 - 1', 2], [$event[2]['baseNumber'], $event[2]['version']]);
+
+        $merged = HandoverRules::eventFiles([['name' => '270001 - 1.pdf', 'path' => 'p', 'sha256' => 'x', 'kind' => 'artwork', 'part' => null]], 2, 3, $distribution, [], '270001 - 1');
+        self::assertSame([null, '270001 - 1-2', 3], [$merged[0]['part'], $merged[0]['internalName'], $merged[0]['pageCount']]);
+        self::assertCount(2, $merged[0]['distribution'], 'zusammengeführt: ganze Aufteilung');
+    }
+
     public function testLinkAndSendStatus(): void
     {
         self::assertTrue(HandoverRules::linkUsable('sent', new \DateTimeImmutable('+1 day')));
