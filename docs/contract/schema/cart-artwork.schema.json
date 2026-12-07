@@ -132,6 +132,49 @@
             }
           },
           "additionalProperties": false
+        },
+        "parts": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "description": "ab 0.9 (p25-1 a): Dateien der Position in der Reihenfolge der Teile, wenn es mehr als eine ist; sonst null. Seiten zählen fortlaufend (pageOffset = Seiten der Teile davor). Der Kunde sieht nur seine Dateinamen.",
+          "items": {
+            "type": "object",
+            "required": [
+              "uploadId",
+              "key",
+              "fileName",
+              "pageCount",
+              "pageOffset"
+            ],
+            "properties": {
+              "uploadId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z]$",
+                "description": "a, b, c …"
+              },
+              "fileName": {
+                "type": "string",
+                "description": "Dateiname des Kunden"
+              },
+              "pageCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "pageOffset": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
         }
       }
     }

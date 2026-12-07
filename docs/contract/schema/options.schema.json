@@ -88,6 +88,11 @@
         }
       },
       "description": "zusätzlich erlaubt bei „Übernahme offener Daten“"
+    },
+    "maxFiles": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "ab 0.9 (p25-1 a): höchstens so viele Dateien je Position (Teile a, b …, nur PDF, werden nach der Bestellung zu einem Datenstand zusammengeführt). Einstellung, Vorgabe 4; 1 = eine Datei je Position wie bis 0.8. Fehlt das Feld, gilt 1."
     }
   }
 }

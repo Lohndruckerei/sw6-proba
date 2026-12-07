@@ -463,7 +463,7 @@
         },
         "pages": {
           "type": "array",
-          "description": "je Seite. Ab 0.8.2: Kommt die Farbe in der Datei vor, steht jede Motivseite drin, auch mit count 0; Rückseiten bei 4/4 mit motif null (zählen nicht). Mensura rechnet Σ count je Motiv × Stück je Motiv.",
+          "description": "je Seite. Ab 0.8.2: Kommt die Farbe in der Datei vor, steht jede Motivseite drin, auch mit count 0; Rückseiten bei 4/4 mit motif null (zählen nicht). Mensura rechnet Σ count je Motiv × Stück je Motiv. Ab 0.9 im Payload der Position fortlaufend über alle Teile numeriert (part gibt die Datei an).",
           "items": {
             "type": "object",
             "required": [
@@ -486,6 +486,14 @@
               "count": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "part": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z]$",
+                "description": "ab 0.9: Teil (Datei a, b …) bei mehreren Dateien je Position; page zählt dann fortlaufend über alle Teile. null bzw. fehlt = eine Datei. Nur im Payload ldProba.contours der Position, nicht im einzelnen Upload."
               }
             }
           }

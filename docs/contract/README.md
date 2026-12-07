@@ -14,6 +14,11 @@ Store-API **0.5.1 (freigegeben 2026-11-30, noch nicht umgesetzt; 0.5.1 klärt `a
 (K2, Stufe 5), siehe Abschnitt „Druckfreigabe“ unten. Store-API **0.7 (freigegeben 2026-12-01, noch nicht umgesetzt)**:
 Druckdaten im Kundenkonto (U8, U9, Stufe 6), siehe Abschnitt „Kundenkonto“ unten.
 
+**Entwurf 2026-12-06: Store-API 0.9 / Admin-API 0.13 / Übergabe 1.8** – Dateinamen nach dem gemeinsamen Nummernschema
+(`270001 - 1-2`, `_a`, `FG_`), Versionsliste im Kundenkonto (`versions[]`), mehrere Dateien je Position (zusammengeführt,
+`parts`), Zeitpunkte je Version für Auswertungen, Mensura-Feld `print`. Beispielfall
+`fixtures/account/versionen-mehrere-dateien.json`. Noch nicht umgesetzt.
+
 ## Übergabe an Produktion und Lieferanten (Stufe 5)
 **1.4, freigegeben 2026-11-30, noch nicht umgesetzt**: [uebergabe.md](uebergabe.md) – Freigeben, Übergeben, Ziel aus
 Ordo bzw. LieferLotse (Lieferant „INTERN“), Paket mit Auftragsblatt und Download-Link, Wege über Opus und LieferLotse,

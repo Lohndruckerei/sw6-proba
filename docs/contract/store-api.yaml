@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.8.4
+  version: 0.9.0
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -58,6 +58,34 @@ info:
     meldet `/ld-proba/cart/artwork` je Position `state: reuse` und `reuse` {sourceOrderNumber, sourceLineItemId,
     fileName, versionNumber}; keine Pflichtfrage, `canOrder` bleibt frei, Hinweis „Druckdaten aus Bestellung …
     werden übernommen (Datei)“. Sonst `reuse` null und alles wie bisher. Neuer `state`-Wert `reuse`.
+    0.9.0 (Entwurf, 2026-12-06, Runden 24/25: p24-1 b, p24-2 a, p24-3 b, p25-1 a, o25-1 b, m25-1 a; mit Opus, Ordo,
+    Partnerportal und Mensura abgestimmt, fragenkatalog/VORSCHLAG-NUMMERNSCHEMA.md): Dateinamen, Versionsliste, mehrere
+    Dateien je Position. Nur Ergänzungen.
+    (1) **Mehrere Dateien je Position** (Weg A „Zusammenführen“): `ldProba.uploadIds` darf bis zu `options.maxFiles`
+    Uploads enthalten (Einstellung, Vorgabe 4; 1 = wie bisher). Die Reihenfolge in `uploadIds` ist die Reihenfolge der
+    Teile a, b, c …; ihre Seiten zählen fortlaufend (Teil a Seiten 1–n, dann Teil b). Nach der Bestellung führt Proba
+    die Teile zu **einem** Datenstand zusammen (ein PDF, eine Prüfung, eine Freigabe); die Originale bleiben erhalten.
+    Mehr als ein Teil nur mit PDF; sonst 422 `PROBA__PARTS_PDF_ONLY`. Zu viele Teile: 422 `PROBA__TOO_MANY_FILES`
+    (bei `maxFiles` 1 weiter `PROBA__ONE_FILE_ONLY`). Unterschiedliches Endformat der Teile meldet die Schnellprüfung
+    als Fehler `files.size_mismatch` (PRUEFREGELN.md). `distribution`, `acknowledgements`, `answers` bleiben je
+    `uploadId` + Seite des Teils. Neu: `cart/artwork` `items[].parts` (Teile in Reihenfolge mit `uploadId`, `key`,
+    `fileName`, `pageCount`, `pageOffset`), im Payload `ldProba.contours.hole.pages[]` fortlaufend über alle Teile
+    numeriert und mit `part` (Mensura rechnet unverändert je Motiv). Die attach-Routen (artwork-link, Konto, Freigabe
+    „Ändern“) nehmen statt `uploadId` auch `uploadIds[]`.
+    (2) **Dateinamen** (Nummernschema Stand 2): Grundnummer `baseNumber` = Bestellnummer + „ - “ + Positionsnummer
+    (Reihenfolge der obersten Positionen, wie Ordo F27). Interner Name `internalName` =
+    `[FG_]<baseNumber>[-Version][_Teil]`, Version ab 2, Teil nur bei mehreren Dateien, z. B. `270001 - 1-2_a`.
+    Der Kunde sieht in Upload, Warenkorb und Kundenkonto weiter **seinen** Dateinamen (`fileName`, unverändert, auch bei
+    Nachbestellung; bei `source` staff der Name der Mitarbeiter-Datei). `internalName` erscheint nur in der
+    Versionshistorie (Partnerportal, p24-1 b). Download der Freigabedatei (`approval/{token}/file`,
+    Konto `approval/file`): `FG_<baseNumber>[-Version].pdf`; Download der eigenen Datei: weiter `fileName`.
+    (3) **Kundenkonto**: Position mit `baseNumber`, `currentFile.parts` (null bei einer Datei) und `versions[]` (neueste
+    zuerst; {versionId, versionNumber, fileName, internalName, parts, uploadedAt, source, state current|replaced|
+    requested|declined, approved, approvedAt, approvedBy customer|staff|automatic|null}). Nur Versionen, die der Kunde
+    sehen darf (keine verworfenen Zwischenstände aus dem Arbeitsplatz).
+    (4) **Mensura-Feld (m25-1 a)**: Proba liest Seiten und Weiß aus `ldMensura.print` {sides, white, whiteOrder} bzw.
+    `detail.print` im Konfigurator; fehlt es, gilt weiter die Farbigkeit `4-4`/`5-5-*` (Rückfall). Neue Regel
+    `white.missing` (Weiß partiell, aber keine Volltonfarbe „Weiss“/„White“ im Datenstand). Target bekommt `print`.
     Neue Daten im Konto je Status (feste Tabelle, Backend und Frontend leiten gleich ab):
       canUpload true:  missing, external_pending, customer_action, question, checking, manual_review,
                        approved (die Freigabe verfällt mit der neuen Version, es folgt eine neue Prüfung)
@@ -306,9 +334,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [uploadId]
+              description: 'uploadId oder ab 0.9 uploadIds'
               properties:
                 uploadId: { $ref: '#/components/schemas/Id' }
+                uploadIds: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Id' }, description: 'ab 0.9: mehrere Dateien als Teile a, b … in dieser Reihenfolge (höchstens options.maxFiles, nur PDF); statt uploadId' }
                 acknowledgements: { type: array, description: 'Kundenfreigaben von Hinweisen wie im Warenkorb (S9)', items: { type: object, required: [key], properties: { key: { type: string } } } }
                 distribution: { type: array, description: 'ab 0.4: Stück je Seite wie line-item-artwork distribution (Summe = Stückzahl der Position, sonst 422 PROBA__DISTRIBUTION_SUM)', items: { type: object, required: [page, quantity], properties: { page: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0 } } } }
                 answers: { type: array, description: 'ab 0.4: Antworten auf pages.question der neuen Datei (z. B. pages.sides: back_same), sonst 422 PROBA__ANSWER_INVALID', items: { type: object, required: [key, answer], properties: { key: { type: string }, answer: { type: string } } } }
@@ -405,6 +434,7 @@ paths:
                 name: { type: [string, 'null'], maxLength: 255, description: 'wer freigibt (optional, Q26)' }
                 comment: { type: [string, 'null'], maxLength: 5000, description: 'Pflicht bei reject ohne uploadId' }
                 uploadId: { $ref: '#/components/schemas/Id', description: 'nur bei reject: neue Daten (nur wenn canUpload)' }
+                uploadIds: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Id' }, description: 'ab 0.9: mehrere Dateien als Teile a, b … in dieser Reihenfolge (höchstens options.maxFiles, nur PDF); statt uploadId' }
                 distribution: { type: array, description: 'nur mit uploadId, wie artwork-link attach', items: { type: object, required: [page, quantity], properties: { page: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0 } } } }
                 answers: { type: array, description: 'nur mit uploadId, wie artwork-link attach', items: { type: object, required: [key, answer], properties: { key: { type: string }, answer: { type: string } } } }
             examples:
@@ -489,9 +519,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [uploadId, currentVersionId]
+              required: [currentVersionId]
               properties:
                 uploadId: { $ref: '#/components/schemas/Id' }
+                uploadIds: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Id' }, description: 'ab 0.9: mehrere Dateien als Teile a, b … in dieser Reihenfolge (höchstens options.maxFiles, nur PDF); statt uploadId' }
                 currentVersionId: { type: [string, 'null'], pattern: '^[0-9a-f]{32}$', description: 'currentFile.versionId, die der Kunde gesehen hat; null, solange noch keine Datei da war' }
                 acknowledgements: { type: array, description: 'Kundenfreigaben von Hinweisen der neuen Datei (S9), wie attach', items: { type: object, required: [key], properties: { key: { type: string } } } }
                 distribution: { type: array, description: 'wie attach', items: { type: object, required: [page, quantity], properties: { page: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0 } } } }
@@ -579,6 +610,14 @@ components:
             ab 0.8.3, nur mit `productId` + `configuration`: Bohrbild-Soll aus Mensuras Berechnung, unverändert aus
             `ldMensura:configurationChange` `detail.holes` (gleiche Form wie Payload `ldMensura.holes`: pattern, perPiece,
             total, countSource, diameterMm, edgeMm, perMotif). null bzw. fehlt = ohne Bohrung oder unbekannt.
+          additionalProperties: true
+        print:
+          type: [object, 'null']
+          description: |
+            ab 0.9 (m25-1 a), nur mit `productId` + `configuration`: Druckangaben aus Mensura, unverändert aus
+            `ldMensura:configurationChange` `detail.print` (gleiche Form wie Payload `ldMensura.print`, Mensura main
+            5450a82): sides 1|2|null, white none|partial|full|null, whiteOrder under|over|only|null. Je Feld gilt: null,
+            fehlt oder unbekannter Wert = Rückfall (Seiten aus der Farbigkeit `4-4`/`5-5-*`, Weiß unbekannt).
           additionalProperties: true
     Errors:
       type: object
