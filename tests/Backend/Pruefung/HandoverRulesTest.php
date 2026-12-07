@@ -103,9 +103,9 @@ final class HandoverRulesTest extends TestCase
 
     public function testFileName(): void
     {
-        self::assertSame('10064_2_1_10x_1000x700.pdf', HandoverRules::fileName('10064', 2, 1, 10, 1000, 700, 'PDF'));
-        self::assertSame('10064_1_3_30x.tif', HandoverRules::fileName('10064', 0, 3, 30, null, 700, 'tif'));
-        self::assertSame('A-1-2_1_1_1x_10x10.jpg', HandoverRules::fileName('A/1 2', 1, 0, 0, 10, 10, '.jpg'));
+        self::assertSame('10064 - 2.pdf', HandoverRules::fileName('10064 - 2', null, 'PDF'), 'Übergabe 1.8: ohne Version und Präfix');
+        self::assertSame('10064 - 2_b.pdf', HandoverRules::fileName('10064 - 2', 'b', 'pdf'));
+        self::assertSame('A1 2 - 1.jpg', HandoverRules::fileName('A/1 2 - 1', null, '.jpg'));
     }
 
     public function testLinkAndSendStatus(): void

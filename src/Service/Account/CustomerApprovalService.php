@@ -117,7 +117,7 @@ class CustomerApprovalService
     public function fileById(string $approvalId, array $customerIds, SalesChannelContext $context): array
     {
         [$approval] = $this->find($approvalId, $customerIds, $context->getContext());
-        ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($approval->getArtworkFileId(), $context->getContext());
+        ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($approval->getArtworkFileId(), $context->getContext(), ArtworkQueryService::NAME_PROOF);
 
         return ['stream' => $stream, 'fileName' => $name, 'mimeType' => FileMime::resolve($file->getType(), $file->getMimeType()), 'size' => (int) $file->getSize()];
     }

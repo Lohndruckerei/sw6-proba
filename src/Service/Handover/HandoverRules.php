@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Handover;
 
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+
 /**
  * Regeln der Übergabe (uebergabe.md 1.4) ohne Shopware: Ziel je Position aus Ordo bzw. LieferLotse, einheitliche
  * Dateinamen, Zustand des Download-Links.
@@ -103,18 +105,13 @@ final class HandoverRules
     }
 
     /**
-     * Einheitlicher Dateiname (uebergabe.md 4.): {Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}
-     * – Motiv = Anzahl Motive der Datei; ohne Format bleibt der Teil weg.
+     * Name der Druckdatei im Paket (Übergabe 1.8, p24-2 a, p25-2 c): `<baseNumber>.<Endung>`, bei Einzeldateien
+     * `<baseNumber>_<Teil>.<Endung>`; Version und Präfix stehen nicht im Namen (die Version steht im Auftragsblatt).
+     * Bis 1.7: `{Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}`.
      */
-    public static function fileName(string $orderNumber, int $position, int $motifs, int $quantity, ?int $widthMm, ?int $heightMm, string $extension): string
+    public static function fileName(string $baseNumber, ?string $part, ?string $extension): string
     {
-        $parts = [self::safe($orderNumber !== '' ? $orderNumber : 'proba'), max(1, $position), max(1, $motifs), max(1, $quantity) . 'x'];
-        if ($widthMm !== null && $heightMm !== null && $widthMm > 0 && $heightMm > 0) {
-            $parts[] = $widthMm . 'x' . $heightMm;
-        }
-        $extension = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $extension) ?? '');
-
-        return implode('_', $parts) . ($extension !== '' ? '.' . $extension : '');
+        return ArtworkNaming::handoverFileName($baseNumber !== '' ? $baseNumber : 'proba', $part, $extension);
     }
 
     /**
@@ -189,10 +186,5 @@ final class HandoverRules
         }
 
         return $destination;
-    }
-
-    private static function safe(string $value): string
-    {
-        return preg_replace('/[^A-Za-z0-9-]/', '-', $value) ?? 'proba';
     }
 }

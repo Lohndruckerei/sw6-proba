@@ -23,6 +23,7 @@ use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
 use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
 use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
@@ -422,25 +423,57 @@ class ArtworkQueryService
         }
     }
 
+    /** Download-Name `<internalName>.<Endung>` (Arbeitsplatz, Admin-API 0.13) */
+    public const NAME_INTERNAL = 'internal';
+    /** Download-Name `FG_<baseNumber>[-Version].pdf` (Freigabedatei, Store-API 0.9 (2)) */
+    public const NAME_PROOF = 'proof';
+    /** Download-Name = Dateiname des Kunden (eigene Datei im Konto, p24-1 b) */
+    public const NAME_CUSTOMER = 'customer';
+
     /**
-     * Datei einer Version zum Anzeigen bzw. Herunterladen (einheitlicher Name {Bestellnummer}_{Position}_v{Version}.{Endung}).
+     * Datei einer Version zum Anzeigen bzw. Herunterladen. Ab 0.13/0.9 nach dem Nummernschema benannt (`$naming`);
+     * `$part` (a, b …) liefert das Original eines Teils einer zusammengeführten Version (404, wenn es ihn nicht gibt).
      *
-     * @return array{stream: resource, file: ProbaArtworkFileEntity, downloadName: string}
+     * @return array{stream: resource, file: ProbaArtworkFileEntity, downloadName: string, size: int, mimeType: ?string, type: ?string}
      */
-    public function fileStream(string $fileId, Context $context): array
+    public function fileStream(string $fileId, Context $context, string $naming = self::NAME_INTERNAL, ?string $part = null): array
     {
         if (!Uuid::isValid($fileId)) {
             throw WorkflowException::notFound();
         }
         $criteria = (new Criteria([$fileId]))->addAssociation('artwork.order')->addAssociation('artwork.orderLineItem');
         $file = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkFileRepository->search($criteria, $c)->getEntities()->first());
-        if (!$file instanceof ProbaArtworkFileEntity || $file->getStoragePath() === null || !$this->privateFilesystem->fileExists($file->getStoragePath())) {
+        if (!$file instanceof ProbaArtworkFileEntity) {
             throw WorkflowException::notFound();
         }
-        $extension = strtolower(pathinfo($file->getFileName(), \PATHINFO_EXTENSION)) ?: (string) $file->getType();
-        $name = \sprintf('%s_%d_v%d.%s', $file->getArtwork()?->getOrder()?->getOrderNumber() ?? 'proba', (int) $file->getArtwork()?->getOrderLineItem()?->getPosition(), $file->getVersionNumber(), $extension);
+        $source = ['storagePath' => $file->getStoragePath(), 'fileName' => $file->getFileName(), 'type' => $file->getType(),
+            'mimeType' => $file->getMimeType(), 'size' => $file->getSize()];
+        if ($part !== null && $part !== '') {
+            $source = VersionParts::find($file->getParts(), $part);
+            if ($source === null) {
+                throw WorkflowException::notFound();
+            }
+        }
+        $path = \is_string($source['storagePath'] ?? null) ? $source['storagePath'] : null;
+        if ($path === null || !$this->privateFilesystem->fileExists($path)) {
+            throw WorkflowException::notFound();
+        }
+        $base = $file->getArtwork() !== null ? $this->numbers->forArtwork($file->getArtwork()) : 'proba';
+        $customerName = (string) ($source['fileName'] ?? $file->getFileName());
+        $name = match ($naming) {
+            self::NAME_CUSTOMER => $customerName,
+            self::NAME_PROOF => ArtworkNaming::proofFileName($base, $file->getVersionNumber()),
+            default => ArtworkNaming::fileName(
+                ArtworkNaming::internalName($base, $file->getVersionNumber(), $part !== null && $part !== '' ? $part : null),
+                ArtworkNaming::extension($customerName, \is_string($source['type'] ?? null) ? $source['type'] : null),
+            ),
+        };
 
-        return ['stream' => $this->privateFilesystem->readStream($file->getStoragePath()), 'file' => $file, 'downloadName' => $name];
+        return [
+            'stream' => $this->privateFilesystem->readStream($path), 'file' => $file, 'downloadName' => $name,
+            'size' => (int) ($source['size'] ?? 0), 'mimeType' => \is_string($source['mimeType'] ?? null) ? $source['mimeType'] : null,
+            'type' => \is_string($source['type'] ?? null) ? $source['type'] : null,
+        ];
     }
 
     /**

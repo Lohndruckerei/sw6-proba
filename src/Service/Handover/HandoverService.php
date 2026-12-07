@@ -18,6 +18,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverFailedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverSentEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReleasedEvent;
 use Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetData;
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
 use Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
@@ -66,6 +68,7 @@ class HandoverService
         private readonly LoggerInterface $logger,
         private readonly EntityRepository $userRepository,
         private readonly TokenVault $vault,
+        private readonly BaseNumberService $numbers,
         private readonly ?object $positionTargetProvider = null,
         private readonly ?object $materialSupplierProvider = null,
         private readonly ?object $supplierArtworkService = null,
@@ -570,7 +573,7 @@ class HandoverService
         if ($this->jobSheets === null) {
             return $files;
         }
-        $name = JobSheetData::fileName((string) $artwork->getOrder()?->getOrderNumber(), (int) $artwork->getOrderLineItem()?->getPosition());
+        $name = JobSheetData::fileName($this->numbers->forArtwork($artwork)); // „270001 - 1_Auftragsblatt.pdf“ (Übergabe 1.8)
         try {
             $sheet = $this->jobSheets->generate($handoverId, $artwork->getOrderId(), $context);
             $path = self::DIR . $handoverId . '/' . $name;
@@ -602,24 +605,16 @@ class HandoverService
         if ($source === '' || !$this->privateFilesystem->fileExists($source)) {
             throw new WorkflowException(409, 'PROBA__HANDOVER_FILE_MISSING', 'handover.file_missing', [], ['artworkId' => $artwork->getId()]);
         }
-        $target = $artwork->getTarget() ?? [];
-        $extension = strtolower(pathinfo($file->getFileName(), \PATHINFO_EXTENSION)) ?: (string) $file->getType();
-        $name = HandoverRules::fileName(
-            (string) $artwork->getOrder()?->getOrderNumber(),
-            (int) $artwork->getOrderLineItem()?->getPosition(),
-            (int) ($target['motifs'] ?? 1),
-            (int) ($target['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity() ?? 1),
-            isset($target['widthMm']) ? (int) $target['widthMm'] : null,
-            isset($target['heightMm']) ? (int) $target['heightMm'] : null,
-            $extension,
-        );
+        $base = $this->numbers->forArtwork($artwork);
+        // ab Übergabe 1.8: `<baseNumber>.<Endung>`, ohne Version und Präfix (p24-2 a)
+        $name = HandoverRules::fileName($base, null, ArtworkNaming::extension($file->getFileName(), $file->getType()));
         $path = self::DIR . $handoverId . '/' . $name;
         $this->privateFilesystem->copy($source, $path);
 
         return [[
             'name' => $name, 'path' => $path, 'sha256' => $file->getSha256(), 'size' => $file->getSize(),
             'mimeType' => FileMime::resolve($file->getType(), $file->getMimeType()),
-            'kind' => 'artwork', 'archiveFileId' => null,
+            'kind' => 'artwork', 'archiveFileId' => null, 'part' => null,
         ]];
     }
 

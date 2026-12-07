@@ -37,6 +37,13 @@ class ProbaArtworkFileEntity extends Entity
     protected ?array $answers = null;
     protected ?string $note = null;
     protected ?\DateTimeInterface $supersededAt = null;
+
+    /** @var list<array<string, mixed>>|null */
+    protected ?array $parts = null;
+    protected ?\DateTimeInterface $checkedAt = null;
+    protected ?\DateTimeInterface $approvedAt = null;
+    protected ?string $approvedBy = null;
+    protected ?\DateTimeInterface $handedOverAt = null;
     protected ?ProbaArtworkEntity $artwork = null;
     protected ?ProbaCheckItemCollection $checkItems = null;
     protected ?ProbaAcknowledgementCollection $acknowledgements = null;
@@ -93,4 +100,17 @@ class ProbaArtworkFileEntity extends Entity
     public function setCheckItems(?ProbaCheckItemCollection $checkItems): void { $this->checkItems = $checkItems; }
     public function getAcknowledgements(): ?ProbaAcknowledgementCollection { return $this->acknowledgements; }
     public function setAcknowledgements(?ProbaAcknowledgementCollection $acknowledgements): void { $this->acknowledgements = $acknowledgements; }
+
+    /** @return list<array<string, mixed>>|null */
+    public function getParts(): ?array { return $this->parts; }
+    /** @param list<array<string, mixed>>|null $parts */
+    public function setParts(?array $parts): void { $this->parts = $parts; }
+    public function getCheckedAt(): ?\DateTimeInterface { return $this->checkedAt; }
+    public function setCheckedAt(?\DateTimeInterface $checkedAt): void { $this->checkedAt = $checkedAt; }
+    public function getApprovedAt(): ?\DateTimeInterface { return $this->approvedAt; }
+    public function setApprovedAt(?\DateTimeInterface $approvedAt): void { $this->approvedAt = $approvedAt; }
+    public function getApprovedBy(): ?string { return $this->approvedBy; }
+    public function setApprovedBy(?string $approvedBy): void { $this->approvedBy = $approvedBy; }
+    public function getHandedOverAt(): ?\DateTimeInterface { return $this->handedOverAt; }
+    public function setHandedOverAt(?\DateTimeInterface $handedOverAt): void { $this->handedOverAt = $handedOverAt; }
 }

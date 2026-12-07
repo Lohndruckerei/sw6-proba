@@ -86,7 +86,9 @@ class ProbaWorkspaceController
     public function file(string $fileId, Request $request, Context $context): Response
     {
         return $this->handle($context, function () use ($fileId, $request, $context): Response {
-            ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($fileId, $context);
+            $part = $request->query->get('part'); // ab Admin-API 0.13: Original eines Teils (a, b …)
+            ['stream' => $stream, 'file' => $file, 'downloadName' => $name, 'size' => $size, 'mimeType' => $mimeType, 'type' => $type]
+                = $this->query->fileStream($fileId, $context, ArtworkQueryService::NAME_INTERNAL, \is_string($part) && preg_match('/^[a-z]$/', $part) === 1 ? $part : null);
             $download = filter_var($request->query->get('download', false), \FILTER_VALIDATE_BOOL);
             $response = new StreamedResponse(static function () use ($stream): void {
                 $out = fopen('php://output', 'wb');
@@ -96,8 +98,8 @@ class ProbaWorkspaceController
                 }
                 fclose($stream);
             });
-            $response->headers->set('Content-Type', FileMime::resolve($file->getType(), $file->getMimeType()));
-            $response->headers->set('Content-Length', (string) $file->getSize());
+            $response->headers->set('Content-Type', FileMime::resolve($type, $mimeType));
+            $response->headers->set('Content-Length', (string) $size);
             $response->headers->set('X-Content-Type-Options', 'nosniff');
             $response->headers->set('Content-Disposition', $response->headers->makeDisposition(
                 $download ? ResponseHeaderBag::DISPOSITION_ATTACHMENT : ResponseHeaderBag::DISPOSITION_INLINE,

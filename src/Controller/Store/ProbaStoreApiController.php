@@ -66,7 +66,7 @@ class ProbaStoreApiController
     #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/file', name: 'store-api.ld-proba.account.line-item.file', methods: ['GET'])]
     public function accountLineItemFile(string $orderLineItemId, SalesChannelContext $context): Response
     {
-        return $this->handle($context, fn () => $this->fileResponse($this->account->currentFileId($orderLineItemId, $context), $context));
+        return $this->handle($context, fn () => $this->fileResponse($this->account->currentFileId($orderLineItemId, $context), $context, ArtworkQueryService::NAME_CUSTOMER));
     }
 
     #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/attach', name: 'store-api.ld-proba.account.line-item.attach', methods: ['POST'])]
@@ -84,7 +84,7 @@ class ProbaStoreApiController
     #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/approval/file', name: 'store-api.ld-proba.account.line-item.approval.file', methods: ['GET'])]
     public function accountApprovalFile(string $orderLineItemId, SalesChannelContext $context): Response
     {
-        return $this->handle($context, fn () => $this->fileResponse($this->account->approvalFileId($orderLineItemId, $context), $context));
+        return $this->handle($context, fn () => $this->fileResponse($this->account->approvalFileId($orderLineItemId, $context), $context, ArtworkQueryService::NAME_PROOF));
     }
 
     #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/approval/decide', name: 'store-api.ld-proba.account.line-item.approval.decide', methods: ['POST'])]
@@ -108,15 +108,16 @@ class ProbaStoreApiController
     #[Route(path: '/store-api/ld-proba/approval/{token}/file', name: 'store-api.ld-proba.approval.file', methods: ['GET'])]
     public function approvalFile(string $token, SalesChannelContext $context): Response
     {
-        return $this->handle($context, fn () => $this->fileResponse($this->approvals->proofFileId($token, $context), $context));
+        return $this->handle($context, fn () => $this->fileResponse($this->approvals->proofFileId($token, $context), $context, ArtworkQueryService::NAME_PROOF));
     }
 
     /**
-     * Version zum Anzeigen im Browser bzw. Herunterladen (Name {Bestellung}_{Position}_v{Version}).
+     * Version zum Anzeigen im Browser bzw. Herunterladen. Ab 0.9: eigene Datei mit dem Namen des Kunden, Freigabedatei
+     * `FG_<baseNumber>[-Version].pdf`.
      */
-    private function fileResponse(string $fileId, SalesChannelContext $context): StreamedResponse
+    private function fileResponse(string $fileId, SalesChannelContext $context, string $naming): StreamedResponse
     {
-        ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($fileId, $context->getContext());
+        ['stream' => $stream, 'file' => $file, 'downloadName' => $name] = $this->query->fileStream($fileId, $context->getContext(), $naming);
         $response = new StreamedResponse(static function () use ($stream): void {
             $out = fopen('php://output', 'wb');
             if ($out !== false) {

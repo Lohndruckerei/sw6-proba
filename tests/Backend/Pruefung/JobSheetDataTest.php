@@ -72,8 +72,8 @@ final class JobSheetDataTest extends TestCase
         self::assertSame([], $d['configuration']);
         self::assertSame(['deliveryDate' => '–', 'shippingMethod' => '–'], $d['supplier']);
         self::assertNull($d['cutContourColor']);
-        self::assertSame('10064_2_auftragsblatt.pdf', JobSheetData::fileName('10064', 2));
-        self::assertSame('A-1_1_auftragsblatt.pdf', JobSheetData::fileName('A/1', 0));
+        self::assertSame('10064 - 2_Auftragsblatt.pdf', JobSheetData::fileName('10064 - 2'));
+        self::assertSame('A1 - 1_Auftragsblatt.pdf', JobSheetData::fileName('A/1 - 1'));
     }
 
     /**
