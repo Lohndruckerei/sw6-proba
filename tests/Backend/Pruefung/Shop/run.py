@@ -1554,7 +1554,7 @@ def test_payment_hold():
 
 
 def test_opus():
-    section('Durchlauf mit Opus: Job, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
+    section('Durchlauf mit Opus: Job ohne Datenprüfung, Version vor dem Start, Datentausch nach dem Start (uebergabe.md 5.1)')
     mysql = lambda q: sh('mysql', '--default-character-set=utf8mb4', '-uroot', '-proot', 'shopware', '-N', '-e', q)   # Sperrgründe mit Umlauten
     if mysql("SELECT active FROM plugin WHERE name = 'LdOpus'").stdout.strip() != '1':
         print('  (LdOpus nicht aktiv – Durchlauf mit Opus übersprungen)')
@@ -1598,10 +1598,13 @@ def test_opus():
     intern = None if by_ordo(t) else next((x['id'] for x in t.get('choices', []) if x['internal']), None)
     r = release(p['versionId'])
     j = job()
-    R.check('übergeben an INTERN (target opus): Opus legt einen Job an, Datenprüfung erledigt, Version übernommen',
-            r['ok'] and r['result']['target'] == 'opus' and j is not None and j['steps'] and j['steps'][0]['code'] == 'data_check'
-            and j['steps'][0]['status'] == 'done' and j['versions'] == [p['versionId']], (r.get('message'), j))
-    if j is None or len(j['steps']) < 2:
+    # Opus hat keine Station data_check (Datenprüfung macht Proba; Standardweg RIP → Druck …, sw6-opus STATIONEN-START.md):
+    # gibt es doch einen data_check-Schritt, muss er erledigt sein; Produktionsstart = erster Schritt danach
+    production = lambda job_: [x for x in (job_ or {}).get('steps', []) if x['code'] != 'data_check']
+    R.check('übergeben an INTERN (target opus): Opus legt einen Job an, Version übernommen, data_check-Schritt (falls da) erledigt',
+            r['ok'] and r['result']['target'] == 'opus' and j is not None and j['steps'] and j['versions'] == [p['versionId']]
+            and all(x['status'] == 'done' for x in j['steps'] if x['code'] == 'data_check'), (r.get('message'), j))
+    if j is None or not production(j):
         return
     first = j['id']
     info = kernel({'action': 'exchangeInfo', 'artworkId': p['id'], 'lineItemId': line})['result']
@@ -1616,11 +1619,12 @@ def test_opus():
     j = job()
     R.check('erneut übergeben: derselbe Job übernimmt die neue Version', r['ok'] and j['id'] == first and j['versions'] == [v2], (r.get('message'), j))
 
-    # Produktionsstart: ersten Schritt nach der Datenprüfung über Opus starten
-    step = j['steps'][1]
-    st, res = ADMIN('POST', f"/_action/ld-opus/step/{step['id']}/start", {'expectedStatus': 'waiting'})
+    # Produktionsstart: ersten Schritt (meist RIP) über Opus starten, opus.job.started kommt beim ersten gestarteten Schritt
+    step = production(j)[0]
+    st, res = ADMIN('POST', f"/_action/ld-opus/step/{step['id']}/start", {'expectedStatus': step['status']})
     info = kernel({'action': 'exchangeInfo', 'artworkId': p['id'], 'lineItemId': line})['result']
-    R.check('Produktionsstart über Opus (step start): started true, Datentausch nur noch als Anfrage', st == 200 and info['started'] is True and info['mode'] == 'request', (st, info))
+    R.check(f"Produktionsstart über Opus (erster Schritt {step['code']} gestartet): started true, Datentausch nur noch als Anfrage",
+            st == 200 and info['started'] is True and info['mode'] == 'request', (st, res, info))
 
     # nach dem Start: Anfrage hält den Schritt an, Ablehnen gibt frei
     v3 = upload_new('neu-nach-start.pdf')
@@ -1652,17 +1656,18 @@ OPUS_LINES = []   # Positionen mit Opus-Job: Aufräumen prüft, dass nichts übr
 
 
 def opus_stations():
-    """Opus hat keine dauerhaften Stationen, nur Testdaten (sw6-opus f941cf5): der Test legt zwei Stationen über die
-    Admin-API von Opus an (name mit Präfix proba_shoptest_; nur wenn keine aktive da ist, weil es nur eine Datenprüfung
-    geben darf). Aufräumen entfernt sie nach den Bestellungen samt Änderungsprotokoll, auch vor jedem Lauf."""
+    """Opus bringt den Standardweg (RIP → Druck …) mit; eine Station data_check gibt es dort mit Absicht nicht (die
+    Datenprüfung macht Proba, Runde 8). Nur falls gar keine aktive Station da ist, legt der Test eine Druck-Station über die
+    Admin-API von Opus an (Präfix proba_shoptest_), nie eine Datenprüfung. Aufräumen entfernt sie nach den Bestellungen samt
+    Änderungsprotokoll, auch vor jedem Lauf."""
     mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
     if mysql('SELECT COUNT(*) FROM ld_opus_station WHERE active = 1').stdout.strip() != '0':
         return True
     ok = True
-    for name, short, check, pos in (('proba_shoptest_Datenprüfung', 'PSTDP', True, 10), ('proba_shoptest_Druck', 'PSTDR', False, 20)):
-        st, res = ADMIN('POST', '/_action/ld-opus/station', {'name': name, 'shortName': short, 'dataCheck': check, 'position': pos})
+    for name, short, pos in (('proba_shoptest_Druck', 'PSTDR', 20),):
+        st, res = ADMIN('POST', '/_action/ld-opus/station', {'name': name, 'shortName': short, 'dataCheck': False, 'position': pos})
         ok = ok and st in (200, 201)
-    R.check('Opus: Test-Stationen angelegt (Datenprüfung, Druck)', ok, res)
+    R.check('Opus: Test-Station angelegt (Druck, ohne Datenprüfung)', ok, res)
     return ok
 
 
