@@ -1575,8 +1575,8 @@ def cleanup():
     # Auftragsblätter (Dokumente samt PDF in media) zuerst, sonst bleiben sie an den Versionen hängen
     sheets = 0
     if all_orders:
-        st, docs = ADMIN('POST', '/search/document', {'limit': 500, 'filter': [{'type': 'equalsAny', 'field': 'orderId', 'value': all_orders},
-            {'type': 'equals', 'field': 'documentType.technicalName', 'value': 'ld_proba_job_sheet'}]})
+        # alle Belege der Testbestellungen (auch Rechnung/Lieferschein anderer Plugins): document.order_id ist RESTRICT
+        st, docs = ADMIN('POST', '/search/document', {'limit': 500, 'filter': [{'type': 'equalsAny', 'field': 'orderId', 'value': all_orders}]})
         for doc in (docs.get('data', []) if isinstance(docs, dict) else []):
             ADMIN('DELETE', f"/document/{doc['id']}")
             for media in {doc.get('documentMediaFileId'), doc.get('documentA11yMediaFileId')} - {None}:
@@ -1597,7 +1597,7 @@ def cleanup():
         # übrige Versionen der Testbestellungen (nur Kunde „Proba Shoptest“)
         mysql('DELETE FROM `order` WHERE id IN (' + ','.join(f"UNHEX('{o}')" for o in all_orders) + ')')
     if sheets:
-        print(f'  {sheets} Auftragsblätter entfernt')
+        print(f'  {sheets} Belege (Auftragsblätter u. a.) entfernt')
     if OPUS_LINES:
         left = mysql('SELECT COUNT(*) FROM ld_opus_job WHERE order_line_item_id IN (' + ','.join(f"UNHEX('{x}')" for x in OPUS_LINES) + ')').stdout.strip()
         R.check('Aufräumen: kein Opus-Job der Testbestellungen übrig (Schritte, Dateien, Protokoll per Fremdschlüssel)', left == '0', left)
