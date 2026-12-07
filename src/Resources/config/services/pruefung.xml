@@ -95,6 +95,10 @@
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
+        <!-- Mehrere Dateien je Position (Store-API 0.9): Teile mit qpdf zu einem PDF der Version zusammenführen -->
+        <service id="Lohndruckerei\Proba\Service\Order\ArtworkPartsService">
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
 
         <!-- Nachbestellung aus dem Partnerportal (Q49): übernimmt freigegebene Druckdaten der Quellposition -->
         <service id="Lohndruckerei\Proba\Service\Reorder\ReorderService">

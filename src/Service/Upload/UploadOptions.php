@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Upload;
 
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourNames;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -55,6 +56,14 @@ class UploadOptions
         return $value > 0 ? $value : self::DEFAULT_MAX_SIZE;
     }
 
+    /**
+     * Höchstens so viele Dateien je Position (Store-API 0.9 (1), Einstellung `maxFiles`, Vorgabe 4; 1 = wie bis 0.8).
+     */
+    public function maxFiles(?string $salesChannelId = null): int
+    {
+        return VersionParts::maxFiles($this->config->get('LdProba.config.maxFiles', $salesChannelId));
+    }
+
     public function mail(?string $salesChannelId = null): string
     {
         $value = trim($this->config->getString('LdProba.config.externalMail', $salesChannelId));
@@ -96,6 +105,7 @@ class UploadOptions
         return [
             'formats' => $formats,
             'maxSize' => $this->maxSize($salesChannelId),
+            'maxFiles' => $this->maxFiles($salesChannelId),
             'chunkSize' => self::CHUNK_SIZE,
             'external' => [
                 'mail' => $this->mail($salesChannelId),

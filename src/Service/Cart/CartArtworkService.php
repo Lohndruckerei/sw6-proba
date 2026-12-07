@@ -11,7 +11,9 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Service\LogWriter;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
+use Lohndruckerei\Proba\Service\QuickCheck\PartsCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Reorder\CartReuseRules;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
@@ -164,15 +166,23 @@ class CartArtworkService
                 throw UploadException::invalid('uploadIds');
             }
             $ids = array_values(array_unique(array_map('strval', $ids)));
-            if (\count($ids) > 1) {
-                // genau eine Datei je Position, mehrseitige PDFs sind erlaubt (Entscheidung Benutzer 2026-11-30)
-                throw new UploadException(422, 'PROBA__ONE_FILE_ONLY', 'error.one_file_only');
+            // ab 0.9 (p25-1 a): bis options.maxFiles Dateien als Teile a, b … (nur PDF), werden nach der Bestellung
+            // zusammengeführt; bei maxFiles 1 wie bisher genau eine Datei (PROBA__ONE_FILE_ONLY)
+            $maxFiles = $this->options->maxFiles($context->getSalesChannelId());
+            if (\count($ids) > $maxFiles) {
+                $error = PartsCheck::attachError(array_fill(0, \count($ids), 'pdf'), $maxFiles);
+                throw new UploadException(422, (string) $error['code'], (string) $error['snippet'], $error['params']);
             }
+            $types = [];
             foreach ($ids as $id) {
                 $upload = $this->uploads->load($id, $context); // 404 bei fremden Uploads
                 if ($upload->getState() !== \Lohndruckerei\Proba\Core\Content\Upload\UploadState::CHECKED) {
                     throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
                 }
+                $types[] = $upload->getType();
+            }
+            if (($error = PartsCheck::attachError($types, $maxFiles)) !== null) {
+                throw new UploadException(422, $error['code'], $error['snippet'], $error['params']);
             }
             $new['uploadIds'] = $ids;
             // Wer Dateien anhängt, hat den Lieferweg „Upload“ gewählt
@@ -283,19 +293,44 @@ class CartArtworkService
             return null;
         }
         $raw = $analysis['raw'] ?? null;
+        $parts = null;
+        if (\count($uploads) > 1) {
+            // ab 0.9: alle Teile als ein Datenstand, Seiten fortlaufend, `pages[].part` (Mensura rechnet je Motiv)
+            $raws = array_map(static fn (ProbaUploadEntity $u): mixed => $u->getAnalysis()['raw'] ?? null, array_values($uploads));
+            $raw = \in_array(null, $raws, true) ? null : PartsCheck::mergeRaw(array_values(array_filter($raws, 'is_array')));
+            $parts = VersionParts::cartView(self::partSources($uploads));
+            if ($raw === null) {
+                return null;
+            }
+        }
         if (!\is_array($raw)) {
             return \is_array($analysis['contours'] ?? null) ? $analysis['contours'] : null;
         }
         $mensura = $lineItem->getPayload()[self::MENSURA_KEY] ?? [];
         $configuration = \is_array($mensura['configuration'] ?? null) ? $mensura['configuration'] : null;
         $target = $configuration !== null
-            ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($mensura['holes'] ?? null) ? $mensura['holes'] : null)
+            ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($mensura['holes'] ?? null) ? $mensura['holes'] : null, TargetResolver::printOf($mensura))
             : null;
         $profile = $this->profiles->resolve($target, $context->getContext());
         $locale = $context->getLanguageInfo()->localeCode;
         $t = static fn (string $key, array $params = []): string => ProbaTexts::get($key, $locale, array_map('strval', $params));
 
-        return ContourCheck::evaluate($raw, $target, $profile, $cutContourColor ?? ($analysis['cutContour']['selected'] ?? null), $t)['contours'];
+        return PartsCheck::tagParts(ContourCheck::evaluate($raw, $target, $profile, $cutContourColor ?? ($analysis['cutContour']['selected'] ?? null), $t)['contours'], $parts);
+    }
+
+    /**
+     * Uploads in Reihenfolge der Teile als einfache Werte für VersionParts.
+     *
+     * @param array<string, ProbaUploadEntity>|list<ProbaUploadEntity> $uploads
+     *
+     * @return list<array{uploadId: string, fileName: string, pageCount: ?int, pageList: mixed}>
+     */
+    private static function partSources(array $uploads): array
+    {
+        return array_values(array_map(static fn (ProbaUploadEntity $u): array => [
+            'uploadId' => $u->getId(), 'fileName' => $u->getFileName(), 'pageCount' => $u->getPageCount(),
+            'pageList' => $u->getAnalysis()['pageList'] ?? null,
+        ], $uploads));
     }
 
     /**
@@ -320,6 +355,7 @@ class CartArtworkService
             'deliveryNote' => null,
             'openApprovals' => [],
             'reuse' => null,
+            'parts' => null,
             'blocking' => false,
         ];
         if (!self::requiresArtwork($lineItem)) {
@@ -341,6 +377,20 @@ class CartArtworkService
         $delivery = $artwork['delivery'];
         $own = array_values(array_filter(array_map(static fn (string $id) => $uploads[$id] ?? null, $artwork['uploadIds'])));
         $item['uploads'] = array_map(fn (ProbaUploadEntity $u): array => $this->serializer->toArray($u, $routePrefix), $own);
+        // ab 0.9: Teile a, b … und gleiches Endformat aller Teile (files.size_mismatch am abweichenden Teil)
+        $item['parts'] = VersionParts::cartView(self::partSources($own));
+        $sizeErrors = [];
+        if ($item['parts'] !== null) {
+            $sources = self::partSources($own);
+            foreach (PartsCheck::sizeMismatches(array_map(static fn (array $p, array $src): array => ['key' => $p['key'], 'pageList' => $src['pageList']], $item['parts'], $sources)) as $mismatch) {
+                $sizeErrors[$mismatch['key']] = PartsCheck::sizeResult($mismatch, $t);
+            }
+            foreach ($item['parts'] as $index => $part) {
+                if (isset($sizeErrors[$part['key']], $item['uploads'][$index])) {
+                    $item['uploads'][$index]['quickCheck'] = PartsCheck::withResult((array) ($item['uploads'][$index]['quickCheck'] ?? []), $sizeErrors[$part['key']]);
+                }
+            }
+        }
 
         if ($delivery === DeliveryType::LATER || $delivery === DeliveryType::EXTERNAL) {
             $note = $t('cart.delivery_note');
@@ -400,7 +450,7 @@ class CartArtworkService
         foreach ($artwork['answers'] as $answer) {
             $answered[($answer['uploadId'] ?? '') . '|' . ($answer['key'] ?? '')] = true;
         }
-        $statuses = [];
+        $statuses = $sizeErrors !== [] ? [CheckResult::ERROR] : [];
         $openQuestion = false;
         $chooseContour = false;
         foreach ($own as $upload) {

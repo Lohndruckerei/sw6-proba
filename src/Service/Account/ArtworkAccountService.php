@@ -12,6 +12,7 @@ use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
@@ -128,7 +129,8 @@ class ArtworkAccountService
     public function attach(string $lineItemId, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
     {
         [$artwork, $order] = $this->artwork($lineItemId, $context);
-        if (!\is_string($body['uploadId'] ?? null) || !Uuid::isValid($body['uploadId'])) {
+        $uploadIds = VersionParts::uploadIds($body); // ab 0.9 auch uploadIds[] (Teile a, b …)
+        if ($uploadIds === null || $uploadIds === []) {
             throw UploadException::invalid('uploadId');
         }
         if (!\array_key_exists('currentVersionId', $body) || ($body['currentVersionId'] !== null && !\is_string($body['currentVersionId']))) {
@@ -146,7 +148,7 @@ class ArtworkAccountService
 
         $this->links->attachUpload(
             $artwork,
-            $body['uploadId'],
+            $uploadIds,
             \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [],
             $context,
             $ip,

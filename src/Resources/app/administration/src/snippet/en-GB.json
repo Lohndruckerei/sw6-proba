@@ -386,7 +386,9 @@
                 "reminders_restarted": "Missing artwork reminders restarted",
                 "upload_checked": "File uploaded and quick-checked",
                 "upload_deleted": "Uploaded file removed",
-                "cart_artwork": "Artwork changed in the cart"
+                "cart_artwork": "Artwork changed in the cart",
+                "file_parts_merged": "Parts merged",
+                "file_parts_merge_failed": "Parts not merged"
             },
             "logReason": {
                 "production_data_error": "Artwork faulty (feedback from production)",

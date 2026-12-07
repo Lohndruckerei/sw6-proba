@@ -8,6 +8,7 @@ use Lohndruckerei\Proba\Service\Upload\FileMime;
 use Lohndruckerei\Proba\Service\Account\ArtworkAccountService;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
@@ -217,7 +218,8 @@ class ProbaStoreApiController
     {
         return $this->handle($context, function () use ($token, $request, $context, $prefix) {
             $body = $this->body($request);
-            if (!\is_string($body['uploadId'] ?? null)) {
+            $uploadIds = VersionParts::uploadIds($body); // ab 0.9 auch uploadIds[] (Teile a, b …)
+            if ($uploadIds === null || $uploadIds === []) {
                 throw UploadException::invalid('uploadId');
             }
             $acks = \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [];
@@ -225,7 +227,7 @@ class ProbaStoreApiController
             $distribution = \is_array($body['distribution'] ?? null) ? array_values($body['distribution']) : null;
             $answers = \is_array($body['answers'] ?? null) ? array_values($body['answers']) : null;
 
-            return new JsonResponse($this->artworkLink->attach($token, $body['uploadId'], $acks, $context, $prefix, $request->getClientIp(), $distribution, $answers));
+            return new JsonResponse($this->artworkLink->attach($token, $uploadIds, $acks, $context, $prefix, $request->getClientIp(), $distribution, $answers));
         });
     }
 

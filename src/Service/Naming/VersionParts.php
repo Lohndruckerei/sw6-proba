@@ -155,6 +155,37 @@ final class VersionParts
         ], $parts);
     }
 
+    /**
+     * Dateien aus dem Body der attach-Routen (artwork-link, Konto, Freigabe „Ändern“): ab 0.9 `uploadIds[]` (Teile in
+     * Reihenfolge) statt `uploadId`. null = keine Datei angegeben; ungültige Einträge → leere Liste (422 beim Aufrufer).
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return list<string>|null
+     */
+    public static function uploadIds(array $body): ?array
+    {
+        if (\array_key_exists('uploadIds', $body) && $body['uploadIds'] !== null) {
+            if (!\is_array($body['uploadIds'])) {
+                return [];
+            }
+            $ids = [];
+            foreach ($body['uploadIds'] as $id) {
+                if (!\is_string($id) || preg_match('/^[0-9a-f]{32}$/', $id) !== 1) {
+                    return [];
+                }
+                $ids[] = $id;
+            }
+
+            return array_values(array_unique($ids));
+        }
+        if (\is_string($body['uploadId'] ?? null) && $body['uploadId'] !== '') {
+            return preg_match('/^[0-9a-f]{32}$/', $body['uploadId']) === 1 ? [$body['uploadId']] : [];
+        }
+
+        return null;
+    }
+
     /** Einstellung `maxFiles` lesen: fehlt bzw. ungültig → Vorgabe 4; 1 … 26. */
     public static function maxFiles(mixed $configured): int
     {

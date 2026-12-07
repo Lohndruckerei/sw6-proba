@@ -141,6 +141,13 @@ class QuickCheckService
         if (($target['cutType'] ?? null) === 'freeform') {
             $results[] = $this->contour($kind, $failed, $view, $profile, $t);
         }
+        // ab 0.9 (m25-1 a): Weiß partiell bestellt, aber keine Volltonfarbe Weiß (bei unlesbarer Datei nicht beurteilbar)
+        if (!$failed && ($kind === 'vector' || $kind === 'raster')) {
+            $white = PrintSpec::whiteResult($target, array_column($view['spotColors'], 'name'), \is_array($profile['rules'] ?? null) ? $profile['rules'] : [], $t);
+            if ($white !== null) {
+                $results[] = $white;
+            }
+        }
 
         // Konturen zählen (Bohrungen, Schneidlinie; Vertrag 0.8): nur PDF, sonst contours null
         $contours = ContourCheck::evaluate($raw, $target, $profile, $view['cutContour']['selected'] ?? null, $t);

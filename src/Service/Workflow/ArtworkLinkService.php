@@ -13,6 +13,7 @@ use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Service\Cart\ArtworkInput;
 use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\QuickCheck\PartsCheck;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
@@ -67,7 +68,7 @@ class ArtworkLinkService
      *
      * @return array<string, mixed> neuer Stand (state used)
      */
-    public function attach(string $token, string $uploadId, array $acknowledgements, SalesChannelContext $context, string $routePrefix, ?string $ip, ?array $distribution = null, ?array $answers = null): array
+    public function attach(string $token, string|array $uploadId, array $acknowledgements, SalesChannelContext $context, string $routePrefix, ?string $ip, ?array $distribution = null, ?array $answers = null): array
     {
         $systemContext = $context->getContext();
         [$message, $artwork] = $this->find($token, $systemContext);
@@ -102,7 +103,7 @@ class ArtworkLinkService
      */
     public function attachUpload(
         ProbaArtworkEntity $artwork,
-        string $uploadId,
+        string|array $uploadId,
         array $acknowledgements,
         SalesChannelContext $context,
         ?string $ip,
@@ -114,46 +115,67 @@ class ArtworkLinkService
         ?string $channel = null,
     ): string {
         $systemContext = $context->getContext();
-        $upload = $this->uploads->load($uploadId, $context);
+        // ab 0.9: `uploadIds[]` = Teile a, b … in dieser Reihenfolge (höchstens options.maxFiles, nur PDF)
+        $ids = array_values(array_unique(array_map('strval', \is_array($uploadId) ? $uploadId : [$uploadId])));
+        if ($ids === []) {
+            throw UploadException::invalid('uploadIds');
+        }
+        $maxFiles = $this->options->maxFiles($context->getSalesChannelId());
+        if (\count($ids) > $maxFiles) {
+            $error = (array) PartsCheck::attachError(array_fill(0, \count($ids), 'pdf'), $maxFiles);
+            throw new UploadException(422, (string) $error['code'], (string) $error['snippet'], (array) $error['params']);
+        }
+        $uploads = [];
+        foreach ($ids as $id) {
+            $uploads[$id] = $this->uploads->load($id, $context);
+        }
+        if (($error = PartsCheck::attachError(array_values(array_map(static fn ($u): ?string => $u->getType(), $uploads)), $maxFiles)) !== null) {
+            throw new UploadException(422, $error['code'], $error['snippet'], $error['params']);
+        }
+        $first = $uploads[$ids[0]];
 
-        // Hinweise mit Kundenfreigabe (S9) müssen bestätigt sein
+        // Hinweise mit Kundenfreigabe (S9) müssen bestätigt sein; {key} gilt für alle Teile, {uploadId, key} für eines
         $given = [];
         foreach ($acknowledgements as $ack) {
             if (\is_array($ack) && \is_string($ack['key'] ?? null)) {
-                $given[$ack['key']] = true;
+                $given[(\is_string($ack['uploadId'] ?? null) ? $ack['uploadId'] : '*') . '|' . $ack['key']] = true;
             }
         }
         $writes = [];
         $missing = [];
-        foreach ($upload->getQuickCheck()['results'] ?? [] as $result) {
-            if (!($result['customerApproval'] ?? false)) {
-                continue;
+        foreach ($uploads as $upload) {
+            foreach ($upload->getQuickCheck()['results'] ?? [] as $result) {
+                if (!($result['customerApproval'] ?? false)) {
+                    continue;
+                }
+                if (!isset($given['*|' . $result['key']]) && !isset($given[$upload->getId() . '|' . $result['key']])) {
+                    $missing[] = $result['key'];
+                    continue;
+                }
+                $writes[] = [
+                    'uploadId' => $upload->getId(), 'ruleKey' => $result['key'],
+                    'wording' => $result['message'] . (isset($result['fix']) ? ' ' . $result['fix'] : ''),
+                    'source' => $ackSource, 'customerId' => $artwork->getOrder()?->getOrderCustomer()?->getCustomerId(),
+                    'ipAddress' => $ip, 'acknowledgedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
+                ];
             }
-            if (!isset($given[$result['key']])) {
-                $missing[] = $result['key'];
-                continue;
-            }
-            $writes[] = [
-                'uploadId' => $upload->getId(), 'ruleKey' => $result['key'],
-                'wording' => $result['message'] . (isset($result['fix']) ? ' ' . $result['fix'] : ''),
-                'source' => $ackSource, 'customerId' => $artwork->getOrder()?->getOrderCustomer()?->getCustomerId(),
-                'ipAddress' => $ip, 'acknowledgedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
-            ];
         }
         if ($missing !== []) {
-            throw new UploadException(422, 'PROBA__APPROVAL_MISSING', 'link.approval_missing', [], ['keys' => $missing]);
+            throw new UploadException(422, 'PROBA__APPROVAL_MISSING', 'link.approval_missing', [], ['keys' => array_values(array_unique($missing))]);
         }
 
-        // Aufteilung und Antworten wie im Warenkorb (Store-API 0.4); die Datei ist dieselbe für alle Zeilen
+        // Aufteilung und Antworten wie im Warenkorb (Store-API 0.4); ohne uploadId gilt die Zeile für Teil a
         $withUpload = static fn (?array $rows): ?array => $rows === null ? null
-            : array_map(static fn ($row): mixed => \is_array($row) ? ['uploadId' => $upload->getId()] + $row : $row, $rows);
+            : array_map(static fn ($row): mixed => \is_array($row) ? (\count($uploads) === 1 ? ['uploadId' => $first->getId()] + $row : $row + ['uploadId' => $first->getId()]) : $row, $rows);
         $quantity = (int) ($artwork->getTarget()['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity() ?? 1);
         $distributionRows = $distribution !== null && $distribution !== []
-            ? ArtworkInput::distribution($withUpload($distribution), [$upload->getId() => $upload], $quantity)
+            ? ArtworkInput::distribution($withUpload($distribution), $uploads, $quantity)
             : null;
-        $answerRows = $answers !== null ? ArtworkInput::answers($withUpload($answers), [$upload->getId() => $upload]) : [];
-        if (ArtworkInput::questionOpen($upload, $answerRows)) {
-            throw new UploadException(422, 'PROBA__ANSWER_MISSING', 'link.answer_missing');
+        $answerRows = $answers !== null ? ArtworkInput::answers($withUpload($answers), $uploads) : [];
+        foreach ($uploads as $upload) {
+            if (ArtworkInput::questionOpen($upload, $answerRows)) {
+                throw new UploadException(422, 'PROBA__ANSWER_MISSING', 'link.answer_missing');
+            }
         }
         if ($writes !== []) {
             $this->acknowledgementRepository->create($writes, $systemContext);
@@ -161,7 +183,7 @@ class ArtworkLinkService
 
         $customerId = $artwork->getOrder()?->getOrderCustomer()?->getCustomerId();
 
-        return $this->versions->addVersion($artwork, $upload, $source, $reason, null, false, $customerId, $systemContext, $distributionRows, $answerRows, $channel);
+        return $this->versions->addVersion($artwork, \count($uploads) > 1 ? array_values($uploads) : $first, $source, $reason, null, false, $customerId, $systemContext, $distributionRows, $answerRows, $channel);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Service\Workflow;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 
 /**
@@ -212,7 +213,7 @@ final class ApprovalRules
 
             return null;
         }
-        $hasUpload = \is_string($body['uploadId'] ?? null) && $body['uploadId'] !== '';
+        $hasUpload = VersionParts::uploadIds($body) !== null; // ab 0.9 auch uploadIds[]
         if ($hasUpload && !$canUpload) {
             return [422, 'PROBA__UPLOAD_NOT_ALLOWED', 'approval.upload_not_allowed'];
         }
