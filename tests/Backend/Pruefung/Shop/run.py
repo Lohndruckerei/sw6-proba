@@ -840,6 +840,20 @@ def test_parts():
     R.check('anderes Endformat: files.size_mismatch (error) an Teil b, nicht an a', st == 200 and qc(1).get('files.size_mismatch') == 'error' and 'files.size_mismatch' not in qc(0), (st, item))
     s('DELETE', '/checkout/cart')
 
+    # 4/4 mit Vorder- und Rückseite als zwei 1-seitigen Teilen: Seitenfrage über alle Teile, also keine Frage, Bestellung möglich
+    s2 = Store(KEY)
+    CUSTOMERS.append(s2.guest(ADMIN))
+    li2 = s2.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')
+    st, vs = s2.upload('vorderseite.pdf', pdf(148, 210, bleed=2), {'lineItemId': li2})
+    st, rs = s2.upload('rueckseite.pdf', pdf(148, 210, bleed=2), {'lineItemId': li2})
+    st, item = s2('PATCH', f'/ld-proba/cart/line-item/{li2}/artwork', {'uploadIds': [vs['id'], rs['id']], 'acknowledgements': acks(vs) + acks(rs)})
+    questions = [((u.get('pages') or {}).get('question')) for u in (item.get('uploads') or [])] if st == 200 else None
+    st2, state = s2('GET', '/ld-proba/cart/artwork')
+    R.check('4/4 mit zwei 1-seitigen Teilen: keine Seitenfrage, nicht gesperrt, canOrder',
+            st == 200 and questions == [None, None] and item.get('blocking') is False and 'Frage' not in (item.get('reminder') or '') and state.get('canOrder') is True,
+            (st, item, state.get('canOrder') if isinstance(state, dict) else state))
+    R.check('4/4 mit zwei Teilen: Bestellung möglich', order(s2) is not None)
+
     test_supplier = supplier_setup()
     CUSTOMERS.append(s.customer(ADMIN))
     li = s.mensura(FOLIE, 1000, 1000, per=2, motifs=2, datencheck='check')   # zwei Motive, je Teil eine Seite

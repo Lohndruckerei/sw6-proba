@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lohndruckerei\Proba\Service\Cart;
 
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
+use Lohndruckerei\Proba\Service\QuickCheck\PartsPages;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 
 /**
@@ -49,7 +50,10 @@ final class ArtworkInput
     }
 
     /**
-     * @param array<string, ProbaUploadEntity> $uploads
+     * Antworten auf die Seitenfrage (Store-API 0.4); bei mehreren Teilen gilt die Frage der ganzen Position
+     * (PartsPages), die Antwort gehört an Teil a, an einem anderen Teil gilt sie ebenfalls.
+     *
+     * @param array<string, ProbaUploadEntity> $uploads in Reihenfolge der Teile
      *
      * @return list<array{uploadId: string, key: string, answer: string}>
      */
@@ -58,18 +62,31 @@ final class ArtworkInput
         if (!\is_array($rows)) {
             throw UploadException::invalid('answers');
         }
+        $question = self::pagesQuestion($uploads);
+        $ids = array_map(static fn (ProbaUploadEntity $u): string => $u->getId(), array_values($uploads));
         $result = [];
         foreach ($rows as $row) {
-            $id = \is_array($row) ? ($row['uploadId'] ?? null) : null;
-            $question = \is_string($id) && isset($uploads[$id]) ? ($uploads[$id]->getAnalysis()['pages']['question'] ?? null) : null;
-            $allowed = \is_array($question) ? array_column($question['answers'] ?? [], 'key') : [];
-            if (!\is_array($question) || ($row['key'] ?? null) !== ($question['key'] ?? null) || !\in_array($row['answer'] ?? null, $allowed, true)) {
+            if (!\is_array($row) || !PartsPages::validAnswer($question, $row, $ids)) {
                 throw new UploadException(422, 'PROBA__ANSWER_INVALID', 'error.answer_invalid');
             }
-            $result[] = ['uploadId' => $id, 'key' => (string) $row['key'], 'answer' => (string) $row['answer']];
+            $result[] = ['uploadId' => (string) $row['uploadId'], 'key' => (string) $row['key'], 'answer' => (string) $row['answer']];
         }
 
         return $result;
+    }
+
+    /**
+     * Seitenfrage der Position über alle Teile (null = keine Frage).
+     *
+     * @param array<array-key, ProbaUploadEntity> $uploads in Reihenfolge der Teile
+     *
+     * @return array{uploadId: string, question: array<string, mixed>}|null
+     */
+    public static function pagesQuestion(array $uploads): ?array
+    {
+        return PartsPages::question(array_map(static fn (ProbaUploadEntity $u): array => [
+            'uploadId' => $u->getId(), 'pageCount' => $u->getPageCount(), 'pages' => $u->getAnalysis()['pages'] ?? null,
+        ], array_values($uploads)));
     }
 
     /**
@@ -84,22 +101,13 @@ final class ArtworkInput
     }
 
     /**
-     * Offene Frage zu den Seiten ohne Antwort (z. B. 4/4 gewählt, 1 Seite geliefert)?
+     * Offene Frage zu den Seiten ohne Antwort (z. B. 4/4 gewählt, 1 Seite geliefert), über alle Teile der Position.
      *
+     * @param array<array-key, ProbaUploadEntity>                         $uploads in Reihenfolge der Teile
      * @param list<array{uploadId: string, key: string, answer: string}> $answers
      */
-    public static function questionOpen(ProbaUploadEntity $upload, array $answers): bool
+    public static function questionOpen(array $uploads, array $answers): bool
     {
-        $question = $upload->getAnalysis()['pages']['question'] ?? null;
-        if (!\is_array($question)) {
-            return false;
-        }
-        foreach ($answers as $answer) {
-            if ($answer['uploadId'] === $upload->getId() && $answer['key'] === ($question['key'] ?? null)) {
-                return false;
-            }
-        }
-
-        return true;
+        return PartsPages::open(self::pagesQuestion($uploads), $answers, array_map(static fn (ProbaUploadEntity $u): string => $u->getId(), array_values($uploads)));
     }
 }
