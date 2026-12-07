@@ -59,6 +59,8 @@ class ArtworkQueryService
     public const RELEASED_DAYS = 14;
     private const MAX_LIST = 500;
     private const LOG_LIMIT = 100;
+    /** Protokoll-Aktionen, die den Beginn des aktuellen Status markieren (waitingSince) */
+    private const WAITING_ACTIONS = ['status', 'artwork.created'];
 
     /** Aktionen, die ld_proba.editor brauchen (sonst reicht ld_proba.viewer für nichts davon) */
     private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve', 'approval_request', 'approval_reminders_restart'];
@@ -191,8 +193,7 @@ class ArtworkQueryService
         $filter = \is_array($request['filter'] ?? null) ? $request['filter'] : [];
         $locale = $this->locale($context);
 
-        $criteria = $this->baseCriteria();
-        $criteria->setLimit(self::MAX_LIST);
+        $criteria = self::listCriteria($area);
         // Zahlungstor (Admin-API 0.12): angehaltene Positionen nur im Eingang (unabhängig vom Status), sonst nirgends
         $held = $this->heldIds();
         if ($area === 'eingang') {
@@ -234,7 +235,6 @@ class ArtworkQueryService
                 new ContainsFilter('files.fileName', $term),
             ]));
         }
-        $criteria->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING));
 
         $artworks = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkRepository->search($criteria, $c)->getEntities());
         $items = [];
@@ -487,6 +487,40 @@ class ArtworkQueryService
     /**
      * @param list<string>|null $ids
      */
+    /**
+     * Kriterien der Listen (Tempo): nur was der Listeneintrag braucht. Vom Protokoll nur Statuswechsel und Anlage
+     * (für waitingSince), keine Nachrichten. Höchstens MAX_LIST Positionen; in den Arbeitsbereichen die ältesten
+     * (dringendsten), im Archiv die neuesten.
+     */
+    public static function listCriteria(string $area): Criteria
+    {
+        $plan = self::listPlan($area);
+        $criteria = new Criteria();
+        foreach ($plan['associations'] as $association) {
+            $criteria->addAssociation($association);
+        }
+        $criteria->getAssociation('logs')->addFilter(new EqualsAnyFilter('action', $plan['logActions']));
+        $criteria->setLimit($plan['limit']);
+        $criteria->addSorting(new FieldSorting('createdAt', $plan['newestFirst'] ? FieldSorting::DESCENDING : FieldSorting::ASCENDING));
+
+        return $criteria;
+    }
+
+    /**
+     * Was eine Liste lädt, als reine Daten (testbar ohne Shopware).
+     *
+     * @return array{associations: list<string>, logActions: list<string>, limit: int, newestFirst: bool}
+     */
+    public static function listPlan(string $area): array
+    {
+        return [
+            'associations' => ['order.orderCustomer', 'orderLineItem', 'currentFile.checkItems', 'approvals'],
+            'logActions' => self::WAITING_ACTIONS,
+            'limit' => self::MAX_LIST,
+            'newestFirst' => $area === 'archiv',
+        ];
+    }
+
     private function baseCriteria(?array $ids = null): Criteria
     {
         $criteria = new Criteria($ids);
@@ -618,7 +652,7 @@ class ArtworkQueryService
     {
         $latest = $artwork->getCreatedAt();
         foreach ($artwork->getLogs() ?? [] as $log) {
-            if (\in_array($log->getAction(), ['status', 'artwork.created'], true) && $log->getCreatedAt() !== null && ($latest === null || $log->getCreatedAt() > $latest)) {
+            if (\in_array($log->getAction(), self::WAITING_ACTIONS, true) && $log->getCreatedAt() !== null && ($latest === null || $log->getCreatedAt() > $latest)) {
                 $latest = $log->getCreatedAt();
             }
         }
