@@ -12,6 +12,7 @@ use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
 use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -56,6 +57,8 @@ class ArtworkAccountService
         private readonly ApprovalService $approvals,
         private readonly UploadOptions $options,
         private readonly CheckProfileResolver $profiles,
+        private readonly BaseNumberService $numbers,
+        private readonly EntityRepository $approvalRepository,
     ) {
     }
 
@@ -274,9 +277,11 @@ class ArtworkAccountService
         $locale = $context->getLanguageInfo()->localeCode;
         $upload = AccountRules::upload($status, AccountRules::orderClosed($order->getStateMachineState()?->getTechnicalName()));
         $file = $artwork->getCurrentFile();
+        $baseNumber = $this->numbers->forArtwork($artwork->getOrder() !== null ? $artwork : $artwork->assign(['order' => $order]));
 
         return [
             'orderLineItemId' => $lineItemId,
+            'baseNumber' => $baseNumber,
             'position' => (int) $artwork->getOrderLineItem()?->getPosition(),
             'label' => (string) $artwork->getOrderLineItem()?->getLabel(),
             'quantity' => (int) $artwork->getOrderLineItem()?->getQuantity(),
@@ -298,7 +303,9 @@ class ArtworkAccountService
                 'source' => $file->getSource(),
                 'fileUrl' => $file->getStoragePath() !== null ? $routePrefix . '/account/line-item/' . $lineItemId . '/file' : null,
                 'pageCount' => $file->getPageCount(),
+                'parts' => VersionParts::customerView($file->getParts(), $baseNumber, $file->getVersionNumber()),
             ],
+            'versions' => $this->versionList($artwork, $baseNumber, $routePrefix, $system),
             'exchangeRequest' => $this->exchangeRequest($artwork->getId(), $system),
             'target' => [
                 'widthMm' => $target['widthMm'] ?? null,
@@ -311,6 +318,36 @@ class ArtworkAccountService
             ],
             'contactEmail' => $this->options->mail($context->getSalesChannelId()),
         ];
+    }
+
+    /**
+     * Versionshistorie (Store-API 0.9 (3)): alle Versionen, die der Kunde sehen darf, neueste zuerst (AccountRules::versions).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function versionList(ProbaArtworkEntity $artwork, string $baseNumber, string $routePrefix, Context $context): array
+    {
+        $approvals = $this->approvalRepository->search((new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artwork->getId()))
+            ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING)), $context)->getEntities();
+        $proofs = [];
+        $latest = null;
+        foreach ($approvals as $approval) {
+            $proofs[$approval->getArtworkFileId()] = true;
+            $latest ??= $approval->getArtworkFileId();
+        }
+        $files = [];
+        foreach ($this->versions->files($artwork->getId(), $context) as $file) {
+            $files[] = [
+                'id' => $file->getId(), 'versionNumber' => $file->getVersionNumber(), 'fileName' => $file->getFileName(),
+                'parts' => $file->getParts(), 'uploadedAt' => $file->getCreatedAt()?->format(\DATE_ATOM), 'source' => $file->getSource(),
+                'status' => $file->getStatus(), 'approvedAt' => $file->getApprovedAt()?->format(\DATE_ATOM), 'approvedBy' => $file->getApprovedBy(),
+                'proof' => isset($proofs[$file->getId()]),
+            ];
+        }
+
+        return AccountRules::versions($files, $artwork->getCurrentFileId(), $baseNumber, $latest,
+            $routePrefix . '/account/line-item/' . $artwork->getOrderLineItemId() . '/approval/file');
     }
 
     /**

@@ -166,6 +166,7 @@
             <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
             <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
             <argument key="$userRepository" type="service" id="user.repository"/>
+            <argument key="$approvalRepository" type="service" id="ld_proba_approval.repository"/>
         </service>
 
         <!-- Freigaben für Geschäftskunden nach Freigabe-ID (INTEGRATION.md 3.1, Partnerportal); öffentlich -->

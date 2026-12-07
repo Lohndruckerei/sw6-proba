@@ -270,6 +270,9 @@ class ArtworkVersionService
             $statusReason = 'Neue Version ' . $versionNumber . ': ' . $triage['reason'];
         }
         $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context, $userId === null ? $customerId : null);
+        if ($newStatus === ArtworkStatus::APPROVED) {
+            $this->workflow->stampApproved($artwork, 'automatic', $context); // „Kein Datencheck“ ohne Fehler
+        }
 
         $this->events($artwork, $previous, $previousStatus, $newStatus, $versionNumber, $upload, $context);
         // Tiefenprüfung bei „Mit Datencheck“ bzw. für das Druck-PDF des Mitarbeiters bei „Übernahme“ (asynchron)

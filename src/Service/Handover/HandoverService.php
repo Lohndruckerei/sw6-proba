@@ -195,6 +195,11 @@ class HandoverService
                 'userId' => $userId,
             ]], $c);
 
+            if ($file->getHandedOverAt() === null) {
+                // Admin-API 0.13: erste Übergabe dieser Version (für Auswertungen)
+                $this->artworkRepository->update([['id' => $artworkId, 'files' => [['id' => $file->getId(), 'handedOverAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]]]], $c);
+            }
+
             // Auftragsblatt (uebergabe.md 4.1): ein PDF je Übergabe, kommt mit ins Paket; Fehler halten die Übergabe nicht auf
             $files = $this->addJobSheet($handoverId, $artwork, $files, $userId, $c);
 

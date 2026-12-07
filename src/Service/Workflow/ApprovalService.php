@@ -315,6 +315,7 @@ class ApprovalService
                 'name' => $name, 'approvalText' => $text['text'], 'approvalTextHash' => $text['hash'], 'customerId' => $customerId,
             ]], $system);
             $this->workflow->setStatus($artwork, ArtworkStatus::APPROVED, 'Druckfreigabe durch den Kunden (Version ' . ($file?->getVersionNumber() ?? 1) . ')', $system, $customerId);
+            $this->workflow->stampApproved($artwork, 'customer', $system);
             $this->log($artwork, 'approval.approved', null, ['approvalId' => $approval->getId(), 'versionNumber' => $file?->getVersionNumber(), 'name' => $name,
                 'acknowledgements' => array_column($required, 'key'), 'channel' => $channel],
                 $via['approved'], null, $customerId, $system, $ip);

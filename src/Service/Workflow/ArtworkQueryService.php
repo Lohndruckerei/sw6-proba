@@ -354,9 +354,11 @@ class ArtworkQueryService
         $lineItem = $artwork->getOrderLineItem();
         $external = $artwork->getExternalChannel() !== null ? ['channel' => $artwork->getExternalChannel(), 'note' => $artwork->getExternalNote()] : null;
 
+        $baseNumber = $this->numbers->forArtwork($artwork);
+
         return [
             'artworkId' => $artwork->getId(),
-            'baseNumber' => $this->numbers->forArtwork($artwork),
+            'baseNumber' => $baseNumber,
             'status' => $artwork->getStatus(),
             'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
             'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),
@@ -392,7 +394,7 @@ class ArtworkQueryService
                 'stoppedAt' => $artwork->getRemindersStoppedAt()?->format(\DATE_ATOM),
             ],
             'currentVersionId' => $artwork->getCurrentFileId(),
-            'files' => array_map(fn (ProbaArtworkFileEntity $f): array => $this->file($f, $users, $customerName), $files),
+            'files' => array_map(fn (ProbaArtworkFileEntity $f): array => $this->file($f, $users, $customerName, $baseNumber), $files),
             'checklist' => $checklist,
             'checklistSummary' => ArtworkStatusProvider::toArray($artwork->assign(['currentFile' => $current]))['checklist'],
             'acknowledgements' => $acknowledgements,
@@ -804,8 +806,9 @@ class ArtworkQueryService
      *
      * @return array<string, mixed>
      */
-    private function file(ProbaArtworkFileEntity $file, array $users, string $customerName): array
+    private function file(ProbaArtworkFileEntity $file, array $users, string $customerName, string $baseNumber): array
     {
+        $fileUrl = '/api/_action/ld-proba/artwork-file/' . $file->getId() . '/file';
         $analysis = $file->getAnalysis() ?? [];
         $uploadedBy = match ($file->getSource()) {
             ArtworkFileSource::STAFF => $file->getUserId() !== null ? ($users[$file->getUserId()] ?? null) : null,
@@ -819,6 +822,8 @@ class ArtworkQueryService
             'source' => $file->getSource(),
             'uploadedBy' => $uploadedBy,
             'fileName' => $file->getFileName(),
+            'internalName' => ArtworkNaming::internalName($baseNumber, $file->getVersionNumber()), // Admin-API 0.13
+            'parts' => VersionParts::adminView($file->getParts(), $baseNumber, $file->getVersionNumber(), $fileUrl),
             'size' => $file->getSize(),
             'type' => $file->getType() ?? 'other',
             'sha256' => $file->getSha256(),
@@ -834,7 +839,10 @@ class ArtworkQueryService
             'note' => $file->getNote(),
             'createdAt' => $file->getCreatedAt()?->format(\DATE_ATOM),
             'supersededAt' => $file->getSupersededAt()?->format(\DATE_ATOM),
-            'fileUrl' => '/api/_action/ld-proba/artwork-file/' . $file->getId() . '/file',
+            'checkedAt' => $file->getCheckedAt()?->format(\DATE_ATOM),
+            'approvedAt' => $file->getApprovedAt()?->format(\DATE_ATOM),
+            'handedOverAt' => $file->getHandedOverAt()?->format(\DATE_ATOM),
+            'fileUrl' => $fileUrl,
             'preview' => QuickCheckService::preview($file->getType() ?? 'other'),
         ];
     }
