@@ -1,3 +1,5 @@
+// Stile von Proba erst mit den Proba-Seiten laden (eigene CSS-Datei beim Nachladen); fremde Admin-Seiten bleiben schlank.
+import '../../proba.scss';
 import { openWorkspaceWindow } from '../../../../ld-admin-design/workspace';
 import { apiError, probaApi } from '../../api';
 import { AREA_NAMES, CHECK_PROFILE_ROUTE, DEFAULT_AREA, MESSAGE_BLOCK_ROUTE, WORKSPACE_ROUTE } from '../../constants';

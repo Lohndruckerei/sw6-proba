@@ -1,3 +1,5 @@
+// Stile von Proba erst mit den Proba-Seiten laden (eigene CSS-Datei beim Nachladen); fremde Admin-Seiten bleiben schlank.
+import '../../proba.scss';
 import { mensuraNames, normalizeManualItems, profileRepository } from '../../check-profiles';
 
 const { Criteria } = Shopware.Data;
