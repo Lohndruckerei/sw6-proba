@@ -5,7 +5,7 @@
  * Stand mit ldProba:linkArtwork); die Freigabe im Konto nutzt die Bausteine der Freigabeseite (approval.plugin.js).
  */
 import { esc } from './render.js';
-import { attachBlocker as linkAttachBlocker } from './link.js';
+import { attachBlocker as linkAttachBlocker, fileFields } from './link.js';
 
 /** Ereignis nach einer Entscheidung über den Korrekturabzug im Konto: detail { orderLineItemId, approval } */
 export const PROBA_ACCOUNT_APPROVAL_DECIDED = 'ldProba:accountApprovalDecided';
@@ -27,13 +27,12 @@ export function attachBlocker(item, artwork) {
 
 /** Body für POST /ld-proba/account/line-item/{id}/attach (Vertrag 0.7: currentVersionId Pflicht, null ohne Datei). */
 export function attachPayload(item, artwork) {
-    const uploadId = artwork.uploadIds[0];
+    // ab 0.9: mehrere Dateien als uploadIds[] (fileFields aus link.js, gleich für alle attach-Wege)
+    const { uploadId, uploadIds, ...rest } = fileFields(artwork);
     return {
-        uploadId,
+        ...(uploadIds ? { uploadIds } : { uploadId }),
         currentVersionId: item?.currentFile?.versionId ?? null,
-        acknowledgements: (artwork.acknowledgements || []).filter((a) => a.uploadId === uploadId).map((a) => ({ key: a.key })),
-        ...(artwork.distribution?.length ? { distribution: artwork.distribution } : {}),
-        ...(artwork.answers?.length ? { answers: artwork.answers } : {}),
+        ...rest,
     };
 }
 
@@ -85,15 +84,76 @@ export function renderMessage(item, { t, locale }) {
         </div>`;
 }
 
-/** Aktuelle Datei mit Version und Herunterladen (Q40). */
-export function renderFile(item, { t, locale, storefrontUrl = '' }) {
+/**
+ * Teile einer zusammengeführten Version (Store-API 0.9, p25-1 a): „Datei A: vorderseite.pdf (1 Seite)“. Nur der eigene
+ * Dateiname des Kunden – `internalName` erscheint im Shop nie (p24-1 b, nur Partnerportal).
+ */
+export function renderParts(parts, { t }) {
+    if (!Array.isArray(parts) || parts.length < 2) return '';
+    const rows = parts.map((p) => {
+        const pages = Number.isInteger(p.pageCount) ? ` (${t(p.pageCount === 1 ? 'account.partPage' : 'account.partPages', { count: p.pageCount })})` : '';
+        return `<li>${esc(t('account.part', { part: String(p.key || '').toUpperCase(), name: p.fileName }))}${esc(pages)}</li>`;
+    }).join('');
+    return `<div class="lp-account__parts"><p class="lp-account__parts-title">${esc(t('account.partsMerged', { count: parts.length }))}</p><ul>${rows}</ul></div>`;
+}
+
+/** Aktuelle Datei mit Version und Herunterladen (Q40), ab 0.9 mit ihren Teilen. */
+export function renderFile(item, ctx) {
+    const { t, locale, storefrontUrl = '' } = ctx;
     const f = item.currentFile;
     if (!f) return `<p class="lp-account__file is-none">${esc(t('account.noFile'))}</p>`;
     const source = f.source === 'staff' ? ` · ${t('account.sourceStaff')}` : f.source === 'reorder' ? ` · ${t('account.sourceReorder')}` : '';
     const url = withBase(f.fileUrl, storefrontUrl);
     const name = url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(f.fileName)}</a>` : esc(f.fileName);
     return `<p class="lp-account__file">${esc(t('account.currentFile', { version: f.versionNumber }))}: ${name} `
-        + `<span class="lp-account__meta">(${esc(t('account.uploadedAt', { date: fmtDate(f.uploadedAt, locale) }))}${esc(source)})</span></p>`;
+        + `<span class="lp-account__meta">(${esc(t('account.uploadedAt', { date: fmtDate(f.uploadedAt, locale) }))}${esc(source)})</span></p>`
+        + renderParts(f.parts, ctx);
+}
+
+/** Grundnummer „Bestellnummer - Position“ (Store-API 0.9) mit Hinweis, wofür sie gut ist. */
+export function renderBaseNumber(item, { t }) {
+    if (!item?.baseNumber) return '';
+    return `<p class="lp-account__base"><span class="lp-account__label-inline">${esc(t('account.baseNumber'))}</span> `
+        + `<strong>${esc(item.baseNumber)}</strong><span class="lp-account__base-hint"> – ${esc(t('account.baseNumberHint'))}</span></p>`;
+}
+
+const VERSION_STATE_ICON = { current: '●', replaced: '○', requested: '…', declined: '✕' };
+
+/** Versionen neueste zuerst (Server liefert so; zur Sicherheit nach Nummer sortiert). */
+export function sortedVersions(versions) {
+    return (Array.isArray(versions) ? [...versions] : []).sort((a, b) => (b.versionNumber || 0) - (a.versionNumber || 0));
+}
+
+/**
+ * Versionsliste der Position (Store-API 0.9 (3)): je Version Kunden-Dateiname, Datum, Herkunft, Stand und Freigabe;
+ * eingeklappt, damit die aktuelle Datei oben bleibt. Kein interner Name im Shop (p24-1 b).
+ */
+export function renderVersions(item, ctx) {
+    const { t, locale, storefrontUrl = '' } = ctx;
+    const list = sortedVersions(item?.versions);
+    if (!list.length) return '';
+    const rows = list.map((v) => {
+        const names = Array.isArray(v.parts) && v.parts.length > 1 ? v.parts.map((p) => p.fileName).join(' + ') : v.fileName;
+        const facts = [
+            t('account.uploadedAt', { date: fmtDate(v.uploadedAt, locale) }),
+            t(`account.versions.source.${v.source}`),
+        ];
+        const approved = v.approved
+            ? `<span class="lp-account__version-approved"><span aria-hidden="true">✓</span> ${esc(t('account.versions.approved', { date: v.approvedAt ? fmtDate(v.approvedAt, locale) : '' }).trim())}${v.approvedBy ? ` ${esc(t(`account.versions.approvedBy.${v.approvedBy}`))}` : ''}</span>`
+            : `<span class="lp-account__version-open">${esc(t('account.versions.notApproved'))}</span>`;
+        const proof = v.proofUrl ? ` · <a href="${esc(withBase(v.proofUrl, storefrontUrl))}" target="_blank" rel="noopener">${esc(t('account.versions.proof'))}</a>` : '';
+        return `<li class="lp-account__version is-${esc(v.state)}">
+                <p class="lp-account__version-head"><strong>${esc(t('account.versions.label', { version: v.versionNumber }))}</strong> · ${esc(names)}</p>
+                <p class="lp-account__version-meta">${esc(facts.join(' · '))}</p>
+                <p class="lp-account__version-state"><span aria-hidden="true">${VERSION_STATE_ICON[v.state] || ''}</span> ${esc(t(`account.versions.state.${v.state}`))} · ${approved}${proof}</p>
+            </li>`;
+    }).join('');
+    return `
+        <details class="lp-account__versions">
+            <summary>${esc(t('account.versions.title', { count: list.length }))}</summary>
+            <p class="lp-account__hint">${esc(t('account.versions.hint'))}</p>
+            <ul class="lp-account__version-list">${rows}</ul>
+        </details>`;
 }
 
 /** Nachbestellung mit übernommenen Druckdaten (Store-API 0.7.2, Q49): deutlicher Hinweis mit Quelle und Dateiname. */
@@ -145,9 +205,11 @@ export function renderLine(item, ctx, open = false) {
             <p class="lp-account__title">${esc(ctx.t('account.title'))}</p>
             ${renderStatus(item, ctx)}
         </div>
+        ${renderBaseNumber(item, ctx)}
         ${renderReuse(item, ctx)}
         ${renderMessage(item, ctx)}
         ${renderFile(item, ctx)}
+        ${renderVersions(item, ctx)}
         ${renderExchange(item, ctx)}
         ${renderNotes(item, ctx)}
         ${renderActions(item, ctx, open)}`;

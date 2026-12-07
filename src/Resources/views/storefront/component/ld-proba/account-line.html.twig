@@ -10,7 +10,8 @@
     'answerByMail', 'answerSubject', 'noFile', 'currentFile', 'uploadedAt', 'sourceStaff', 'sourceReorder', 'reuse.title', 'reuse.text', 'reuse.changed', 'exchange.open',
     'exchange.accepted', 'exchange.declined', 'blocked.in_work', 'blocked.awaiting_approval', 'blocked.order_closed',
     'approvedUploadNote', 'openApproval', 'openUpload', 'openFirstUpload', 'openExchange', 'send', 'sendExchange', 'sendHint',
-    'sending', 'sendError', 'sent', 'sentExchange', 'error.outdated', 'error.notAllowed'] %}
+    'sending', 'sendError', 'sent', 'sentExchange', 'error.outdated', 'error.notAllowed',
+    'baseNumber', 'baseNumberHint', 'part', 'partPage', 'partPages', 'partsMerged', 'versions.title', 'versions.hint', 'versions.label', 'versions.source.customer', 'versions.source.staff', 'versions.source.link', 'versions.source.portal', 'versions.source.reorder', 'versions.state.current', 'versions.state.replaced', 'versions.state.requested', 'versions.state.declined', 'versions.approved', 'versions.approvedBy.customer', 'versions.approvedBy.staff', 'versions.approvedBy.automatic', 'versions.notApproved', 'versions.proof'] %}
 {% set lpAccountTexts = {} %}
 {% for key in lpAccountKeys %}
     {% set lpAccountTexts = lpAccountTexts|merge({ ('account.' ~ key): ('ldProba.account.' ~ key)|trans }) %}
