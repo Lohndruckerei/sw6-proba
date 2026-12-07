@@ -1,4 +1,4 @@
-import{T as r}from"./ld-proba-byKTECj7.js";const o={template:`
+import{T as r}from"./ld-proba-DHDDDVZS.js";const o={template:`
 <lp-chip
     :label="label"
     :color="config.color"
