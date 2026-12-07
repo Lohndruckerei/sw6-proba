@@ -18,6 +18,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
@@ -172,6 +173,7 @@ class OrderArtworkService
         $reorderReuse = $origin !== null && $origin['artwork'] === ReuseRules::REUSE && $uploads === [];
 
         $artworkId = Uuid::randomHex();
+        $baseNumber = BaseNumberService::fromOrder($order, $lineItem); // „270001 - 1“ (Nummernschema, Store-API 0.9)
         $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
         $customerId = $context->getCustomer()?->getId() ?? $order->getOrderCustomer()?->getCustomerId();
 
@@ -210,6 +212,7 @@ class OrderArtworkService
             'id' => $artworkId,
             'orderId' => $order->getId(),
             'orderLineItemId' => $lineItem->getId(),
+            'baseNumber' => $baseNumber,
             'status' => $status,
             'delivery' => $artwork['delivery'],
             'externalChannel' => \is_array($artwork['external']) ? ($artwork['external']['channel'] ?? null) : null,
@@ -249,6 +252,7 @@ class OrderArtworkService
 
         return [
             'id' => $artworkId,
+            'baseNumber' => $baseNumber,
             'status' => $status,
             'delivery' => $artwork['delivery'],
             'lineItemId' => $lineItem->getId(),

@@ -21,6 +21,8 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
@@ -77,6 +79,7 @@ class ArtworkQueryService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly Connection $connection,
         private readonly HandoverService $handovers,
+        private readonly BaseNumberService $numbers,
         /** Ordo (lose, on-invalid="null"): vorhanden = Ordo legt Kundenservice-Aufgaben selbst an (Q47) */
         private readonly ?object $ordo = null,
     ) {
@@ -233,6 +236,8 @@ class ArtworkQueryService
                 new ContainsFilter('order.orderCustomer.company', $term),
                 new ContainsFilter('order.orderCustomer.email', $term),
                 new ContainsFilter('files.fileName', $term),
+                new ContainsFilter('baseNumber', $term),
+                ...self::baseNumberFilters($term),
             ]));
         }
 
@@ -257,6 +262,24 @@ class ArtworkQueryService
     }
 
     private const RANK = [CustomerServiceRules::URGENCY => -1, 'overdue' => 0, 'today' => 1, 'normal' => 2];
+
+    /**
+     * Suche nach der Grundnummer (Admin-API 0.13): „270001-1“, „270001 1“, „FG_270001 - 1-2“, „270001 - 1-2_a“ finden
+     * „270001 - 1“; ohne Position die Bestellnummer (ArtworkNaming::searchCandidates).
+     *
+     * @return list<EqualsFilter|ContainsFilter>
+     */
+    private static function baseNumberFilters(string $term): array
+    {
+        $filters = [];
+        foreach (ArtworkNaming::searchCandidates($term) as $candidate) {
+            $filters[] = $candidate['position'] !== null
+                ? new EqualsFilter('baseNumber', $candidate['baseNumber'])
+                : new ContainsFilter('order.orderNumber', $candidate['orderNumber']);
+        }
+
+        return $filters;
+    }
 
     /**
      * Akte einer Position (Vertrag admin-artwork.schema.json).
@@ -332,6 +355,7 @@ class ArtworkQueryService
 
         return [
             'artworkId' => $artwork->getId(),
+            'baseNumber' => $this->numbers->forArtwork($artwork),
             'status' => $artwork->getStatus(),
             'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
             'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),
@@ -606,6 +630,7 @@ class ArtworkQueryService
 
         return [
             'artworkId' => $artwork->getId(),
+            'baseNumber' => $this->numbers->forArtwork($artwork),
             'status' => $artwork->getStatus(),
             'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
             'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),

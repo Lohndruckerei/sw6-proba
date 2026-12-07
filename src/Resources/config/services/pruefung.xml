@@ -258,6 +258,9 @@
 
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
+        <!-- Nummernschema (Store-API 0.9): Grundnummer an der Akte und in allen Ereignissen proba.artwork.* -->
+        <service id="Lohndruckerei\Proba\Service\Naming\BaseNumberService"/>
+        <service id="Lohndruckerei\Proba\Subscriber\ArtworkNumberSubscriber"/>
         <!-- Druckdaten an der Lieferantenbestellung des LieferLotse (uebergabe.md 1.7), lose über Ereignisnamen -->
         <service id="Lohndruckerei\Proba\Subscriber\SupplierOrderSubscriber"/>
 

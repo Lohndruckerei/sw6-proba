@@ -34,9 +34,19 @@ abstract class AbstractArtworkFlowEvent extends Event implements FlowEventAware,
      */
     public function __construct(
         protected readonly OrderEntity $order,
-        protected readonly array $artwork,
+        protected array $artwork,
         protected readonly Context $context,
     ) {
+    }
+
+    /**
+     * Fehlende Werte ergänzen (z. B. `baseNumber`, Nummernschema ab 0.9, ArtworkNumberSubscriber); vorhandene bleiben.
+     *
+     * @param array<string, mixed> $values
+     */
+    public function addArtworkValues(array $values): void
+    {
+        $this->artwork += $values;
     }
 
     public static function getAvailableData(): EventDataCollection
