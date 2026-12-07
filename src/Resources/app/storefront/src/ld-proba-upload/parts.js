@@ -239,6 +239,22 @@ export function needsPartsDistribution(pages, rows) {
     return !!pages && (pages.mode === 'even' || pages.mode === 'manual') && (rows || []).length > 1;
 }
 
+/**
+ * Antwort auf die Seitenfrage über alle Teile (Gesamt-`pages`): hängt an Teil a (`uploadIds[0]`), Form wie bisher
+ * { uploadId, key, answer }; leer ohne Frage oder Antwort.
+ */
+export function partsAnswersPayload(firstUploadId, pages, answer) {
+    const key = pages?.question?.key;
+    return firstUploadId && key && answer ? [{ uploadId: firstUploadId, key, answer }] : [];
+}
+
+/** Gespeicherte Antwort auf die Gesamtfrage (an Teil a) oder null. */
+export function savedPartsAnswer(firstUploadId, pages, answers = []) {
+    const key = pages?.question?.key;
+    if (!key) return null;
+    return (answers || []).find((a) => a.uploadId === firstUploadId && a.key === key)?.answer || null;
+}
+
 /** Body-Teil für PATCH/attach: je Teil und Seite des Teils. */
 export function partsDistributionPayload(rows) {
     return (rows || []).map((r) => ({ uploadId: r.uploadId, page: r.page, quantity: r.quantity || 0 }));

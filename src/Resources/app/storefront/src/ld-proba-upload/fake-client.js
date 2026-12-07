@@ -278,11 +278,11 @@ export class FakeClient {
         for (const u of uploads) {
             const open = u.quickCheck.results.filter((r) => r.customerApproval && !forPart(acknowledgements, u).some((a) => a.key === r.key));
             if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
-            // Vertrag 0.4: offene Frage zur Rückseite
-            const q = u.pages?.question;
-            if (q && !forPart(answers, u).some((a) => a.key === q.key)) {
-                throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
-            }
+        }
+        // Vertrag 0.4: offene Frage zur Rückseite; mehrere Dateien: Gesamtfrage, Antwort an Teil a (ohne uploadId gilt Teil a)
+        const q = fakeQuestion(uploads);
+        if (q && !forPart(answers, uploads[0]).some((a) => a.key === q.key)) {
+            throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
         }
         return uploads;
     }
@@ -440,8 +440,7 @@ export class FakeClient {
         // Andere Bausteine der Seite haben eigene Fake-Clients: gemeinsamen Speicher neu lesen
         this.load();
         const items = Object.entries(this.loadLineItems()).map(([id, a]) => this.cartItem(id, a));
-        const blocks = (i) => i.state === 'choice_missing' || i.state === 'approval_missing'
-            || (i.reminder && i.uploads.some((u) => u.pages?.question || u.cutContour?.status === 'choose'));
+        const blocks = (i) => i.blocking || (i.reminder && i.uploads.some((u) => u.cutContour?.status === 'choose'));
         return { canOrder: !items.some(blocks), items };
     }
 
@@ -456,7 +455,9 @@ export class FakeClient {
         const acks = artwork.acknowledgements || [];
         const openApprovals = uploads.flatMap((u) => u.quickCheck.results.filter((r) => r.customerApproval && !acks.some((a) => a.uploadId === u.id && a.key === r.key))
             .map((r) => ({ uploadId: u.id, key: r.key, message: r.message })));
-        const question = uploads.find((u) => u.pages?.question && !(artwork.answers || []).some((a) => a.uploadId === u.id));
+        // Mehrere Dateien (0.9): eine Frage über alle Teile, Antwort an Teil a
+        const q = fakeQuestion(uploads);
+        const question = q && !(artwork.answers || []).some((a) => a.uploadId === uploads[0].id && a.key === q.key) ? { pages: { question: q } } : null;
         const contour = uploads.some((u) => u.cutContour?.status === 'choose') && !artwork.cutContourColor;
         const worst = uploads.map((u) => u.quickCheck.status).includes('error') ? 'upload_error' : uploads.some((u) => u.quickCheck.status === 'warning') ? 'upload_warning' : 'upload_ok';
         let state = 'choice_missing';
@@ -469,6 +470,7 @@ export class FakeClient {
         else if (contour) reminder = 'Bitte wählen Sie, welche Volltonfarbe Ihre Schneidlinie ist.';
         return {
             lineItemId, requiresArtwork: true, artwork: structuredClone(artwork), state, uploads, openApprovals, reminder,
+            blocking: state === 'choice_missing' || state === 'approval_missing' || (delivery === 'upload' && !!question && !openApprovals.length),
             parts: uploads.length > 1 ? fakeParts(uploads).map((p, i) => ({ ...p, uploadId: uploads[i].id })) : null,
             deliveryNote: later ? 'Der Liefertermin gilt ab Eingang der Druckdaten.' : null,
         };
@@ -572,4 +574,10 @@ export function fakePages(uploads, target = null) {
     const count = sides === 2 ? Math.floor(total / 2) : total;
     if (count > 0 && quantity % count === 0) return { ...pages, mode: 'even', suggestion: front.map((u) => ({ ...u, quantity: quantity / count })) };
     return { ...pages, mode: 'manual' };
+}
+
+/** Frage zu den Seiten: eine Datei wie im Beispielfall, mehrere über alle Teile (fakePages) – null ohne Frage. */
+export function fakeQuestion(uploads) {
+    if ((uploads || []).length > 1) return fakePages(uploads).question || null;
+    return uploads?.[0]?.pages?.question || null;
 }

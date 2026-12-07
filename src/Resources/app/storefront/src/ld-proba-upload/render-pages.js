@@ -83,17 +83,23 @@ function renderQuestion(entry, ctx) {
 export function renderPages(entry, ctx) {
     if (entry.status !== 'done' || !entry.upload?.pages || ctx.pagesDisabled) return '';
     const parts = [];
+    // Mehrere Dateien: Seitenfrage und Aufteilung gelten für die ganze Position (renderPartsDistribution), nicht je Datei
+    if (ctx.multiPart) return '';
     if (pagesQuestion(entry.upload.pages)) parts.push(renderQuestion(entry, ctx));
-    // Mehrere Dateien: die Aufteilung gilt für die ganze Position (renderPartsDistribution), nicht je Datei
-    if (!ctx.multiPart && needsDistribution(entry.upload.pages)) parts.push(renderDistribution(entry, ctx));
+    if (needsDistribution(entry.upload.pages)) parts.push(renderDistribution(entry, ctx));
     return parts.join('');
 }
 
 /**
- * Aufteilung über alle Teile einer Position (Store-API 0.9): `dist` = { id, pages, distRows, distSaved, distDirty }
- * aus upload.plugin.js; leer, wenn keine Aufteilung nötig ist.
+ * Seitenfrage und Aufteilung über alle Teile einer Position (Store-API 0.9, Entscheidung Hauptsitzung 2026-12-07:
+ * Gesamtseiten aus /quick-check über alle uploadIds). `dist` = { id, pages, distRows, distSaved, distDirty, answer }
+ * aus upload.plugin.js; leer, wenn es nichts zu fragen und nichts aufzuteilen gibt.
  */
 export function renderPartsDistribution(dist, ctx) {
-    if (!dist?.pages || ctx.pagesDisabled || !needsPartsDistribution(dist.pages, dist.distRows)) return '';
-    return `<div class="lp-parts__pages">${renderDistribution({ id: dist.id, parts: true, upload: { pages: dist.pages }, distRows: dist.distRows, distSaved: dist.distSaved, distDirty: dist.distDirty }, ctx)}</div>`;
+    if (!dist?.pages || ctx.pagesDisabled) return '';
+    const owner = { id: dist.id, parts: true, upload: { pages: dist.pages }, distRows: dist.distRows, distSaved: dist.distSaved, distDirty: dist.distDirty, answer: dist.answer || null };
+    const html = [];
+    if (pagesQuestion(dist.pages)) html.push(renderQuestion(owner, ctx));
+    if (needsPartsDistribution(dist.pages, dist.distRows)) html.push(renderDistribution(owner, ctx));
+    return html.length ? `<div class="lp-parts__pages">${html.join('')}</div>` : '';
 }

@@ -46,7 +46,7 @@ import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset, renderReuse, renderReuseFallback } from './render-delivery.js';
 import { reuseFallbackReminder, reuseOf } from './reuse.js';
-import { addFiles, applySizeCheck, maxFilesOf, moveEntry, partErrorKey, partOf, partsDistributionPayload, partsDistributionRows, partsOf, serverSizeResults, uploadsInPartOrder } from './parts.js';
+import { addFiles, applySizeCheck, maxFilesOf, moveEntry, partErrorKey, partOf, partsDistributionPayload, partsDistributionRows, partsOf, serverSizeResults, uploadsInPartOrder, partsAnswersPayload, savedPartsAnswer } from './parts.js';
 import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
 import { distributionPayload, distributionStatus, parseQuantity } from './distribution.js';
 import { renderPartsDistribution, sumText } from './render-pages.js';
@@ -308,7 +308,14 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const ids = this.doneEntries().map((e) => e.upload.id);
         const fits = saved.length > 0 && ids.every((id) => saved.some((r) => r.uploadId === id)) && saved.every((r) => ids.includes(r.uploadId));
         const distRows = partsDistributionRows(this.entries, pages, fits ? saved : []);
-        this.partsDist = { id: PARTS_ID, pages, distRows, distSaved: fits ? distRows : null, distDirty: false };
+        // Seitenfrage über alle Teile, Antwort an Teil a: gespeichert (Neuladen) bzw. bisherige, solange Frage und Teil a gleich sind
+        const first = ids[0];
+        const prev = this.partsDist;
+        const savedAnswers = this.savedPartsAnswers;
+        this.savedPartsAnswers = null;
+        const answer = savedAnswers ? savedPartsAnswer(first, pages, savedAnswers)
+            : (prev?.answer && prev.firstUploadId === first && prev.pages?.question?.key === pages.question?.key ? prev.answer : null);
+        this.partsDist = { id: PARTS_ID, pages, distRows, distSaved: fits ? distRows : null, distDirty: false, answer, firstUploadId: first };
     }
 
     /** Nach jeder Änderung der Teile (fertig, entfernt, sortiert): Gesamtseiten neu holen bzw. Aufteilung der Teile lösen. */
@@ -437,7 +444,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             } else {
                 this.resumeStore.clear(this.resumeKey);
             }
-            if (uploaded.length > 1) this.savedPartsDistribution = a.distribution || [];
+            if (uploaded.length > 1) {
+                this.savedPartsDistribution = a.distribution || [];
+                this.savedPartsAnswers = a.answers || [];
+            }
             this.renderList();
             this.changed();
             if (uploaded.length > 1) this.refreshParts();
@@ -678,10 +688,22 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const distribution = this.doneEntries().length > 1
             ? (this.partsDist?.distSaved ? partsDistributionPayload(this.partsDist.distSaved) : [])
             : this.entries.filter((e) => e.status === 'done' && e.distSaved).flatMap((e) => distributionPayload(e.upload.id, e.distSaved));
-        const answers = answersPayload(this.entries);
+        const answers = this.answersNow();
         const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
         const color = done ? savedContour(done.upload, done.contour) : null;
         return { ...(distribution.length ? { distribution } : {}), ...(answers.length ? { answers } : {}), ...(color ? { cutContourColor: color } : {}) };
+    }
+
+    /** Antworten für den Payload: eine Datei je Datei, mehrere Dateien die Gesamtfrage an Teil a (Store-API 0.9). */
+    answersNow() {
+        if (this.doneEntries().length > 1) return this.partsDist ? partsAnswersPayload(this.partsDist.firstUploadId, this.partsDist.pages, this.partsDist.answer) : [];
+        return answersPayload(this.entries);
+    }
+
+    /** Ist eine Frage zu den Seiten offen? (bei mehreren Dateien die Gesamtfrage) */
+    questionOpen() {
+        if (this.doneEntries().length > 1) return !!(this.partsDist?.pages?.question && !this.partsDist.answer);
+        return this.entries.some((e) => e.status === 'done' && e.upload?.pages?.question && !e.answer);
     }
 
     /** Konturfarbe wählen (F8) und speichern; „keine davon“ speichert nichts und zeigt den Hinweis auf eine neue Datei. */
@@ -764,19 +786,21 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
 
     /** Antwort auf die Frage zu den Seiten speichern (im Konfigurator mit „In den Warenkorb“). */
     async answer(id, value, focusId) {
-        const entry = this.entries.find((e) => e.id === id);
+        const entry = this.distOwner(id);
         if (!entry) return;
         const before = entry.answer;
-        this.setEntry(id, { answer: value }, true);
+        this.setDist(id, { answer: value });
+        this.renderList();
         document.getElementById(focusId)?.focus();
         if (value === 'upload_more') this.announce(this.t('pages.uploadMore'));
         const lineItemId = this.options.target?.lineItemId;
         if (lineItemId) {
             try {
-                const item = await this.client.updateLineItemArtwork(lineItemId, { answers: answersPayload(this.entries) });
+                const item = await this.client.updateLineItemArtwork(lineItemId, { answers: this.answersNow() });
                 document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
             } catch (err) {
-                this.setEntry(id, { answer: before }, true);
+                this.setDist(id, { answer: before });
+                this.renderList();
                 this.notice(err?.errors?.[0]?.detail || this.t('pages.saveError'));
                 return;
             }
@@ -1008,7 +1032,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 // Store-API 0.9: bei mehreren Dateien je Teil (uploadId + Seite des Teils)
                 distributionRows: pages.distribution || [],
                 answerRows: pages.answers || [],
-                questionOpen: this.entries.some((e) => e.status === 'done' && e.upload?.pages?.question && !e.answer),
+                questionOpen: this.questionOpen(),
             } }));
         }
         if (this.inConfigurator) {

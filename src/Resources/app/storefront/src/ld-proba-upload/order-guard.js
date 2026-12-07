@@ -11,9 +11,18 @@
  *         other (Backend meldet canOrder: false ohne erkennbaren Grund).
  */
 
-/** Offene Fragen zu den Seiten (pages.question) ohne Antwort in artwork.answers. */
+/**
+ * Offene Fragen zu den Seiten (pages.question) ohne Antwort in artwork.answers.
+ * Mehrere Dateien (Store-API 0.9, `parts`): Die Frage gilt für die Gesamtseiten und ist nur dem Backend bekannt; die
+ * Fragen der einzelnen Uploads zählen nicht. Offen ist sie, wenn das Backend die Position mit einem Upload-Stand sperrt
+ * (blocking gibt es dort sonst nur bei fehlendem Lieferweg oder offener Bestätigung), Antwort an Teil a.
+ */
 export function openQuestions(item) {
     const answers = item?.artwork?.answers || [];
+    if (Array.isArray(item?.parts) && item.parts.length > 1) {
+        const open = item.blocking === true && ['upload_ok', 'upload_warning', 'upload_error'].includes(item.state);
+        return open ? [{ uploadId: item.parts[0].uploadId, key: null, text: item.reminder || '' }] : [];
+    }
     return (item?.uploads || []).filter((u) => u.pages?.question)
         .filter((u) => !answers.some((a) => a.uploadId === u.id && a.key === u.pages.question.key))
         .map((u) => ({ uploadId: u.id, key: u.pages.question.key, text: u.pages.question.text }));

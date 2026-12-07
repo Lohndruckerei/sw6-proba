@@ -158,3 +158,57 @@ test('Testbetrieb: attach-Wege nehmen uploadIds[], Konto legt Version mit Teilen
     assert.equal(next.versions[0].state, 'requested');
     assert.deepEqual(next.versions[0].parts.map((p) => p.fileName), ['vorne.pdf', 'hinten.pdf']);
 });
+
+// Entscheidung Hauptsitzung 2026-12-07: Seitenfrage bei mehreren Teilen über die Gesamtseiten, Antwort an Teil a
+const P = await import(join(SRC, 'parts.js'));
+const RP = await import(join(SRC, 'render-pages.js'));
+const OG = await import(join(SRC, 'order-guard.js'));
+
+test('Gesamtfrage: Antwort an Teil a in der bisherigen Form { uploadId, key, answer }', () => {
+    const pages = { question: { key: 'pages.sides', text: 'Rückseite?', answers: [{ key: 'back_blank', label: 'leer' }] } };
+    assert.deepEqual(P.partsAnswersPayload('u1', pages, 'back_blank'), [{ uploadId: 'u1', key: 'pages.sides', answer: 'back_blank' }]);
+    assert.deepEqual(P.partsAnswersPayload('u1', pages, null), []);
+    assert.deepEqual(P.partsAnswersPayload('u1', { question: null }, 'back_blank'), []);
+    const saved = [{ uploadId: 'u2', key: 'pages.sides', answer: 'back_same' }, { uploadId: 'u1', key: 'pages.sides', answer: 'back_blank' }];
+    assert.equal(P.savedPartsAnswer('u1', pages, saved), 'back_blank');
+    assert.equal(P.savedPartsAnswer('u2', { question: null }, saved), null);
+});
+
+test('Anzeige: bei mehreren Teilen keine Frage je Datei, sondern eine für die Position', () => {
+    const t = R.translator({});
+    const q = { key: 'pages.sides', text: 'Rückseite fehlt?', answers: [{ key: 'back_blank', label: 'leer' }] };
+    const entry = { id: 'x', status: 'done', upload: { pages: { mode: 'ask', question: q } } };
+    assert.match(RP.renderPages(entry, { t }), /Rückseite fehlt\?/);
+    assert.equal(RP.renderPages(entry, { t, multiPart: true }), '');
+    const html = RP.renderPartsDistribution({ id: 'lp-parts', pages: { mode: 'ask', question: q }, distRows: [], answer: 'back_blank' }, { t });
+    assert.match(html, /data-lp-answer="lp-parts"[^>]*checked/);
+    assert.equal(RP.renderPartsDistribution({ id: 'lp-parts', pages: { mode: 'match', question: null }, distRows: [] }, { t }), '');
+});
+
+test('Bestellsperre: bei mehreren Teilen zählt nicht die Frage der einzelnen Uploads', () => {
+    const uploads = [{ id: 'u1', pages: { question: { key: 'pages.sides', text: 'Rückseite?' } } }, { id: 'u2', pages: { question: { key: 'pages.sides' } } }];
+    const parts = [{ uploadId: 'u1', key: 'a' }, { uploadId: 'u2', key: 'b' }];
+    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_ok', blocking: false, uploads, parts, artwork: {} }), null);
+    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_warning', blocking: true, uploads, parts, artwork: {}, reminder: 'Frage' }), 'question');
+    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_warning', uploads: [uploads[0]], parts: null, artwork: {} }), 'question', 'eine Datei wie bisher');
+});
+
+test('Testbetrieb: 4/4 mit Vorder- und Rückseite als zwei Teile geht ohne Frage durch, eine Datei fragt', async () => {
+    const client = new FakeClient({ fixtures: fx });
+    const a = (await U.uploadFile(client, fakeFile('vorderseite-4-4.pdf'), {})).uploadId;
+    const b = (await U.uploadFile(client, fakeFile('rueckseite.pdf'), {})).uploadId;
+    const both = await client.updateLineItemArtwork('li', { delivery: 'upload', uploadIds: [a, b] });
+    assert.equal(both.blocking, false);
+    assert.equal(both.reminder, null);
+    const one = await client.updateLineItemArtwork('li1', { delivery: 'upload', uploadIds: [a] });
+    assert.equal(one.blocking, true);
+    const check = await client.quickCheck({ uploadIds: [a, b], target: {} });
+    assert.equal(check.pages.mode, 'match');
+    assert.equal(check.pages.question, null);
+    // drei Teile mit ungerader Seitenzahl: Gesamtfrage, Antwort an Teil a
+    const c = (await U.uploadFile(client, fakeFile('flyer.pdf'), {})).uploadId;
+    await assert.rejects(client.attachArtworkLink('t2', { uploadIds: [a, b, c] }), { code: 'PROBA__ANSWER_MISSING' });
+    await assert.rejects(client.attachArtworkLink('t3', { uploadIds: [a, b, c], answers: [{ uploadId: b, key: 'pages.sides', answer: 'back_blank' }] }), { code: 'PROBA__ANSWER_MISSING' });
+    const ok = await client.attachArtworkLink('t4', { uploadIds: [a, b, c], answers: [{ uploadId: a, key: 'pages.sides', answer: 'back_blank' }] });
+    assert.equal(ok.state, 'used');
+});
