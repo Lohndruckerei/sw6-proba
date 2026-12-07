@@ -658,7 +658,9 @@ export default {
                 const orderNumber = entry.newValue?.sourceOrderNumber || entry.newValue?.reuse?.sourceOrderNumber;
                 const stationName = entry.newValue?.stationName;
 
-                return orderNumber || stationName ? this.$t(key + 'From', { orderNumber, stationName }) : this.$tc(key);
+                return (orderNumber || stationName) && this.$te(key + 'From')
+                    ? this.$t(key + 'From', { orderNumber, stationName })
+                    : this.$tc(key);
             }
 
             return entry.action;
