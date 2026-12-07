@@ -113,7 +113,7 @@ final class HandoverRulesTest extends TestCase
         $s1 = '0190d4e5f60718293a4b5c6d7e8f00a1';
         self::assertNull(HandoverRules::fileMode(false, $s1, [$s1]), 'eine Datei: kein fileMode');
         self::assertSame('merged', HandoverRules::fileMode(true, $s1, []), 'Vorgabe zusammengeführt');
-        self::assertSame('merged', HandoverRules::fileMode(true, null, [$s1]), 'Opus bekommt immer die zusammengeführte Datei');
+        self::assertSame('merged', HandoverRules::fileMode(true, null, [$s1]), 'ohne Lieferanten-ID: zusammengeführt');
         self::assertSame('parts', HandoverRules::fileMode(true, $s1, [$s1]));
         self::assertSame('parts', HandoverRules::fileMode(true, $s1, "andere,\n" . strtoupper($s1)), 'Text mit IDs');
         self::assertSame('merged', HandoverRules::fileMode(true, $s1, null));

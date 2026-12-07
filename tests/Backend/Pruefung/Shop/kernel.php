@@ -46,7 +46,7 @@ foreach (['rejected', 'question', 'superseded', 'received', 'approved', 'reminde
             'previousStatus' => $v['previousStatus'] ?? null, 'actor' => $v['actor'] ?? null, 'artworkId' => $v['id'] ?? null,
             'reminderNumber' => $v['reminderNumber'] ?? null, 'uploadUrl' => $v['uploadUrl'] ?? null, 'approvalUrl' => $v['approvalUrl'] ?? null,
             'target' => $v['target'] ?? null, 'handoverId' => $v['handoverId'] ?? null, 'downloadUrl' => $v['downloadUrl'] ?? null, 'files' => $v['files'] ?? null,
-            'reason' => $v['reason'] ?? null, 'reuse' => $v['reuse'] ?? null, 'fileName' => $v['fileName'] ?? null, 'automatic' => $v['automatic'] ?? null, 'decision' => $v['decision'] ?? null, 'versionId' => $v['versionId'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
+            'reason' => $v['reason'] ?? null, 'reuse' => $v['reuse'] ?? null, 'fileName' => $v['fileName'] ?? null, 'baseNumber' => $v['baseNumber'] ?? null, 'internalName' => $v['internalName'] ?? null, 'fileMode' => $v['fileMode'] ?? null, 'automatic' => $v['automatic'] ?? null, 'decision' => $v['decision'] ?? null, 'versionId' => $v['versionId'] ?? null, 'recipients' => array_keys($e->getMailStruct()->getRecipients())];
     });
 }
 $artworks = static function (string $orderId) use ($c, $sys): array {
@@ -254,6 +254,7 @@ try {
 
             return ['realService' => $real, 'clearance' => $c->get(\Lohndruckerei\Proba\Service\Payment\PaymentHoldService::class)->clearance($cmd['orderId'])];
         })(),
+        'getConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->get($cmd['key']),
         'setConfig' => $c->get(\Shopware\Core\System\SystemConfig\SystemConfigService::class)->set($cmd['key'], $cmd['value']),
         default => throw new InvalidArgumentException('unbekannte Aktion ' . $cmd['action']),
     };

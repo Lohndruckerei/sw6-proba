@@ -152,8 +152,21 @@ def test_cart():
     R.check('später: Liefertermin-Hinweis, canOrder', st == 200 and item['state'] == 'later' and item['deliveryNote'], item)
     st, up = s.upload('rgb.jpg', jpg(2400, 1200), {'lineItemId': li})
     st, up2 = s.upload('b.pdf', pdf(bleed=5), {'lineItemId': li})
+    st, opts = s('GET', '/ld-proba/options')
+    max_files = opts.get('maxFiles', 1) if isinstance(opts, dict) else 1
     st, res = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id'], up2['id']]})
-    R.check('zwei Dateien: 422 ONE_FILE_ONLY', st == 422 and res['errors'][0]['code'] == 'PROBA__ONE_FILE_ONLY', res)
+    if max_files == 1:
+        R.check('maxFiles 1, zwei Dateien: 422 ONE_FILE_ONLY', st == 422 and res['errors'][0]['code'] == 'PROBA__ONE_FILE_ONLY', res)
+    else:
+        # Store-API 0.9 (p25-1 a): mehrere Dateien als Teile a, b … nur als PDF, höchstens maxFiles
+        R.check('JPG + PDF als Teile: 422 PARTS_PDF_ONLY', st == 422 and res['errors'][0]['code'] == 'PROBA__PARTS_PDF_ONLY', res)
+        st, up3 = s.upload('c.pdf', pdf(bleed=5), {'lineItemId': li})
+        st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up2['id'], up3['id']]})
+        R.check('zwei PDFs: Teile a/b, Seiten fortlaufend', st == 200 and [p['key'] for p in item.get('parts') or []] == ['a', 'b']
+                and [p['pageOffset'] for p in item['parts']] == [0, 1] and [p['uploadId'] for p in item['parts']] == [up2['id'], up3['id']], (st, item))
+        st, res = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [uuid.uuid4().hex for _ in range(max_files + 1)]})
+        R.check(f'mehr als maxFiles ({max_files}): 422 TOO_MANY_FILES', st == 422 and res['errors'][0]['code'] == 'PROBA__TOO_MANY_FILES'
+                and res['errors'][0].get('meta', {}).get('max') in (None, max_files), res)
     st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [up['id']]})
     R.check('Datei mit Hinweisen: approval_missing', item['state'] == 'approval_missing' and len(item['openApprovals']) == 2, item)
     st, res = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'distribution': [{'uploadId': up['id'], 'page': 1, 'quantity': 3}]})
@@ -718,7 +731,10 @@ def test_handover():
     r = kernel({'action': 'release', 'artworkId': pa['id'], 'versionId': pa['versionId'], 'supplierId': intern, 'note': 'intern drucken'})
     rel = names(r, 'released')
     R.check('an Opus: released mit Datei (Name, Pfad, sha256), status_changed approved → released',
-            r['ok'] and rel and rel[0]['target'] == 'opus' and rel[0]['files'] and rel[0]['files'][0]['name'].startswith(o['orderNumber'] + '_')
+            r['ok'] and rel and rel[0]['target'] == 'opus' and rel[0]['files'] and (rel[0]['baseNumber'] or '').startswith(o['orderNumber'] + ' - ')
+            # Übergabe 1.8: Name „<Bestellnr> - <Pos>.pdf“, interner Name der Version 1 = baseNumber, eine Datei ohne Teil
+            and rel[0]['files'][0]['name'] == rel[0]['baseNumber'] + '.pdf' and rel[0]['files'][0]['internalName'] == rel[0]['baseNumber']
+            and rel[0]['files'][0]['part'] is None and rel[0]['fileMode'] is None
             and rel[0]['files'][0]['path'].startswith('ld-proba/handover/') and any(ev['previousStatus'] == 'approved' and ev['status'] == 'released' for ev in names(r, 'status_changed')), r)
     if r['ok']:
         h = r['result']
@@ -800,6 +816,99 @@ def test_handover():
         akte = kernel({'action': 'artwork', 'artworkId': pb['id']})['result']
         with open('/tmp/proba-artwork-released.json', 'w') as fh:
             json.dump(akte, fh, ensure_ascii=False, indent=2)
+
+
+def test_parts():
+    """Store-API 0.9 / Admin-API 0.13 / Übergabe 1.8: mehrere Dateien je Position (p25-1 a), Versionsliste im Konto,
+    fileMode parts je Lieferant (p25-2 c). Einstellung handoverPartsSuppliers wird nur für den Lauf gesetzt."""
+    section('Mehrere Dateien je Position, Versionsliste, Übergabe in Teilen (0.9 / 0.13 / 1.8)')
+    valid = schema_validator()
+    acks = lambda up: [{'uploadId': up['id'], 'key': x['key']} for x in (up.get('quickCheck') or {}).get('results', []) if x.get('customerApproval')]
+    names = lambda r, n: [ev for ev in r['events'] if ev['name'] == n]
+    s = Store(KEY)
+    st, opts = s('GET', '/ld-proba/options')
+    if not isinstance(opts, dict) or opts.get('maxFiles', 1) < 2:
+        print('  (maxFiles < 2 – mehrere Dateien abgeschaltet, Ablauf übersprungen)')
+        return
+
+    # abweichendes Endformat: files.size_mismatch am Teil b (nur im Warenkorb, ohne Bestellung)
+    li = s.mensura(FOLIE, 1000, 1000, per=2, datencheck='check')
+    st, u1 = s.upload('vorne.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    st, u2 = s.upload('klein.pdf', pdf(500, 500, bleed=2), {'lineItemId': li})
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [u1['id'], u2['id']]})
+    qc = lambda i: {x['key']: x['status'] for x in ((item.get('uploads') or [{}] * 2)[i].get('quickCheck') or {}).get('results', [])} if st == 200 else {}
+    R.check('anderes Endformat: files.size_mismatch (error) an Teil b, nicht an a', st == 200 and qc(1).get('files.size_mismatch') == 'error' and 'files.size_mismatch' not in qc(0), (st, item))
+    s('DELETE', '/checkout/cart')
+
+    test_supplier = supplier_setup()
+    CUSTOMERS.append(s.customer(ADMIN))
+    li = s.mensura(FOLIE, 1000, 1000, per=2, motifs=2, datencheck='check')   # zwei Motive, je Teil eine Seite
+    st, u1 = s.upload('motiv-1.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    st, u2 = s.upload('motiv-2.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li})
+    st, item = s('PATCH', f'/ld-proba/cart/line-item/{li}/artwork', {'uploadIds': [u1['id'], u2['id']], 'acknowledgements': acks(u1) + acks(u2)})
+    R.check('Warenkorb: Teile a und b (je 1 Seite), pageOffset 0/1', st == 200 and [(p['key'], p['pageCount'], p['pageOffset']) for p in item.get('parts') or []] == [('a', 1, 0), ('b', 1, 1)], (st, item))
+    o = order(s)
+    if not o:
+        return
+    art = artworks(o['id'])[li]
+    akte = kernel({'action': 'artwork', 'artworkId': art['id']})['result']
+    v = (akte.get('files') or [{}])[0]
+    base = akte.get('baseNumber') or ''
+    R.check('Akte: baseNumber „<Bestellnr> - <Pos>“', base.startswith(o['orderNumber'] + ' - '), base)
+    R.check('nach der Bestellung eine Version mit Teilen a/b, Seiten fortlaufend (2), zusammengeführt',
+            len(akte.get('files') or []) == 1 and v.get('pageCount') == 2 and [(p['key'], p['pageOffset']) for p in v.get('parts') or []] == [('a', 0), ('b', 1)]
+            and [p['internalName'] for p in v['parts']] == [base + '_a', base + '_b'] and not any(i.get('ruleKey') == 'files.merge' for i in akte.get('checklist') or []), v)
+    if v.get('parts'):
+        st, data, _ = _http(SHOP + v['parts'][1]['fileUrl'], headers=ADMIN.h)
+        R.check('Arbeitsplatz: Teil b einzeln herunterladbar (?part=b)', st == 200 and isinstance(data, bytes) and data.startswith(b'%PDF'), st)
+    if valid:
+        R.check('Schema Akte mit Teilen', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
+
+    # Kundenkonto: baseNumber, aktuelle Datei mit Teilen, Versionsliste
+    st, view = s('GET', f"/ld-proba/account/order/{o['id']}/artwork")
+    it = next((i for i in (view.get('items') or []) if i['orderLineItemId'] == art['lineItemId']), {}) if st == 200 else {}
+    vers = it.get('versions') or []
+    R.check('Konto: baseNumber, currentFile.parts a/b, Versionsliste mit Version 1 (current, internalName = baseNumber)',
+            it.get('baseNumber') == base and [p['key'] for p in (it.get('currentFile') or {}).get('parts') or []] == ['a', 'b']
+            and len(vers) == 1 and vers[0]['versionNumber'] == 1 and vers[0]['state'] == 'current' and vers[0]['internalName'] == base
+            and [p['internalName'] for p in vers[0].get('parts') or []] == [base + '_a', base + '_b'], it)
+    if valid:
+        R.check('Schema Kundenkonto mit Versionsliste', not valid(view, 'account-artwork.schema.json'), valid(view, 'account-artwork.schema.json'))
+
+    # Übergabe: Lieferant aus handoverPartsSuppliers → fileMode parts, Teile _a/_b samt Auftragsblatt in EINEM released
+    r = kernel({'action': 'approve', 'artworkId': art['id'], 'versionId': art['versionId'], 'note': 'Shoptest Teile'})
+    R.check('freigegeben', r['ok'], r)
+    t = kernel({'action': 'target', 'artworkId': art['id']})['result']
+    choice = None
+    if by_ordo(t):
+        supplier = t.get('supplierId')   # mit Ordo: Testpositionen fest INTERN
+    else:
+        choice = next((x['id'] for x in t.get('choices', []) if x['id'] == test_supplier), None)
+        supplier = choice or t.get('supplierId')
+    if not supplier:
+        print('  (kein Ziel mit Lieferanten-ID – Übergabe in Teilen übersprungen)')
+        return
+    old = kernel({'action': 'getConfig', 'key': 'LdProba.config.handoverPartsSuppliers'}).get('result')
+    kernel({'action': 'setConfig', 'key': 'LdProba.config.handoverPartsSuppliers', 'value': supplier})
+    try:
+        r = kernel({'action': 'release', 'artworkId': art['id'], 'versionId': art['versionId'], 'supplierId': choice, 'note': 'Shoptest Teile'})
+    finally:
+        kernel({'action': 'setConfig', 'key': 'LdProba.config.handoverPartsSuppliers', 'value': old})
+    rel = names(r, 'released')
+    ev = rel[0] if len(rel) == 1 else {}
+    files = ev.get('files') or []
+    R.check('ein einziges released mit baseNumber und fileMode parts', r['ok'] and len(rel) == 1 and ev.get('baseNumber') == base and ev.get('fileMode') == 'parts', r)
+    R.check('files[]: Teile _a/_b samt Auftragsblatt (kind, part, internalName)',
+            [(f['kind'], f['part']) for f in files] == [('artwork', 'a'), ('artwork', 'b'), ('job_sheet', None)]
+            and [f['name'] for f in files[:2]] == [base + '_a.pdf', base + '_b.pdf'] and [f['internalName'] for f in files] == [base + '_a', base + '_b', base + '_Auftragsblatt']
+            and [f.get('pageCount') for f in files[:2]] == [1, 1], files)
+    if r['ok']:
+        h = r['result']
+        R.check('Übergabe: fileMode parts, files[].part a/b/null', h.get('fileMode') == 'parts' and [f.get('part') for f in h['files']] == ['a', 'b', None], h)
+        akte = kernel({'action': 'artwork', 'artworkId': art['id']})['result']
+        R.check('Akte: handedOverAt an der Version gesetzt', bool((akte.get('files') or [{}])[0].get('handedOverAt')), (akte.get('files') or [{}])[0])
+        if valid:
+            R.check('Schema Akte nach Übergabe in Teilen', not valid(akte, 'admin-artwork.schema.json'), valid(akte, 'admin-artwork.schema.json'))
 
 
 def test_exchange():
@@ -1658,6 +1767,7 @@ if __name__ == '__main__':
         test_exchange()
         test_supplier_order()
         test_account()
+        test_parts()
         test_portal()
         test_reorder()
         test_production_return()
