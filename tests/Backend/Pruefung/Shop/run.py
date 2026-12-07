@@ -936,6 +936,10 @@ def test_supplier_order():
     if supplier is None:
         print('  (kein externer Lieferant am Testmaterial – Lieferantenbestellung übersprungen)')
         return
+    if by_ordo(t):
+        # Mit Ordo kommt das Ziel aus Ordo (Testpositionen fest an INTERN); eine eigene Wahl lehnt Proba mit 409 ab
+        print('  (Ziel kommt aus Ordo, Testpositionen gehen an INTERN – Lieferantenbestellung übersprungen)')
+        return
     for p in (pr, pw, pi):
         kernel({'action': 'approve', 'artworkId': p['id'], 'versionId': p['versionId']})
     h = kernel({'action': 'release', 'artworkId': pr['id'], 'versionId': pr['versionId'], 'supplierId': supplier})['result']
