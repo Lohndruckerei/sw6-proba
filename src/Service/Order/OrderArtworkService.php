@@ -25,6 +25,7 @@ use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
+use Lohndruckerei\Proba\Service\QuickCheck\PartsPages;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Reorder\CartReuseRules;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
@@ -194,7 +195,7 @@ class OrderArtworkService
                 'customerId' => $customerId,
                 'storagePath' => $filePath,
                 'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $ids, true))),
-                'answers' => array_values(array_filter((array) ($artwork['answers'] ?? []), static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $ids, true))),
+                'answers' => PartsPages::keep((array) ($artwork['answers'] ?? []), $ids), // Seitenfrage: nur die Antwort an Teil a zählt
                 'checkItems' => self::checkItems($combined['quickCheck'], $combined['analysis']['manualItems'] ?? [], $deviations),
             ] + array_intersect_key($combined, array_flip(['fileName', 'size', 'mimeType', 'sha256', 'type', 'pageCount', 'colorSpace', 'analysis', 'quickCheck', 'quickCheckStatus', 'parts']));
         }

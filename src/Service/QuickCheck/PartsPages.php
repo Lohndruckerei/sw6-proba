@@ -7,8 +7,9 @@ namespace Lohndruckerei\Proba\Service\QuickCheck;
 /**
  * Seitenfrage bei mehreren Dateien je Position (p25-1 a): Die Teile a, b … sind **ein** Datenstand, die Seiten zählen
  * fortlaufend. Die Frage „Rückseite fehlt?“ ergibt sich daher aus den Gesamtseiten über alle Teile – mit derselben Regel
- * wie bei einer Datei (PagesCheck). Gibt es sie, gehört die Antwort an Teil a; eine Antwort an einem anderen Teil der
- * Position gilt ebenfalls. Bei einer Datei bleibt alles wie bisher (Frage und Antwort an dieser Datei).
+ * wie bei einer Datei (PagesCheck). Gibt es sie, zählt die Antwort nur an Teil a (`uploadIds[0]`); eine Antwort an einem
+ * anderen Teil (z. B. nach dem Umsortieren) wird nicht angerechnet, der Kunde antwortet neu. Bei einer Datei bleibt alles
+ * wie bisher (Frage und Antwort an dieser Datei).
  *
  * Reines PHP, ohne Shopware.
  */
@@ -63,15 +64,15 @@ final class PartsPages
     }
 
     /**
-     * Antwortzeilen für die Frage zulässig? Jede Zeile braucht einen Teil der Position, den Schlüssel der Frage und eine
-     * erlaubte Antwort.
+     * Antwortzeile zulässig? Sie muss an der Datei der Frage stehen (Teil a bzw. die eine Datei), den Schlüssel der Frage
+     * und eine erlaubte Antwort tragen.
      *
      * @param array{uploadId: string, question: array<string, mixed>}|null $question
-     * @param list<string>                                                  $uploadIds
+     * @param array<string, mixed>                                          $row
      */
-    public static function validAnswer(?array $question, array $row, array $uploadIds): bool
+    public static function validAnswer(?array $question, array $row): bool
     {
-        if ($question === null || !\in_array($row['uploadId'] ?? null, $uploadIds, true)) {
+        if ($question === null || ($row['uploadId'] ?? null) !== $question['uploadId']) {
             return false;
         }
         $allowed = array_column($question['question']['answers'] ?? [], 'key');
@@ -80,24 +81,39 @@ final class PartsPages
     }
 
     /**
-     * Frage offen? Beantwortet ist sie mit einer Zeile zum Schlüssel an irgendeinem Teil der Position.
+     * Frage offen? Beantwortet ist sie nur mit einer Zeile zum Schlüssel an der Datei der Frage (Teil a).
      *
      * @param array{uploadId: string, question: array<string, mixed>}|null $question
-     * @param list<array<string, mixed>>                                    $answers
-     * @param list<string>                                                  $uploadIds
+     * @param list<mixed>                                                   $answers
      */
-    public static function open(?array $question, array $answers, array $uploadIds): bool
+    public static function open(?array $question, array $answers): bool
     {
         if ($question === null) {
             return false;
         }
         foreach ($answers as $answer) {
-            if (\is_array($answer) && ($answer['key'] ?? null) === ($question['question']['key'] ?? null) && \in_array($answer['uploadId'] ?? null, $uploadIds, true)) {
+            if (\is_array($answer) && ($answer['key'] ?? null) === ($question['question']['key'] ?? null) && ($answer['uploadId'] ?? null) === $question['uploadId']) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * Antworten, die bei der Bestellung an die Version gehen: bei mehreren Teilen nur die zählende Zeile an Teil a.
+     *
+     * @param list<mixed>  $answers
+     * @param list<string> $uploadIds in Reihenfolge der Teile
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function keep(array $answers, array $uploadIds): array
+    {
+        $uploadIds = array_values($uploadIds);
+        $allowed = \count($uploadIds) > 1 ? [$uploadIds[0]] : $uploadIds;
+
+        return array_values(array_filter($answers, static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $allowed, true)));
     }
 
     /**

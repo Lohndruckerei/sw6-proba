@@ -51,7 +51,7 @@ final class ArtworkInput
 
     /**
      * Antworten auf die Seitenfrage (Store-API 0.4); bei mehreren Teilen gilt die Frage der ganzen Position
-     * (PartsPages), die Antwort gehört an Teil a, an einem anderen Teil gilt sie ebenfalls.
+     * (PartsPages), die Antwort steht an Teil a (uploadIds[0]); an einem anderen Teil 422 ANSWER_INVALID.
      *
      * @param array<string, ProbaUploadEntity> $uploads in Reihenfolge der Teile
      *
@@ -63,10 +63,9 @@ final class ArtworkInput
             throw UploadException::invalid('answers');
         }
         $question = self::pagesQuestion($uploads);
-        $ids = array_map(static fn (ProbaUploadEntity $u): string => $u->getId(), array_values($uploads));
         $result = [];
         foreach ($rows as $row) {
-            if (!\is_array($row) || !PartsPages::validAnswer($question, $row, $ids)) {
+            if (!\is_array($row) || !PartsPages::validAnswer($question, $row)) {
                 throw new UploadException(422, 'PROBA__ANSWER_INVALID', 'error.answer_invalid');
             }
             $result[] = ['uploadId' => (string) $row['uploadId'], 'key' => (string) $row['key'], 'answer' => (string) $row['answer']];
@@ -101,13 +100,13 @@ final class ArtworkInput
     }
 
     /**
-     * Offene Frage zu den Seiten ohne Antwort (z. B. 4/4 gewählt, 1 Seite geliefert), über alle Teile der Position.
+     * Offene Frage zu den Seiten ohne Antwort (z. B. 4/4 gewählt, 1 Seite geliefert), über alle Teile der Position; zählt nur an Teil a.
      *
      * @param array<array-key, ProbaUploadEntity>                         $uploads in Reihenfolge der Teile
      * @param list<array{uploadId: string, key: string, answer: string}> $answers
      */
     public static function questionOpen(array $uploads, array $answers): bool
     {
-        return PartsPages::open(self::pagesQuestion($uploads), $answers, array_map(static fn (ProbaUploadEntity $u): string => $u->getId(), array_values($uploads)));
+        return PartsPages::open(self::pagesQuestion($uploads), $answers);
     }
 }

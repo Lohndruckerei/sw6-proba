@@ -854,6 +854,29 @@ def test_parts():
             (st, item, state.get('canOrder') if isinstance(state, dict) else state))
     R.check('4/4 mit zwei Teilen: Bestellung möglich', order(s2) is not None)
 
+    # 4/4 mit drei 1-seitigen Teilen (3 Seiten, ungerade): Gesamtfrage an Teil a; Antwort nur dort, bleibt gespeichert
+    if opts.get('maxFiles', 1) >= 3:
+        s3 = Store(KEY)
+        CUSTOMERS.append(s3.guest(ADMIN))
+        li3 = s3.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')
+        ups = [s3.upload(f'teil-{n}.pdf', pdf(148, 210, bleed=2), {'lineItemId': li3})[1] for n in 'abc']
+        ids = [u['id'] for u in ups]
+        st, item = s3('PATCH', f'/ld-proba/cart/line-item/{li3}/artwork', {'uploadIds': ids, 'acknowledgements': [a for u in ups for a in acks(u)]})
+        q = [((u.get('pages') or {}).get('question') or {}).get('key') for u in (item.get('uploads') or [])] if st == 200 else None
+        st2, state = s3('GET', '/ld-proba/cart/artwork')
+        R.check('4/4 mit drei 1-seitigen Teilen: Frage nur an Teil a, Bestellung gesperrt', q == ['pages.sides', None, None] and state.get('canOrder') is False, (st, q, state))
+        st, res = s3('PATCH', f'/ld-proba/cart/line-item/{li3}/artwork', {'answers': [{'uploadId': ids[1], 'key': 'pages.sides', 'answer': 'back_blank'}]})
+        R.check('Antwort an Teil b: 422 ANSWER_INVALID', st == 422 and (res.get('errors') or [{}])[0].get('code') == 'PROBA__ANSWER_INVALID', (st, res))
+        answer = {'uploadId': ids[0], 'key': 'pages.sides', 'answer': 'back_blank'}
+        st, item = s3('PATCH', f'/ld-proba/cart/line-item/{li3}/artwork', {'answers': [answer]})
+        st2, state = s3('GET', '/ld-proba/cart/artwork')
+        saved = next((i for i in state.get('items') or [] if i['lineItemId'] == li3), {}).get('artwork', {}).get('answers')
+        R.check('Antwort an Teil a gespeichert, Bestellung möglich', st == 200 and saved == [answer] and state.get('canOrder') is True, (st, saved, state.get('canOrder')))
+        o3 = order(s3)
+        if o3:
+            akte3 = kernel({'action': 'artwork', 'artworkId': artworks(o3['id'])[li3]['id']})['result']
+            R.check('nach der Bestellung: Antwort an der Version (Teil a)', (akte3.get('files') or [{}])[0].get('answers') == [answer], (akte3.get('files') or [{}])[0].get('answers'))
+
     test_supplier = supplier_setup()
     CUSTOMERS.append(s.customer(ADMIN))
     li = s.mensura(FOLIE, 1000, 1000, per=2, motifs=2, datencheck='check')   # zwei Motive, je Teil eine Seite

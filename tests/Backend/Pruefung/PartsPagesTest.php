@@ -8,8 +8,8 @@ use Lohndruckerei\Proba\Service\QuickCheck\PartsPages;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Seitenfrage bei mehreren Teilen (p25-1 a): aus den Gesamtseiten über alle Teile, Antwort an Teil a, an einem anderen
- * Teil gilt sie ebenfalls; eine Datei wie bisher.
+ * Seitenfrage bei mehreren Teilen (p25-1 a): aus den Gesamtseiten über alle Teile, Antwort zählt nur an Teil a
+ * (uploadIds[0]); eine Datei wie bisher.
  */
 final class PartsPagesTest extends TestCase
 {
@@ -32,7 +32,7 @@ final class PartsPagesTest extends TestCase
     public function testFrontAndBackAsTwoPartsAskNothing(): void
     {
         self::assertNull(PartsPages::question([self::file(self::A, 1), self::file(self::B, 1)]), '4/4: Vorder- und Rückseite als zwei Teile mit je 1 Seite');
-        self::assertFalse(PartsPages::open(null, [], [self::A, self::B]));
+        self::assertFalse(PartsPages::open(null, []));
         self::assertNull(PartsPages::question([self::file(self::A, 2, 2), self::file(self::B, 2, 2)]), 'zwei Motive, je Teil VS+RS');
     }
 
@@ -44,16 +44,23 @@ final class PartsPagesTest extends TestCase
         self::assertSame('pages.sides', $question['question']['key']);
         self::assertNotNull(PartsPages::question([self::file(self::A, 2), self::file(self::B, 1)]), 'Teil a ohne eigene Frage: Wortlaut von Teil b');
 
-        $ids = [self::A, self::B];
-        self::assertTrue(PartsPages::open($question, [], $ids));
-        self::assertFalse(PartsPages::open($question, [['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'back_blank']], $ids), 'Antwort an Teil a');
-        self::assertFalse(PartsPages::open($question, [['uploadId' => self::B, 'key' => 'pages.sides', 'answer' => 'back_blank']], $ids), 'Antwort an Teil b gilt ebenfalls');
-        self::assertTrue(PartsPages::open($question, [['uploadId' => self::C, 'key' => 'pages.sides', 'answer' => 'back_blank']], $ids), 'fremder Upload zählt nicht');
+        self::assertTrue(PartsPages::open($question, []));
+        self::assertFalse(PartsPages::open($question, [['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'back_blank']]), 'Antwort an Teil a');
+        self::assertTrue(PartsPages::open($question, [['uploadId' => self::B, 'key' => 'pages.sides', 'answer' => 'back_blank']]), 'Antwort an Teil b zählt nicht (z. B. nach dem Umsortieren)');
+        self::assertTrue(PartsPages::open($question, [['uploadId' => self::C, 'key' => 'pages.sides', 'answer' => 'back_blank']]), 'fremder Upload zählt nicht');
 
-        self::assertTrue(PartsPages::validAnswer($question, ['uploadId' => self::B, 'key' => 'pages.sides', 'answer' => 'back_same'], $ids));
-        self::assertFalse(PartsPages::validAnswer($question, ['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'egal'], $ids));
-        self::assertFalse(PartsPages::validAnswer($question, ['uploadId' => self::C, 'key' => 'pages.sides', 'answer' => 'back_same'], $ids));
-        self::assertFalse(PartsPages::validAnswer(null, ['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'back_same'], $ids), 'keine Frage: keine Antwort');
+        self::assertTrue(PartsPages::validAnswer($question, ['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'back_same']));
+        self::assertFalse(PartsPages::validAnswer($question, ['uploadId' => self::B, 'key' => 'pages.sides', 'answer' => 'back_same']), 'an Teil b: 422');
+        self::assertFalse(PartsPages::validAnswer($question, ['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'egal']));
+        self::assertFalse(PartsPages::validAnswer($question, ['uploadId' => self::A, 'key' => 'pages.count', 'answer' => 'back_same']));
+        self::assertFalse(PartsPages::validAnswer(null, ['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'back_same']), 'keine Frage: keine Antwort');
+
+        $three = PartsPages::question([self::file(self::A, 1), self::file(self::B, 1), self::file(self::C, 1)]);
+        self::assertSame(self::A, $three['uploadId'] ?? null, '4/4 mit drei 1-seitigen Teilen: Frage an Teil a');
+
+        $rows = [['uploadId' => self::A, 'key' => 'pages.sides', 'answer' => 'back_blank'], ['uploadId' => self::B, 'key' => 'pages.sides', 'answer' => 'back_same'], 'kaputt'];
+        self::assertSame([$rows[0]], PartsPages::keep($rows, [self::A, self::B]), 'bei der Bestellung nur die Antwort an Teil a');
+        self::assertSame([$rows[1]], PartsPages::keep($rows, [self::B]), 'eine Datei: ihre Antwort');
     }
 
     public function testSingleFileUnchanged(): void
