@@ -1,4 +1,4 @@
-import{o as l,D as o,W as n,M as p,l as c,k as d}from"./ld-proba-C8JlXEBg.js";import{p as u,a as m}from"./api-DQ2FKOtk.js";const x={template:`
+import{o as l,D as o,W as n,M as p,l as c,k as d}from"./ld-proba-D8HGaM_I.js";import{p as u,a as m}from"./api-DQ2FKOtk.js";const x={template:`
 <sw-page class="lp-index-page" :class="lpDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-proba.general.mainMenuItem') }}</h2>
