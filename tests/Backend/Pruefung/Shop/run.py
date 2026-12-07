@@ -569,6 +569,9 @@ def test_approval_reminders():
     for p in (p1, p2):
         r = kernel({'action': 'approvalRequest', 'artworkId': p['id'], 'versionId': p['versionId']})
         links[p['id']] = next(ev['approvalUrl'] for ev in r['events'] if ev['name'] == 'approval_requested')
+    # Gültigkeit fest auf 30 Tage: sonst läuft der Link (Vorgabe 14 Tage) je nach Wochentag und Uhrzeit des Laufs
+    # schon vor dem Neustart-Lauf (Tag 7 = bis zu heute + 14) ab, und der Test schlägt nur nachts/montags fehl.
+    sh('mysql', '-uroot', '-proot', 'shopware', '-e', "UPDATE ld_proba_approval SET expires_at = NOW() + INTERVAL 30 DAY WHERE artwork_id IN (UNHEX('" + p1['id'] + "'), UNHEX('" + p2['id'] + "')) AND result IS NULL")
     mine = lambda r: [ev for ev in r['events'] if ev['orderId'] == o['id'] and ev['name'].startswith('approval_')]
     today = datetime.date.today()
     monday = today + datetime.timedelta(days=(7 - today.weekday()) % 7 or 7)
