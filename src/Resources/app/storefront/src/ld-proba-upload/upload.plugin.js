@@ -3,7 +3,10 @@
  * Ein Baustein für jede Stelle (Warenkorb, später Konfigurator, Kundenkonto, Link-Seite); die Stelle bestimmt nur
  * `target`. Optionen kommen aus dem Twig-Template (data-ld-proba-upload-options).
  *
- * Je Position genau eine Datei (mehrseitige PDF möglich); eine neu gewählte Datei ersetzt die bisherige.
+ * Bis `options.maxFiles` Dateien je Position (Store-API 0.9, parts.js): bei 1 genau eine Datei (eine neu gewählte ersetzt
+ * die bisherige), sonst Teile a, b … in der Reihenfolge der Liste (sortieren, entfernen; nur PDF). Die Seiten zählen
+ * fortlaufend über die Teile; die Aufteilung gilt dann für die ganze Position (Seiten aus /quick-check über alle Teile),
+ * Bestätigungen und Antworten bleiben je Datei. Unterschiedliches Endformat = Fehler `files.size_mismatch` am Teil.
  * Ablauf: Datei wählen oder ablegen → Vorprüfung (Format, Größe) → Upload in Teilstücken mit Fortschritt →
  * „Hochgeladen“. Abbrechen = Entfernen während des Uploads. Mehrere Dateien auf einmal → Hinweis, nichts übernommen.
  * Wiederaufnehmen (F1c): bricht die Verbindung ab, geht „Erneut versuchen“ (oder automatisch, sobald der Browser
@@ -43,16 +46,20 @@ import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset, renderReuse, renderReuseFallback } from './render-delivery.js';
 import { reuseFallbackReminder, reuseOf } from './reuse.js';
+import { addFiles, applySizeCheck, maxFilesOf, moveEntry, partErrorKey, partOf, partsDistributionPayload, partsDistributionRows, partsOf, serverSizeResults, uploadsInPartOrder } from './parts.js';
 import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredEntry, setFile, updateEntry, uploadedEntry, uploadIds } from './file-list.js';
 import { distributionPayload, distributionStatus, parseQuantity } from './distribution.js';
-import { sumText } from './render-pages.js';
+import { renderPartsDistribution, sumText } from './render-pages.js';
 import { NONE as CONTOUR_NONE, savedContour } from './contour.js';
 import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
 import { checkSummary } from './render-check.js';
-import { createResumeStore, targetKey } from './resume-store.js';
+import { createResumeStore, sameFile, targetKey } from './resume-store.js';
 import { bytesDone, errorCode, uploadFile } from './uploader.js';
 import { allowedFormats } from './validate.js';
 import { esc, progressText, rejectMessage, renderItem, renderLoading, renderShell, translator } from './render.js';
+
+/** Kennung der Aufteilung über alle Teile (statt der ID eines Eintrags) */
+const PARTS_ID = 'lp-parts';
 
 export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     static options = {
@@ -86,10 +93,12 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.onLinkPage = this.options.context === 'link';
         this.configuration = null;
         this.holes = null; // Bohrbild-Soll aus ldMensura:configurationChange (Vertrag 0.8.3)
+        this.print = null; // Druckangaben aus ldMensura:configurationChange (Store-API 0.9, m25-1 a)
         this.cartRechecked = false; // Warenkorb: höchstens eine Nachprüfung je Laden
         this.lineArtwork = null; // Warenkorb: artwork der Position (contours aus dem Payload, F20)
         this.sendsAnalysis = ['cart', 'configurator'].includes(this.options.context);
         this.recheckSeq = 0;
+        this.partsDist = null; // mehrere Dateien: Aufteilung über alle Teile { id, pages, distRows, distSaved, distDirty }
         this.pdfImages = new Map(); // URL#Seite → Bild (data:) bzw. Promise
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
         this.resumeKey = targetKey(this.options.target);
@@ -106,6 +115,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.client = await this.createClient();
         this.settings = await this.client.options();
         this.formats = allowedFormats(this.settings, { dataOption: this.dataOption });
+        this.maxFiles = maxFilesOf(this.settings);
         this.inputId = `lp-upload-${Math.random().toString(36).slice(2, 9)}`;
         await this.loadDelivery();
         if (this.notRequired) {
@@ -140,6 +150,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             live: this.el.querySelector('[data-lp-live]'),
             choose: this.el.querySelector('[data-lp-choose]'),
             notice: this.el.querySelector('[data-lp-notice]'),
+            partsPages: this.el.querySelector('[data-lp-parts-pages]'),
         };
         this.bind();
         if (this.inConfigurator) this.bindConfigurator();
@@ -176,7 +187,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
 
     /** Ziel der Schnellprüfung: im Warenkorb die Position, im Konfigurator Produkt + aktuelle Konfiguration. */
     currentTarget() {
-        return this.inConfigurator ? configuratorTarget(this.options.productId, this.configuration, this.holes) : this.options.target;
+        return this.inConfigurator ? configuratorTarget(this.options.productId, this.configuration, this.holes, this.print) : this.options.target;
     }
 
     /** Konfigurator: auf Mensura hören (Konfiguration geändert, in den Warenkorb gelegt). */
@@ -185,9 +196,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         document.addEventListener(MENSURA_CHANGE, (e) => {
             const d = e.detail || {};
             if (d.productId && d.productId !== this.options.productId) return;
-            if (sameConfiguration(d.configuration, this.configuration, d.holes, this.holes)) return;
+            if (sameConfiguration(d.configuration, this.configuration, d.holes, this.holes, d.print, this.print)) return;
             this.configuration = d.configuration || null;
             this.holes = d.holes || null;
+            this.print = d.print || null;
             window.clearTimeout(timer);
             timer = window.setTimeout(() => this.recheck(), this.options.recheckDelayMs);
         });
@@ -244,28 +256,80 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
      * `target` überschreibt das Ziel (Warenkorb-Nachprüfung), `silent` lässt die Ansage weg.
      */
     async recheck({ target = null, silent = false } = {}) {
-        const entry = this.entries.find((e) => e.status === 'done' && e.upload?.id);
-        if (!entry || !this.client.quickCheck) return;
+        const done = this.doneEntries();
+        if (!done.length || !this.client.quickCheck) return;
         const seq = ++this.recheckSeq;
+        const multi = done.length > 1;
         try {
-            const res = await this.client.quickCheck({ uploadIds: [entry.upload.id], target: target || this.currentTarget() });
-            if (seq !== this.recheckSeq || !this.entries.some((e) => e.id === entry.id)) return;
-            const next = applyQuickCheck(entry.upload, entry.acks, res);
-            if (!next) return;
-            this.setEntry(entry.id, { upload: next.upload, acks: next.acks, ...pagesState(next.upload, entry.distSaved ? distributionPayload(next.upload.id, entry.distSaved) : [], answersPayload([entry])) }, true);
-            const current = this.entries.find((e) => e.id === entry.id);
-            if (!silent) this.announce(`${this.t('configurator.rechecked')} ${checkSummary(current, this.ctx())}`);
+            const res = await this.client.quickCheck({ uploadIds: done.map((e) => e.upload.id), target: target || this.currentTarget() });
+            if (seq !== this.recheckSeq) return;
+            for (const entry of done) {
+                const current = this.entries.find((e) => e.id === entry.id);
+                if (!current) continue;
+                const next = applyQuickCheck(current.upload, current.acks, res);
+                if (!next) continue;
+                if (multi) {
+                    // Mehrere Dateien: die Seiten der Antwort gelten für alle Teile zusammen (Aufteilung der Position);
+                    // Frage und Antwort bleiben je Datei wie im Backend
+                    this.setEntry(entry.id, { upload: { ...next.upload, pages: current.upload.pages }, acks: next.acks });
+                } else {
+                    this.setEntry(entry.id, { upload: next.upload, acks: next.acks, ...pagesState(next.upload, current.distSaved ? distributionPayload(next.upload.id, current.distSaved) : [], answersPayload([current])) });
+                }
+            }
+            this.setPartsPages(multi ? res.pages : null);
+            this.entries = applySizeCheck(this.entries, this.t, this.serverSizes);
+            this.renderList();
+            if (!silent) {
+                const summary = this.doneEntries().map((e) => checkSummary(e, this.ctx())).filter(Boolean).join(' ');
+                this.announce(`${this.t('configurator.rechecked')} ${summary}`);
+            }
             this.changed();
         } catch (err) {
             console.warn('[LdProbaUpload] Schnellprüfung neu', err);
         }
     }
 
+    /** Fertig hochgeladene Dateien in der Reihenfolge der Teile. */
+    doneEntries() {
+        return this.entries.filter((e) => e.status === 'done' && e.upload?.id);
+    }
+
+    /**
+     * Mehrere Dateien: Aufteilung über alle Teile aus den Gesamtseiten (pages von /quick-check). Gespeicherte Zeilen gelten
+     * weiter, solange sie zu allen Teilen passen (nach Hinzufügen oder Entfernen muss der Kunde neu bestätigen).
+     */
+    setPartsPages(pages) {
+        if (!pages || this.doneEntries().length < 2) {
+            this.partsDist = null;
+            return;
+        }
+        const saved = this.savedPartsDistribution ?? (this.partsDist?.distSaved ? partsDistributionPayload(this.partsDist.distSaved) : []);
+        this.savedPartsDistribution = null;
+        const ids = this.doneEntries().map((e) => e.upload.id);
+        const fits = saved.length > 0 && ids.every((id) => saved.some((r) => r.uploadId === id)) && saved.every((r) => ids.includes(r.uploadId));
+        const distRows = partsDistributionRows(this.entries, pages, fits ? saved : []);
+        this.partsDist = { id: PARTS_ID, pages, distRows, distSaved: fits ? distRows : null, distDirty: false };
+    }
+
+    /** Nach jeder Änderung der Teile (fertig, entfernt, sortiert): Gesamtseiten neu holen bzw. Aufteilung der Teile lösen. */
+    refreshParts() {
+        if (this.doneEntries().length < 2) {
+            if (this.partsDist) {
+                this.partsDist = null;
+                this.renderList();
+            }
+            return;
+        }
+        this.cartRechecked = true;
+        this.recheck({ silent: true, target: cartRecheckTarget(this.options.context, this.options.target) });
+    }
+
     /** Nach „In den Warenkorb“: Datei an die neue Position hängen und den Baustein für das nächste Produkt leeren. */
     async attachToCart(detail) {
         if (detail.ok === false) return;
-        const entry = this.entries.find((e) => e.status === 'done' && e.upload?.id);
-        if (!entry) return;
+        const done = this.doneEntries();
+        if (!done.length) return;
+        const names = done.map((e) => e.name).join(', ');
         const lineItemId = addedLineItemId(detail, this.options.productId);
         if (!lineItemId) {
             this.notice(this.t('configurator.attachError'));
@@ -278,17 +342,19 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             });
             // Vertrag 0.8.3: einmal mit der neuen Position nachprüfen, damit das Ergebnis das Bohrbild-Soll aus
             // ldMensura.holes der Position enthält (auch ohne holes aus dem Mensura-Frontend); Fehler stören nicht
-            this.client.quickCheck?.({ uploadIds: [entry.upload.id], target: { lineItemId } })
+            this.client.quickCheck?.({ uploadIds: done.map((e) => e.upload.id), target: { lineItemId } })
                 ?.catch((err) => console.warn('[LdProbaUpload] Nachprüfung im Warenkorb', err));
             this.resumeStore.clear(this.resumeKey);
             this.entries = [];
+            this.partsDist = null;
             this.renderList();
-            this.notice(this.t('configurator.attached', { name: entry.name }), 'success');
-            this.announce(this.t('configurator.attached', { name: entry.name }));
+            this.notice(this.t('configurator.attached', { name: names }), 'success');
+            this.announce(this.t('configurator.attached', { name: names }));
             this.changed();
         } catch (err) {
             console.warn('[LdProbaUpload] an Position hängen', err);
-            this.notice(this.t('configurator.attachError'));
+            const key = partErrorKey(err);
+            this.notice(key ? this.t(key, { max: this.maxFiles }) : this.t('configurator.attachError'));
         }
     }
 
@@ -330,11 +396,25 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         try {
             const item = await this.client.updateLineItemArtwork(lineItemId, payload);
             document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
+            this.applyServerItem(item);
             return item;
         } catch (err) {
             console.warn('[LdProbaUpload] speichern', err);
-            this.notice(this.t('delivery.saveError'));
+            const key = partErrorKey(err);
+            this.notice(key ? this.t(key, { max: this.maxFiles }) : this.t('delivery.saveError'));
             return null;
+        }
+    }
+
+    /** Antwort des Backends: `files.size_mismatch` je Teil mit dessen Wortlaut übernehmen (nur neu zeichnen, wenn anders). */
+    applyServerItem(item) {
+        if (!item || !Array.isArray(item.uploads)) return;
+        this.serverSizes = serverSizeResults(item);
+        const before = JSON.stringify(this.entries.map((e) => e.upload?.quickCheck || null));
+        this.entries = applySizeCheck(this.entries, this.t, this.serverSizes);
+        if (JSON.stringify(this.entries.map((e) => e.upload?.quickCheck || null)) !== before) {
+            this.renderList();
+            this.changed();
         }
     }
 
@@ -343,14 +423,25 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
      * /cart/artwork), sonst einen gemerkten, unterbrochenen Upload.
      */
     restore() {
-        const uploaded = this.delivery.delivery === 'upload' ? (this.cartItem?.uploads || [])[0] : null;
-        if (uploaded) {
-            this.resumeStore.clear(this.resumeKey);
+        const all = this.delivery.delivery === 'upload' ? uploadsInPartOrder(this.cartItem) : [];
+        const uploaded = all.slice(0, this.maxFiles > 1 ? this.maxFiles : 1);
+        if (uploaded.length) {
             const a = this.cartItem.artwork || {};
-            this.entries = [uploadedEntry(uploaded, a.acknowledgements || [], { distribution: a.distribution, answers: a.answers, cutContourColor: a.cutContourColor })];
+            this.entries = uploaded.map((u) => uploadedEntry(u, a.acknowledgements || [], { distribution: a.distribution, answers: a.answers, cutContourColor: a.cutContourColor }));
+            this.serverSizes = serverSizeResults(this.cartItem);
+            this.entries = applySizeCheck(this.entries, this.t, this.serverSizes);
+            // Mehrere Dateien: ein unterbrochener weiterer Teil bleibt sichtbar, gespeicherte Aufteilung gilt für alle Teile
+            const stored = this.maxFiles > 1 ? this.resumeStore.get(this.resumeKey) : null;
+            if (stored && !uploaded.some((u) => u.id === stored.uploadId)) {
+                this.entries.push(restoredEntry(stored, bytesDone(stored.size, stored.chunkSize, stored.done)));
+            } else {
+                this.resumeStore.clear(this.resumeKey);
+            }
+            if (uploaded.length > 1) this.savedPartsDistribution = a.distribution || [];
             this.renderList();
             this.changed();
-            this.recheckCart();
+            if (uploaded.length > 1) this.refreshParts();
+            else this.recheckCart();
             return;
         }
         const stored = this.resumeStore.get(this.resumeKey);
@@ -388,6 +479,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             // Link-Seite: Aufteilung/Antworten gehen mit attach mit (Vertrag 0.4), die Konturfarbe nicht
             contourDisabled: this.options.context === 'link',
             linkPage: this.options.context === 'link',
+            maxFiles: this.maxFiles || 1,
         };
     }
 
@@ -397,6 +489,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (e.target.closest('[data-lp-choose]')) { input.click(); return; }
             const remove = e.target.closest('[data-lp-remove]');
             if (remove) { this.remove(remove.getAttribute('data-lp-remove')); return; }
+            const move = e.target.closest('[data-lp-move]');
+            if (move) { this.move(move.getAttribute('data-lp-move'), Number(move.getAttribute('data-lp-move-dir'))); return; }
             const retry = e.target.closest('[data-lp-retry]');
             if (retry) { this.retry(retry.getAttribute('data-lp-retry')); return; }
             if (e.target.closest('[data-lp-suggest-external]')) this.setDelivery('external', { focus: true });
@@ -411,7 +505,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         }, true);
         this.el.addEventListener('input', (e) => {
             const qty = e.target.closest?.('[data-lp-dist-qty]');
-            if (qty) this.distInput(qty.getAttribute('data-lp-dist-qty'), Number(qty.getAttribute('data-lp-dist-page')), qty.value);
+            if (qty) this.distInput(qty.getAttribute('data-lp-dist-qty'), Number(qty.getAttribute('data-lp-dist-page')), qty.value, qty.getAttribute('data-lp-dist-upload'));
         });
         this.el.addEventListener('click', (e) => {
             const save = e.target.closest?.('[data-lp-dist-save]');
@@ -478,6 +572,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     add(files) {
         const list = Array.from(files || []);
         if (!list.length) return;
+        if (this.maxFiles > 1) {
+            this.addParts(list);
+            return;
+        }
         if (list.length > 1) {
             this.notice(this.t('error.multiple'));
             return;
@@ -497,10 +595,51 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.pump();
     }
 
+    /** Mehrere Dateien (Store-API 0.9): anhängen bis maxFiles, nur PDF bei mehreren Teilen, Rest mit Hinweis. */
+    addParts(files) {
+        this.notice('');
+        if (!this.inConfigurator && !this.onLinkPage && this.delivery.delivery !== 'upload') this.setDelivery('upload');
+        const result = addFiles(this.entries, files, this.settings, { dataOption: this.dataOption, sameFile });
+        this.entries = result.entries;
+        this.renderList();
+        const parts = partsOf(this.entries);
+        const messages = result.added.map((e) => (e.status === 'rejected'
+            ? this.t('live.rejected', { name: e.name, reason: rejectMessage(e, this.ctx()) })
+            : this.t('live.added', { name: e.name, part: parts.find((p) => p.id === e.id)?.label || 'A' })));
+        if (result.tooMany) {
+            this.notice(this.t('error.tooMany', { max: this.maxFiles }));
+            messages.push(this.t('error.tooMany', { max: this.maxFiles }));
+        }
+        this.announce(messages.join(' '));
+        this.changed();
+        this.pump();
+    }
+
+    /** Teil nach oben (−1) oder unten (+1) schieben: Teile a, b … und Seitenzählung folgen der Liste. */
+    move(id, delta) {
+        const next = moveEntry(this.entries, id, delta);
+        if (next === this.entries) return;
+        this.entries = applySizeCheck(next, this.t, null);
+        this.renderList();
+        const entry = this.entries.find((e) => e.id === id);
+        const part = partOf(this.entries, id);
+        // Fokus auf demselben Knopf, am Rand (gesperrt) auf dem anderen
+        const buttons = [...this.dom.list.querySelectorAll(`[data-lp-move="${CSS.escape(id)}"]`)];
+        (buttons.find((b) => Number(b.getAttribute('data-lp-move-dir')) === delta && !b.disabled) || buttons.find((b) => !b.disabled))?.focus();
+        this.announce(this.t('live.moved', { name: entry.name, part: part?.label || 'A' }));
+        this.changed();
+        if (entry.status === 'done' || this.doneEntries().length > 1) {
+            this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            this.refreshParts();
+        }
+    }
+
     /** Eintrag aufgeben: laufenden Upload abbrechen, beim Backend angelegten Upload verwerfen. */
     discard(entry) {
         if (this.active?.id === entry.id) this.active.controller.abort();
-        this.resumeStore.clear(this.resumeKey);
+        // Gemerkter Upload gehört evtl. zu einem anderen Teil: nur den eigenen vergessen
+        const stored = this.resumeStore.get(this.resumeKey);
+        if (!stored || this.maxFiles <= 1 || stored.uploadId === entry.uploadId || stored.uploadId === entry.resume?.uploadId) this.resumeStore.clear(this.resumeKey);
         const uploadId = entry.upload?.id || entry.uploadId;
         if (uploadId && entry.status !== 'rejected') {
             this.client.uploadDelete(uploadId).catch((err) => console.warn('[LdProbaUpload] verwerfen', err));
@@ -521,19 +660,24 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (!entry) return;
         this.discard(entry);
         this.notice('');
-        this.entries = removeEntry(this.entries, id);
+        this.entries = applySizeCheck(removeEntry(this.entries, id), this.t, null);
+        if (this.doneEntries().length < 2) this.partsDist = null;
         this.renderList();
         this.dom.choose.focus();
         this.announce(this.t(entry.status === 'uploading' ? 'live.cancelled' : 'live.removed', { name: entry.name }));
         this.changed();
-        // Fertige Datei war an der Position: Zuordnung lösen
-        if (entry.status === 'done') this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+        // Fertige Datei war an der Position: Zuordnung lösen, Teile neu zählen
+        if (entry.status === 'done') {
+            this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            this.refreshParts();
+        }
     }
 
     /** Aufteilung und Antworten der fertigen Datei(en) für PATCH (F7); leer, solange nichts gespeichert ist. */
     pagesPayload() {
-        const distribution = this.entries.filter((e) => e.status === 'done' && e.distSaved)
-            .flatMap((e) => distributionPayload(e.upload.id, e.distSaved));
+        const distribution = this.doneEntries().length > 1
+            ? (this.partsDist?.distSaved ? partsDistributionPayload(this.partsDist.distSaved) : [])
+            : this.entries.filter((e) => e.status === 'done' && e.distSaved).flatMap((e) => distributionPayload(e.upload.id, e.distSaved));
         const answers = answersPayload(this.entries);
         const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
         const color = done ? savedContour(done.upload, done.contour) : null;
@@ -564,17 +708,28 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     }
 
     /** Eingabe in der Aufteilung: Summe live prüfen, ohne die Liste neu zu bauen (Fokus bleibt im Feld). */
-    distInput(id, page, value) {
-        const entry = this.entries.find((e) => e.id === id);
+    distInput(id, page, value, uploadId = null) {
+        const entry = this.distOwner(id);
         if (!entry) return;
-        const rows = entry.distRows.map((r) => (r.page === page ? { ...r, quantity: parseQuantity(value) } : r));
-        this.setEntry(id, { distRows: rows, distDirty: true });
+        const rows = entry.distRows.map((r) => (r.page === page && (!uploadId || r.uploadId === uploadId) ? { ...r, quantity: parseQuantity(value) } : r));
+        this.setDist(id, { distRows: rows, distDirty: true });
         this.updateDistUi(id);
     }
 
+    /** Aufteilung einer Datei bzw. (id PARTS_ID) über alle Teile der Position. */
+    distOwner(id) {
+        if (id === PARTS_ID) return this.partsDist ? { ...this.partsDist, upload: { pages: this.partsDist.pages } } : null;
+        return this.entries.find((e) => e.id === id) || null;
+    }
+
+    setDist(id, patch) {
+        if (id === PARTS_ID) this.partsDist = this.partsDist ? { ...this.partsDist, ...patch } : null;
+        else this.setEntry(id, patch);
+    }
+
     updateDistUi(id) {
-        const entry = this.entries.find((e) => e.id === id);
-        const box = this.dom.list.querySelector(`[data-lp-dist="${CSS.escape(id)}"]`);
+        const entry = this.distOwner(id);
+        const box = this.el.querySelector(`[data-lp-dist="${CSS.escape(id)}"]`);
         if (!entry || !box) return;
         const status = distributionStatus(entry.distRows, entry.upload.pages.quantity);
         const sum = sumText(status, this.ctx());
@@ -588,19 +743,20 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
 
     /** Aufteilung speichern: im Warenkorb per PATCH, im Konfigurator mit „In den Warenkorb“. */
     async distSave(id) {
-        const entry = this.entries.find((e) => e.id === id);
+        const entry = this.distOwner(id);
         if (!entry || !distributionStatus(entry.distRows, entry.upload.pages.quantity).valid) return;
         const lineItemId = this.options.target?.lineItemId;
         if (lineItemId) {
             try {
-                const item = await this.client.updateLineItemArtwork(lineItemId, { distribution: distributionPayload(entry.upload.id, entry.distRows) });
+                const distribution = id === PARTS_ID ? partsDistributionPayload(entry.distRows) : distributionPayload(entry.upload.id, entry.distRows);
+                const item = await this.client.updateLineItemArtwork(lineItemId, { distribution });
                 document.dispatchEvent(new CustomEvent('ldProba:artworkChanged', { detail: { lineItemId, item } }));
             } catch (err) {
                 this.notice(err?.errors?.[0]?.detail || this.t('pages.saveError'));
                 return;
             }
         }
-        this.setEntry(id, { distSaved: entry.distRows, distDirty: false });
+        this.setDist(id, { distSaved: entry.distRows, distDirty: false });
         this.updateDistUi(id);
         this.announce(this.t('pages.saved'));
         this.changed();
@@ -712,12 +868,15 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 },
             });
             this.resumeStore.clear(this.resumeKey);
-            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null, contour: null, ...pagesState(upload) }, true);
+            this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null, contour: null, ...pagesState(upload) });
+            this.entries = applySizeCheck(this.entries, this.t, this.serverSizes);
+            this.renderList();
             const doneEntry = this.entries.find((e) => e.id === entry.id);
             this.announce(`${this.t('live.done', { name: entry.name })} ${this.t('check.title')}: ${checkSummary(doneEntry, this.ctx())}`);
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });
             // Datei an die Position hängen (Lieferweg „Jetzt hochladen“)
             this.saveArtwork({ delivery: 'upload', external: null, uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            this.refreshParts();
         } catch (e) {
             const code = errorCode(e);
             if (code !== 'aborted' && this.entries.some((x) => x.id === entry.id)) {
@@ -794,11 +953,20 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const focusedAction = document.activeElement?.closest?.('[data-lp-item]') ? document.activeElement : null;
         const focusKey = focusedAction && ['data-lp-remove', 'data-lp-retry'].find((a) => focusedAction.hasAttribute(a));
         const focusId = focusKey && focusedAction.getAttribute(focusKey);
-        this.dom.list.innerHTML = this.entries.map((e) => renderItem(e, ctx)).join('');
+        // Mehrere Dateien (0.9): Teil a, b … und Seiten je Zeile; Aufteilung für die ganze Position darunter
+        const parts = partsOf(this.entries);
+        const partCtx = { ...ctx, partCount: parts.length, multiPart: parts.length > 1 };
+        this.dom.list.innerHTML = this.entries.map((e) => renderItem(e, { ...partCtx, part: parts.find((p) => p.id === e.id) || null })).join('');
         this.dom.list.hidden = this.entries.length === 0;
+        const partsHtml = parts.length > 1 ? renderPartsDistribution(this.partsDist, ctx) : '';
+        if (this.dom.partsPages) {
+            this.dom.partsPages.innerHTML = partsHtml;
+            this.dom.partsPages.hidden = !partsHtml;
+        }
         this.hydratePdfPreviews();
-        // Ist schon eine Datei da, ersetzt die nächste Auswahl sie
-        this.dom.choose.textContent = this.t(this.entries.length ? 'chooseOther' : 'choose');
+        // Eine Datei: die nächste Auswahl ersetzt sie; mehrere: die nächste kommt als weiterer Teil dazu
+        const choose = this.maxFiles > 1 ? (parts.length ? 'chooseMore' : 'choose') : (this.entries.length ? 'chooseOther' : 'choose');
+        this.dom.choose.textContent = this.t(choose);
         // Fokus nach dem Neuaufbau zurück auf denselben Knopf, sonst auf „Entfernen“ derselben Zeile
         if (focusId) {
             const again = this.dom.list.querySelector(`[${focusKey}="${CSS.escape(focusId)}"]`) || this.dom.list.querySelector(`[data-lp-remove="${CSS.escape(focusId)}"]`);
@@ -837,6 +1005,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 // Vertrag 0.4: attach nimmt Aufteilung und Antworten (ohne uploadId, es gilt die angehängte Datei)
                 distribution: (pages.distribution || []).map((r) => ({ page: r.page, quantity: r.quantity })),
                 answers: (pages.answers || []).map((a) => ({ key: a.key, answer: a.answer })),
+                // Store-API 0.9: bei mehreren Dateien je Teil (uploadId + Seite des Teils)
+                distributionRows: pages.distribution || [],
+                answerRows: pages.answers || [],
                 questionOpen: this.entries.some((e) => e.status === 'done' && e.upload?.pages?.question && !e.answer),
             } }));
         }

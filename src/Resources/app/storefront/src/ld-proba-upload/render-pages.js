@@ -4,6 +4,7 @@
  */
 import { esc } from './render.js';
 import { distributionStatus, needsDistribution, pagesQuestion } from './distribution.js';
+import { needsPartsDistribution } from './parts.js';
 
 /** Zeile „Summe x von y“ mit Symbol + Text. */
 export function sumText(status, { t }) {
@@ -14,9 +15,13 @@ export function sumText(status, { t }) {
         : { cls: 'is-error', icon: '✕', text: t('pages.sumOver', { sum: status.sum, quantity: status.quantity, diff: -status.diff }) };
 }
 
+/** Eindeutiger Teil der Feld-ID je Zeile (bei mehreren Dateien mit dem Teil). */
+const rowKey = (r) => (r.uploadId ? `${r.part || ''}${r.page}` : String(r.page));
+
 function renderDistribution(entry, ctx) {
     const { t } = ctx;
     const pages = entry.upload.pages;
+    const multi = !!entry.parts;
     const rows = entry.distRows || [];
     const status = distributionStatus(rows, pages.quantity);
     const sum = sumText(status, ctx);
@@ -24,12 +29,17 @@ function renderDistribution(entry, ctx) {
     const saved = entry.distSaved && !entry.distDirty;
     const both = pages.sides === 2;
     const motifs = rows.length;
+    const total = pages.total || rows.length;
     const intro = pages.mode === 'even'
-        ? t(both ? 'pages.introEvenSides' : 'pages.introEven', { total: pages.total, motifs, quantity: pages.quantity, each: Math.round(pages.quantity / (both ? motifs : pages.total)) })
-        : t(both ? 'pages.introManualSides' : 'pages.introManual', { total: pages.total, motifs, quantity: pages.quantity });
+        ? t(both ? 'pages.introEvenSides' : 'pages.introEven', { total, motifs, quantity: pages.quantity, each: Math.round(pages.quantity / (both ? motifs : total)) })
+        : t(both ? 'pages.introManualSides' : 'pages.introManual', { total, motifs, quantity: pages.quantity });
+    // Mehrere Dateien (0.9): Seiten fortlaufend über die Teile, dahinter Datei und Seite im Teil
     const label = (r) => {
-        if (!both) return t('pages.page', { page: r.page });
-        return r.back ? t('pages.motifBoth', { motif: r.motif, front: r.page, back: r.back }) : t('pages.motifFront', { motif: r.motif, front: r.page });
+        const front = multi ? r.globalPage : r.page;
+        const back = multi ? r.globalBack : r.back;
+        const main = !both ? t('pages.page', { page: front })
+            : (back ? t('pages.motifBoth', { motif: r.motif, front, back }) : t('pages.motifFront', { motif: r.motif, front }));
+        return multi ? `${main} ${t('parts.pageOfPart', { part: r.part, page: r.page })}` : main;
     };
     return `
         <fieldset class="lp-pages" data-lp-dist="${esc(entry.id)}">
@@ -38,9 +48,9 @@ function renderDistribution(entry, ctx) {
             <div class="lp-pages__rows">
                 ${rows.map((r) => `
                 <div class="lp-pages__row">
-                    <label for="${esc(id)}-${r.page}">${esc(label(r))}</label>
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm" id="${esc(id)}-${r.page}"
-                        value="${r.quantity === null ? '' : r.quantity}" data-lp-dist-qty="${esc(entry.id)}" data-lp-dist-page="${r.page}"
+                    <label for="${esc(id)}-${rowKey(r)}">${esc(label(r))}</label>
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-sm" id="${esc(id)}-${rowKey(r)}"
+                        value="${r.quantity === null ? '' : r.quantity}" data-lp-dist-qty="${esc(entry.id)}" data-lp-dist-page="${r.page}"${r.uploadId ? ` data-lp-dist-upload="${esc(r.uploadId)}"` : ''}
                         aria-describedby="${esc(id)}-sum"><span class="lp-pages__unit">${esc(t('pages.pieces'))}</span>
                 </div>`).join('')}
             </div>
@@ -74,6 +84,16 @@ export function renderPages(entry, ctx) {
     if (entry.status !== 'done' || !entry.upload?.pages || ctx.pagesDisabled) return '';
     const parts = [];
     if (pagesQuestion(entry.upload.pages)) parts.push(renderQuestion(entry, ctx));
-    if (needsDistribution(entry.upload.pages)) parts.push(renderDistribution(entry, ctx));
+    // Mehrere Dateien: die Aufteilung gilt für die ganze Position (renderPartsDistribution), nicht je Datei
+    if (!ctx.multiPart && needsDistribution(entry.upload.pages)) parts.push(renderDistribution(entry, ctx));
     return parts.join('');
+}
+
+/**
+ * Aufteilung über alle Teile einer Position (Store-API 0.9): `dist` = { id, pages, distRows, distSaved, distDirty }
+ * aus upload.plugin.js; leer, wenn keine Aufteilung nötig ist.
+ */
+export function renderPartsDistribution(dist, ctx) {
+    if (!dist?.pages || ctx.pagesDisabled || !needsPartsDistribution(dist.pages, dist.distRows)) return '';
+    return `<div class="lp-parts__pages">${renderDistribution({ id: dist.id, parts: true, upload: { pages: dist.pages }, distRows: dist.distRows, distSaved: dist.distSaved, distDirty: dist.distDirty }, ctx)}</div>`;
 }

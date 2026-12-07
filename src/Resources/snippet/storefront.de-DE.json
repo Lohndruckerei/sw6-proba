@@ -35,7 +35,11 @@
                 "multiple": "Bitte nur eine Datei wählen. Mehrere Seiten oder Motive legen Sie bitte als eine mehrseitige PDF an.",
                 "network": "Die Verbindung wurde unterbrochen. Bitte versuchen Sie es erneut.",
                 "server": "Die Datei konnte nicht angenommen werden. Bitte versuchen Sie es erneut.",
-                "generic": "Diese Datei können wir nicht annehmen."
+                "generic": "Diese Datei können wir nicht annehmen.",
+                "tooMany": "Höchstens %max% Dateien je Position. Bitte entfernen Sie eine Datei oder legen Sie weitere Seiten in eine mehrseitige PDF.",
+                "partsPdfOnly": "Mehrere Dateien je Position gehen nur als PDF. Bitte speichern Sie die Datei als PDF oder laden Sie nur eine Datei hoch.",
+                "sizeMismatch": "Datei %part% hat ein anderes Endformat (%width% × %height% mm) als Datei A (%expectedWidth% × %expectedHeight% mm).",
+                "sizeMismatchFix": "Alle Dateien einer Position brauchen dasselbe Endformat. Bitte laden Sie die Datei im richtigen Format hoch."
             },
             "remove": "Entfernen",
             "removeLabel": "%name% entfernen",
@@ -54,7 +58,9 @@
                 "resumed": "Upload von %name% wird bei %percent% % fortgesetzt.",
                 "acked": "Hinweis bestätigt.",
                 "unacked": "Bestätigung zurückgenommen.",
-                "delivery": "Lieferweg: %choice%."
+                "delivery": "Lieferweg: %choice%.",
+                "added": "%name% als Datei %part% hinzugefügt.",
+                "moved": "%name% ist jetzt Datei %part%."
             },
             "chooseAgain": "Datei erneut wählen",
             "chooseAgainLabel": "%name% erneut wählen und Upload fortsetzen",
@@ -215,6 +221,16 @@
                 "step2": "Geben Sie der Linie eine eigene Volltonfarbe mit dem Namen „CutContour“ (z. B. 100 % Magenta).",
                 "step3": "Stellen Sie die Linie auf „Kontur überdrucken“, damit das Motiv darunter vollständig bleibt.",
                 "step4": "Speichern Sie als PDF, ohne die Volltonfarbe in CMYK umzuwandeln, und laden Sie die Datei erneut hoch."
+            },
+            "multi": "Bis zu %max% Dateien je Position (Datei A, B …), bei mehreren Dateien nur PDF. Beispiel: vorderseite.pdf als Datei A und rueckseite.pdf als Datei B – die Seiten zählen fortlaufend, wir führen die Dateien zu einem Druckdatensatz zusammen.",
+            "chooseMore": "Weitere Datei wählen",
+            "parts": {
+                "file": "Datei %part%",
+                "page": "Seite %page%",
+                "pages": "Seiten %from%–%to%",
+                "pageOfPart": "(Datei %part%, Seite %page%)",
+                "upLabel": "%name% (Datei %part%) nach oben schieben",
+                "downLabel": "%name% (Datei %part%) nach unten schieben"
             }
         },
         "approval": {
@@ -352,7 +368,39 @@
                 "approve": "Freigabe offen",
                 "answer": "Rückfrage"
             },
-            "badgeMore": "(+%count% weitere)"
+            "badgeMore": "(+%count% weitere)",
+            "baseNumber": "Druckdaten-Nr.",
+            "baseNumberHint": "bitte bei Fragen zu diesen Druckdaten angeben (Bestellnummer - Position, z. B. 270001 - 1).",
+            "part": "Datei %part%: %name%",
+            "partPage": "1 Seite",
+            "partPages": "%count% Seiten",
+            "partsMerged": "Aus %count% Dateien zu einem Druckdatensatz zusammengeführt:",
+            "versions": {
+                "title": "Versionen (%count%)",
+                "hint": "Neueste Version zuerst. Sie sehen hier die Namen Ihrer eigenen Dateien.",
+                "label": "Version %version%",
+                "source": {
+                    "customer": "von Ihnen hochgeladen",
+                    "staff": "von uns bearbeitet",
+                    "link": "über den Link aus unserer Nachricht",
+                    "portal": "über das Partnerportal",
+                    "reorder": "aus Ihrer früheren Bestellung übernommen"
+                },
+                "state": {
+                    "current": "aktuell",
+                    "replaced": "abgelöst",
+                    "requested": "Datentausch angefragt",
+                    "declined": "Datentausch abgelehnt"
+                },
+                "approved": "freigegeben am %date%",
+                "approvedBy": {
+                    "customer": "von Ihnen",
+                    "staff": "von uns",
+                    "automatic": "automatisch"
+                },
+                "notApproved": "nicht freigegeben",
+                "proof": "Freigabe-PDF"
+            }
         }
     },
     "checkout": {
