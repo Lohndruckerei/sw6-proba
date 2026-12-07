@@ -61,6 +61,7 @@ class ProbaArtworkDefinition extends EntityDefinition
             (new ReferenceVersionField(OrderDefinition::class))->addFlags(new Required()),
             (new FkField('order_line_item_id', 'orderLineItemId', OrderLineItemDefinition::class))->addFlags(new Required()),
             (new ReferenceVersionField(OrderLineItemDefinition::class))->addFlags(new Required()),
+            new StringField('base_number', 'baseNumber', 64), // Grundnummer „270001 - 1“ (Nummernschema, Store-API 0.9)
             (new StringField('status', 'status', 32))->addFlags(new Required()), // ArtworkStatus
             new StringField('delivery', 'delivery', 16), // DeliveryType
             new StringField('external_channel', 'externalChannel', 16), // wetransfer, mail, link, other

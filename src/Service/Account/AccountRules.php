@@ -6,6 +6,8 @@ namespace Lohndruckerei\Proba\Service\Account;
 
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 
 /**
  * Druckdaten im Kundenkonto (Store-API 0.7, U8/U9), ohne Shopware: nächste Aktion, ob neue Daten möglich sind,
@@ -157,5 +159,54 @@ final class AccountRules
 
         // eine neuere Anfrage ersetzt eine ältere (rejected ohne eigene Entscheidung): dann zählt nur die neueste
         return ['status' => 'open'] + $base + ['decidedAt' => null, 'text' => null];
+    }
+    /**
+     * Versionshistorie im Kundenkonto (Store-API 0.9 (3), p24-1 b), neueste zuerst. Ohne verworfene Zwischenstände aus
+     * dem Arbeitsplatz: Mitarbeiter-Versionen, die nie aktuell beim Kunden waren (nicht aktuell, nicht freigegeben, ohne
+     * Korrekturabzug). `fileName` bleibt der Name des Kunden bzw. der Mitarbeiter-Datei; `internalName` nach Schema.
+     *
+     * @param list<array{id: string, versionNumber: int, fileName: string, parts: ?array, uploadedAt: ?string, source: string, status: string, approvedAt: ?string, approvedBy: ?string, proof: bool}> $files
+     * @param string|null $proofFileId Version des letzten Korrekturabzugs (Download über `$proofUrl`)
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function versions(array $files, ?string $currentId, string $baseNumber, ?string $proofFileId, ?string $proofUrl): array
+    {
+        $currentNumber = null;
+        foreach ($files as $file) {
+            if ($file['id'] === $currentId) {
+                $currentNumber = $file['versionNumber'];
+            }
+        }
+        $list = [];
+        foreach ($files as $file) {
+            $current = $file['id'] === $currentId;
+            if (!$current && $file['source'] === 'staff' && $file['approvedAt'] === null && !$file['proof']) {
+                continue;
+            }
+            $state = match (true) {
+                $current => 'current',
+                $file['status'] === 'requested' => 'requested',
+                $file['status'] === 'rejected' && $currentNumber !== null && $file['versionNumber'] > $currentNumber => 'declined',
+                default => 'replaced',
+            };
+            $list[] = [
+                'versionId' => $file['id'],
+                'versionNumber' => $file['versionNumber'],
+                'fileName' => $file['fileName'],
+                'internalName' => ArtworkNaming::internalName($baseNumber, $file['versionNumber']),
+                'parts' => VersionParts::customerView($file['parts'], $baseNumber, $file['versionNumber']),
+                'uploadedAt' => $file['uploadedAt'],
+                'source' => \in_array($file['source'], ['customer', 'staff', 'link', 'portal', 'reorder'], true) ? $file['source'] : 'customer',
+                'state' => $state,
+                'approved' => $file['approvedAt'] !== null,
+                'approvedAt' => $file['approvedAt'],
+                'approvedBy' => \in_array($file['approvedBy'], ['customer', 'staff', 'automatic'], true) ? $file['approvedBy'] : null,
+                'proofUrl' => $proofFileId !== null && $file['id'] === $proofFileId ? $proofUrl : null,
+            ];
+        }
+        usort($list, static fn (array $a, array $b): int => $b['versionNumber'] <=> $a['versionNumber']);
+
+        return $list;
     }
 }

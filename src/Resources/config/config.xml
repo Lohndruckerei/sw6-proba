@@ -45,4 +45,34 @@
             <max>365</max>
         </input-field>
     </card>
+
+    <card>
+        <title>Uploading print files</title>
+        <title lang="de-DE">Druckdaten hochladen</title>
+
+        <input-field type="int">
+            <name>maxFiles</name>
+            <label>Files per position (maximum)</label>
+            <label lang="de-DE">Dateien je Position (höchstens)</label>
+            <helpText>How many files a customer may upload for one position. With several files they become parts a, b … and are merged into one PDF after the order (pages in upload order); several files must all be PDFs with the same trim size. 1 = only one file per position. Example: 4 = front, back and two inside pages as separate PDFs; a fifth file is rejected with a message.</helpText>
+            <helpText lang="de-DE">So viele Dateien darf ein Kunde für eine Position hochladen. Bei mehreren Dateien werden sie zu Teilen a, b … und nach der Bestellung zu einem PDF zusammengeführt (Seiten in der Reihenfolge des Hochladens); mehrere Dateien müssen alle PDFs mit gleichem Endformat sein. 1 = nur eine Datei je Position. Beispiel: 4 = Vorderseite, Rückseite und zwei Innenseiten als einzelne PDFs; eine fünfte Datei wird mit Hinweis abgelehnt.</helpText>
+            <defaultValue>4</defaultValue>
+            <min>1</min>
+            <max>26</max>
+        </input-field>
+    </card>
+
+    <card>
+        <title>Handover</title>
+        <title lang="de-DE">Übergabe</title>
+
+        <input-field type="textarea">
+            <name>handoverPartsSuppliers</name>
+            <label>Suppliers receiving the parts separately</label>
+            <label lang="de-DE">Lieferanten, die die Teile einzeln bekommen</label>
+            <helpText>Applies only to positions uploaded as several files. Suppliers listed here receive the original parts (e.g. "270001 - 1_a.pdf", "270001 - 1_b.pdf") together with the job sheet in one package; all others and the internal production receive the merged PDF ("270001 - 1.pdf"). Enter the LieferLotse supplier IDs, one per line or separated by commas. Empty = everyone receives the merged file. Example: a large-format printer that imposes front and back separately.</helpText>
+            <helpText lang="de-DE">Gilt nur für Positionen, die als mehrere Dateien hochgeladen wurden. Die hier eingetragenen Lieferanten bekommen die Original-Teile (z. B. „270001 - 1_a.pdf“, „270001 - 1_b.pdf“) samt Auftragsblatt in einem Paket; alle anderen und die interne Produktion bekommen das zusammengeführte PDF („270001 - 1.pdf“). Einzutragen sind die IDs der Lieferanten aus LieferLotse, je Zeile eine oder mit Komma getrennt. Leer = alle bekommen die zusammengeführte Datei. Beispiel: eine Großformat-Druckerei, die Vorder- und Rückseite getrennt ausschießt.</helpText>
+            <placeholder>0190d4e5f60718293a4b5c6d7e8f00a1</placeholder>
+        </input-field>
+    </card>
 </config>

@@ -19,7 +19,8 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
  * Sollwerte: widthMm, heightMm, motifs, perMotif, quantity, sides (1|2), cutType (rectangular|trim|freeform|roll|null),
  * checkOption (none|check|takeover|null), materialId, calculationId, productId, holes (Bohrungen, Mensura I8: Eingaben
  * aus `configuration.holes` {count, source, diameterMm, edgeMm}, im Warenkorb ergänzt um `ldMensura.holes`
- * {pattern, perPiece, total, countSource, diameterMm, edgeMm}; null ohne Bohrungen).
+ * {pattern, perPiece, total, countSource, diameterMm, edgeMm}; null ohne Bohrungen), print (ab 0.9, PrintSpec:
+ * {sides, white, whiteOrder} aus `ldMensura.print`, je Feld null = Rückfall; null ohne Angabe).
  *
  * Bis Mensura die technischen Schlüssel `sides`, `cutType`, `checkOption` liefert (INTEGRATION.md 2), gilt die
  * Zuordnung über die technischen Namen der Optionsgruppen unten.
@@ -106,7 +107,7 @@ class TargetResolver
         $configuration = \is_array($target['configuration'] ?? null) ? $target['configuration'] : [];
 
         return self::fromConfiguration($configuration + ['productId' => $target['productId'] ?? null], null,
-            \is_array($target['holes'] ?? null) ? $target['holes'] : null);
+            \is_array($target['holes'] ?? null) ? $target['holes'] : null, \is_array($target['print'] ?? null) ? $target['print'] : null);
     }
 
     /**
@@ -189,24 +190,26 @@ class TargetResolver
         $payload = $lineItem->getPayloadValue('ldMensura');
         $configuration = \is_array($payload) ? ($payload['configuration'] ?? null) : null;
         if (\is_array($configuration)) {
-            return self::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($payload['holes'] ?? null) ? $payload['holes'] : null);
+            return self::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($payload['holes'] ?? null) ? $payload['holes'] : null, self::printOf($payload));
         }
 
         return [
             'widthMm' => null, 'heightMm' => null, 'motifs' => 1, 'perMotif' => $lineItem->getQuantity(),
             'quantity' => $lineItem->getQuantity(), 'sides' => 1, 'cutType' => null, 'checkOption' => null,
-            'materialId' => null, 'calculationId' => null, 'productId' => $lineItem->getReferencedId(), 'holes' => null,
+            'materialId' => null, 'calculationId' => null, 'productId' => $lineItem->getReferencedId(), 'holes' => null, 'print' => null,
         ];
     }
 
     /**
      * @param array<string, mixed>      $c            Mensura-Konfiguration (sw6-mensura docs/contract/schema/configuration.schema.json)
      * @param array<string, mixed>|null $mensuraHoles `ldMensura.holes` der Position (Warenkorb, Bestellung)
+     * @param array<string, mixed>|null $print        ab 0.9: `ldMensura.print` bzw. `detail.print` (PrintSpec)
      *
      * @return array<string, mixed>
      */
-    public static function fromConfiguration(array $c, ?int $quantity, ?array $mensuraHoles = null): array
+    public static function fromConfiguration(array $c, ?int $quantity, ?array $mensuraHoles = null, ?array $print = null): array
     {
+        $print = PrintSpec::normalize($print);
         $options = \is_array($c['options'] ?? null) ? $c['options'] : [];
         $motifs = max(1, (int) ($c['motifs'] ?? 1));
         $perMotif = max(1, (int) ($c['perMotif'] ?? 1));
@@ -226,14 +229,27 @@ class TargetResolver
             'motifs' => $motifs,
             'perMotif' => $perMotif,
             'quantity' => $quantity ?? $motifs * $perMotif,
-            'sides' => $sides,
+            'sides' => PrintSpec::sides($print, $sides), // ab 0.9 aus ldMensura.print, sonst Farbigkeit (Rückfall)
             'cutType' => self::CUT_VALUES[(string) ($options[self::CUT_GROUP] ?? '')] ?? null,
             'checkOption' => self::CHECK_OPTION_VALUES[(string) ($options[self::CHECK_OPTION_GROUP] ?? '')] ?? null,
             'materialId' => \is_string($c['materialId'] ?? null) ? $c['materialId'] : null,
             'calculationId' => \is_string($c['calculationId'] ?? null) ? $c['calculationId'] : null,
             'productId' => \is_string($c['productId'] ?? null) ? $c['productId'] : null,
             'holes' => self::holes($c['holes'] ?? null, $mensuraHoles),
+            'print' => $print,
         ];
+    }
+
+    /**
+     * `ldMensura.print` aus dem Payload der Position (null, wenn Mensura es nicht liefert).
+     *
+     * @param mixed $mensura Payload `ldMensura`
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function printOf(mixed $mensura): ?array
+    {
+        return \is_array($mensura) && \is_array($mensura['print'] ?? null) ? $mensura['print'] : null;
     }
 
     /**

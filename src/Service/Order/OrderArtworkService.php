@@ -18,6 +18,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkAwaitingEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Service\Cart\CartArtworkService;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldService;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckService;
@@ -69,6 +70,7 @@ class OrderArtworkService
         private readonly ArtworkWorkflowService $workflow,
         private readonly PaymentHoldService $paymentHold,
         private readonly CheckProfileResolver $profiles,
+        private readonly ArtworkPartsService $parts,
     ) {
     }
 
@@ -143,13 +145,15 @@ class OrderArtworkService
         $mensura = \is_array($payload[CartArtworkService::MENSURA_KEY] ?? null) ? $payload[CartArtworkService::MENSURA_KEY] : [];
         $configuration = $mensura['configuration'] ?? null;
         $target = \is_array($configuration)
-            ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($mensura['holes'] ?? null) ? $mensura['holes'] : null)
+            ? TargetResolver::fromConfiguration($configuration, $lineItem->getQuantity(), \is_array($mensura['holes'] ?? null) ? $mensura['holes'] : null, TargetResolver::printOf($mensura))
             : null;
         $checkOption = $target['checkOption'] ?? null;
 
         $uploads = $artwork['delivery'] === DeliveryType::UPLOAD
             ? $this->uploads->loadMany(array_map('strval', (array) $artwork['uploadIds']), $context)
             : [];
+        // Reihenfolge von uploadIds = Teile a, b … (Store-API 0.9)
+        $uploads = array_values(array_filter(array_map(static fn ($id) => $uploads[(string) $id] ?? null, (array) $artwork['uploadIds'])));
         $uploads = array_values(array_filter($uploads, static fn (ProbaUploadEntity $u): bool => $u->getArtworkFileId() === null && $u->getStoragePath() !== null));
 
         // Bohrungen aus der Datei gegen die Bestellung (i8-5 a): Abweichung → Sichtung mit Korrekturabzug
@@ -158,26 +162,43 @@ class OrderArtworkService
             ? ContourCheck::deviations($hole, $target, $this->profiles->resolve($target, $context->getContext())['rules'])
             : [];
 
-        // Mit Daten: Einordnung nach Daten-Option und Schnellprüfung (K3); ohne Daten: warten
-        $triage = $uploads !== [] ? ArtworkTriage::decide($checkOption, $uploads[0]->getQuickCheck(), $deviations) : null;
-        $status = match (true) {
-            $triage !== null => $triage['status'],
-            $artwork['delivery'] === DeliveryType::EXTERNAL => ArtworkStatus::EXTERNAL_PENDING,
-            default => ArtworkStatus::MISSING, // „später“, ohne Wahl (z. B. Bestellung aus der Administration) oder Uploads weg
-        };
-
         // Nachbestellung „Dieselben Druckdaten“ (0.8.4): ohne eigene Datei bleibt die Position `missing`; die Daten
         // übernimmt danach ld_partnerportal.reorder.placed (ReorderService, Q49). Hier nur im Protokoll vermerken.
         $origin = CartReuseRules::origin($payload[CartReuseRules::PAYLOAD_KEY] ?? null);
         $reorderReuse = $origin !== null && $origin['artwork'] === ReuseRules::REUSE && $uploads === [];
 
         $artworkId = Uuid::randomHex();
+        $baseNumber = BaseNumberService::fromOrder($order, $lineItem); // „270001 - 1“ (Nummernschema, Store-API 0.9)
         $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
         $customerId = $context->getCustomer()?->getId() ?? $order->getOrderCustomer()?->getCustomerId();
 
         $files = [];
         $moves = [];
-        foreach ($uploads as $index => $upload) {
+        $merge = null;
+        if (\count($uploads) > 1) {
+            // ab 0.9 (p25-1 a): mehrere Dateien = Teile a, b … einer Version, nach der Bestellung zusammengeführt
+            $fileId = Uuid::randomHex();
+            $filePath = self::DIR . $artworkId . '/' . $fileId;
+            $combined = ArtworkPartsService::combine($uploads, $filePath, $context->getLanguageInfo()->localeCode);
+            $ids = array_map(static fn (ProbaUploadEntity $u): string => $u->getId(), $uploads);
+            foreach ($uploads as $index => $upload) {
+                $moves[] = [$upload, ArtworkPartsService::pathOf($combined, $index, $filePath), $fileId];
+            }
+            $merge = ['fileId' => $fileId, 'path' => $filePath, 'parts' => $combined['parts']];
+            $files[] = [
+                'id' => $fileId,
+                'versionNumber' => 1,
+                'status' => ArtworkFileStatus::CURRENT,
+                'source' => ArtworkFileSource::CUSTOMER,
+                'uploadId' => $uploads[0]->getId(),
+                'customerId' => $customerId,
+                'storagePath' => $filePath,
+                'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $ids, true))),
+                'answers' => array_values(array_filter((array) ($artwork['answers'] ?? []), static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $ids, true))),
+                'checkItems' => self::checkItems($combined['quickCheck'], $combined['analysis']['manualItems'] ?? [], $deviations),
+            ] + array_intersect_key($combined, array_flip(['fileName', 'size', 'mimeType', 'sha256', 'type', 'pageCount', 'colorSpace', 'analysis', 'quickCheck', 'quickCheckStatus', 'parts']));
+        }
+        foreach ($merge === null ? $uploads : [] as $index => $upload) {
             $fileId = Uuid::randomHex();
             $filePath = self::DIR . $artworkId . '/' . $fileId;
             $moves[] = [$upload, $filePath, $fileId];
@@ -206,10 +227,19 @@ class OrderArtworkService
             ];
         }
 
+        // Mit Daten: Einordnung nach Daten-Option und Schnellprüfung (K3); ohne Daten: warten
+        $triage = $files !== [] ? ArtworkTriage::decide($checkOption, $files[0]['quickCheck'], $deviations) : null;
+        $status = match (true) {
+            $triage !== null => $triage['status'],
+            $artwork['delivery'] === DeliveryType::EXTERNAL => ArtworkStatus::EXTERNAL_PENDING,
+            default => ArtworkStatus::MISSING, // „später“, ohne Wahl (z. B. Bestellung aus der Administration) oder Uploads weg
+        };
+
         $this->artworkRepository->create([[
             'id' => $artworkId,
             'orderId' => $order->getId(),
             'orderLineItemId' => $lineItem->getId(),
+            'baseNumber' => $baseNumber,
             'status' => $status,
             'delivery' => $artwork['delivery'],
             'externalChannel' => \is_array($artwork['external']) ? ($artwork['external']['channel'] ?? null) : null,
@@ -246,9 +276,17 @@ class OrderArtworkService
         foreach ($moves as [$upload, $path, $fileId]) {
             $this->adopt($artworkId, $upload, $path, $fileId, $context);
         }
+        if ($merge !== null) {
+            $this->mergeParts($artworkId, $merge, $customerId, $context);
+        }
+        // ab Admin-API 0.13: Zeitpunkte je Version (automatisch freigegeben bei „Kein Datencheck“)
+        if ($files !== [] && $status === ArtworkStatus::APPROVED) {
+            $this->artworkRepository->update([['id' => $artworkId, 'files' => [['id' => $files[0]['id'], 'approvedAt' => $now, 'approvedBy' => 'automatic', 'checkedAt' => $now]]]], $context->getContext());
+        }
 
         return [
             'id' => $artworkId,
+            'baseNumber' => $baseNumber,
             'status' => $status,
             'delivery' => $artwork['delivery'],
             'lineItemId' => $lineItem->getId(),
@@ -285,6 +323,32 @@ class OrderArtworkService
         foreach ($events as $event) {
             $this->dispatcher->dispatch($event, $event->getName());
         }
+    }
+
+    /**
+     * Teile zu einem PDF zusammenführen (Store-API 0.9 (1)); Größe und Prüfsumme der Version danach. Klappt es nicht,
+     * zeigt die Version auf Teil a, und ein Prüfpunkt „Teile zusammenführen“ geht an den Mitarbeiter. Protokoll.
+     *
+     * @param array{fileId: string, path: string, parts: list<array<string, mixed>>} $merge
+     */
+    private function mergeParts(string $artworkId, array $merge, ?string $customerId, SalesChannelContext $context): void
+    {
+        $result = $this->parts->merge($merge['parts'], $merge['path']);
+        $keys = array_column($merge['parts'], 'key');
+        if ($result !== null) {
+            $this->artworkRepository->update([['id' => $artworkId, 'files' => [['id' => $merge['fileId'], 'size' => $result['size'], 'sha256' => $result['sha256']]],
+                'logs' => [['action' => 'file.parts_merged', 'artworkFileId' => $merge['fileId'], 'newValue' => ['parts' => $keys, 'size' => $result['size']],
+                    'reason' => 'Mehrere Dateien zu einem Datenstand zusammengeführt', 'actorType' => LogActor::SYSTEM, 'customerId' => $customerId]]]], $context->getContext());
+
+            return;
+        }
+        $this->artworkRepository->update([['id' => $artworkId, 'files' => [[
+            'id' => $merge['fileId'], 'storagePath' => (string) $merge['parts'][0]['storagePath'],
+            'note' => 'Teile nicht zusammengeführt – bitte von Hand zusammenführen',
+            'checkItems' => [['ruleKey' => 'files.merge', 'result' => CheckResult::NOT_CHECKED, 'origin' => CheckOrigin::QUICK_CHECK, 'manual' => true,
+                'message' => ProbaTexts::get('files.merge_failed', 'de-DE', ['parts' => implode(', ', array_map('strtoupper', $keys))]), 'done' => false, 'position' => 499]],
+        ]], 'logs' => [['action' => 'file.parts_merge_failed', 'artworkFileId' => $merge['fileId'], 'newValue' => ['parts' => $keys],
+            'reason' => 'Teile konnten nicht zusammengeführt werden (qpdf)', 'actorType' => LogActor::SYSTEM, 'customerId' => $customerId]]]], $context->getContext());
     }
 
     /**

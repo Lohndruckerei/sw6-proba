@@ -12,6 +12,8 @@ use Lohndruckerei\Proba\Core\Content\Message\MessageKind;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
@@ -55,6 +57,8 @@ class ArtworkAccountService
         private readonly ApprovalService $approvals,
         private readonly UploadOptions $options,
         private readonly CheckProfileResolver $profiles,
+        private readonly BaseNumberService $numbers,
+        private readonly EntityRepository $approvalRepository,
     ) {
     }
 
@@ -128,7 +132,8 @@ class ArtworkAccountService
     public function attach(string $lineItemId, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
     {
         [$artwork, $order] = $this->artwork($lineItemId, $context);
-        if (!\is_string($body['uploadId'] ?? null) || !Uuid::isValid($body['uploadId'])) {
+        $uploadIds = VersionParts::uploadIds($body); // ab 0.9 auch uploadIds[] (Teile a, b …)
+        if ($uploadIds === null || $uploadIds === []) {
             throw UploadException::invalid('uploadId');
         }
         if (!\array_key_exists('currentVersionId', $body) || ($body['currentVersionId'] !== null && !\is_string($body['currentVersionId']))) {
@@ -146,7 +151,7 @@ class ArtworkAccountService
 
         $this->links->attachUpload(
             $artwork,
-            $body['uploadId'],
+            $uploadIds,
             \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [],
             $context,
             $ip,
@@ -272,9 +277,11 @@ class ArtworkAccountService
         $locale = $context->getLanguageInfo()->localeCode;
         $upload = AccountRules::upload($status, AccountRules::orderClosed($order->getStateMachineState()?->getTechnicalName()));
         $file = $artwork->getCurrentFile();
+        $baseNumber = $this->numbers->forArtwork($artwork->getOrder() !== null ? $artwork : $artwork->assign(['order' => $order]));
 
         return [
             'orderLineItemId' => $lineItemId,
+            'baseNumber' => $baseNumber,
             'position' => (int) $artwork->getOrderLineItem()?->getPosition(),
             'label' => (string) $artwork->getOrderLineItem()?->getLabel(),
             'quantity' => (int) $artwork->getOrderLineItem()?->getQuantity(),
@@ -296,7 +303,9 @@ class ArtworkAccountService
                 'source' => $file->getSource(),
                 'fileUrl' => $file->getStoragePath() !== null ? $routePrefix . '/account/line-item/' . $lineItemId . '/file' : null,
                 'pageCount' => $file->getPageCount(),
+                'parts' => VersionParts::customerView($file->getParts(), $baseNumber, $file->getVersionNumber()),
             ],
+            'versions' => $this->versionList($artwork, $baseNumber, $routePrefix, $system),
             'exchangeRequest' => $this->exchangeRequest($artwork->getId(), $system),
             'target' => [
                 'widthMm' => $target['widthMm'] ?? null,
@@ -309,6 +318,36 @@ class ArtworkAccountService
             ],
             'contactEmail' => $this->options->mail($context->getSalesChannelId()),
         ];
+    }
+
+    /**
+     * Versionshistorie (Store-API 0.9 (3)): alle Versionen, die der Kunde sehen darf, neueste zuerst (AccountRules::versions).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function versionList(ProbaArtworkEntity $artwork, string $baseNumber, string $routePrefix, Context $context): array
+    {
+        $approvals = $this->approvalRepository->search((new Criteria())
+            ->addFilter(new EqualsFilter('artworkId', $artwork->getId()))
+            ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING)), $context)->getEntities();
+        $proofs = [];
+        $latest = null;
+        foreach ($approvals as $approval) {
+            $proofs[$approval->getArtworkFileId()] = true;
+            $latest ??= $approval->getArtworkFileId();
+        }
+        $files = [];
+        foreach ($this->versions->files($artwork->getId(), $context) as $file) {
+            $files[] = [
+                'id' => $file->getId(), 'versionNumber' => $file->getVersionNumber(), 'fileName' => $file->getFileName(),
+                'parts' => $file->getParts(), 'uploadedAt' => $file->getCreatedAt()?->format(\DATE_ATOM), 'source' => $file->getSource(),
+                'status' => $file->getStatus(), 'approvedAt' => $file->getApprovedAt()?->format(\DATE_ATOM), 'approvedBy' => $file->getApprovedBy(),
+                'proof' => isset($proofs[$file->getId()]),
+            ];
+        }
+
+        return AccountRules::versions($files, $artwork->getCurrentFileId(), $baseNumber, $latest,
+            $routePrefix . '/account/line-item/' . $artwork->getOrderLineItemId() . '/approval/file');
     }
 
     /**

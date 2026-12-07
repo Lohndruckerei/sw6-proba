@@ -68,8 +68,13 @@ class ProbaArtworkFileDefinition extends EntityDefinition
             new JsonField('report', 'report'), // Prüfbericht der Tiefenprüfung
             new JsonField('distribution', 'distribution'), // Stück je Seite
             new JsonField('answers', 'answers'), // Antworten auf Fragen zu den Seiten (z. B. pages.sides: back_same)
+            new JsonField('parts', 'parts'), // Teile a, b … einer zusammengeführten Version (Store-API 0.9), null = eine Datei
             new StringField('note', 'note', 500), // z. B. „korrigiert in PitStop“
             new DateTimeField('superseded_at', 'supersededAt'),
+            new DateTimeField('checked_at', 'checkedAt'), // Prüfung abgeschlossen (Admin-API 0.13)
+            new DateTimeField('approved_at', 'approvedAt'), // zum Druck freigegeben
+            new StringField('approved_by', 'approvedBy', 16), // customer, staff, automatic
+            new DateTimeField('handed_over_at', 'handedOverAt'), // erste Übergabe
             new ManyToOneAssociationField('artwork', 'artwork_id', ProbaArtworkDefinition::class, 'id', false),
             (new OneToManyAssociationField('checkItems', ProbaCheckItemDefinition::class, 'artwork_file_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('acknowledgements', ProbaAcknowledgementDefinition::class, 'artwork_file_id'))->addFlags(new CascadeDelete()),

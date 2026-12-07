@@ -247,6 +247,7 @@ class ArtworkWorkflowService
                 $this->addNote($artwork, $note, $scoped);
             }
             $this->setStatus($artwork, ArtworkStatus::APPROVED, $note !== null && trim($note) !== '' ? 'Freigegeben: ' . trim($note) : 'Freigegeben durch Mitarbeiter', $scoped);
+            $this->stampApproved($artwork, 'staff', $scoped);
             if ($artwork->getOrder() !== null) {
                 $this->dispatch(new ArtworkApprovedEvent($artwork->getOrder(), $this->values($artwork, ArtworkStatus::APPROVED) + ['automatic' => false, 'source' => 'staff'], $scoped));
             }
@@ -294,6 +295,22 @@ class ArtworkWorkflowService
             $artwork->getId(), $artwork->getOrderLineItemId(), $artwork->getOrderId(), $status, $previous, $reason,
             self::userId($context), $customerId, $artwork->getOrderLineItem()?->getLabel(),
         ), $context));
+    }
+
+    /**
+     * Zeitpunkte der aktuellen Version (Admin-API 0.13, Store-API 0.9 (3)): freigegeben am/durch (customer, staff,
+     * automatic); `checkedAt` bleibt, wenn die Tiefenprüfung schon fertig war, sonst gilt die Freigabe als Prüfende.
+     */
+    public function stampApproved(ProbaArtworkEntity $artwork, string $by, Context $context): void
+    {
+        $fileId = $artwork->getCurrentFileId();
+        if ($fileId === null) {
+            return;
+        }
+        $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
+        $file = $artwork->getCurrentFile();
+        $this->artworkFileRepository->update([['id' => $fileId, 'approvedAt' => $now, 'approvedBy' => $by]
+            + ($file !== null && $file->getId() === $fileId && $file->getCheckedAt() !== null ? [] : ['checkedAt' => $now])], $context);
     }
 
     /**

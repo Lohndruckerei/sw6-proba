@@ -57,7 +57,8 @@ class ProbaHandoverDefinition extends EntityDefinition
             new StringField('target_source', 'targetSource', 16), // ordo, lieferlotse, staff, fallback
             new IdField('interface_id', 'interfaceId'), // Schnittstelle artwork_out im LieferLotse
             (new StringField('channel', 'channel', 32))->addFlags(new Required()), // event, mail, sftp, ftp, portal, manual
-            new JsonField('files', 'files'), // [{name, path, sha256, size, mimeType, kind, archiveFileId}]
+            new JsonField('files', 'files'), // [{name, path, sha256, size, mimeType, kind, archiveFileId, part, internalName, pageCount, uploadId}]
+            new StringField('file_mode', 'fileMode', 8), // Übergabe 1.8: merged | parts | null (eine Datei)
             new JsonField('job_sheet', 'jobSheet'), // Auftragsblatt: {documentId, documentNumber, deepLinkCode, fileName, error}
             new StringField('link_token_hash', 'linkTokenHash', 64),
             new StringField('link_token', 'linkToken', 255), // verschlüsselt (TokenVault), für den Link in der Akte

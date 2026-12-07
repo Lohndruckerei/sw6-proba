@@ -18,6 +18,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverFailedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkHandoverSentEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReleasedEvent;
 use Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetData;
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
 use Lohndruckerei\Proba\Service\Handover\JobSheet\JobSheetService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
@@ -66,6 +68,7 @@ class HandoverService
         private readonly LoggerInterface $logger,
         private readonly EntityRepository $userRepository,
         private readonly TokenVault $vault,
+        private readonly BaseNumberService $numbers,
         private readonly ?object $positionTargetProvider = null,
         private readonly ?object $materialSupplierProvider = null,
         private readonly ?object $supplierArtworkService = null,
@@ -172,7 +175,9 @@ class HandoverService
             }
 
             $handoverId = Uuid::randomHex();
-            $files = $this->package($artwork, $file, $handoverId);
+            // Übergabe 1.8 (p25-2 c): Teile einzeln nur für Lieferanten aus der Einstellung, sonst zusammengeführt
+            $fileMode = HandoverRules::fileMode(\count($file->getParts() ?? []) > 1, $target['supplierId'] ?? null, $this->config->get(HandoverRules::CONFIG_PARTS_SUPPLIERS));
+            $files = $this->package($artwork, $file, $handoverId, $fileMode);
             $supplier = $target['target'] === HandoverRules::TARGET_SUPPLIER;
             $token = $supplier ? ArtworkWorkflowService::newToken() : null;
             $expires = $supplier ? (new \DateTimeImmutable())->modify('+' . $this->linkDays() . ' days') : null;
@@ -183,7 +188,7 @@ class HandoverService
                 'target' => $target['target'], 'supplierId' => $target['supplierId'], 'supplierName' => $target['supplierName'],
                 'targetSource' => $target['source'], 'interfaceId' => $interfaceId,
                 'channel' => $supplier ? HandoverRules::CHANNEL_MANUAL : HandoverRules::CHANNEL_EVENT,
-                'files' => $files, 'linkTokenHash' => $token !== null ? hash('sha256', $token) : null,
+                'files' => $files, 'fileMode' => $fileMode, 'linkTokenHash' => $token !== null ? hash('sha256', $token) : null,
                 'linkToken' => $token !== null ? $this->vault->encrypt($token) : null,
                 'linkExpiresAt' => $expires?->format(\DATE_ATOM),
                 'status' => $supplier ? HandoverRules::STATUS_PREPARED : HandoverRules::STATUS_SENT,
@@ -191,6 +196,11 @@ class HandoverService
                 'result' => $supplier ? null : ['success' => true, 'message' => ProbaTexts::get('handover.opus', 'de-DE')],
                 'userId' => $userId,
             ]], $c);
+
+            if ($file->getHandedOverAt() === null) {
+                // Admin-API 0.13: erste Übergabe dieser Version (für Auswertungen)
+                $this->artworkRepository->update([['id' => $artworkId, 'files' => [['id' => $file->getId(), 'handedOverAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]]]], $c);
+            }
 
             // Auftragsblatt (uebergabe.md 4.1): ein PDF je Übergabe, kommt mit ins Paket; Fehler halten die Übergabe nicht auf
             $files = $this->addJobSheet($handoverId, $artwork, $files, $userId, $c);
@@ -205,13 +215,9 @@ class HandoverService
                 'handoverId' => $handoverId,
                 'target' => $target['target'], 'supplierId' => $target['supplierId'], 'supplierName' => $target['supplierName'],
                 'internal' => !$supplier, 'artworkId' => $artworkId, 'versionId' => $file->getId(), 'versionNumber' => $file->getVersionNumber(),
-                'files' => array_map(static fn (array $f): array => ($f['kind'] ?? 'artwork') === 'job_sheet'
-                    ? ['name' => $f['name'], 'kind' => 'job_sheet', 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'], 'documentId' => $f['documentId'] ?? null]
-                    : [
-                        'name' => $f['name'], 'kind' => 'artwork', 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'],
-                        'pageCount' => $file->getPageCount(), 'distribution' => $file->getDistribution() ?? [], 'answers' => $file->getAnswers() ?? [],
-                        'preview' => null,
-                    ], $files),
+                // Übergabe 1.8: baseNumber und fileMode am Ereignis; bei parts alle Teile samt Auftragsblatt in diesem einen Ereignis
+                'baseNumber' => $this->numbers->forArtwork($artwork), 'fileMode' => $fileMode,
+                'files' => HandoverRules::eventFiles($files, $file->getVersionNumber(), $file->getPageCount(), $file->getDistribution() ?? [], $file->getAnswers() ?? [], $this->numbers->forArtwork($artwork)),
                 'downloadUrl' => $downloadUrl,
                 'reuse' => ReuseRules::view($artwork->getReuse()),
             ], $c));
@@ -359,16 +365,21 @@ class HandoverService
             return [];
         }
         $version = $artwork->getFiles()?->get($handover->getArtworkFileId());
+        $extra = ['handoverId' => $handover->getId(), 'versionId' => $handover->getArtworkFileId(),
+            'versionNumber' => $version?->getVersionNumber(), 'target' => $handover->getTarget(), 'fileMode' => $handover->getFileMode()];
+        if ($version instanceof ProbaArtworkFileEntity) {
+            // Übergabe 1.8: dieselben Einträge wie in proba.artwork.released (part, internalName, kind)
+            $base = $this->numbers->forArtwork($artwork);
+            $files = HandoverRules::eventFiles(array_map(static fn (array $f): array => $f + ['path' => null, 'sha256' => null], $handover->getFiles() ?? []), $version->getVersionNumber(), $version->getPageCount(), $version->getDistribution() ?? [], $version->getAnswers() ?? [], $base);
+
+            return array_map(static fn (array $f, array $raw): array => $f + ['documentId' => $raw['documentId'] ?? null] + $extra, $files, $handover->getFiles() ?? []);
+        }
 
         return array_map(static fn (array $f): array => [
-            'name' => $f['name'], 'kind' => $f['kind'] ?? 'artwork', 'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'] ?? null,
-            'documentId' => $f['documentId'] ?? null,
-            'pageCount' => ($f['kind'] ?? 'artwork') === 'artwork' ? $version?->getPageCount() : null,
-            'distribution' => ($f['kind'] ?? 'artwork') === 'artwork' ? ($version?->getDistribution() ?? []) : [],
-            'answers' => ($f['kind'] ?? 'artwork') === 'artwork' ? ($version?->getAnswers() ?? []) : [],
-            'preview' => null, 'handoverId' => $handover->getId(), 'versionId' => $handover->getArtworkFileId(),
-            'versionNumber' => $version?->getVersionNumber(), 'target' => $handover->getTarget(),
-        ], $handover->getFiles() ?? []);
+            'name' => $f['name'], 'kind' => $f['kind'] ?? 'artwork', 'part' => $f['part'] ?? null, 'internalName' => $f['internalName'] ?? null,
+            'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'] ?? null,
+            'documentId' => $f['documentId'] ?? null, 'pageCount' => null, 'distribution' => [], 'answers' => [], 'preview' => null,
+        ] + $extra, $handover->getFiles() ?? []);
     }
 
     /**
@@ -500,6 +511,8 @@ class HandoverService
         $payload = array_map(static fn (array $f): array => [
             'name' => (string) $f['name'], 'path' => $f['path'] ?? null,
             'url' => $downloadUrl !== null ? $downloadUrl . '/' . rawurlencode((string) $f['name']) : null, 'sha256' => $f['sha256'] ?? null,
+            // Übergabe 1.8: Art, Teil und interner Name je Datei (LieferLotse ignoriert unbekannte Schlüssel)
+            'kind' => (string) ($f['kind'] ?? 'artwork'), 'part' => $f['part'] ?? null, 'internalName' => $f['internalName'] ?? null,
         ], $files);
         $replacesPrevious = !$resend && $this->replacesPrevious($artwork->getId(), $handoverId, $supplierId, $context);
         try {
@@ -570,7 +583,7 @@ class HandoverService
         if ($this->jobSheets === null) {
             return $files;
         }
-        $name = JobSheetData::fileName((string) $artwork->getOrder()?->getOrderNumber(), (int) $artwork->getOrderLineItem()?->getPosition());
+        $name = JobSheetData::fileName($this->numbers->forArtwork($artwork)); // „270001 - 1_Auftragsblatt.pdf“ (Übergabe 1.8)
         try {
             $sheet = $this->jobSheets->generate($handoverId, $artwork->getOrderId(), $context);
             $path = self::DIR . $handoverId . '/' . $name;
@@ -578,6 +591,7 @@ class HandoverService
             $files[] = [
                 'name' => $name, 'path' => $path, 'sha256' => hash('sha256', $sheet['content']), 'size' => \strlen($sheet['content']),
                 'mimeType' => 'application/pdf', 'kind' => 'job_sheet', 'archiveFileId' => null, 'documentId' => $sheet['documentId'],
+                'part' => null, 'internalName' => $this->numbers->forArtwork($artwork) . ArtworkNaming::JOB_SHEET_SUFFIX,
             ];
             $jobSheet = ['documentId' => $sheet['documentId'], 'documentNumber' => $sheet['documentNumber'], 'deepLinkCode' => $sheet['deepLinkCode'], 'fileName' => $name, 'error' => null];
             $this->log($artwork, 'handover.job_sheet', ['handoverId' => $handoverId, 'documentId' => $sheet['documentId'], 'documentNumber' => $sheet['documentNumber']], null, $userId, $context);
@@ -592,35 +606,42 @@ class HandoverService
     }
 
     /**
-     * Datei der Version ins Übergabe-Verzeichnis kopieren, einheitlich benannt.
+     * Datei der Version ins Übergabe-Verzeichnis kopieren, einheitlich benannt (Übergabe 1.8): `<baseNumber>.<Endung>`;
+     * bei `fileMode` parts die Originale der Teile als `<baseNumber>_a.pdf`, `_b` … (alle in einem Paket).
      *
      * @return list<array<string, mixed>>
      */
-    private function package(ProbaArtworkEntity $artwork, ProbaArtworkFileEntity $file, string $handoverId): array
+    private function package(ProbaArtworkEntity $artwork, ProbaArtworkFileEntity $file, string $handoverId, ?string $fileMode = null): array
     {
-        $source = (string) $file->getStoragePath();
-        if ($source === '' || !$this->privateFilesystem->fileExists($source)) {
-            throw new WorkflowException(409, 'PROBA__HANDOVER_FILE_MISSING', 'handover.file_missing', [], ['artworkId' => $artwork->getId()]);
+        $base = $this->numbers->forArtwork($artwork);
+        $parts = $fileMode === HandoverRules::FILE_MODE_PARTS ? ($file->getParts() ?? []) : [];
+        $sources = $parts !== []
+            ? array_map(static fn (array $p): array => ['path' => (string) ($p['storagePath'] ?? ''), 'part' => (string) $p['key'], 'fileName' => (string) ($p['fileName'] ?? ''),
+                'type' => $p['type'] ?? 'pdf', 'mimeType' => $p['mimeType'] ?? null, 'sha256' => $p['sha256'] ?? null, 'size' => (int) ($p['size'] ?? 0),
+                'pageCount' => $p['pageCount'] ?? null, 'uploadId' => $p['uploadId'] ?? null], $parts)
+            : [['path' => (string) $file->getStoragePath(), 'part' => null, 'fileName' => $file->getFileName(), 'type' => $file->getType(), 'mimeType' => $file->getMimeType(),
+                'sha256' => $file->getSha256(), 'size' => $file->getSize(), 'pageCount' => $file->getPageCount(), 'uploadId' => null]];
+        $result = [];
+        foreach ($sources as $source) {
+            if ($source['path'] === '' || !$this->privateFilesystem->fileExists($source['path'])) {
+                throw new WorkflowException(409, 'PROBA__HANDOVER_FILE_MISSING', 'handover.file_missing', [], ['artworkId' => $artwork->getId()]);
+            }
         }
-        $target = $artwork->getTarget() ?? [];
-        $extension = strtolower(pathinfo($file->getFileName(), \PATHINFO_EXTENSION)) ?: (string) $file->getType();
-        $name = HandoverRules::fileName(
-            (string) $artwork->getOrder()?->getOrderNumber(),
-            (int) $artwork->getOrderLineItem()?->getPosition(),
-            (int) ($target['motifs'] ?? 1),
-            (int) ($target['quantity'] ?? $artwork->getOrderLineItem()?->getQuantity() ?? 1),
-            isset($target['widthMm']) ? (int) $target['widthMm'] : null,
-            isset($target['heightMm']) ? (int) $target['heightMm'] : null,
-            $extension,
-        );
-        $path = self::DIR . $handoverId . '/' . $name;
-        $this->privateFilesystem->copy($source, $path);
+        foreach ($sources as $source) {
+            // ab Übergabe 1.8 ohne Version und Präfix (p24-2 a); Teil nur bei fileMode parts
+            $name = HandoverRules::fileName($base, $source['part'], ArtworkNaming::extension($source['fileName'], \is_string($source['type']) ? $source['type'] : null));
+            $path = self::DIR . $handoverId . '/' . $name;
+            $this->privateFilesystem->copy($source['path'], $path);
+            $result[] = [
+                'name' => $name, 'path' => $path, 'sha256' => $source['sha256'], 'size' => $source['size'],
+                'mimeType' => FileMime::resolve(\is_string($source['type']) ? $source['type'] : null, $source['mimeType']),
+                'kind' => 'artwork', 'archiveFileId' => null, 'part' => $source['part'],
+                'internalName' => ArtworkNaming::internalName($base, $file->getVersionNumber(), $source['part']),
+                'pageCount' => $source['pageCount'], 'uploadId' => $source['uploadId'],
+            ];
+        }
 
-        return [[
-            'name' => $name, 'path' => $path, 'sha256' => $file->getSha256(), 'size' => $file->getSize(),
-            'mimeType' => FileMime::resolve($file->getType(), $file->getMimeType()),
-            'kind' => 'artwork', 'archiveFileId' => null,
-        ]];
+        return $result;
     }
 
     /**
@@ -773,7 +794,9 @@ class HandoverService
             'files' => array_map(static fn (array $f): array => [
                 'name' => (string) ($f['name'] ?? ''), 'sha256' => (string) ($f['sha256'] ?? ''), 'kind' => (string) ($f['kind'] ?? 'artwork'),
                 'archiveFileId' => $f['archiveFileId'] ?? null, 'archiveDeleted' => (bool) ($f['archiveDeleted'] ?? false),
+                'part' => \is_string($f['part'] ?? null) ? $f['part'] : null, // Admin-API 0.13
             ], $handover->getFiles() ?? []),
+            'fileMode' => $handover->getFileMode(),
             'jobSheet' => $handover->getJobSheet(),
             'orderAttachment' => \is_array($result['orderAttachment'] ?? null) && \is_string($result['orderAttachment']['sentAt'] ?? null) ? [
                 'supplierOrderNumber' => (string) ($result['orderAttachment']['supplierOrderNumber'] ?? ''),

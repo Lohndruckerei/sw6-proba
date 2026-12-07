@@ -23,6 +23,7 @@ class ProbaArtworkEntity extends Entity
     protected string $orderVersionId;
     protected string $orderLineItemId;
     protected string $orderLineItemVersionId;
+    protected ?string $baseNumber = null;
     protected string $status;
     protected ?string $delivery = null;
     protected ?string $externalChannel = null;
@@ -62,6 +63,9 @@ class ProbaArtworkEntity extends Entity
     public function setOrderLineItemId(string $orderLineItemId): void { $this->orderLineItemId = $orderLineItemId; }
     public function getOrderLineItemVersionId(): string { return $this->orderLineItemVersionId; }
     public function setOrderLineItemVersionId(string $orderLineItemVersionId): void { $this->orderLineItemVersionId = $orderLineItemVersionId; }
+    public function getBaseNumber(): ?string { return $this->baseNumber; }
+    public function setBaseNumber(?string $baseNumber): void { $this->baseNumber = $baseNumber; }
+
     public function getStatus(): string { return $this->status; }
     public function setStatus(string $status): void { $this->status = $status; }
     public function getDelivery(): ?string { return $this->delivery; }

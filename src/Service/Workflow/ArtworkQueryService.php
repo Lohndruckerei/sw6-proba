@@ -21,6 +21,9 @@ use Lohndruckerei\Proba\Core\Content\CheckItem\ProbaCheckItemEntity;
 use Lohndruckerei\Proba\Core\Content\Message\ProbaMessageEntity;
 use Lohndruckerei\Proba\Core\Content\MessageBlock\ProbaMessageBlockEntity;
 use Lohndruckerei\Proba\Service\ArtworkStatusProvider;
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+use Lohndruckerei\Proba\Service\Naming\BaseNumberService;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\Preflight\DeepCheckView;
 use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
@@ -77,6 +80,7 @@ class ArtworkQueryService
         private readonly FilesystemOperator $privateFilesystem,
         private readonly Connection $connection,
         private readonly HandoverService $handovers,
+        private readonly BaseNumberService $numbers,
         /** Ordo (lose, on-invalid="null"): vorhanden = Ordo legt Kundenservice-Aufgaben selbst an (Q47) */
         private readonly ?object $ordo = null,
     ) {
@@ -233,6 +237,8 @@ class ArtworkQueryService
                 new ContainsFilter('order.orderCustomer.company', $term),
                 new ContainsFilter('order.orderCustomer.email', $term),
                 new ContainsFilter('files.fileName', $term),
+                new ContainsFilter('baseNumber', $term),
+                ...self::baseNumberFilters($term),
             ]));
         }
 
@@ -257,6 +263,24 @@ class ArtworkQueryService
     }
 
     private const RANK = [CustomerServiceRules::URGENCY => -1, 'overdue' => 0, 'today' => 1, 'normal' => 2];
+
+    /**
+     * Suche nach der Grundnummer (Admin-API 0.13): „270001-1“, „270001 1“, „FG_270001 - 1-2“, „270001 - 1-2_a“ finden
+     * „270001 - 1“; ohne Position die Bestellnummer (ArtworkNaming::searchCandidates).
+     *
+     * @return list<EqualsFilter|ContainsFilter>
+     */
+    private static function baseNumberFilters(string $term): array
+    {
+        $filters = [];
+        foreach (ArtworkNaming::searchCandidates($term) as $candidate) {
+            $filters[] = $candidate['position'] !== null
+                ? new EqualsFilter('baseNumber', $candidate['baseNumber'])
+                : new ContainsFilter('order.orderNumber', $candidate['orderNumber']);
+        }
+
+        return $filters;
+    }
 
     /**
      * Akte einer Position (Vertrag admin-artwork.schema.json).
@@ -330,8 +354,11 @@ class ArtworkQueryService
         $lineItem = $artwork->getOrderLineItem();
         $external = $artwork->getExternalChannel() !== null ? ['channel' => $artwork->getExternalChannel(), 'note' => $artwork->getExternalNote()] : null;
 
+        $baseNumber = $this->numbers->forArtwork($artwork);
+
         return [
             'artworkId' => $artwork->getId(),
+            'baseNumber' => $baseNumber,
             'status' => $artwork->getStatus(),
             'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
             'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),
@@ -367,7 +394,7 @@ class ArtworkQueryService
                 'stoppedAt' => $artwork->getRemindersStoppedAt()?->format(\DATE_ATOM),
             ],
             'currentVersionId' => $artwork->getCurrentFileId(),
-            'files' => array_map(fn (ProbaArtworkFileEntity $f): array => $this->file($f, $users, $customerName), $files),
+            'files' => array_map(fn (ProbaArtworkFileEntity $f): array => $this->file($f, $users, $customerName, $baseNumber), $files),
             'checklist' => $checklist,
             'checklistSummary' => ArtworkStatusProvider::toArray($artwork->assign(['currentFile' => $current]))['checklist'],
             'acknowledgements' => $acknowledgements,
@@ -398,25 +425,57 @@ class ArtworkQueryService
         }
     }
 
+    /** Download-Name `<internalName>.<Endung>` (Arbeitsplatz, Admin-API 0.13) */
+    public const NAME_INTERNAL = 'internal';
+    /** Download-Name `FG_<baseNumber>[-Version].pdf` (Freigabedatei, Store-API 0.9 (2)) */
+    public const NAME_PROOF = 'proof';
+    /** Download-Name = Dateiname des Kunden (eigene Datei im Konto, p24-1 b) */
+    public const NAME_CUSTOMER = 'customer';
+
     /**
-     * Datei einer Version zum Anzeigen bzw. Herunterladen (einheitlicher Name {Bestellnummer}_{Position}_v{Version}.{Endung}).
+     * Datei einer Version zum Anzeigen bzw. Herunterladen. Ab 0.13/0.9 nach dem Nummernschema benannt (`$naming`);
+     * `$part` (a, b …) liefert das Original eines Teils einer zusammengeführten Version (404, wenn es ihn nicht gibt).
      *
-     * @return array{stream: resource, file: ProbaArtworkFileEntity, downloadName: string}
+     * @return array{stream: resource, file: ProbaArtworkFileEntity, downloadName: string, size: int, mimeType: ?string, type: ?string}
      */
-    public function fileStream(string $fileId, Context $context): array
+    public function fileStream(string $fileId, Context $context, string $naming = self::NAME_INTERNAL, ?string $part = null): array
     {
         if (!Uuid::isValid($fileId)) {
             throw WorkflowException::notFound();
         }
         $criteria = (new Criteria([$fileId]))->addAssociation('artwork.order')->addAssociation('artwork.orderLineItem');
         $file = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkFileRepository->search($criteria, $c)->getEntities()->first());
-        if (!$file instanceof ProbaArtworkFileEntity || $file->getStoragePath() === null || !$this->privateFilesystem->fileExists($file->getStoragePath())) {
+        if (!$file instanceof ProbaArtworkFileEntity) {
             throw WorkflowException::notFound();
         }
-        $extension = strtolower(pathinfo($file->getFileName(), \PATHINFO_EXTENSION)) ?: (string) $file->getType();
-        $name = \sprintf('%s_%d_v%d.%s', $file->getArtwork()?->getOrder()?->getOrderNumber() ?? 'proba', (int) $file->getArtwork()?->getOrderLineItem()?->getPosition(), $file->getVersionNumber(), $extension);
+        $source = ['storagePath' => $file->getStoragePath(), 'fileName' => $file->getFileName(), 'type' => $file->getType(),
+            'mimeType' => $file->getMimeType(), 'size' => $file->getSize()];
+        if ($part !== null && $part !== '') {
+            $source = VersionParts::find($file->getParts(), $part);
+            if ($source === null) {
+                throw WorkflowException::notFound();
+            }
+        }
+        $path = \is_string($source['storagePath'] ?? null) ? $source['storagePath'] : null;
+        if ($path === null || !$this->privateFilesystem->fileExists($path)) {
+            throw WorkflowException::notFound();
+        }
+        $base = $file->getArtwork() !== null ? $this->numbers->forArtwork($file->getArtwork()) : 'proba';
+        $customerName = (string) ($source['fileName'] ?? $file->getFileName());
+        $name = match ($naming) {
+            self::NAME_CUSTOMER => $customerName,
+            self::NAME_PROOF => ArtworkNaming::proofFileName($base, $file->getVersionNumber()),
+            default => ArtworkNaming::fileName(
+                ArtworkNaming::internalName($base, $file->getVersionNumber(), $part !== null && $part !== '' ? $part : null),
+                ArtworkNaming::extension($customerName, \is_string($source['type'] ?? null) ? $source['type'] : null),
+            ),
+        };
 
-        return ['stream' => $this->privateFilesystem->readStream($file->getStoragePath()), 'file' => $file, 'downloadName' => $name];
+        return [
+            'stream' => $this->privateFilesystem->readStream($path), 'file' => $file, 'downloadName' => $name,
+            'size' => (int) ($source['size'] ?? 0), 'mimeType' => \is_string($source['mimeType'] ?? null) ? $source['mimeType'] : null,
+            'type' => \is_string($source['type'] ?? null) ? $source['type'] : null,
+        ];
     }
 
     /**
@@ -606,6 +665,7 @@ class ArtworkQueryService
 
         return [
             'artworkId' => $artwork->getId(),
+            'baseNumber' => $this->numbers->forArtwork($artwork),
             'status' => $artwork->getStatus(),
             'area' => self::areaOf($artwork->getStatus(), $artwork->getPaymentHold()),
             'paymentHold' => PaymentHoldRules::view($artwork->getPaymentHold()),
@@ -746,8 +806,9 @@ class ArtworkQueryService
      *
      * @return array<string, mixed>
      */
-    private function file(ProbaArtworkFileEntity $file, array $users, string $customerName): array
+    private function file(ProbaArtworkFileEntity $file, array $users, string $customerName, string $baseNumber): array
     {
+        $fileUrl = '/api/_action/ld-proba/artwork-file/' . $file->getId() . '/file';
         $analysis = $file->getAnalysis() ?? [];
         $uploadedBy = match ($file->getSource()) {
             ArtworkFileSource::STAFF => $file->getUserId() !== null ? ($users[$file->getUserId()] ?? null) : null,
@@ -761,6 +822,8 @@ class ArtworkQueryService
             'source' => $file->getSource(),
             'uploadedBy' => $uploadedBy,
             'fileName' => $file->getFileName(),
+            'internalName' => ArtworkNaming::internalName($baseNumber, $file->getVersionNumber()), // Admin-API 0.13
+            'parts' => VersionParts::adminView($file->getParts(), $baseNumber, $file->getVersionNumber(), $fileUrl),
             'size' => $file->getSize(),
             'type' => $file->getType() ?? 'other',
             'sha256' => $file->getSha256(),
@@ -776,7 +839,10 @@ class ArtworkQueryService
             'note' => $file->getNote(),
             'createdAt' => $file->getCreatedAt()?->format(\DATE_ATOM),
             'supersededAt' => $file->getSupersededAt()?->format(\DATE_ATOM),
-            'fileUrl' => '/api/_action/ld-proba/artwork-file/' . $file->getId() . '/file',
+            'checkedAt' => $file->getCheckedAt()?->format(\DATE_ATOM),
+            'approvedAt' => $file->getApprovedAt()?->format(\DATE_ATOM),
+            'handedOverAt' => $file->getHandedOverAt()?->format(\DATE_ATOM),
+            'fileUrl' => $fileUrl,
             'preview' => QuickCheckService::preview($file->getType() ?? 'other'),
         ];
     }

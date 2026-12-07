@@ -95,6 +95,10 @@
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
+        <!-- Mehrere Dateien je Position (Store-API 0.9): Teile mit qpdf zu einem PDF der Version zusammenführen -->
+        <service id="Lohndruckerei\Proba\Service\Order\ArtworkPartsService">
+            <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
+        </service>
 
         <!-- Nachbestellung aus dem Partnerportal (Q49): übernimmt freigegebene Druckdaten der Quellposition -->
         <service id="Lohndruckerei\Proba\Service\Reorder\ReorderService">
@@ -162,6 +166,7 @@
             <argument key="$messageRepository" type="service" id="ld_proba_message.repository"/>
             <argument key="$logRepository" type="service" id="ld_proba_log.repository"/>
             <argument key="$userRepository" type="service" id="user.repository"/>
+            <argument key="$approvalRepository" type="service" id="ld_proba_approval.repository"/>
         </service>
 
         <!-- Freigaben für Geschäftskunden nach Freigabe-ID (INTEGRATION.md 3.1, Partnerportal); öffentlich -->
@@ -258,6 +263,9 @@
 
         <!-- Ereignisse proba.artwork.* im Flow Builder -->
         <service id="Lohndruckerei\Proba\Subscriber\FlowEventCollectorSubscriber"/>
+        <!-- Nummernschema (Store-API 0.9): Grundnummer an der Akte und in allen Ereignissen proba.artwork.* -->
+        <service id="Lohndruckerei\Proba\Service\Naming\BaseNumberService"/>
+        <service id="Lohndruckerei\Proba\Subscriber\ArtworkNumberSubscriber"/>
         <!-- Druckdaten an der Lieferantenbestellung des LieferLotse (uebergabe.md 1.7), lose über Ereignisnamen -->
         <service id="Lohndruckerei\Proba\Subscriber\SupplierOrderSubscriber"/>
 

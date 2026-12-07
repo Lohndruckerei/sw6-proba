@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Handover;
 
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+
 /**
  * Regeln der Übergabe (uebergabe.md 1.4) ohne Shopware: Ziel je Position aus Ordo bzw. LieferLotse, einheitliche
  * Dateinamen, Zustand des Download-Links.
@@ -102,19 +104,73 @@ final class HandoverRules
         return $none($choices === [] ? 'no_supplier' : 'no_default');
     }
 
-    /**
-     * Einheitlicher Dateiname (uebergabe.md 4.): {Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}
-     * – Motiv = Anzahl Motive der Datei; ohne Format bleibt der Teil weg.
-     */
-    public static function fileName(string $orderNumber, int $position, int $motifs, int $quantity, ?int $widthMm, ?int $heightMm, string $extension): string
-    {
-        $parts = [self::safe($orderNumber !== '' ? $orderNumber : 'proba'), max(1, $position), max(1, $motifs), max(1, $quantity) . 'x'];
-        if ($widthMm !== null && $heightMm !== null && $widthMm > 0 && $heightMm > 0) {
-            $parts[] = $widthMm . 'x' . $heightMm;
-        }
-        $extension = strtolower(preg_replace('/[^A-Za-z0-9]/', '', $extension) ?? '');
+    public const FILE_MODE_MERGED = 'merged';
+    public const FILE_MODE_PARTS = 'parts';
+    /** Einstellung „Übergabe als Einzeldateien“: Lieferanten-IDs (LieferLotse, lose), die die Teile einzeln bekommen */
+    public const CONFIG_PARTS_SUPPLIERS = 'LdProba.config.handoverPartsSuppliers';
 
-        return implode('_', $parts) . ($extension !== '' ? '.' . $extension : '');
+    /**
+     * Übergabe 1.8 (p25-2 c): bei einer aus Teilen zusammengeführten Version `parts`, wenn der Lieferant in der
+     * Einstellung steht, sonst `merged` (Vorgabe); null bei einer Datei.
+     *
+     * @param mixed $partsSuppliers Liste der IDs bzw. Text mit IDs (Komma, Leerzeichen, Zeilen)
+     */
+    public static function fileMode(bool $hasParts, ?string $supplierId, mixed $partsSuppliers): ?string
+    {
+        if (!$hasParts) {
+            return null;
+        }
+        $ids = \is_array($partsSuppliers) ? $partsSuppliers : preg_split('/[\s,;]+/', (string) $partsSuppliers);
+        $ids = array_map(static fn ($id): string => strtolower(trim((string) $id)), \is_array($ids) ? $ids : []);
+
+        return $supplierId !== null && \in_array(strtolower($supplierId), $ids, true) ? self::FILE_MODE_PARTS : self::FILE_MODE_MERGED;
+    }
+
+    /**
+     * `files[]` für `proba.artwork.released` (Übergabe 1.8): je Datei {name, kind, part, internalName, baseNumber,
+     * version, …}; Druckdateien mit Seiten, Aufteilung und Antworten (bei Teilen nur die Zeilen des Teils).
+     *
+     * @param list<array<string, mixed>> $files Paket (package + Auftragsblatt)
+     *
+     * @param list<array<string, mixed>> $distribution Aufteilung der Version
+     * @param list<array<string, mixed>> $answers Antworten der Version
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function eventFiles(array $files, int $version, ?int $pageCount, array $distribution, array $answers, string $baseNumber): array
+    {
+        return array_map(static function (array $f) use ($version, $pageCount, $distribution, $answers, $baseNumber): array {
+            if (($f['kind'] ?? 'artwork') === 'job_sheet') {
+                return ['name' => $f['name'], 'kind' => 'job_sheet', 'part' => null, 'internalName' => $baseNumber . ArtworkNaming::JOB_SHEET_SUFFIX,
+                    'baseNumber' => $baseNumber, 'version' => $version,
+                    'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'], 'documentId' => $f['documentId'] ?? null];
+            }
+            $part = \is_string($f['part'] ?? null) ? $f['part'] : null;
+            $uploadId = $f['uploadId'] ?? null;
+            $rows = static fn (array $list): array => $part === null || $uploadId === null
+                ? array_values($list)
+                : array_values(array_filter($list, static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $uploadId));
+
+            return [
+                'name' => $f['name'], 'kind' => 'artwork', 'part' => $part,
+                'internalName' => \is_string($f['internalName'] ?? null) ? $f['internalName'] : ArtworkNaming::internalName($baseNumber, $version, $part),
+                'baseNumber' => $baseNumber, 'version' => $version,
+                'archiveFileId' => $f['archiveFileId'] ?? null, 'path' => $f['path'], 'sha256' => $f['sha256'],
+                'pageCount' => $part !== null ? ($f['pageCount'] ?? null) : $pageCount,
+                'distribution' => $rows($distribution), 'answers' => $rows($answers),
+                'preview' => null,
+            ];
+        }, $files);
+    }
+
+    /**
+     * Name der Druckdatei im Paket (Übergabe 1.8, p24-2 a, p25-2 c): `<baseNumber>.<Endung>`, bei Einzeldateien
+     * `<baseNumber>_<Teil>.<Endung>`; Version und Präfix stehen nicht im Namen (die Version steht im Auftragsblatt).
+     * Bis 1.7: `{Bestellnummer}_{Position}_{Motiv}_{Stück}x_{Breite}x{Höhe}.{Endung}`.
+     */
+    public static function fileName(string $baseNumber, ?string $part, ?string $extension): string
+    {
+        return ArtworkNaming::handoverFileName($baseNumber !== '' ? $baseNumber : 'proba', $part, $extension);
     }
 
     /**
@@ -189,10 +245,5 @@ final class HandoverRules
         }
 
         return $destination;
-    }
-
-    private static function safe(string $value): string
-    {
-        return preg_replace('/[^A-Za-z0-9-]/', '-', $value) ?? 'proba';
     }
 }

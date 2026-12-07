@@ -386,7 +386,9 @@
                 "reminders_restarted": "Erinnerungen an fehlende Druckdaten neu gestartet",
                 "upload_checked": "Datei hochgeladen und schnell geprüft",
                 "upload_deleted": "Hochgeladene Datei entfernt",
-                "cart_artwork": "Druckdaten im Warenkorb geändert"
+                "cart_artwork": "Druckdaten im Warenkorb geändert",
+                "file_parts_merged": "Teile zusammengeführt",
+                "file_parts_merge_failed": "Teile nicht zusammengeführt"
             },
             "logReason": {
                 "production_data_error": "Daten fehlerhaft (Rückmeldung aus der Produktion)",

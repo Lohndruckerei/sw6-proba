@@ -20,6 +20,7 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Service\Handover\TokenVault;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
+use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Psr\Log\LoggerInterface;
@@ -225,7 +226,7 @@ class ApprovalService
      */
     public function decidePortal(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, ?string $base, ?string $ip): array
     {
-        if (\is_string($body['uploadId'] ?? null) && $body['uploadId'] !== '') {
+        if (VersionParts::uploadIds($body) !== null) {
             throw new UploadException(422, 'PROBA__UPLOAD_NOT_ALLOWED', 'approval.upload_not_allowed');
         }
         $this->decideApproval($approval, $artwork, $body, $context, $base, $ip, self::CHANNEL_PORTAL);
@@ -314,6 +315,7 @@ class ApprovalService
                 'name' => $name, 'approvalText' => $text['text'], 'approvalTextHash' => $text['hash'], 'customerId' => $customerId,
             ]], $system);
             $this->workflow->setStatus($artwork, ArtworkStatus::APPROVED, 'Druckfreigabe durch den Kunden (Version ' . ($file?->getVersionNumber() ?? 1) . ')', $system, $customerId);
+            $this->workflow->stampApproved($artwork, 'customer', $system);
             $this->log($artwork, 'approval.approved', null, ['approvalId' => $approval->getId(), 'versionNumber' => $file?->getVersionNumber(), 'name' => $name,
                 'acknowledgements' => array_column($required, 'key'), 'channel' => $channel],
                 $via['approved'], null, $customerId, $system, $ip);
@@ -327,10 +329,14 @@ class ApprovalService
         // Ändern: erst die neuen Daten anhängen (prüft Hinweise, Aufteilung, Antworten), dann die Entscheidung speichern
         $comment = \is_string($body['comment'] ?? null) && trim($body['comment']) !== '' ? mb_substr(trim($body['comment']), 0, 5000) : null;
         $newFileId = null;
-        if (\is_string($body['uploadId'] ?? null) && $body['uploadId'] !== '') {
+        $uploadIds = VersionParts::uploadIds($body); // ab 0.9 auch uploadIds[] (Teile a, b …)
+        if ($uploadIds === []) {
+            throw UploadException::invalid('uploadIds');
+        }
+        if ($uploadIds !== null) {
             $newFileId = $this->links->attachUpload(
                 $artwork,
-                $body['uploadId'],
+                $uploadIds,
                 \is_array($body['acknowledgements'] ?? null) ? array_values($body['acknowledgements']) : [],
                 $context,
                 $ip,

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Handover\JobSheet;
 
+use Lohndruckerei\Proba\Service\Naming\ArtworkNaming;
+
 use Lohndruckerei\Proba\Service\Handover\HandoverRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 
@@ -148,11 +150,11 @@ final class JobSheetData
     }
 
     /**
-     * Dateiname im Paket: {Bestellnummer}_{Position}_auftragsblatt.pdf
+     * Dateiname im Paket ab Übergabe 1.8: `<baseNumber>_Auftragsblatt.pdf` (bis 1.7 {Bestellnummer}_{Position}_auftragsblatt.pdf)
      */
-    public static function fileName(string $orderNumber, int $position): string
+    public static function fileName(string $baseNumber): string
     {
-        return (preg_replace('/[^A-Za-z0-9-]/', '-', $orderNumber !== '' ? $orderNumber : 'proba') ?? 'proba') . '_' . max(1, $position) . '_auftragsblatt.pdf';
+        return ArtworkNaming::jobSheetFileName($baseNumber !== '' ? $baseNumber : 'proba');
     }
 
     /**

@@ -206,7 +206,9 @@ class DeepCheckService
      */
     private function saveReport(ProbaArtworkFileEntity $file, array $report, Context $context): void
     {
-        $this->artworkFileRepository->update([['id' => $file->getId(), 'report' => $report]], $context);
+        // Admin-API 0.13: Prüfung dieser Version abgeschlossen (erste fertige Tiefenprüfung)
+        $this->artworkFileRepository->update([['id' => $file->getId(), 'report' => $report]
+            + ($file->getCheckedAt() === null ? ['checkedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)] : [])], $context);
     }
 
     /**

@@ -18,7 +18,11 @@ use Lohndruckerei\Proba\Core\Content\Upload\UploadState;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkReceivedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkSupersededEvent;
+use Lohndruckerei\Proba\Service\Order\ArtworkPartsService;
 use Lohndruckerei\Proba\Service\Order\OrderArtworkService;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckOrigin;
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkExchangeDecidedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkExchangeRequestedEvent;
@@ -74,6 +78,7 @@ class ArtworkVersionService
         private readonly LoggerInterface $logger,
         private readonly DeepCheckService $deepCheck,
         private readonly HandoverService $handovers,
+        private readonly ArtworkPartsService $parts,
     ) {
     }
 
@@ -119,7 +124,7 @@ class ArtworkVersionService
      * @param list<array{uploadId: string, page: int, quantity: int}>|null $distribution vom Kunden (Link), sonst aus der Vorversion
      * @param list<array{uploadId: string, key: string, answer: string}>|null $answers Antworten zu den Seiten (Link)
      */
-    public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null, ?string $channel = null): string
+    public function addVersion(ProbaArtworkEntity $artwork, ProbaUploadEntity|array $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null, ?string $channel = null): string
     {
         return $context->scope(Context::SYSTEM_SCOPE, fn (Context $scoped): string => $this->addVersionScoped($artwork, $upload, $source, $reason, $note, $keepDoneManualItems, $customerId, $scoped, $distribution, $answers, $channel));
     }
@@ -128,14 +133,22 @@ class ArtworkVersionService
      * @param list<array{uploadId: string, page: int, quantity: int}>|null $distribution
      * @param list<array{uploadId: string, key: string, answer: string}>|null $answers
      */
-    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null, ?string $channel = null): string
+    private function addVersionScoped(ProbaArtworkEntity $artwork, ProbaUploadEntity|array $upload, string $source, string $reason, ?string $note, bool $keepDoneManualItems, ?string $customerId, Context $context, ?array $distribution = null, ?array $answers = null, ?string $channel = null): string
     {
         $via = $channel !== null ? ['channel' => $channel] : [];
-        if ($upload->getState() !== UploadState::CHECKED || $upload->getStoragePath() === null) {
-            throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $upload->getState()]);
+        // ab 0.9 (p25-1 a): mehrere Uploads = Teile a, b … einer Version (zusammengeführt, Originale bleiben)
+        $uploads = $upload instanceof ProbaUploadEntity ? [$upload] : array_values($upload);
+        if ($uploads === []) {
+            throw UploadException::invalid('uploadIds');
         }
-        if ($upload->getArtworkFileId() !== null) {
-            throw new UploadException(409, 'PROBA__UPLOAD_LOCKED', 'error.upload_locked');
+        $upload = $uploads[0];
+        foreach ($uploads as $item) {
+            if ($item->getState() !== UploadState::CHECKED || $item->getStoragePath() === null) {
+                throw new UploadException(422, 'PROBA__UPLOAD_STATE', 'error.upload_state', ['state' => $item->getState()]);
+            }
+            if ($item->getArtworkFileId() !== null) {
+                throw new UploadException(409, 'PROBA__UPLOAD_LOCKED', 'error.upload_locked');
+            }
         }
 
         // Datentausch nach der Übergabe (uebergabe.md 5.1): intern vor Produktionsstart direkt ersetzen, sonst Anfrage
@@ -150,10 +163,11 @@ class ArtworkVersionService
         $versionNumber = $this->nextVersionNumber($artwork->getId(), $context);
         $fileId = Uuid::randomHex();
         $path = self::DIR . $artwork->getId() . '/' . $fileId;
-        $quickCheck = $upload->getQuickCheck() ?? [];
+        $combined = ArtworkPartsService::combine($uploads, $path);
+        $quickCheck = $combined['quickCheck'] ?? [];
         $userId = self::userId($context);
 
-        $checkItems = OrderArtworkService::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? []);
+        $checkItems = OrderArtworkService::checkItems($quickCheck, $combined['analysis']['manualItems'] ?? []);
         if ($keepDoneManualItems && $previous instanceof ProbaArtworkFileEntity) {
             foreach ($previous->getCheckItems() ?? [] as $item) {
                 /** @var ProbaCheckItemEntity $item */
@@ -179,25 +193,29 @@ class ArtworkVersionService
             'uploadId' => $upload->getId(),
             'customerId' => $customerId,
             'userId' => $userId,
-            'fileName' => $upload->getFileName(),
-            'size' => $upload->getSize(),
-            'mimeType' => $upload->getMimeType(),
-            'sha256' => $upload->getSha256(),
-            'type' => $upload->getType(),
+            'fileName' => $combined['fileName'],
+            'size' => $combined['size'],
+            'mimeType' => $combined['mimeType'],
+            'sha256' => $combined['sha256'],
+            'type' => $combined['type'],
             'storagePath' => $path,
-            'pageCount' => $upload->getPageCount(),
-            'colorSpace' => $upload->getColorSpace(),
-            'analysis' => $upload->getAnalysis(),
+            'pageCount' => $combined['pageCount'],
+            'colorSpace' => $combined['colorSpace'],
+            'analysis' => $combined['analysis'],
             'quickCheck' => $quickCheck,
-            'quickCheckStatus' => $upload->getQuickCheckStatus(),
-            'distribution' => $distribution ?? $this->distribution($previous, $upload),
+            'quickCheckStatus' => $combined['quickCheckStatus'],
+            'parts' => $combined['parts'],
+            'distribution' => $distribution ?? ($combined['parts'] === null ? $this->distribution($previous, $upload) : []),
             'answers' => $answers ?? [],
             'note' => $note !== null ? mb_substr(trim($note), 0, 500) : null,
             'checkItems' => $checkItems,
         ];
         $this->artworkFileRepository->create([$file], $context);
+        if ($combined['parts'] !== null) {
+            $this->adoptParts($uploads, $combined, $path, $fileId, $artwork->getId(), $context);
+        }
         if ($request) {
-            return $this->requestExchange($artwork, $fileId, $versionNumber, $upload, $path, $source, $reason, $note, $userId, $customerId, $exchange, $context, $via);
+            return $this->requestExchange($artwork, $fileId, $versionNumber, $upload, $path, $source, $reason, $note, $userId, $customerId, $exchange, $context, $via, $combined['parts'] !== null);
         }
         if ($previous instanceof ProbaArtworkFileEntity && $previous->getStatus() !== ArtworkFileStatus::REJECTED) {
             $this->artworkFileRepository->update([['id' => $previous->getId(), 'status' => ArtworkFileStatus::SUPERSEDED, 'supersededAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)]], $context);
@@ -213,12 +231,15 @@ class ArtworkVersionService
             'receivedAt' => $artwork->getReceivedAt()?->format(\DATE_ATOM) ?? $now,
         ]], $context);
 
-        $this->adopt($upload, $path, $fileId, $artwork->getId(), $context);
+        if ($combined['parts'] === null) {
+            $this->adopt($upload, $path, $fileId, $artwork->getId(), $context);
+        }
 
         $actor = $userId !== null ? LogActor::USER : ($customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM);
         $this->logRepository->create([[
             'artworkId' => $artwork->getId(), 'artworkFileId' => $fileId, 'action' => 'file.added',
-            'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $upload->getQuickCheckStatus()] + $via,
+            'newValue' => ['versionNumber' => $versionNumber, 'source' => $source, 'fileName' => $upload->getFileName(), 'quickCheck' => $combined['quickCheckStatus']]
+                + ($combined['parts'] !== null ? ['parts' => array_column($combined['parts'], 'key')] : []) + $via,
             'reason' => mb_substr($reason, 0, 1000), 'actorType' => $actor, 'userId' => $userId, 'customerId' => $customerId,
         ]], $context);
         if ($previous instanceof ProbaArtworkFileEntity) {
@@ -249,6 +270,9 @@ class ArtworkVersionService
             $statusReason = 'Neue Version ' . $versionNumber . ': ' . $triage['reason'];
         }
         $this->workflow->setStatus($artwork, $newStatus, $statusReason, $context, $userId === null ? $customerId : null);
+        if ($newStatus === ArtworkStatus::APPROVED) {
+            $this->workflow->stampApproved($artwork, 'automatic', $context); // „Kein Datencheck“ ohne Fehler
+        }
 
         $this->events($artwork, $previous, $previousStatus, $newStatus, $versionNumber, $upload, $context);
         // Tiefenprüfung bei „Mit Datencheck“ bzw. für das Druck-PDF des Mitarbeiters bei „Übernahme“ (asynchron)
@@ -268,7 +292,7 @@ class ArtworkVersionService
     /**
      * @param array<string, string> $via Weg im Protokoll (z. B. channel account)
      */
-    private function requestExchange(ProbaArtworkEntity $artwork, string $fileId, int $versionNumber, ProbaUploadEntity $upload, string $path, string $source, string $reason, ?string $note, ?string $userId, ?string $customerId, array $exchange, Context $context, array $via = []): string
+    private function requestExchange(ProbaArtworkEntity $artwork, string $fileId, int $versionNumber, ProbaUploadEntity $upload, string $path, string $source, string $reason, ?string $note, ?string $userId, ?string $customerId, array $exchange, Context $context, array $via = [], bool $adopted = false): string
     {
         $now = (new \DateTimeImmutable())->format(\DATE_ATOM);
         $older = $this->artworkFileRepository->searchIds((new Criteria())
@@ -278,7 +302,9 @@ class ArtworkVersionService
         if ($older !== []) {
             $this->artworkFileRepository->update(array_map(static fn ($id): array => ['id' => $id, 'status' => ArtworkFileStatus::REJECTED, 'supersededAt' => $now], $older), $context);
         }
-        $this->adopt($upload, $path, $fileId, $artwork->getId(), $context);
+        if (!$adopted) {
+            $this->adopt($upload, $path, $fileId, $artwork->getId(), $context); // bei Teilen schon in adoptParts()
+        }
 
         $actor = $userId !== null ? LogActor::USER : ($customerId !== null ? LogActor::CUSTOMER : LogActor::SYSTEM);
         $this->logRepository->create([
@@ -455,7 +481,36 @@ class ArtworkVersionService
         return $rows;
     }
 
-    private function adopt(ProbaUploadEntity $upload, string $path, string $fileId, string $artworkId, Context $context): void
+    /**
+     * Teile ablegen (`<Pfad>_<Teil>`) und zu einem PDF zusammenführen; ohne Erfolg zeigt die Version auf Teil a und
+     * bekommt den Prüfpunkt „Teile zusammenführen“. Protokoll.
+     *
+     * @param list<ProbaUploadEntity> $uploads
+     * @param array<string, mixed>    $combined ArtworkPartsService::combine()
+     */
+    private function adoptParts(array $uploads, array $combined, string $path, string $fileId, string $artworkId, Context $context): void
+    {
+        foreach ($uploads as $index => $item) {
+            $this->adopt($item, ArtworkPartsService::pathOf($combined, $index, $path), $fileId, $artworkId, $context, false);
+        }
+        $keys = array_column($combined['parts'], 'key');
+        $result = $this->parts->merge($combined['parts'], $path);
+        if ($result !== null) {
+            $this->artworkFileRepository->update([['id' => $fileId, 'size' => $result['size'], 'sha256' => $result['sha256']]], $context);
+            $this->logRepository->create([['artworkId' => $artworkId, 'artworkFileId' => $fileId, 'action' => 'file.parts_merged',
+                'newValue' => ['parts' => $keys, 'size' => $result['size']], 'reason' => 'Mehrere Dateien zu einem Datenstand zusammengeführt', 'actorType' => LogActor::SYSTEM]], $context);
+
+            return;
+        }
+        $this->artworkFileRepository->update([['id' => $fileId, 'storagePath' => (string) $combined['parts'][0]['storagePath'],
+            'note' => 'Teile nicht zusammengeführt – bitte von Hand zusammenführen',
+            'checkItems' => [['ruleKey' => 'files.merge', 'result' => CheckResult::NOT_CHECKED, 'origin' => CheckOrigin::QUICK_CHECK, 'manual' => true,
+                'message' => ProbaTexts::get('files.merge_failed', 'de-DE', ['parts' => implode(', ', array_map('strtoupper', $keys))]), 'done' => false, 'position' => 499]]]], $context);
+        $this->logRepository->create([['artworkId' => $artworkId, 'artworkFileId' => $fileId, 'action' => 'file.parts_merge_failed',
+            'newValue' => ['parts' => $keys], 'reason' => 'Teile konnten nicht zusammengeführt werden (qpdf)', 'actorType' => LogActor::SYSTEM]], $context);
+    }
+
+    private function adopt(ProbaUploadEntity $upload, string $path, string $fileId, string $artworkId, Context $context, bool $versionPath = true): void
     {
         $storagePath = (string) $upload->getStoragePath();
         try {
@@ -463,7 +518,9 @@ class ArtworkVersionService
         } catch (\Throwable $e) {
             $this->logger->error('Proba: Datei der Version nicht verschoben', ['uploadId' => $upload->getId(), 'error' => $e->getMessage()]);
             $path = $storagePath;
-            $this->artworkFileRepository->update([['id' => $fileId, 'storagePath' => $path]], $context);
+            if ($versionPath) {
+                $this->artworkFileRepository->update([['id' => $fileId, 'storagePath' => $path]], $context);
+            }
         }
         $this->uploadRepository->update([['id' => $upload->getId(), 'artworkFileId' => $fileId, 'storagePath' => $path, 'expiresAt' => null]], $context);
 
