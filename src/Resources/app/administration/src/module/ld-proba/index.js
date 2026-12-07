@@ -1,5 +1,4 @@
 import './acl';
-import './proba.scss';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
 import { WORKSPACE_ROUTE, FILE_ROUTE } from './constants';
 

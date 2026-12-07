@@ -1,3 +1,5 @@
+// Stile von Proba erst mit den Proba-Seiten laden (eigene CSS-Datei beim Nachladen); fremde Admin-Seiten bleiben schlank.
+import '../../proba.scss';
 import { blockRepository, otherActiveForRule } from '../../message-blocks';
 
 const { Criteria } = Shopware.Data;
