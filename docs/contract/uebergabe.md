@@ -225,6 +225,8 @@ Protokoll `ld_proba_log`.
 Ab 1.8 (Nummernschema Stand 2) tragen alle Ereignisse mit Dateien neben `fileName` die getrennten Felder
 `{internalName, baseNumber, kind: "FG" | null, version, part: "a" | null}`, `files[]` in `proba.artwork.released`
 zusätzlich `part`; dazu `baseNumber` und `fileMode` (merged|parts|null) am Ereignis. Niemand muss Namen zerlegen.
+Bei `fileMode = parts` kommen alle Teile (`_a`, `_b` …) samt Auftragsblatt **immer zusammen in einem**
+`proba.artwork.released` (`files[]` vollständig), nie als einzelne Ereignisse; eine Übergabe ist ein Paket.
 
 ## 8. Entscheidungen (Benutzer, 2026-11-30)
 
