@@ -20,7 +20,7 @@
     "name": "status"
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-BNKcvUB-.js",
+    "file": "assets/index-CqpdqBBu.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -47,7 +47,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-CQ2E3cbv.js",
+    "file": "assets/index-BqeTdIZc.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -68,7 +68,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-BT2jW5bI.js",
+    "file": "assets/index-oy6kG1k_.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -76,8 +76,17 @@
       "main.js"
     ]
   },
+  "ld-admin-design/component/workplace-jump/index.js": {
+    "file": "assets/index-BWHLSVRa.js",
+    "name": "index",
+    "src": "ld-admin-design/component/workplace-jump/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "main.js"
+    ]
+  },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-DmSerxXE.js",
+    "file": "assets/index-FcAXU_g_.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -95,7 +104,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-proba-DHDDDVZS.js",
+    "file": "assets/ld-proba-Cz08ZKjP.js",
     "name": "ld-proba",
     "src": "main.js",
     "isEntry": true,
@@ -109,6 +118,7 @@
       "ld-admin-design/component/info-card/index.js",
       "ld-admin-design/component/tile-board/index.js",
       "ld-admin-design/component/picker/index.js",
+      "ld-admin-design/component/workplace-jump/index.js",
       "ld-admin-design/component/workspace-frame/index.js",
       "module/ld-proba/component/lp-queue/index.js",
       "module/ld-proba/component/lp-file-preview/index.js",
@@ -128,7 +138,7 @@
       "module/ld-proba/component/lp-check-profile-items/index.js"
     ],
     "css": [
-      "assets/ld-proba-DoNcdgyQ.css"
+      "assets/ld-proba-DxqGLMI2.css"
     ]
   },
   "module/ld-proba/component/lp-artwork-actions/index.js": {
@@ -138,7 +148,7 @@
     "isDynamicEntry": true
   },
   "module/ld-proba/component/lp-artwork-file/index.js": {
-    "file": "assets/index-DGjZlxRK.js",
+    "file": "assets/index-vI5nhfm_.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-artwork-file/index.js",
     "isDynamicEntry": true,
@@ -158,7 +168,7 @@
     ]
   },
   "module/ld-proba/component/lp-check-profile-modal/index.js": {
-    "file": "assets/index-EFqc23jC.js",
+    "file": "assets/index-C2bJXX3J.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-check-profile-modal/index.js",
     "isDynamicEntry": true,
@@ -195,7 +205,7 @@
     ]
   },
   "module/ld-proba/component/lp-message-block-modal/index.js": {
-    "file": "assets/index-Bdf3jsQy.js",
+    "file": "assets/index-O69sNV6B.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-message-block-modal/index.js",
     "isDynamicEntry": true,
@@ -223,7 +233,7 @@
     ]
   },
   "module/ld-proba/component/lp-queue/index.js": {
-    "file": "assets/index-CsC2fcyq.js",
+    "file": "assets/index-HJ_48OkJ.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-queue/index.js",
     "isDynamicEntry": true,
@@ -255,7 +265,7 @@
     ]
   },
   "module/ld-proba/page/lp-index-page/index.js": {
-    "file": "assets/index-qVmpXL5O.js",
+    "file": "assets/index-DNZTZ0Bo.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-index-page/index.js",
     "isDynamicEntry": true,
@@ -280,7 +290,7 @@
     ]
   },
   "module/ld-proba/page/lp-workspace-page/index.js": {
-    "file": "assets/index-BXUQ8dTf.js",
+    "file": "assets/index-88AJKzpC.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-workspace-page/index.js",
     "isDynamicEntry": true,
