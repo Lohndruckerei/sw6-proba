@@ -440,7 +440,8 @@ export class FakeClient {
         // Andere Bausteine der Seite haben eigene Fake-Clients: gemeinsamen Speicher neu lesen
         this.load();
         const items = Object.entries(this.loadLineItems()).map(([id, a]) => this.cartItem(id, a));
-        const blocks = (i) => i.blocking || (i.reminder && i.uploads.some((u) => u.cutContour?.status === 'choose'));
+        const blocks = (i) => i.state === 'choice_missing' || i.state === 'approval_missing'
+            || (i.reminder && i.uploads.some((u) => u.pages?.question || u.cutContour?.status === 'choose'));
         return { canOrder: !items.some(blocks), items };
     }
 
@@ -451,7 +452,12 @@ export class FakeClient {
     cartItem(lineItemId, artwork) {
         const delivery = artwork.delivery || null;
         const later = delivery === 'later' || delivery === 'external';
-        const uploads = withPartSizes(delivery === 'upload' ? (artwork.uploadIds || []).map((id) => this.fakeUpload(id)).filter(Boolean) : []);
+        let uploads = withPartSizes(delivery === 'upload' ? (artwork.uploadIds || []).map((id) => this.fakeUpload(id)).filter(Boolean) : []);
+        if (uploads.length > 1) {
+            // wie der Kern (kern/seitenfrage-teile): Gesamtfrage nur an Teil a, die anderen Teile ohne Frage
+            const combined = fakeQuestion(uploads);
+            uploads = uploads.map((u, i) => ({ ...u, pages: { ...(u.pages || {}), question: i === 0 ? combined : null } }));
+        }
         const acks = artwork.acknowledgements || [];
         const openApprovals = uploads.flatMap((u) => u.quickCheck.results.filter((r) => r.customerApproval && !acks.some((a) => a.uploadId === u.id && a.key === r.key))
             .map((r) => ({ uploadId: u.id, key: r.key, message: r.message })));
@@ -470,7 +476,6 @@ export class FakeClient {
         else if (contour) reminder = 'Bitte wählen Sie, welche Volltonfarbe Ihre Schneidlinie ist.';
         return {
             lineItemId, requiresArtwork: true, artwork: structuredClone(artwork), state, uploads, openApprovals, reminder,
-            blocking: state === 'choice_missing' || state === 'approval_missing' || (delivery === 'upload' && !!question && !openApprovals.length),
             parts: uploads.length > 1 ? fakeParts(uploads).map((p, i) => ({ ...p, uploadId: uploads[i].id })) : null,
             deliveryNote: later ? 'Der Liefertermin gilt ab Eingang der Druckdaten.' : null,
         };

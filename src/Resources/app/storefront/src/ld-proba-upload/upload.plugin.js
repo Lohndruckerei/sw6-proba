@@ -637,9 +637,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const buttons = [...this.dom.list.querySelectorAll(`[data-lp-move="${CSS.escape(id)}"]`)];
         (buttons.find((b) => Number(b.getAttribute('data-lp-move-dir')) === delta && !b.disabled) || buttons.find((b) => !b.disabled))?.focus();
         this.announce(this.t('live.moved', { name: entry.name, part: part?.label || 'A' }));
+        this.dropAnswerIfFirstChanged();
         this.changed();
         if (entry.status === 'done' || this.doneEntries().length > 1) {
-            this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries), answers: this.answersNow() });
             this.refreshParts();
         }
     }
@@ -678,7 +679,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.changed();
         // Fertige Datei war an der Position: Zuordnung lösen, Teile neu zählen
         if (entry.status === 'done') {
-            this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries) });
+            this.dropAnswerIfFirstChanged();
+            this.saveArtwork({ uploadIds: uploadIds(this.entries), acknowledgements: acknowledgements(this.entries), answers: this.answersNow() });
             this.refreshParts();
         }
     }
@@ -698,6 +700,19 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     answersNow() {
         if (this.doneEntries().length > 1) return this.partsDist ? partsAnswersPayload(this.partsDist.firstUploadId, this.partsDist.pages, this.partsDist.answer) : [];
         return answersPayload(this.entries);
+    }
+
+    /**
+     * Nach Umsortieren oder Entfernen: Ist Teil a jetzt eine andere Datei, gilt die Antwort auf die Gesamtfrage nicht mehr
+     * (der Kern lehnt eine Antwort an einem anderen Teil mit 422 PROBA__ANSWER_INVALID ab); der Kunde antwortet neu.
+     */
+    dropAnswerIfFirstChanged() {
+        const done = this.doneEntries();
+        if (!this.partsDist) return;
+        if (done.length < 2) { this.partsDist = null; return; }
+        if (this.partsDist.firstUploadId !== done[0].upload.id) {
+            this.partsDist = { ...this.partsDist, answer: null, firstUploadId: done[0].upload.id };
+        }
     }
 
     /** Ist eine Frage zu den Seiten offen? (bei mehreren Dateien die Gesamtfrage) */

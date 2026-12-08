@@ -185,12 +185,21 @@ test('Anzeige: bei mehreren Teilen keine Frage je Datei, sondern eine für die P
     assert.equal(RP.renderPartsDistribution({ id: 'lp-parts', pages: { mode: 'match', question: null }, distRows: [] }, { t }), '');
 });
 
-test('Bestellsperre: bei mehreren Teilen zählt nicht die Frage der einzelnen Uploads', () => {
-    const uploads = [{ id: 'u1', pages: { question: { key: 'pages.sides', text: 'Rückseite?' } } }, { id: 'u2', pages: { question: { key: 'pages.sides' } } }];
+test('Bestellsperre: bei mehreren Teilen zählt nur die Gesamtfrage an Teil a (parts[0])', () => {
+    const q = { key: 'pages.sides', text: 'Rückseite?' };
     const parts = [{ uploadId: 'u1', key: 'a' }, { uploadId: 'u2', key: 'b' }];
-    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_ok', blocking: false, uploads, parts, artwork: {} }), null);
-    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_warning', blocking: true, uploads, parts, artwork: {}, reminder: 'Frage' }), 'question');
-    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_warning', uploads: [uploads[0]], parts: null, artwork: {} }), 'question', 'eine Datei wie bisher');
+    const item = (uploads, answers = []) => ({ requiresArtwork: true, state: 'upload_warning', uploads, parts, artwork: { answers } });
+    // Frage nur an Teil b (alter Stand je Upload): zählt nicht
+    assert.equal(OG.blockReason(item([{ id: 'u1', pages: {} }, { id: 'u2', pages: { question: q } }])), null);
+    // Gesamtfrage an Teil a, offen bzw. beantwortet an Teil a; Antwort an Teil b gilt nicht
+    const withQ = [{ id: 'u1', pages: { question: q } }, { id: 'u2', pages: { question: null } }];
+    assert.equal(OG.blockReason(item(withQ)), 'question');
+    assert.equal(OG.blockReason(item(withQ, [{ uploadId: 'u1', key: 'pages.sides', answer: 'back_blank' }])), null);
+    assert.equal(OG.blockReason(item(withQ, [{ uploadId: 'u2', key: 'pages.sides', answer: 'back_blank' }])), 'question');
+    assert.equal(OG.blockReason({ requiresArtwork: true, state: 'upload_warning', uploads: [withQ[0]], parts: null, artwork: {} }), 'question', 'eine Datei wie bisher');
+    const src = readSource('src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
+    assert.equal((src.match(/this\.dropAnswerIfFirstChanged\(\);/g) || []).length, 2, 'Umsortieren und Entfernen verwerfen die Antwort, wenn Teil a wechselt');
+    assert.doesNotMatch(readSource('src/Resources/app/storefront/src/ld-proba-upload/order-guard.js'), /blocking/);
 });
 
 test('Testbetrieb: 4/4 mit Vorder- und Rückseite als zwei Teile geht ohne Frage durch, eine Datei fragt', async () => {
@@ -198,10 +207,19 @@ test('Testbetrieb: 4/4 mit Vorder- und Rückseite als zwei Teile geht ohne Frage
     const a = (await U.uploadFile(client, fakeFile('vorderseite-4-4.pdf'), {})).uploadId;
     const b = (await U.uploadFile(client, fakeFile('rueckseite.pdf'), {})).uploadId;
     const both = await client.updateLineItemArtwork('li', { delivery: 'upload', uploadIds: [a, b] });
-    assert.equal(both.blocking, false);
+    assert.equal(both.blocking, undefined, 'blocking liefert die Store-API nicht');
     assert.equal(both.reminder, null);
+    assert.equal(OG.blockReason(both), null);
+    assert.equal(both.uploads[1].pages.question, null);
     const one = await client.updateLineItemArtwork('li1', { delivery: 'upload', uploadIds: [a] });
-    assert.equal(one.blocking, true);
+    assert.equal(OG.blockReason(one), 'question');
+    const c3 = (await U.uploadFile(client, fakeFile('flyer-3.pdf'), {})).uploadId;
+    const three = await client.updateLineItemArtwork('li3', { delivery: 'upload', uploadIds: [a, b, c3] });
+    assert.equal(OG.blockReason(three), 'question', 'Gesamtfrage an Teil a');
+    assert.equal(three.uploads[2].pages.question, null);
+    const answered = await client.updateLineItemArtwork('li3', { answers: [{ uploadId: a, key: 'pages.sides', answer: 'back_blank' }] });
+    assert.equal(OG.blockReason(answered), null);
+    assert.equal((await client.cartArtwork()).items.find((i) => i.lineItemId === 'li3').reminder, null);
     const check = await client.quickCheck({ uploadIds: [a, b], target: {} });
     assert.equal(check.pages.mode, 'match');
     assert.equal(check.pages.question, null);
