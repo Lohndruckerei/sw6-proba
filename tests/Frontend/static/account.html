@@ -77,7 +77,8 @@
     const fixtures = {
         options: await get('options'), uploads,
         approval: { offen: await get('approval/offen') },
-        account: { bestellungGemischt: order, uebersicht: await get('account/uebersicht') },
+        // Store-API 0.9: Position mit Grundnummer, Teilen und Versionsliste kommt als weitere Position dazu
+        account: { bestellungGemischt: order, uebersicht: await get('account/uebersicht'), versionenMehrereDateien: await get('account/versionen-mehrere-dateien') },
     };
     const client = new FakeClient({ fixtures, delayMs: 100, chunkDelayMs: 80 });
     const accountTexts = { ...flatten(S.account, 'account') };
@@ -100,7 +101,7 @@
         }
     } };
     const list = document.querySelector('[data-lines]');
-    for (const item of order.items) {
+    for (const item of client.accountBase().items) {
         const li = document.querySelector('[data-line-template]').content.cloneNode(true).firstElementChild;
         li.querySelector('[data-label]').textContent = `Position ${item.position}: ${item.label}`;
         const line = li.querySelector('[data-ld-proba-account-line]');

@@ -5,6 +5,10 @@
  */
 import { extensionOf, validateFile } from './validate.js';
 import { ProbaApiError, abortError } from './api-client.js';
+import { maxFilesOf, partKey, SIZE_RULE, sizeMismatches, withSizeResult } from './parts.js';
+
+/** Vorgabe der Einstellung maxFiles im Testbetrieb (wie im Backend, VersionParts::DEFAULT_MAX_FILES) */
+export const FAKE_MAX_FILES = 4;
 
 /** Token im Testbetrieb → Beispielfall der Druckfreigabe (fixtures/approval); sonst „offen“. */
 export const FAKE_APPROVALS = {
@@ -20,6 +24,8 @@ export const FAKE_APPROVALS = {
  */
 export const FAKE_CASES = [
     { match: /bohr/i, fixture: 'bohrungen' },
+    // Store-API 0.9: anderes Endformat (A5) für files.size_mismatch bei mehreren Dateien
+    { match: /a5|klein/i, fixture: 'pdfOk', trimMm: { width: 148, height: 210 } },
     { match: /ohne-?kontur/i, fixture: 'freiformOhneKontur' },
     { match: /kontur|freiform/i, fixture: 'konturUnklar' },
     { match: /rgb|ohne-?beschnitt/i, fixture: 'ohneBeschnittRgb' },
@@ -43,7 +49,8 @@ export function fakeFixtureFor(fileName, { takeover = false } = {}) {
  */
 export class FakeClient {
     /** fixtures: { options, uploads: { pdfOk, zipTakeover } } – Inhalte aus docs/contract/fixtures */
-    constructor({ fixtures, delayMs = 0, chunkDelayMs = 0, dataOption = null, storage = null } = {}) {
+    constructor({ fixtures, delayMs = 0, chunkDelayMs = 0, dataOption = null, storage = null, maxFiles = FAKE_MAX_FILES } = {}) {
+        this.maxFiles = maxFiles;
         this.fixtures = fixtures || {};
         this.delayMs = delayMs;
         this.chunkDelayMs = chunkDelayMs;
@@ -89,7 +96,8 @@ export class FakeClient {
     async options() {
         await this.wait(this.delayMs);
         if (!this.fixtures.options) throw new Error('options fixture missing');
-        return structuredClone(this.fixtures.options);
+        // ab 0.9: höchstens maxFiles Dateien je Position (Beispielfall ohne Feld → Vorgabe des Backends)
+        return { maxFiles: this.maxFiles, ...structuredClone(this.fixtures.options) };
     }
 
     async uploadStart({ fileName, size }, { signal } = {}) {
@@ -133,7 +141,7 @@ export class FakeClient {
         }
         const name = fakeFixtureFor(u.fileName, { takeover: u.takeover });
         const base = this.fixtures.uploads[name] || this.fixtures.uploads.pdfOk;
-        const upload = { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size };
+        const upload = fakeTrim({ ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size });
         if (name === 'zipTakeover') {
             // Beispielfall ist eine ZIP; im Testbetrieb das Format der gewählten Datei nennen
             const ext = extensionOf(u.fileName).toUpperCase();
@@ -154,6 +162,10 @@ export class FakeClient {
     /** Merkt sich den Payload je Position (mit `storage` auch über Neuladen) und gibt den Stand wie das Backend zurück. */
     async updateLineItemArtwork(lineItemId, payload) {
         await this.wait(this.delayMs);
+        if (payload.uploadIds) {
+            this.load();
+            this.checkParts(payload.uploadIds);
+        }
         if (payload.distribution?.length) {
             // wie das Backend: Summe je Position = Stückzahl (hier aus dem Beispielfall der Datei)
             this.load();
@@ -171,9 +183,27 @@ export class FakeClient {
     }
 
     /**
+     * Wie das Backend beim Anhängen (PartsCheck::attachError): zu viele Dateien bzw. mehrere, aber nicht alle PDF → 422.
+     */
+    checkParts(uploadIds) {
+        const ids = [...new Set(uploadIds || [])];
+        const max = maxFilesOf({ maxFiles: this.maxFiles });
+        if (ids.length > max) {
+            throw max <= 1
+                ? new ProbaApiError(422, [{ code: 'PROBA__ONE_FILE_ONLY', detail: 'Nur eine Datei je Position.' }])
+                : new ProbaApiError(422, [{ code: 'PROBA__TOO_MANY_FILES', detail: `Höchstens ${max} Dateien je Position.`, meta: { max } }]);
+        }
+        if (ids.length > 1 && ids.some((id) => this.fakeUpload(id)?.type !== 'pdf')) {
+            throw new ProbaApiError(422, [{ code: 'PROBA__PARTS_PDF_ONLY', detail: 'Mehrere Dateien nur als PDF.' }]);
+        }
+        return ids;
+    }
+
+    /**
      * Schnellprüfung gegen neue Sollwerte. Testbetrieb: Weicht das Format der Konfiguration vom Beispielfall
      * (1000 × 700 mm) ab, kommt der Beispielfall „Format geändert“, sonst die Ergebnisse der Datei.
      * Mit `target.holes` (0.8.3, festes Bohrbild) kommt `hole.count_mismatch`, wenn ein Motiv der Datei abweicht.
+     * Mehrere Dateien (0.9): `pages` über alle Teile, Seiten je Motiv aus `target.print.sides` vor dem Beispielfall.
      */
     async quickCheck({ uploadIds, target }) {
         await this.wait(this.delayMs);
@@ -195,6 +225,11 @@ export class FakeClient {
         });
         const order = ['error', 'warning', 'not_checked', 'skipped', 'ok'];
         const status = uploads.map((u) => u.status).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0] || 'ok';
+        // Store-API 0.9: mehrere Dateien → Seiten über alle Teile (wie PagesCheck), Ergebnisse je Datei ohne pages.*
+        if ((uploadIds || []).length > 1) {
+            for (const u of uploads) u.results = u.results.filter((r) => !String(r.key).startsWith('pages.'));
+            return { status, uploads, pages: fakePages((uploadIds || []).map((id) => this.fakeUpload(id)), target) };
+        }
         return { status, uploads };
     }
 
@@ -212,20 +247,14 @@ export class FakeClient {
         return link;
     }
 
-    async attachArtworkLink(token, { uploadId, acknowledgements = [], distribution = [], answers = [] }) {
+    async attachArtworkLink(token, { uploadId, uploadIds = null, acknowledgements = [], distribution = [], answers = [] }) {
         await this.wait(this.delayMs);
         this.load();
         const link = await this.artworkLink(token);
         if (link.state !== 'open') throw new ProbaApiError(410, [{ code: link.state === 'used' ? 'PROBA__LINK_USED' : 'PROBA__LINK_EXPIRED', detail: 'Link nicht mehr gültig' }]);
-        const upload = this.fakeUpload(uploadId);
-        if (!upload) throw new ProbaApiError(404);
-        const open = upload.quickCheck.results.filter((r) => r.customerApproval && !acknowledgements.some((a) => a.key === r.key));
-        if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
-        // Vertrag 0.4: offene Frage zur Rückseite, Summe der Aufteilung
-        const q = upload.pages?.question;
-        if (q && !(answers || []).some((a) => a.key === q.key)) {
-            throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
-        }
+        // ab 0.9 auch uploadIds[] (Teile a, b …); Prüfung je Teil wie das Backend
+        const uploads = this.attachUploads(uploadId, uploadIds, { acknowledgements, answers });
+        const upload = uploads[0];
         if ((distribution || []).length) {
             const sum = distribution.reduce((n, r) => n + r.quantity, 0);
             if (sum !== link.target?.quantity) {
@@ -234,7 +263,28 @@ export class FakeClient {
         }
         this.usedLinks = this.usedLinks || new Set();
         this.usedLinks.add(token);
-        return { ...link, state: 'used', canUpload: false, uploads: [upload] };
+        return { ...link, state: 'used', canUpload: false, uploads };
+    }
+
+    /**
+     * attach-Wege (Link, Konto, Freigabe „Ändern“): uploadId oder uploadIds[] auflösen und je Teil prüfen wie das Backend –
+     * Anzahl/PDF, Hinweise mit Kundenfreigabe ({key} gilt für alle Teile, {uploadId, key} für eines), offene Frage.
+     */
+    attachUploads(uploadId, uploadIds, { acknowledgements = [], answers = [], notFound = null } = {}) {
+        const ids = uploadIds?.length ? this.checkParts(uploadIds) : [uploadId];
+        const uploads = ids.map((id) => this.fakeUpload(id));
+        if (uploads.some((u) => !u)) throw notFound || new ProbaApiError(404);
+        const forPart = (rows, u) => (rows || []).filter((r) => !r.uploadId || r.uploadId === u.id);
+        for (const u of uploads) {
+            const open = u.quickCheck.results.filter((r) => r.customerApproval && !forPart(acknowledgements, u).some((a) => a.key === r.key));
+            if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
+        }
+        // Vertrag 0.4: offene Frage zur Rückseite; mehrere Dateien: Gesamtfrage, Antwort an Teil a (ohne uploadId gilt Teil a)
+        const q = fakeQuestion(uploads);
+        if (q && !forPart(answers, uploads[0]).some((a) => a.key === q.key)) {
+            throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
+        }
+        return uploads;
     }
 
     /**
@@ -269,18 +319,16 @@ export class FakeClient {
             if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise.' }]);
             next = { ...a, state: 'approved', decision: { result: 'approved', decidedAt, name, comment: null, newVersion: false } };
         } else if (body.decision === 'reject') {
-            if (body.uploadId) {
+            if (body.uploadId || body.uploadIds?.length) {
                 if (!a.canUpload) throw new ProbaApiError(422, [{ code: 'PROBA__UPLOAD_NOT_ALLOWED', detail: 'Neue Daten sind hier nicht möglich.' }]);
-                const upload = this.fakeUpload(body.uploadId);
-                if (!upload) throw new ProbaApiError(404, [{ code: 'PROBA__APPROVAL_INVALID', detail: 'Upload unbekannt' }]);
-                const openAcks = upload.quickCheck.results.filter((r) => r.customerApproval && !(body.acknowledgements || []).some((k) => k.key === r.key));
-                if (openAcks.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
-                const q = upload.pages?.question;
-                if (q && !(body.answers || []).some((x) => x.key === q.key)) throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
+                this.attachUploads(body.uploadId, body.uploadIds, {
+                    acknowledgements: body.acknowledgements, answers: body.answers,
+                    notFound: new ProbaApiError(404, [{ code: 'PROBA__APPROVAL_INVALID', detail: 'Upload unbekannt' }]),
+                });
             } else if (!String(body.comment || '').trim()) {
                 throw new ProbaApiError(422, [{ code: 'PROBA__COMMENT_REQUIRED', detail: 'Bitte beschreiben Sie, was wir ändern sollen.' }]);
             }
-            next = { ...a, state: 'rejected', decision: { result: 'rejected', decidedAt, name, comment: body.comment || null, newVersion: !!body.uploadId } };
+            next = { ...a, state: 'rejected', decision: { result: 'rejected', decidedAt, name, comment: body.comment || null, newVersion: !!(body.uploadId || body.uploadIds?.length) } };
         } else {
             throw new ProbaApiError(422, [{ code: 'PROBA__DECISION_INVALID', detail: 'Entscheidung fehlt.' }]);
         }
@@ -299,9 +347,20 @@ export class FakeClient {
         return { orders: structuredClone(orders.filter((o) => orderIds.includes(o.orderId))) };
     }
 
+    /**
+     * Beispielbestellung des Kontos: „gemischt“ plus die Position aus „versionen-mehrere-dateien“ (Store-API 0.9:
+     * Grundnummer, Teile, Versionsliste), damit der Testbetrieb beide Stände zeigt.
+     */
+    accountBase() {
+        const base = this.fixtures.account?.bestellungGemischt;
+        if (!base) return null;
+        const more = this.fixtures.account?.versionenMehrereDateien?.items || [];
+        return { ...base, items: [...base.items, ...more.filter((i) => !base.items.some((b) => b.orderLineItemId === i.orderLineItemId))] };
+    }
+
     async accountOrder(orderId) {
         await this.wait(this.delayMs);
-        const base = this.fixtures.account?.bestellungGemischt;
+        const base = this.accountBase();
         if (!base || orderId === 'unbekannt') throw new ProbaApiError(404, [{ code: 'PROBA__ORDER_NOT_FOUND', detail: 'Bestellung nicht gefunden' }]);
         this.accountItems = this.accountItems || new Map();
         const order = structuredClone(base);
@@ -311,11 +370,11 @@ export class FakeClient {
     }
 
     accountItem(orderLineItemId) {
-        const base = this.fixtures.account?.bestellungGemischt?.items?.find((i) => i.orderLineItemId === orderLineItemId);
+        const base = this.accountBase()?.items?.find((i) => i.orderLineItemId === orderLineItemId);
         return structuredClone(this.accountItems?.get(orderLineItemId) || base || null);
     }
 
-    async attachAccount(orderLineItemId, { uploadId, currentVersionId = null, acknowledgements = [], answers = [] } = {}) {
+    async attachAccount(orderLineItemId, { uploadId, uploadIds = null, currentVersionId = null, acknowledgements = [], answers = [] } = {}) {
         await this.wait(this.delayMs);
         this.load();
         this.accountItems = this.accountItems || new Map();
@@ -323,20 +382,32 @@ export class FakeClient {
         if (!item) throw new ProbaApiError(404, [{ code: 'PROBA__LINE_ITEM_NOT_FOUND', detail: 'Position nicht gefunden' }]);
         if (!item.canUpload) throw new ProbaApiError(409, [{ code: 'PROBA__UPLOAD_NOT_ALLOWED', detail: 'Gerade nicht möglich', meta: { uploadBlockedReason: item.uploadBlockedReason, item } }]);
         if ((item.currentFile?.versionId ?? null) !== currentVersionId) throw new ProbaApiError(409, [{ code: 'PROBA__VERSION_OUTDATED', detail: 'Es gibt eine neuere Version', meta: { item } }]);
-        const upload = this.fakeUpload(uploadId);
-        if (!upload) throw new ProbaApiError(404, [{ code: 'PROBA__ORDER_NOT_FOUND', detail: 'Upload unbekannt' }]);
-        const open = upload.quickCheck.results.filter((r) => r.customerApproval && !acknowledgements.some((a) => a.key === r.key));
-        if (open.length) throw new ProbaApiError(422, [{ code: 'PROBA__APPROVAL_MISSING', detail: 'Bitte bestätigen Sie die Hinweise zu Ihrer Datei.' }]);
-        const q = upload.pages?.question;
-        if (q && !answers.some((a) => a.key === q.key)) throw new ProbaApiError(422, [{ code: 'PROBA__ANSWER_MISSING', detail: 'Bitte beantworten Sie die Frage zu Ihrer Datei.' }]);
+        const uploads = this.attachUploads(uploadId, uploadIds, {
+            acknowledgements, answers, notFound: new ProbaApiError(404, [{ code: 'PROBA__ORDER_NOT_FOUND', detail: 'Upload unbekannt' }]),
+        });
+        const upload = uploads[0];
         const now = new Date().toISOString();
+        // ab 0.9: mehrere Dateien = eine Version mit Teilen; Versionsliste neueste zuerst (interner Name nur fürs Portal)
+        const parts = fakeParts(uploads);
+        const versionNumber = Math.max(0, ...(item.versions || []).map((v) => v.versionNumber), item.currentFile?.versionNumber || 0) + 1;
+        const version = {
+            versionId: this.newId(), versionNumber, fileName: upload.fileName,
+            internalName: `${item.baseNumber || 'X'}${versionNumber > 1 ? `-${versionNumber}` : ''}`, parts, uploadedAt: now, source: 'customer',
+            state: item.exchange ? 'requested' : 'current', approved: false, approvedAt: null, approvedBy: null, proofUrl: null,
+        };
         if (item.exchange) {
             Object.assign(item, { status: 'exchange_requested', nextAction: null, exchangeRequest: { status: 'open', requestedAt: now, decidedAt: null, fileName: upload.fileName, text: null } });
+            if (item.versions) item.versions = [version, ...item.versions.filter((v) => v.state !== 'requested')];
         } else {
             Object.assign(item, {
                 status: 'manual_review', nextAction: null, message: null, deliveryNote: null,
-                currentFile: { versionId: this.newId(), versionNumber: (item.currentFile?.versionNumber || 0) + 1, fileName: upload.fileName, uploadedAt: now, source: 'customer', fileUrl: `/ld-proba/account/line-item/${orderLineItemId}/file`, pageCount: upload.pageCount || 1 },
+                currentFile: {
+                    versionId: version.versionId, versionNumber, fileName: upload.fileName, uploadedAt: now, source: 'customer',
+                    fileUrl: `/ld-proba/account/line-item/${orderLineItemId}/file`,
+                    pageCount: uploads.reduce((n, u) => n + (u.pageCount || 1), 0), parts,
+                },
             });
+            if (item.versions) item.versions = [version, ...item.versions.map((v) => (v.state === 'current' ? { ...v, state: 'replaced' } : v))];
         }
         this.accountItems.set(orderLineItemId, item);
         return structuredClone(item);
@@ -381,11 +452,18 @@ export class FakeClient {
     cartItem(lineItemId, artwork) {
         const delivery = artwork.delivery || null;
         const later = delivery === 'later' || delivery === 'external';
-        const uploads = delivery === 'upload' ? (artwork.uploadIds || []).map((id) => this.fakeUpload(id)).filter(Boolean) : [];
+        let uploads = withPartSizes(delivery === 'upload' ? (artwork.uploadIds || []).map((id) => this.fakeUpload(id)).filter(Boolean) : []);
+        if (uploads.length > 1) {
+            // wie der Kern (kern/seitenfrage-teile): Gesamtfrage nur an Teil a, die anderen Teile ohne Frage
+            const combined = fakeQuestion(uploads);
+            uploads = uploads.map((u, i) => ({ ...u, pages: { ...(u.pages || {}), question: i === 0 ? combined : null } }));
+        }
         const acks = artwork.acknowledgements || [];
         const openApprovals = uploads.flatMap((u) => u.quickCheck.results.filter((r) => r.customerApproval && !acks.some((a) => a.uploadId === u.id && a.key === r.key))
             .map((r) => ({ uploadId: u.id, key: r.key, message: r.message })));
-        const question = uploads.find((u) => u.pages?.question && !(artwork.answers || []).some((a) => a.uploadId === u.id));
+        // Mehrere Dateien (0.9): eine Frage über alle Teile, Antwort an Teil a
+        const q = fakeQuestion(uploads);
+        const question = q && !(artwork.answers || []).some((a) => a.uploadId === uploads[0].id && a.key === q.key) ? { pages: { question: q } } : null;
         const contour = uploads.some((u) => u.cutContour?.status === 'choose') && !artwork.cutContourColor;
         const worst = uploads.map((u) => u.quickCheck.status).includes('error') ? 'upload_error' : uploads.some((u) => u.quickCheck.status === 'warning') ? 'upload_warning' : 'upload_ok';
         let state = 'choice_missing';
@@ -398,6 +476,7 @@ export class FakeClient {
         else if (contour) reminder = 'Bitte wählen Sie, welche Volltonfarbe Ihre Schneidlinie ist.';
         return {
             lineItemId, requiresArtwork: true, artwork: structuredClone(artwork), state, uploads, openApprovals, reminder,
+            parts: uploads.length > 1 ? fakeParts(uploads).map((p, i) => ({ ...p, uploadId: uploads[i].id })) : null,
             deliveryNote: later ? 'Der Liefertermin gilt ab Eingang der Druckdaten.' : null,
         };
     }
@@ -407,7 +486,7 @@ export class FakeClient {
         const u = this.uploads.get(uploadId);
         if (!u) return null;
         const base = this.fixtures.uploads?.[fakeFixtureFor(u.fileName, { takeover: u.takeover })] || this.fixtures.uploads?.pdfOk;
-        return base ? { ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size } : null;
+        return base ? fakeTrim({ ...structuredClone(base), id: uploadId, fileName: u.fileName, size: u.size }) : null;
     }
 
     static LINE_ITEMS_KEY = 'ldProbaFakeLineItems';
@@ -443,4 +522,67 @@ export function fakeHoleMismatch(upload, holes) {
         message: `Bohrungen weichen ab: Motiv ${motifs} hat ${off.map((p) => p.count).join(', ')}, bestellt sind ${expected} je Stück.`,
         fix: 'Es gilt die Zahl aus der Datei, sonst Datei oder Bohrbild anpassen.', value: off[0].count, expected,
     };
+}
+
+/** Testbetrieb: Endformat nach Dateiname (FAKE_CASES mit trimMm, z. B. „…-a5.pdf“) auf alle Seiten setzen. */
+export function fakeTrim(upload) {
+    const c = FAKE_CASES.find((x) => x.trimMm && x.match.test(upload?.fileName || ''));
+    if (!c) return upload;
+    for (const p of upload.pageList || []) p.trimMm = { ...c.trimMm };
+    return upload;
+}
+
+/** Teile a, b … wie /cart/artwork bzw. Konto (fileName des Kunden, Seiten fortlaufend); null bei einer Datei. */
+export function fakeParts(uploads) {
+    if ((uploads || []).length < 2) return null;
+    let offset = 0;
+    return uploads.map((u, i) => {
+        const pageCount = u.pageCount || 1;
+        const part = { key: partKey(i), fileName: u.fileName, pageCount, pageOffset: offset };
+        offset += pageCount;
+        return part;
+    });
+}
+
+/** Wie CartArtworkService: files.size_mismatch am Teil mit anderem Endformat als Teil a. */
+export function withPartSizes(uploads) {
+    const m = sizeMismatches(uploads.map((u) => ({ id: u.id, status: 'done', upload: u })));
+    return uploads.map((u) => {
+        const hit = m.find((x) => x.id === u.id);
+        if (!hit) return u;
+        const r = { key: SIZE_RULE, status: 'error', customerApproval: false,
+            message: `Datei ${hit.key.toUpperCase()} hat ein anderes Endformat (${hit.value.widthMm} × ${hit.value.heightMm} mm) als Datei A (${hit.expected.widthMm} × ${hit.expected.heightMm} mm).`,
+            fix: 'Alle Dateien einer Position brauchen dasselbe Endformat. Bitte laden Sie die Datei im richtigen Format hoch.',
+            value: { ...hit.value, part: hit.key }, expected: hit.expected };
+        return { ...u, quickCheck: withSizeResult(u.quickCheck, r) };
+    });
+}
+
+/**
+ * Seiten über alle Teile wie PagesCheck im Backend (vereinfacht): Soll (Motive, Stück, Seiten je Motiv) aus dem Beispielfall
+ * von Teil a, Seiten = Summe der Teile, Vorschlag je uploadId + Seite des Teils.
+ */
+export function fakePages(uploads, target = null) {
+    const ref = uploads[0]?.pages || {};
+    const motifs = Math.max(1, ref.motifs || 1);
+    const perMotif = Math.max(1, ref.perMotif || 1);
+    const quantity = Math.max(1, ref.quantity || motifs * perMotif);
+    // Store-API 0.9: Druckangaben aus Mensura (target.print.sides) vor dem Beispielfall
+    const sides = [1, 2, '1', '2'].includes(target?.print?.sides) ? Number(target.print.sides) : (ref.sides === 2 ? 2 : 1);
+    const expected = motifs * sides;
+    const units = uploads.flatMap((u) => Array.from({ length: Math.max(1, u?.pageCount || 1) }, (_, i) => ({ uploadId: u.id, page: i + 1 })));
+    const total = units.length;
+    const pages = { total, quantity, motifs, perMotif, sides, expected, mode: 'match', suggestion: [], question: null };
+    if (sides === 2 && (total < expected || total % 2 === 1)) return { ...pages, mode: 'ask', question: ref.question || null };
+    const front = sides === 2 ? units.filter((u) => u.page % 2 === 1) : units;
+    if (total === expected) return { ...pages, suggestion: front.map((u) => ({ ...u, quantity: perMotif })) };
+    const count = sides === 2 ? Math.floor(total / 2) : total;
+    if (count > 0 && quantity % count === 0) return { ...pages, mode: 'even', suggestion: front.map((u) => ({ ...u, quantity: quantity / count })) };
+    return { ...pages, mode: 'manual' };
+}
+
+/** Frage zu den Seiten: eine Datei wie im Beispielfall, mehrere über alle Teile (fakePages) – null ohne Frage. */
+export function fakeQuestion(uploads) {
+    if ((uploads || []).length > 1) return fakePages(uploads).question || null;
+    return uploads?.[0]?.pages?.question || null;
 }

@@ -9,6 +9,7 @@
 import { esc } from './render.js';
 import { renderPreview } from './preview.js';
 import { extensionOf } from './validate.js';
+import { fileFields } from './link.js';
 
 export const APPROVE = 'approve';
 /** Vorsilbe der IDs; im Kundenkonto je Position eigene (ctx.uid), damit mehrere Freigaben auf einer Seite gehen */
@@ -96,19 +97,14 @@ export function decidePayload(approval, form, artwork = {}) {
             name,
         };
     }
-    const uploadId = approval.canUpload !== false ? (artwork.uploadIds || [])[0] : undefined;
+    const withFile = approval.canUpload !== false && (artwork.uploadIds || []).length > 0;
     return {
         decision: REJECT,
         versionId: approval.proof.versionId,
         name,
         comment,
-        ...(uploadId ? {
-            uploadId,
-            // Hinweise der neuen Datei wie beim attach (S9)
-            acknowledgements: (artwork.acknowledgements || []).filter((a) => a.uploadId === uploadId).map((a) => ({ key: a.key })),
-            ...(artwork.distribution?.length ? { distribution: artwork.distribution } : {}),
-            ...(artwork.answers?.length ? { answers: artwork.answers } : {}),
-        } : {}),
+        // Neue Daten wie beim attach (S9), ab 0.9 mehrere Dateien als uploadIds[]
+        ...(withFile ? fileFields(artwork) : {}),
     };
 }
 

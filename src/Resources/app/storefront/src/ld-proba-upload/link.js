@@ -44,14 +44,33 @@ export function attachBlocker(artwork) {
     return null;
 }
 
-/** Body für POST …/attach (Bestätigungen, Aufteilung und Antworten ohne uploadId, Vertrag 0.4). */
-export function attachPayload(artwork) {
+/**
+ * Datei-Felder für jeden attach-Weg (Link, Kundenkonto, Freigabe „Ändern“ mit Datei). Eine Datei wie bis 0.8: `uploadId`,
+ * Bestätigungen, Aufteilung und Antworten ohne uploadId (Vertrag 0.4). Mehrere Dateien (Store-API 0.9): `uploadIds[]` in
+ * der Reihenfolge der Teile, die Zeilen je `uploadId` + Seite des Teils (artwork.distributionRows/answerRows aus dem
+ * Upload-Baustein).
+ */
+export function fileFields(artwork) {
+    const ids = artwork?.uploadIds || [];
+    if (ids.length > 1) {
+        return {
+            uploadIds: [...ids],
+            acknowledgements: (artwork.acknowledgements || []).filter((a) => ids.includes(a.uploadId)).map((a) => ({ uploadId: a.uploadId, key: a.key })),
+            ...(artwork.distributionRows?.length ? { distribution: artwork.distributionRows.map((r) => ({ uploadId: r.uploadId, page: r.page, quantity: r.quantity })) } : {}),
+            ...(artwork.answerRows?.length ? { answers: artwork.answerRows.map((a) => ({ uploadId: a.uploadId, key: a.key, answer: a.answer })) } : {}),
+        };
+    }
     return {
-        uploadId: artwork.uploadIds[0],
-        acknowledgements: (artwork.acknowledgements || []).filter((a) => a.uploadId === artwork.uploadIds[0]).map((a) => ({ key: a.key })),
+        uploadId: ids[0],
+        acknowledgements: (artwork.acknowledgements || []).filter((a) => a.uploadId === ids[0]).map((a) => ({ key: a.key })),
         ...(artwork.distribution?.length ? { distribution: artwork.distribution } : {}),
         ...(artwork.answers?.length ? { answers: artwork.answers } : {}),
     };
+}
+
+/** Body für POST …/attach (Vertrag 0.4, ab 0.9 mit uploadIds[] bei mehreren Dateien). */
+export function attachPayload(artwork) {
+    return fileFields(artwork);
 }
 
 const fmtDate = (iso, locale) => {

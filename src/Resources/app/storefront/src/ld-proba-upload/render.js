@@ -9,6 +9,7 @@ import { renderPages } from './render-pages.js';
 import { renderContour } from './render-contour.js';
 import { overallStatus } from './quick-check.js';
 import { acceptAttribute, DATA_OPTION_TAKEOVER, formatBytes } from './validate.js';
+import { maxFilesOf } from './parts.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -47,21 +48,24 @@ export function renderShell({ formats, options, t, locale, dataOption = null, fa
     // Offene Daten hängen an der Daten-Option der Position, nicht am Format: dann prüfen wir keine Datei automatisch
     const takeover = dataOption === DATA_OPTION_TAKEOVER;
     const extra = formatList(formats, t, { takeover: true });
+    // Store-API 0.9: bis maxFiles Dateien je Position (Teile a, b …, nur PDF); 1 = eine Datei wie bisher
+    const max = maxFilesOf(options);
     return `
 <div class="lp-upload">
     <div class="lp-upload__drop" data-lp-drop>
         <span class="lp-upload__drop-icon" aria-hidden="true">${UPLOAD_ICON}</span>
         <p class="lp-upload__drop-text">${esc(t('drop'))}</p>
         <button type="button" class="btn btn-primary btn-sm" data-lp-choose aria-describedby="${esc(inputId)}-hint">${esc(t('choose'))}</button>
-        <input type="file" id="${esc(inputId)}" class="lp-sr" tabindex="-1" aria-hidden="true" accept="${esc(acceptAttribute(formats))}" data-lp-input>
+        <input type="file" id="${esc(inputId)}" class="lp-sr" tabindex="-1" aria-hidden="true" accept="${esc(acceptAttribute(formats))}"${max > 1 ? ' multiple' : ''} data-lp-input>
         <p class="lp-upload__hint" id="${esc(inputId)}-hint">
             ${esc(t('formats', { formats: formatList(formats, t) }))} · ${esc(t('maxSize', { size: formatBytes(options.maxSize, locale) }))}<br>
-            ${esc(t('single'))}
+            ${esc(max > 1 ? t('multi', { max }) : t('single'))}
             ${takeover ? `<br>${esc(t('takeoverNoCheck'))}${extra ? ` ${esc(t('takeoverFormats', { formats: extra }))}` : ''}` : ''}
         </p>
     </div>
     <div class="alert alert-warning lp-upload__notice" role="alert" data-lp-notice hidden></div>
     <ul class="lp-upload__list" data-lp-list hidden aria-label="${esc(t('listLabel'))}"></ul>
+    <div class="lp-parts" data-lp-parts-pages hidden></div>
     <div class="lp-sr" aria-live="polite" data-lp-live></div>
     ${fake ? `<p class="lp-upload__fake">${esc(t('fake'))}</p>` : ''}
 </div>`;
@@ -72,6 +76,7 @@ export function rejectMessage(entry, { formats, options, t, locale }) {
     switch (entry.code) {
     case 'format': return t('error.format', { formats: formatList(formats, t) });
     case 'empty': return t('error.empty');
+    case 'partsPdfOnly': return t('error.partsPdfOnly');
     case 'tooLarge': return t('error.tooLarge', { maxSize: formatBytes(options.maxSize, locale), mail: options.external?.mail ?? '' });
     case 'network': return t('error.network');
     case 'server': return entry.meta?.detail || t('error.server');
@@ -139,6 +144,14 @@ export function renderItem(entry, ctx) {
     if (entry.status === 'failed' && entry.code !== 'tooLarge' && entry.code !== 'format') {
         actions.push(`<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-retry="${esc(entry.id)}" aria-label="${esc(t('retryLabel', { name: entry.name }))}">${esc(t('retry'))}</button>`);
     }
+    if (ctx.part && ctx.partCount > 1) {
+        // Reihenfolge der Teile (a, b …) ändern; Knöpfe am Rand gesperrt statt versteckt, damit die Zeilen gleich bleiben
+        const { index } = ctx.part;
+        actions.unshift(
+            `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-move="${esc(entry.id)}" data-lp-move-dir="-1" aria-label="${esc(t('parts.upLabel', { name: entry.name, part: ctx.part.label }))}"${index === 0 ? ' disabled' : ''}><span aria-hidden="true">↑</span></button>`,
+            `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-move="${esc(entry.id)}" data-lp-move-dir="1" aria-label="${esc(t('parts.downLabel', { name: entry.name, part: ctx.part.label }))}"${index === ctx.partCount - 1 ? ' disabled' : ''}><span aria-hidden="true">↓</span></button>`,
+        );
+    }
     actions.push(uploading
         ? `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
         : `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
@@ -146,13 +159,22 @@ export function renderItem(entry, ctx) {
     return renderRow(entry, ctx, line, below, external, actions);
 }
 
-function renderRow(entry, { locale }, line, progress, external, actions) {
+/** „Datei A · Seiten 1–3“ vor dem Namen, wenn die Position mehrere Dateien hat (Store-API 0.9). */
+export function partText(part, partCount, t) {
+    if (!part || !(partCount > 1)) return '';
+    const pages = part.pageCount === null ? '' : (part.firstPage === part.lastPage
+        ? t('parts.page', { page: part.firstPage }) : t('parts.pages', { from: part.firstPage, to: part.lastPage }));
+    return pages ? `${t('parts.file', { part: part.label })} · ${pages}` : t('parts.file', { part: part.label });
+}
+
+function renderRow(entry, { locale, part, partCount, t }, line, progress, external, actions) {
     const check = entry.status === 'done' ? DONE_CHECK[overallStatus(entry.upload)] || DONE_CHECK.ok : null;
+    const label = t ? partText(part, partCount, t) : '';
     return `
 <li class="lp-upload__item is-${esc(entry.status)}${check ? ` is-check-${check[1]}` : ''}" data-lp-item="${esc(entry.id)}">
     <span class="lp-upload__item-icon" aria-hidden="true">${check ? check[0] : (ICON[entry.status] || '')}</span>
     <div class="lp-upload__item-body">
-        <span class="lp-upload__item-name">${esc(entry.name)}</span>
+        ${label ? `<span class="lp-upload__item-part">${esc(label)}</span>` : ''}<span class="lp-upload__item-name">${esc(entry.name)}</span>
         <span class="lp-upload__item-size">${esc(formatBytes(entry.size, locale))}</span>
         <p class="lp-upload__item-status${line.cls ? ` ${line.cls}` : ''}">${line.sr ? `<span class="lp-sr">${esc(line.sr)} </span>` : ''}${esc(line.text)}</p>
         ${progress}

@@ -11,10 +11,15 @@
  *         other (Backend meldet canOrder: false ohne erkennbaren Grund).
  */
 
-/** Offene Fragen zu den Seiten (pages.question) ohne Antwort in artwork.answers. */
+/**
+ * Offene Fragen zu den Seiten (pages.question) ohne Antwort in artwork.answers.
+ * Mehrere Dateien (Store-API 0.9, `parts`, Kern kern/seitenfrage-teile): Die Gesamtfrage steht nur an Teil a
+ * (`parts[0].uploadId`), die Antwort ebenso; Fragen an anderen Teilen zählen nicht.
+ */
 export function openQuestions(item) {
     const answers = item?.artwork?.answers || [];
-    return (item?.uploads || []).filter((u) => u.pages?.question)
+    const first = Array.isArray(item?.parts) && item.parts.length > 1 ? item.parts[0].uploadId : null;
+    return (item?.uploads || []).filter((u) => (!first || u.id === first) && u.pages?.question)
         .filter((u) => !answers.some((a) => a.uploadId === u.id && a.key === u.pages.question.key))
         .map((u) => ({ uploadId: u.id, key: u.pages.question.key, text: u.pages.question.text }));
 }

@@ -111,7 +111,8 @@ test('Testbetrieb: Bestellung, Upload mit Ziel orderLineItemId, attach (neue Ver
     const client = new FakeClient({ fixtures: fx });
     const o = await client.accountOrder('irgendeine');
     assert.equal(o.orderId, 'irgendeine');
-    assert.equal(o.items.length, 6);
+    // 6 Positionen aus „gemischt“ + 1 aus „versionen-mehrere-dateien“ (Store-API 0.9)
+    assert.equal(o.items.length, 7);
     const it2 = o.items[1];
     // „flyer“ im Namen wählt im Testbetrieb den Fall mit Rückseiten-Frage, deshalb ein neutraler Name
     const { uploadId } = await U.uploadFile(client, fakeFile('motiv-neu.pdf'), { target: { orderLineItemId: it2.orderLineItemId } });

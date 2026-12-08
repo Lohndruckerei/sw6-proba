@@ -35,7 +35,11 @@
                 "multiple": "Please choose only one file. Put several pages or designs into one multi-page PDF.",
                 "network": "The connection was interrupted. Please try again.",
                 "server": "The file could not be accepted. Please try again.",
-                "generic": "We cannot accept this file."
+                "generic": "We cannot accept this file.",
+                "tooMany": "At most %max% files per item. Please remove a file or put further pages into one multi-page PDF.",
+                "partsPdfOnly": "Several files per item are only possible as PDF. Please save the file as PDF or upload just one file.",
+                "sizeMismatch": "File %part% has a different trim size (%width% × %height% mm) than file A (%expectedWidth% × %expectedHeight% mm).",
+                "sizeMismatchFix": "All files of an item need the same trim size. Please upload the file in the correct size."
             },
             "remove": "Remove",
             "removeLabel": "Remove %name%",
@@ -54,7 +58,9 @@
                 "resumed": "Upload of %name% continues at %percent% %.",
                 "acked": "Note confirmed.",
                 "unacked": "Confirmation withdrawn.",
-                "delivery": "Delivery of files: %choice%."
+                "delivery": "Delivery of files: %choice%.",
+                "added": "%name% added as file %part%.",
+                "moved": "%name% is now file %part%."
             },
             "chooseAgain": "Choose file again",
             "chooseAgainLabel": "Choose %name% again and continue the upload",
@@ -215,6 +221,16 @@
                 "step2": "Give the stroke its own spot colour named “CutContour” (e.g. 100 % magenta).",
                 "step3": "Set the stroke to “overprint”, so the design underneath stays complete.",
                 "step4": "Save as PDF without converting the spot colour to CMYK and upload the file again."
+            },
+            "multi": "Up to %max% files per item (file A, B …), several files only as PDF. Example: front.pdf as file A and back.pdf as file B – pages are counted continuously and we merge the files into one print file.",
+            "chooseMore": "Choose another file to add",
+            "parts": {
+                "file": "File %part%",
+                "page": "Page %page%",
+                "pages": "Pages %from%–%to%",
+                "pageOfPart": "(file %part%, page %page%)",
+                "upLabel": "Move %name% (file %part%) up",
+                "downLabel": "Move %name% (file %part%) down"
             }
         },
         "approval": {
@@ -352,7 +368,39 @@
                 "approve": "Approval pending",
                 "answer": "Question"
             },
-            "badgeMore": "(+%count% more)"
+            "badgeMore": "(+%count% more)",
+            "baseNumber": "Print file no.",
+            "baseNumberHint": "please quote it with questions about these print files (order number - item, e.g. 270001 - 1).",
+            "part": "File %part%: %name%",
+            "partPage": "1 page",
+            "partPages": "%count% pages",
+            "partsMerged": "Merged from %count% files into one print file:",
+            "versions": {
+                "title": "Versions (%count%)",
+                "hint": "Newest version first. You see the names of your own files here.",
+                "label": "Version %version%",
+                "source": {
+                    "customer": "uploaded by you",
+                    "staff": "edited by us",
+                    "link": "via the link in our message",
+                    "portal": "via the partner portal",
+                    "reorder": "taken over from your earlier order"
+                },
+                "state": {
+                    "current": "current",
+                    "replaced": "replaced",
+                    "requested": "file exchange requested",
+                    "declined": "file exchange declined"
+                },
+                "approved": "approved on %date%",
+                "approvedBy": {
+                    "customer": "by you",
+                    "staff": "by us",
+                    "automatic": "automatically"
+                },
+                "notApproved": "not approved",
+                "proof": "Approval PDF"
+            }
         }
     },
     "checkout": {

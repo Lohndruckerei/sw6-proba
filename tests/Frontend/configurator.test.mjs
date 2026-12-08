@@ -102,15 +102,18 @@ test('0.8.3 Testbetrieb: festes Bohrbild 4 gegen Datei mit 4 Bohrungen ok, gegen
 
 test('0.8.3 Plugin: holes gemerkt und mitgeschickt (auch beim ersten Upload), Warenkorb prüft einmal je Laden nach', () => {
     const src = readSource('src/Resources/app/storefront/src/ld-proba-upload/upload.plugin.js');
-    assert.match(src, /sameConfiguration\(d\.configuration, this\.configuration, d\.holes, this\.holes\)/);
+    // ab 0.9 zusätzlich print (Druckangaben aus Mensura)
+    assert.match(src, /sameConfiguration\(d\.configuration, this\.configuration, d\.holes, this\.holes, d\.print, this\.print\)/);
     assert.match(src, /this\.holes = d\.holes \|\| null;/);
-    assert.match(src, /configuratorTarget\(this\.options\.productId, this\.configuration, this\.holes\)/);
+    assert.match(src, /configuratorTarget\(this\.options\.productId, this\.configuration, this\.holes, this\.print\)/);
     // Erster Upload und Neuprüfung nutzen dasselbe Ziel
     assert.match(src, /uploadFile\(this\.client, file, \{\s*target: this\.currentTarget\(\)/);
     // Warenkorb: nach restore() genau einmal, ohne Ansage, mit options.target
-    assert.match(src, /this\.changed\(\);\s*this\.recheckCart\(\);\s*return;/);
+    // ab 0.9: eine Datei → recheckCart, mehrere → refreshParts (prüft ebenfalls mit der Position nach)
+    assert.match(src, /this\.changed\(\);\s*if \(uploaded\.length > 1\) this\.refreshParts\(\);\s*else this\.recheckCart\(\);\s*return;/);
     assert.match(src, /if \(!target \|\| this\.cartRechecked\) return;\s*this\.cartRechecked = true;\s*this\.recheck\(\{ target, silent: true \}\);/);
     assert.equal((src.match(/this\.recheckCart\(\)/g) || []).length, 1, 'nur aus restore()');
     // Nach dem Anhängen aus dem Konfigurator: Nachprüfung mit der neuen Position
-    assert.match(src, /quickCheck\?\.\(\{ uploadIds: \[entry\.upload\.id\], target: \{ lineItemId \} \}\)/);
+    // ab 0.9 mit allen Teilen
+    assert.match(src, /quickCheck\?\.\(\{ uploadIds: done\.map\(\(e\) => e\.upload\.id\), target: \{ lineItemId \} \}\)/);
 });
