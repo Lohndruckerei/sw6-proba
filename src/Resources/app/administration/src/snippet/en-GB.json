@@ -74,7 +74,7 @@
                     "title": "Release",
                     "info": "Print-ready items: hand over to production (Opus) or a supplier and decide on file exchanges. Example: if new files arrive after the handover, decide here whether to swap them.",
                     "emptyTitle": "Nothing to release",
-                    "emptyText": "Approved print files and handovers of the last 14 days appear here."
+                    "emptyText": "Print files released for production and handovers of the last 14 days appear here."
                 },
                 "archiv": {
                     "title": "Archive",
@@ -100,8 +100,8 @@
             "customer_action": "New files needed",
             "question": "Question to customer",
             "awaiting_approval": "Awaiting proof approval",
-            "approved": "Approved",
-            "released": "Released",
+            "approved": "Released for production",
+            "released": "Handed over",
             "exchange_requested": "File exchange requested"
         },
         "queue": {
@@ -279,7 +279,7 @@
             "approvalTitle": "Proof",
             "approvalState": {
                 "open": "waiting for customer",
-                "approved": "approved",
+                "approved": "approved by customer",
                 "rejected": "rejected",
                 "expired": "link expired",
                 "superseded": "replaced"
@@ -351,7 +351,7 @@
                 "artwork_reused": "Reorder: print data taken over",
                 "artwork_reusedFrom": "Reorder: print data taken over from order {orderNumber}",
                 "artwork_reorder_without_data": "Reorder without print data: nothing taken over",
-                "artwork_reorder_without_dataFrom": "Reorder from order {orderNumber} without approved print data: nothing taken over",
+                "artwork_reorder_without_dataFrom": "Reorder from order {orderNumber} without print files released for production: nothing taken over",
                 "artwork_production_returned": "Returned from production: artwork faulty",
                 "artwork_production_returnedFrom": "Returned from production ({stationName}): artwork faulty",
                 "artwork_production_return_ignored": "Production feedback not applied (item not handed over or version outdated)",
@@ -365,7 +365,7 @@
                 "file_deep_check": "Deep check run",
                 "check_item": "Checklist item updated",
                 "approval_requested": "Proof sent to the customer for approval",
-                "approval_approved": "Print approval given",
+                "approval_approved": "Proof approved by customer",
                 "approval_rejected": "Print approval declined (changes requested)",
                 "approval_expired": "Approval link expired",
                 "approval_reminder_sent": "Reminder about the open print approval sent",
@@ -452,16 +452,16 @@
                 "help": "Assign a customer file (e-mail, WeTransfer) or upload a corrected version as a new version."
             },
             "approve": {
-                "button": "Approve …",
-                "help": "The files are fine and move to release; then they can be handed over to production.",
-                "title": "Approve print files",
-                "intro": "Only approve when all checklist errors are settled and ticked. The item then waits in “release” for the handover.",
+                "button": "Release for production …",
+                "help": "The files are fine and released for production; then they can be handed over to production.",
+                "title": "Release print files for production",
+                "intro": "Only release when all checklist errors are settled and ticked. The item then shows as “Released for production” in “Release” and waits for the handover.",
                 "label": "Note (optional)",
                 "fieldHelp": "Appears in communication and log, e.g. “colours agreed with customer by phone”.",
                 "placeholder": "e.g. all checked, bleed added",
-                "submit": "Approve",
-                "success": "Print files approved.",
-                "blocked": "Cannot approve yet: these checklist errors are open. Tick them once settled, or send a rejection."
+                "submit": "Release for production",
+                "success": "Print files released for production.",
+                "blocked": "Cannot release yet: these checklist errors are open. Tick them once settled, or send a rejection."
             },
             "approval_request": {
                 "button": "Send proof …",
@@ -490,7 +490,7 @@
             "handoverNotePlaceholder": "e.g. agreed with customer",
             "release": {
                 "button": "Hand over …",
-                "help": "Passes the approved artwork on to production (internal) or to the supplier.",
+                "help": "Passes the files released for production on to production (internal) or to the supplier.",
                 "title": "Hand over artwork",
                 "intro": "The current version goes to the destination below. For a supplier, Proba sends the files via LieferLotse or creates a download link.",
                 "supplier": "Supplier",
@@ -871,14 +871,14 @@
             "changed": "Changed: {fields}.",
             "changedUnknown": "target values",
             "pleaseReview": "Please review whether the file still fits.",
-            "sameTarget": "Same target values as the source; the position is approved directly.",
+            "sameTarget": "Same target values as the source; the item is released for production directly.",
             "reusedAt": "Taken over on {date}",
             "handoverHint": "Handing over to production is still a click by you.",
             "openSource": "Find source file",
             "openSourceHelp": "Opens the archive searching for the order number of the source.",
             "openSourceOrder": "Open order {orderNumber}",
             "versionFrom": "from order {orderNumber}, version {version}",
-            "withoutData": "Reorder from order {orderNumber}: the source had no approved print data, nothing taken over.",
+            "withoutData": "Reorder from order {orderNumber}: the source had no print files released for production, nothing taken over.",
             "listReview": "Data taken over – review before handover",
             "listChanged": "Data taken over, target values changed – please review",
             "releaseHint": "Reorder: the file \"{fileName}\" comes from order {orderNumber} and was not uploaded again. Please review before handing over.",
@@ -904,7 +904,7 @@
             "rejected": "Rejection sent to customer",
             "question": "Question to customer",
             "superseded": "New version replaces the previous one",
-            "approved": "Approved",
+            "approved": "Released for production",
             "approval_requested": "Proof sent",
             "approvalRequested": "Proof sent",
             "approval_declined": "Proof declined",
@@ -915,7 +915,7 @@
             "approvalRemindersExhausted": "Proof reminders exhausted",
             "approval_expired": "Proof expired",
             "approvalExpired": "Proof expired",
-            "released": "Released to production",
+            "released": "Handed over to production",
             "handover_sent": "Handover sent",
             "handoverSent": "Handover sent",
             "handover_failed": "Handover failed",

@@ -74,7 +74,7 @@
                     "title": "Freigabe",
                     "info": "Druckfertige Positionen: an die Produktion (Opus) oder einen Lieferanten übergeben und Datentausch entscheiden. Beispiel: Kommt nach der Übergabe neue Daten, entscheiden Sie hier, ob getauscht wird.",
                     "emptyTitle": "Nichts freizugeben",
-                    "emptyText": "Freigegebene Druckdaten und Übergaben der letzten 14 Tage erscheinen hier."
+                    "emptyText": "Druckdaten, die für die Produktion frei sind, und Übergaben der letzten 14 Tage erscheinen hier."
                 },
                 "archiv": {
                     "title": "Archiv",
@@ -100,7 +100,7 @@
             "customer_action": "Neue Daten nötig",
             "question": "Rückfrage beim Kunden",
             "awaiting_approval": "Wartet auf Druckfreigabe",
-            "approved": "Freigegeben",
+            "approved": "Für Produktion frei",
             "released": "Übergeben",
             "exchange_requested": "Datentausch angefragt"
         },
@@ -279,7 +279,7 @@
             "approvalTitle": "Korrekturabzug",
             "approvalState": {
                 "open": "wartet auf den Kunden",
-                "approved": "freigegeben",
+                "approved": "vom Kunden freigegeben",
                 "rejected": "abgelehnt",
                 "expired": "Link abgelaufen",
                 "superseded": "ersetzt"
@@ -351,7 +351,7 @@
                 "artwork_reused": "Nachbestellung: Druckdaten übernommen",
                 "artwork_reusedFrom": "Nachbestellung: Druckdaten übernommen aus Bestellung {orderNumber}",
                 "artwork_reorder_without_data": "Nachbestellung ohne Druckdaten: nichts übernommen",
-                "artwork_reorder_without_dataFrom": "Nachbestellung aus Bestellung {orderNumber} ohne freigegebene Druckdaten: nichts übernommen",
+                "artwork_reorder_without_dataFrom": "Nachbestellung aus Bestellung {orderNumber} ohne Druckdaten, die für die Produktion frei waren: nichts übernommen",
                 "artwork_production_returned": "Zurück aus der Produktion: Daten fehlerhaft",
                 "artwork_production_returnedFrom": "Zurück aus der Produktion ({stationName}): Daten fehlerhaft",
                 "artwork_production_return_ignored": "Rückmeldung aus der Produktion nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)",
@@ -365,7 +365,7 @@
                 "file_deep_check": "Tiefenprüfung durchgeführt",
                 "check_item": "Punkt der Checkliste bearbeitet",
                 "approval_requested": "Korrekturabzug zur Freigabe an den Kunden gesendet",
-                "approval_approved": "Druckfreigabe erteilt",
+                "approval_approved": "Korrekturabzug vom Kunden freigegeben",
                 "approval_rejected": "Druckfreigabe abgelehnt (Änderungswunsch)",
                 "approval_expired": "Freigabe-Link abgelaufen",
                 "approval_reminder_sent": "Erinnerung an die offene Druckfreigabe gesendet",
@@ -452,15 +452,15 @@
                 "help": "Datei vom Kunden (Mail, WeTransfer) zuordnen oder eine korrigierte Fassung als neue Version hochladen."
             },
             "approve": {
-                "button": "Freigeben …",
-                "help": "Die Druckdaten sind in Ordnung und gehen in die Freigabe; danach können sie an die Produktion übergeben werden.",
-                "title": "Druckdaten freigeben",
-                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Die Position wartet danach in „Freigabe“ auf die Übergabe.",
+                "button": "Für Produktion freigeben …",
+                "help": "Die Druckdaten sind in Ordnung und für die Produktion frei; danach können sie an die Produktion übergeben werden.",
+                "title": "Druckdaten für die Produktion freigeben",
+                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Die Position steht danach als „Für Produktion frei“ im Bereich „Freigabe“ und wartet auf die Übergabe.",
                 "label": "Notiz (optional)",
                 "fieldHelp": "Erscheint in Kommunikation und Protokoll, z. B. „Farben mit Kunde am Telefon abgestimmt“.",
                 "placeholder": "z. B. alles geprüft, Beschnitt ergänzt",
-                "submit": "Freigeben",
-                "success": "Druckdaten freigegeben.",
+                "submit": "Für Produktion freigeben",
+                "success": "Druckdaten sind für die Produktion frei.",
                 "blocked": "Freigeben geht noch nicht: In der Checkliste sind diese Fehler offen. Haken Sie sie ab, wenn sie geklärt sind, oder senden Sie eine Fehlermeldung."
             },
             "approval_request": {
@@ -490,7 +490,7 @@
             "handoverNotePlaceholder": "z. B. mit Kunde abgestimmt",
             "release": {
                 "button": "Übergeben …",
-                "help": "Gibt die freigegebenen Druckdaten an die Produktion (intern) bzw. an den Lieferanten weiter.",
+                "help": "Gibt die Druckdaten, die für die Produktion frei sind, an die Produktion (intern) bzw. an den Lieferanten weiter.",
                 "title": "Druckdaten übergeben",
                 "intro": "Die aktuelle Version geht an das Ziel unten. Bei einem Lieferanten sendet Proba die Daten über den LieferLotse bzw. legt einen Download-Link an.",
                 "supplier": "Lieferant",
@@ -871,14 +871,14 @@
             "changed": "Geändert: {fields}.",
             "changedUnknown": "Sollwerte",
             "pleaseReview": "Bitte sichten, ob die Datei noch passt.",
-            "sameTarget": "Gleiche Sollwerte wie in der Quelle; die Position ist direkt freigegeben.",
+            "sameTarget": "Gleiche Sollwerte wie in der Quelle; die Position ist direkt für die Produktion frei.",
             "reusedAt": "Übernommen am {date}",
             "handoverHint": "Die Übergabe an die Produktion bleibt ein Klick von Ihnen.",
             "openSource": "Quell-Akte suchen",
             "openSourceHelp": "Öffnet das Archiv mit der Suche nach der Bestellnummer der Quelle.",
             "openSourceOrder": "Bestellung {orderNumber} öffnen",
             "versionFrom": "aus Bestellung {orderNumber}, Version {version}",
-            "withoutData": "Nachbestellung aus Bestellung {orderNumber}: Die Quelle hatte keine freigegebenen Druckdaten, nichts übernommen.",
+            "withoutData": "Nachbestellung aus Bestellung {orderNumber}: Die Quelle hatte keine Druckdaten, die für die Produktion frei waren, nichts übernommen.",
             "listReview": "Daten übernommen – vor der Übergabe sichten",
             "listChanged": "Daten übernommen, Sollwerte geändert – bitte sichten",
             "releaseHint": "Nachbestellung: Die Datei „{fileName}“ stammt aus Bestellung {orderNumber} und wurde nicht neu hochgeladen. Bitte vor der Übergabe sichten.",
@@ -904,7 +904,7 @@
             "rejected": "Fehlermeldung an den Kunden",
             "question": "Rückfrage an den Kunden",
             "superseded": "Neue Version ersetzt die bisherige",
-            "approved": "Freigegeben",
+            "approved": "Für Produktion frei",
             "approval_requested": "Korrekturabzug gesendet",
             "approvalRequested": "Korrekturabzug gesendet",
             "approval_declined": "Korrekturabzug abgelehnt",
