@@ -9,6 +9,7 @@ use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Service\Preflight\ProcessRunner;
 use Lohndruckerei\Proba\Service\Preflight\ToolLocator;
 use Lohndruckerei\Proba\Service\QuickCheck\PartsCheck;
+use Lohndruckerei\Proba\Service\QuickCheck\PartsPages;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Psr\Log\LoggerInterface;
 
@@ -56,7 +57,8 @@ class ArtworkPartsService
     public static function combine(array $uploads, string $path, string $locale = 'de-DE'): array
     {
         $t = static fn (string $key, array $params = []): string => ProbaTexts::get($key, $locale, array_map('strval', $params));
-        $values = PartsCheck::combine(array_map(self::values(...), array_values($uploads)), $t);
+        // Seitenzahl über alle Teile (pages.* nur an Teil a), dann je Regel das schlechteste Ergebnis
+        $values = PartsCheck::combine(PartsPages::recheck(array_map(self::values(...), array_values($uploads)), $locale), $t);
         if ($values['parts'] !== null) {
             $values['parts'] = array_map(static fn (array $p): array => ['storagePath' => $path . '_' . $p['key']] + $p, $values['parts']);
         }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\QuickCheck;
 
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+
 /**
  * Seitenfrage bei mehreren Dateien je Position (p25-1 a): Die Teile a, b … sind **ein** Datenstand, die Seiten zählen
  * fortlaufend. Die Frage „Rückseite fehlt?“ ergibt sich daher aus den Gesamtseiten über alle Teile – mit derselben Regel
@@ -114,6 +116,70 @@ final class PartsPages
         $allowed = \count($uploadIds) > 1 ? [$uploadIds[0]] : $uploadIds;
 
         return array_values(array_filter($answers, static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $allowed, true)));
+    }
+
+    /**
+     * Seitenzahl-Ergebnisse (`pages.*`) bei mehreren Teilen über die Gesamtseiten statt je Teil: Die Ergebnisse der
+     * einzelnen Teile fallen weg, das Ergebnis über alle Teile (PagesCheck, gleiche Sollwerte) steht nur an Teil a;
+     * `analysis.pages` von Teil a wird der Stand über alle Teile, die übrigen Teile tragen keine Frage. Status je Teil neu.
+     * Vorder- und Rückseite als zwei Teile bei 4/4 ergeben so keine Seitenwarnung. Bei einer Datei unverändert.
+     *
+     * @param list<array<string, mixed>> $files je Teil {uploadId, pageCount, quickCheck, analysis{pages}, quickCheckStatus?}
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function recheck(array $files, string $locale): array
+    {
+        $files = array_values($files);
+        if (\count($files) < 2) {
+            return $files;
+        }
+        $info = null;
+        foreach ($files as $file) {
+            if (\is_array($file['analysis']['pages'] ?? null)) {
+                $info = $file['analysis']['pages'];
+                break;
+            }
+        }
+        $pages = null;
+        $result = null;
+        if ($info !== null) {
+            $target = ['motifs' => $info['motifs'] ?? 1, 'perMotif' => $info['perMotif'] ?? 1, 'quantity' => $info['quantity'] ?? null, 'sides' => $info['sides'] ?? 1];
+            [$pages, $result] = (new PagesCheck())->check(array_map(static fn (array $f): array => [
+                'uploadId' => (string) ($f['uploadId'] ?? ''),
+                'pageCount' => max(1, (int) ($f['pageCount'] ?? $f['analysis']['pages']['total'] ?? 1)),
+            ], $files), $target, $locale);
+        }
+        foreach ($files as $i => $file) {
+            $quickCheck = \is_array($file['quickCheck'] ?? null) ? $file['quickCheck'] : [];
+            if (isset($quickCheck['results']) || isset($quickCheck['status'])) {
+                $results = array_values(array_filter((array) ($quickCheck['results'] ?? []),
+                    static fn ($r): bool => !(\is_array($r) && str_starts_with((string) ($r['key'] ?? ''), 'pages.'))));
+                if ($i === 0 && $result !== null) {
+                    $results[] = $result;
+                }
+                $quickCheck['results'] = $results;
+                if (!($quickCheck['skipped'] ?? false) && $results !== []) {
+                    $quickCheck['status'] = CheckResult::worst(array_map(static fn ($r): string => \is_array($r) ? (string) ($r['status'] ?? CheckResult::NOT_CHECKED) : CheckResult::NOT_CHECKED, $results));
+                }
+                $files[$i]['quickCheck'] = $quickCheck;
+                if (\array_key_exists('quickCheckStatus', $file)) {
+                    $files[$i]['quickCheckStatus'] = $quickCheck['status'] ?? $file['quickCheckStatus'];
+                }
+            }
+            if (\is_array($file['analysis']['pages'] ?? null)) {
+                if ($i === 0 && $pages !== null) {
+                    $files[$i]['analysis']['pages'] = $pages;
+                } else {
+                    $files[$i]['analysis']['pages']['question'] = null;
+                    if (($file['analysis']['pages']['mode'] ?? null) === 'ask') {
+                        $files[$i]['analysis']['pages']['mode'] = 'match';
+                    }
+                }
+            }
+        }
+
+        return $files;
     }
 
     /**

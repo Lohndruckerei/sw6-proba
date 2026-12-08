@@ -380,7 +380,20 @@ class CartArtworkService
         $item['uploads'] = array_map(fn (ProbaUploadEntity $u): array => $this->serializer->toArray($u, $routePrefix), $own);
         // ab 0.9: Teile a, b … und gleiches Endformat aller Teile (files.size_mismatch am abweichenden Teil)
         $item['parts'] = VersionParts::cartView(self::partSources($own));
-        // Seitenfrage bei Teilen nur an Teil a und nur aus den Gesamtseiten (PartsPages)
+        // Seitenzahl bei Teilen über die Gesamtseiten: pages.* nur an Teil a, Status je Teil neu (PartsPages::recheck);
+        // die Seitenfrage steht nur an Teil a und nur, wenn die Gesamtseiten sie ergeben
+        if (\count($own) > 1) {
+            $rechecked = PartsPages::recheck(array_map(static fn (ProbaUploadEntity $u): array => [
+                'uploadId' => $u->getId(), 'pageCount' => $u->getPageCount(), 'quickCheck' => $u->getQuickCheck() ?? [],
+                'analysis' => ['pages' => $u->getAnalysis()['pages'] ?? null],
+            ], $own), $locale);
+            foreach ($rechecked as $index => $part) {
+                $item['uploads'][$index]['quickCheck'] = $part['quickCheck'];
+                if (\is_array($part['analysis']['pages'] ?? null)) {
+                    $item['uploads'][$index]['pages'] = $part['analysis']['pages'];
+                }
+            }
+        }
         $item['uploads'] = PartsPages::viewUploads($item['uploads'], ArtworkInput::pagesQuestion($own));
         $sizeErrors = [];
         if ($item['parts'] !== null) {
@@ -452,8 +465,9 @@ class CartArtworkService
         $statuses = $sizeErrors !== [] ? [CheckResult::ERROR] : [];
         $openQuestion = false;
         $chooseContour = false;
-        foreach ($own as $upload) {
-            $quickCheck = $upload->getQuickCheck() ?? [];
+        foreach ($own as $index => $upload) {
+            // Sicht des Teils (bei Teilen ohne Seitenergebnisse je Teil, mit Formatvergleich)
+            $quickCheck = (array) ($item['uploads'][$index]['quickCheck'] ?? $upload->getQuickCheck() ?? []);
             $statuses[] = $quickCheck['status'] ?? CheckResult::NOT_CHECKED;
             foreach ($quickCheck['results'] ?? [] as $result) {
                 if (($result['customerApproval'] ?? false) && !isset($acknowledged[$upload->getId() . '|' . $result['key']])) {

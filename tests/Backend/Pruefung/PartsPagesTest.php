@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Tests\Backend\Pruefung;
 
+use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Service\QuickCheck\PartsPages;
 use PHPUnit\Framework\TestCase;
 
@@ -88,5 +89,42 @@ final class PartsPagesTest extends TestCase
 
         $one = [$view(self::file(self::A, 1))];
         self::assertSame($one, PartsPages::viewUploads($one, null), 'eine Datei unverändert');
+    }
+
+    /** Teil wie im Warenkorb bzw. bei der Bestellung: je Datei geprüft, also mit pages.sides je Teil */
+    private static function checked(string $id, int $pageCount): array
+    {
+        $file = self::file($id, $pageCount);
+        $results = [['key' => 'file.type', 'status' => CheckResult::OK]];
+        if ($file['pages']['question'] !== null) {
+            $results[] = ['key' => 'pages.sides', 'status' => CheckResult::WARNING, 'message' => 'Sie haben beidseitigen Druck gewählt, die Datei hat aber nur 1 Seite.'];
+        }
+        $file['pages']['quantity'] = 10;
+        $file['pages']['perMotif'] = 10;
+
+        return ['uploadId' => $id, 'pageCount' => $pageCount, 'analysis' => ['pages' => $file['pages']],
+            'quickCheck' => ['status' => CheckResult::worst(array_column($results, 'status')), 'results' => $results], 'quickCheckStatus' => CheckResult::worst(array_column($results, 'status'))];
+    }
+
+    public function testPageResultsOverAllPartsOnlyAtPartA(): void
+    {
+        $keys = static fn (array $f): array => array_column($f['quickCheck']['results'], 'key');
+        $parts = PartsPages::recheck([self::checked(self::A, 1), self::checked(self::B, 1)], 'de-DE');
+        self::assertNotContains('pages.sides', $keys($parts[0]), '4/4 Vorder- und Rückseite: keine Seitenwarnung an a');
+        self::assertNotContains('pages.sides', $keys($parts[1]), '… und nicht an b');
+        self::assertContains('pages.count', $keys($parts[0]), 'Ergebnis über alle Teile an a (2 Seiten passen)');
+        self::assertSame([CheckResult::OK, CheckResult::OK], [$parts[0]['quickCheck']['status'], $parts[1]['quickCheck']['status']], 'Status neu: ok');
+        self::assertSame([CheckResult::OK, CheckResult::OK], array_column($parts, 'quickCheckStatus'));
+        self::assertSame([2, null, null], [$parts[0]['analysis']['pages']['total'], $parts[0]['analysis']['pages']['question'], $parts[1]['analysis']['pages']['question']]);
+
+        $parts = PartsPages::recheck([self::checked(self::A, 1), self::checked(self::B, 1), self::checked(self::C, 1)], 'de-DE');
+        self::assertContains('pages.sides', $keys($parts[0]), 'drei Seiten bei 4/4: Warnung über alle Teile an a');
+        self::assertSame(CheckResult::WARNING, $parts[0]['quickCheck']['status']);
+        self::assertSame([[], []], [array_intersect(['pages.sides', 'pages.count'], $keys($parts[1])), array_intersect(['pages.sides', 'pages.count'], $keys($parts[2]))], 'an b und c keine Seitenergebnisse');
+        self::assertSame([CheckResult::OK, CheckResult::OK], [$parts[1]['quickCheck']['status'], $parts[2]['quickCheck']['status']]);
+        self::assertSame('pages.sides', $parts[0]['analysis']['pages']['question']['key']);
+
+        $one = [self::checked(self::A, 1)];
+        self::assertSame($one, PartsPages::recheck($one, 'de-DE'), 'eine Datei unverändert');
     }
 }

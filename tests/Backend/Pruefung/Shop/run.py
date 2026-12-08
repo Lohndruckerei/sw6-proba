@@ -848,10 +848,13 @@ def test_parts():
     st, rs = s2.upload('rueckseite.pdf', pdf(148, 210, bleed=2), {'lineItemId': li2})
     st, item = s2('PATCH', f'/ld-proba/cart/line-item/{li2}/artwork', {'uploadIds': [vs['id'], rs['id']], 'acknowledgements': acks(vs) + acks(rs)})
     questions = [((u.get('pages') or {}).get('question')) for u in (item.get('uploads') or [])] if st == 200 else None
+    sides = [[x['key'] for x in (u.get('quickCheck') or {}).get('results', []) if x['key'] == 'pages.sides'] for u in (item.get('uploads') or [])] if st == 200 else None
     st2, state = s2('GET', '/ld-proba/cart/artwork')
-    R.check('4/4 mit zwei 1-seitigen Teilen: keine Seitenfrage, nicht gesperrt, canOrder',
-            st == 200 and questions == [None, None] and item.get('blocking') is False and 'Frage' not in (item.get('reminder') or '') and state.get('canOrder') is True,
-            (st, item, state.get('canOrder') if isinstance(state, dict) else state))
+    # blocking wird nicht ausgeliefert: nicht gesperrt = canOrder und kein upload_*-Stand mit Frage an Teil a
+    R.check('4/4 mit zwei 1-seitigen Teilen: keine Seitenfrage, keine pages.sides-Warnung an a und b, upload_ok, canOrder',
+            st == 200 and questions == [None, None] and sides == [[], []] and item.get('state') == 'upload_ok'
+            and 'Frage' not in (item.get('reminder') or '') and state.get('canOrder') is True,
+            (st, item.get('state') if isinstance(item, dict) else item, sides, questions, state.get('canOrder') if isinstance(state, dict) else state))
     R.check('4/4 mit zwei Teilen: Bestellung möglich', order(s2) is not None)
 
     # 4/4 mit drei 1-seitigen Teilen (3 Seiten, ungerade): Gesamtfrage an Teil a; Antwort nur dort, bleibt gespeichert
