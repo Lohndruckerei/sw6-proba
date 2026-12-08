@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.9.0
+  version: 0.9.1
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -86,6 +86,9 @@ info:
     (4) **Mensura-Feld (m25-1 a)**: Proba liest Seiten und Weiß aus `ldMensura.print` {sides, white, whiteOrder} bzw.
     `detail.print` im Konfigurator; fehlt es, gilt weiter die Farbigkeit `4-4`/`5-5-*` (Rückfall). Neue Regel
     `white.missing` (Weiß partiell, aber keine Volltonfarbe „Weiss“/„White“ im Datenstand). Target bekommt `print`.
+    0.9.1 (Nachtrag, 2026-12-08, p32-1 a): Fehlerliste ergänzt, kein neues Verhalten. `PATCH /ld-proba/cart/line-item/{id}/artwork`
+    antwortet bei einer Position ohne Druck (z. B. Zubehör, `cart/artwork` meldet sie mit `state: not_required`) mit
+    422 `PROBA__ARTWORK_NOT_REQUIRED`. Aufrufer überspringen solche Positionen, statt Druckdaten anzuhängen.
     Neue Daten im Konto je Status (feste Tabelle, Backend und Frontend leiten gleich ab):
       canUpload true:  missing, external_pending, customer_action, question, checking, manual_review,
                        approved (die Freigabe verfällt mit der neuen Version, es folgt eine neue Prüfung)
@@ -296,7 +299,7 @@ paths:
             schema: { $ref: 'schema/line-item-artwork.schema.json' }
       responses:
         '200': { description: neuer Stand der Position, content: { application/json: { schema: { $ref: 'schema/cart-artwork.schema.json#/$defs/item' } } } }
-        '422': { description: 'z. B. Summe der Aufteilung ≠ Stückzahl, Upload gehört nicht zum Kontext', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '422': { description: 'z. B. Summe der Aufteilung ≠ Stückzahl, Upload gehört nicht zum Kontext, Position braucht keinen Druck (PROBA__ARTWORK_NOT_REQUIRED, ab 0.9.1)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
   /ld-proba/artwork-link/{token}:
     get:
       summary: Stand des Links „Neue Daten hochladen“ aus der Fehlermeldung (ohne Login, K1)
@@ -629,6 +632,6 @@ components:
             type: object
             required: [code, detail]
             properties:
-              code: { type: string, examples: ['PROBA__FILE_TOO_LARGE', 'PROBA__FORMAT_NOT_ALLOWED', 'PROBA__DISTRIBUTION_SUM', 'PROBA__ONE_FILE_ONLY', 'PROBA__CHUNKS_MISSING', 'PROBA__LINK_EXPIRED'] }
+              code: { type: string, examples: ['PROBA__FILE_TOO_LARGE', 'PROBA__FORMAT_NOT_ALLOWED', 'PROBA__DISTRIBUTION_SUM', 'PROBA__ONE_FILE_ONLY', 'PROBA__CHUNKS_MISSING', 'PROBA__LINK_EXPIRED', 'PROBA__ARTWORK_NOT_REQUIRED'] }
               detail: { type: string, description: Text für den Kunden (Sprache des Kontexts) }
               meta: { type: object }
