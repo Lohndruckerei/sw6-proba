@@ -410,7 +410,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Download der Freigabedatei FG_<internalName>.pdf, wenn es einen Korrekturabzug gab; sonst null"
+                "description": "Download der Freigabedatei FG_<internalName>.pdf, wenn es einen Korrekturabzug gab; sonst null. Pfad ab Server-Wurzel mit dem Präfix der aufgerufenen Route: Store-API `/store-api/ld-proba/account/line-item/{id}/approval/file`, Storefront `/ld-proba/account/line-item/{id}/approval/file`"
               }
             }
           }

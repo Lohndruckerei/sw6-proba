@@ -44,7 +44,7 @@
           "approved": true,
           "approvedAt": "2026-12-06T11:02:00+01:00",
           "approvedBy": "customer",
-          "proofUrl": "/account/line-item/0190d4e5f60718293a4b5c6d7e8fa090/approval/file"
+          "proofUrl": "/store-api/ld-proba/account/line-item/0190d4e5f60718293a4b5c6d7e8fa090/approval/file"
         },
         {
           "versionId": "0190d4e5f60718293a4b5c6d7e8fb091",
