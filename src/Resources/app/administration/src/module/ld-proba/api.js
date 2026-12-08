@@ -57,9 +57,13 @@ export async function post(path, body = {}) {
     return data;
 }
 
-/** Datei einer Version als Blob (Vorschau im Browser bzw. Download); fileUrl kommt aus der Akte (/api/…). */
+/**
+ * Datei einer Version als Blob (Vorschau im Browser bzw. Download); fileUrl kommt aus der Akte (/api/…), bei einem
+ * Teil mit ?part=a (Admin-API 0.13). Der Download heißt wie der interne Name (Content-Disposition des Servers).
+ */
 export async function fileBlob(fileUrl, download = false) {
-    const path = String(fileUrl).replace(/^\/api/, '') + (download ? '?download=1' : '');
+    const url = String(fileUrl).replace(/^\/api/, '');
+    const path = download ? `${url}${url.includes('?') ? '&' : '?'}download=1` : url;
     const response = await client().get(path, { headers: headers(), responseType: 'blob' });
     const disposition = response.headers?.['content-disposition'] || '';
     const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);

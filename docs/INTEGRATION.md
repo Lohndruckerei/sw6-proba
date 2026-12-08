@@ -168,6 +168,12 @@ entschieden (dieselbe Freigabe).
 - Arbeitsplatz Datenprüfung: **eigener Proba-Vollbild-Arbeitsplatz** `#/proba/<bereich>` (KONZEPT 3.6). Der
   Ordo-Bereich „Datenprüfung“ (`ld_ordo.artwork`) zeigt nur die Liste mit Status und verlinkt jede Position in die
   Proba-Akte (`#/proba/pruefung/akte/<artworkId>`). In Ordo abstimmen: dort ist bisher eine eigene Prüf-Warteschlange vorgesehen.
+- **Einsprung von außen (Ü1, seit 2026-12-08):** `#/ld-proba/proba?order=<orderId>[&lineItem=<lineItemId>]`
+  (gleichwertig `#/proba?order=…`). Genau eine Akte → die Akte; mehrere → Archiv mit Suche nach der Bestellnummer;
+  keine → leerer Zustand „Keine Druckdaten zu diesem Auftrag“. Gesucht wird über die Entity-API
+  (`ld_proba_artwork.orderId`/`orderLineItemId`, Recht `ld_proba.viewer`), nicht über die Admin-API.
+  Rechts in der Kopfkarte der Akte stehen Sprünge zu Ordo, Opus (`#/opus?term=<Bestellnr>-<Pos>`) und zur Bestellung,
+  nur wenn das jeweilige Plugin installiert ist (DESIGN 7.15).
 - Rechte: Rollenvorschlag „Ordo – Datenprüfung“ sollte die Proba-Rechte `ld_proba.viewer/editor/release` enthalten,
   wenn Proba installiert ist.
 

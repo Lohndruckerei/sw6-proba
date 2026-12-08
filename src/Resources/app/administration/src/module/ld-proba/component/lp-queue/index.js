@@ -1,5 +1,6 @@
 import { apiError, probaApi } from '../../api';
 import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES } from '../../constants';
+import { activeSort, listRequest, pageOf } from '../../workplace';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 
 /**
@@ -103,8 +104,8 @@ export default {
                         <td>
                             <div class="lp-namecell">
                                 <div>
-                                    <a href="#" @click.prevent="$emit('open', item.artworkId)">
-                                        {{ $t('ld-proba.queue.orderPosition', { orderNumber: item.order.orderNumber, position: item.lineItem.position || '–' }) }}
+                                    <a href="#" :title="$tc('ld-proba.queue.baseNumberHelp')" @click.prevent="$emit('open', item.artworkId)">
+                                        {{ item.baseNumber || $t('ld-proba.queue.orderPosition', { orderNumber: item.order.orderNumber, position: item.lineItem.position || '–' }) }}
                                     </a>
                                     <small>{{ customerLine(item) }}</small>
                                     <small>{{ $t('ld-proba.queue.orderedAt', { date: formatDate(item.order.orderDate) }) }}</small>
@@ -258,7 +259,7 @@ export default {
         },
 
         page() {
-            return Math.max(1, parseInt(this.query.page || '1', 10) || 1);
+            return pageOf(this.query);
         },
 
         pages() {
@@ -270,7 +271,7 @@ export default {
         },
 
         activeSort() {
-            return SORTS.includes(this.query.sort) ? this.query.sort : 'urgency';
+            return activeSort(this.query);
         },
 
         filterGroups() {
@@ -317,22 +318,9 @@ export default {
             return this.area === 'archiv' && !this.filtered;
         },
 
+        /** Gleiche Anfrage wie „Automatisch weiter“ (workplace.js), damit die nächste Akte aus genau dieser Liste kommt */
         request() {
-            const filter = {};
-            if (this.query.status && (AREA_STATUSES[this.area] || []).includes(this.query.status)) {
-                filter.status = [this.query.status];
-            }
-            if (CHECK_OPTIONS.includes(this.query.option)) {
-                filter.checkOption = [this.query.option];
-            }
-            if (URGENCIES.includes(this.query.urgency)) {
-                filter.urgency = [this.query.urgency];
-            }
-            if (PAYMENT_HOLD_AREAS.includes(this.area) && PAYMENT_HOLD_VALUES.includes(this.query.paymentHold)) {
-                filter.paymentHold = this.query.paymentHold === 'yes';
-            }
-
-            return { page: this.page, limit: this.limit, term: this.query.term || undefined, sort: this.activeSort, filter };
+            return listRequest(this.area, this.query);
         },
     },
 
@@ -398,7 +386,7 @@ export default {
                 this.items = result.items || [];
                 this.total = result.total || 0;
                 this.error = null;
-                this.$emit('loaded', { total: this.total });
+                this.$emit('loaded', { total: this.total, ids: this.items.map((item) => item.artworkId) });
                 // Seite hinter dem Ende (z. B. nach einer Aktion): auf die letzte vorhandene Seite
                 if (!this.items.length && this.total > 0 && this.page > 1) {
                     this.update({ page: this.pages > 1 ? String(this.pages) : null });

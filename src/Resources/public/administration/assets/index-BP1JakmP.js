@@ -1,4 +1,4 @@
-import{W as o}from"./ld-proba-Cz08ZKjP.js";const l={template:`
+import{W as o}from"./ld-proba-bPq44ZYg.js";const l={template:`
 <nav v-if="targets.length" class="lp-workplace-jump" :aria-label="$tc('lp-design.workplaceJump.label')">
     <a
         v-for="target in targets"

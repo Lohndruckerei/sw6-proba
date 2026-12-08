@@ -1,8 +1,20 @@
 // Stile von Proba erst mit den Proba-Seiten laden (eigene CSS-Datei beim Nachladen); fremde Admin-Seiten bleiben schlank.
 import '../../proba.scss';
 import { apiError, probaApi } from '../../api';
-import { AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
+import { ARCHIVE_AREA, AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
 import { STATUS_STATE } from '../../status';
+import { AUTO_NEXT_ACTIONS, jumpPlan, jumpQuery, listRequest, nextArtworkId, pageOf, readAutoNext, writeAutoNext } from '../../workplace';
+
+const { Criteria } = Shopware.Data;
+
+/** Speicher für „Automatisch weiter“; im privaten Fenster bzw. bei gesperrtem Speicher null */
+function storage() {
+    try {
+        return window.localStorage;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Vollbild-Arbeitsplatz Datenprüfung (KONZEPT 2.6/3.6) im gemeinsamen Rahmen lp-workspace-frame (DESIGN.md 7.12).
@@ -15,6 +27,12 @@ import { STATUS_STATE } from '../../status';
  * Q47: Mit Ordo (handledByOrdo) erscheint der Kundenservice-Hinweis nur noch bei abgelaufenen Freigabe-Links.
  * Q51 (Admin-API 0.12): Zähler „warten auf Zahlung“ im Kurzstand des Eingangs (Klick setzt den Filter) und am Reiter
  * als Tooltip; ein 409 PROBA__PAYMENT_HOLD (ohne meta.artwork) lädt die Akte neu und erklärt die Sperre.
+ * P1 „Automatisch weiter“: Nach „Für Produktion freigeben“ bzw. „Fehlermeldung senden“ (Neue Daten nötig) öffnet die
+ * Seite die nächste Akte derselben Liste (gleicher Bereich, Filter, Sortierung); gibt es keine mehr, „Alles erledigt“.
+ * Schalter je Benutzer im Browser gespeichert (Vorgabe an).
+ * Ü1 (DESIGN 7.15): Einsprung `#/proba?order=<orderId>&lineItem=<lineItemId>` bzw. `#/ld-proba/proba?…` (Adresse aus
+ * der gemeinsamen Vorlage, Route ld.proba.jump): genau eine Akte → Akte, mehrere → Archiv mit Suche nach der
+ * Bestellnummer, keine → leerer Zustand mit „Zur Liste“.
  */
 export default {
     template: `
@@ -48,7 +66,41 @@ export default {
         {{ $tc('ld-proba.workspace.loadError', { detail: loadError }) }}
     </mt-banner>
 
-    <template v-if="fileId">
+    <template v-if="jumping">
+        <mt-loader />
+    </template>
+
+    <mt-empty-state
+        v-else-if="jumpMissing"
+        class="lp-workspace-page__empty"
+        icon="regular-search"
+        :headline="$tc('ld-proba.workspace.jump.missingTitle')"
+        :description="$tc('ld-proba.workspace.jump.missingText')"
+        :button-text="$tc('ld-proba.workspace.jump.toList')"
+        @button-click="leaveJump"
+    />
+
+    <mt-empty-state
+        v-else-if="allDone"
+        class="lp-workspace-page__empty"
+        icon="regular-checkmark"
+        :headline="$tc('ld-proba.workspace.autoNext.doneTitle')"
+        :description="$t('ld-proba.workspace.autoNext.doneText', { area: $tc('ld-proba.workspace.areas.' + activeArea + '.title') })"
+        :button-text="$tc('ld-proba.workspace.autoNext.toList')"
+        @button-click="closeFile"
+    />
+
+    <template v-else-if="fileId">
+        <div v-if="canAutoNext" class="lp-workspace-page__file-tools">
+            <mt-switch
+                class="lp-workspace-page__auto-next"
+                :model-value="autoNext"
+                :label="$tc('ld-proba.workspace.autoNext.label')"
+                :help-text="$tc('ld-proba.workspace.autoNext.help')"
+                @update:model-value="setAutoNext"
+            />
+            <span v-if="nextLoading" class="lp-muted">{{ $tc('ld-proba.workspace.autoNext.loading') }}</span>
+        </div>
         <mt-loader v-if="fileLoading" />
         <mt-empty-state
             v-else-if="fileError"
@@ -95,10 +147,13 @@ export default {
             :customer-service="showCustomerService"
             :payment-hold-count="paymentHoldCount"
             @update-query="setListQuery"
+            @loaded="queueIds = $event.ids || []"
             @open="openFile"
         />
     </template>
 </lp-workspace-frame>`,
+
+    mixins: [Shopware.Mixin.getByName('notification')],
 
     props: {
         area: { type: String, required: false, default: null },
@@ -118,12 +173,24 @@ export default {
             staleNotice: null,
             fileTimer: null,
             initialAction: null,
+            autoNext: true,
+            /** Reihenfolge der zuletzt gezeigten Liste (für „Automatisch weiter“ die Akte dahinter) */
+            queueIds: [],
+            nextLoading: false,
+            allDone: false,
+            jumping: false,
+            jumpMissing: false,
         };
     },
 
     computed: {
         activeArea() {
             return AREA_NAMES.includes(this.area) ? this.area : DEFAULT_AREA;
+        },
+
+        /** Schalter nur für Benutzer, die freigeben bzw. Fehlermeldungen senden dürfen (ld_proba.editor) */
+        canAutoNext() {
+            return !!Shopware.Service('acl')?.can('ld_proba.editor');
         },
 
         /** Zustand der Liste aus der Adresse (nur bekannte Schlüssel, nur Text) */
@@ -239,6 +306,9 @@ export default {
                 this.artwork = null;
                 this.fileError = null;
                 this.staleNotice = null;
+                this.allDone = false;
+                // Ü1: ein leerer Einsprung darf eine danach aufgerufene Akte nicht verdecken
+                this.jumpMissing = false;
                 if (id) {
                     this.loadArtwork(id);
                 }
@@ -246,12 +316,27 @@ export default {
         },
         // Auch beim Wechsel innerhalb des Arbeitsplatzes (#/proba ohne Bereich) die Adresse ergänzen
         area() {
+            this.allDone = false;
+            this.jumpMissing = false;
             this.normalizeArea();
+        },
+        // Ü1: Einsprung auch, wenn der Arbeitsplatz schon offen ist (Link aus Ordo im selben Fenster)
+        '$route.query.order'(value) {
+            if (value) {
+                this.resolveJump();
+            } else {
+                this.jumpMissing = false;
+            }
         },
     },
 
     created() {
-        this.normalizeArea();
+        this.autoNext = readAutoNext(storage(), this.userId());
+        if (jumpQuery(this.$route.query).orderId) {
+            this.resolveJump();
+        } else {
+            this.normalizeArea();
+        }
         this.loadCounts();
         this.timer = window.setInterval(() => {
             if (document.visibilityState === 'visible') {
@@ -301,12 +386,109 @@ export default {
             }
         },
 
-        /** Neue Akte nach einer Aktion: übernehmen, Zähler und Liste neu laden */
-        onArtworkUpdate(artwork) {
+        /** Neue Akte nach einer Aktion: übernehmen, Zähler und Liste neu laden; P1: ggf. zur nächsten Akte */
+        onArtworkUpdate(artwork, action = null) {
             this.artwork = artwork;
             this.staleNotice = null;
             this.loadCounts();
             this.refreshKey += 1;
+            if (action && this.autoNext && AUTO_NEXT_ACTIONS.includes(action)) {
+                this.openNext(artwork.artworkId);
+            }
+        },
+
+        userId() {
+            return Shopware.Store.get('session')?.currentUser?.id || null;
+        },
+
+        setAutoNext(value) {
+            this.autoNext = !!value;
+            writeAutoNext(storage(), this.userId(), this.autoNext);
+        },
+
+        /**
+         * P1: nächste Akte derselben Liste (Bereich, Filter, Suche, Sortierung, Seite aus der Adresse). Ist die Seite leer,
+         * von vorn. Keine mehr → „Alles erledigt“. Fehler → die bearbeitete Akte bleibt offen.
+         */
+        async openNext(currentId) {
+            this.nextLoading = true;
+            try {
+                let query = this.listQuery;
+                let result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query));
+                let nextId = nextArtworkId(result.items, currentId, this.queueIds);
+                if (!nextId && pageOf(query) > 1) {
+                    query = { ...query };
+                    delete query.page;
+                    result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query));
+                    nextId = nextArtworkId(result.items, currentId, this.queueIds);
+                }
+                if (this.fileId !== currentId) {
+                    return; // inzwischen selbst weitergeklickt
+                }
+                if (!nextId) {
+                    this.allDone = true;
+
+                    return;
+                }
+                this.queueIds = (result.items || []).map((item) => item.artworkId);
+                this.initialAction = null;
+                this.$router.push({ name: FILE_ROUTE, params: { area: this.activeArea, id: nextId }, query });
+            } catch (error) {
+                this.createNotificationError({ message: this.$t('ld-proba.workspace.autoNext.error', { detail: apiError(error).detail || this.$tc('ld-proba.workspace.unknownError') }) });
+            } finally {
+                this.nextLoading = false;
+            }
+        },
+
+        /**
+         * Ü1: Akten zur Bestellung bzw. Position über die Entity-API (ld_proba_artwork:read gehört zu ld_proba.viewer)
+         * suchen, dann Akte, Liste oder leerer Zustand (jumpPlan).
+         */
+        async resolveJump() {
+            const { orderId, lineItemId } = jumpQuery(this.$route.query);
+            if (!orderId) {
+                return;
+            }
+            this.jumping = true;
+            this.jumpMissing = false;
+            try {
+                const repository = Shopware.Service('repositoryFactory').create('ld_proba_artwork');
+                const search = async (withLine) => {
+                    const criteria = new Criteria(1, 50);
+                    criteria.addFilter(Criteria.equals('orderId', orderId));
+                    if (withLine) {
+                        criteria.addFilter(Criteria.equals('orderLineItemId', lineItemId));
+                    }
+
+                    return (await repository.searchIds(criteria, Shopware.Context.api)).data || [];
+                };
+                const hits = await search(!!lineItemId);
+                const orderHits = lineItemId && !hits.length ? await search(false) : [];
+                const plan = jumpPlan(hits, orderHits);
+                if (plan.kind === 'none') {
+                    this.jumpMissing = true;
+
+                    return;
+                }
+                const artwork = await probaApi.artwork(plan.artworkId);
+                if (plan.kind === 'file') {
+                    const area = AREA_NAMES.includes(artwork.area) ? artwork.area : ARCHIVE_AREA;
+                    this.$router.replace({ name: FILE_ROUTE, params: { area, id: artwork.artworkId } });
+                } else {
+                    this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: ARCHIVE_AREA }, query: { term: artwork.order.orderNumber } });
+                }
+            } catch (error) {
+                this.loadError = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+                this.leaveJump();
+            } finally {
+                this.jumping = false;
+            }
+        },
+
+        /** Leerer Einsprung: zur Liste des Bereichs (ohne order/lineItem in der Adresse) */
+        leaveJump() {
+            this.jumpMissing = false;
+            this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea } });
         },
 
         /** 409 (W5): Aktion nicht ausgeführt, die aktuelle Akte aus meta.artwork anzeigen und sagen, warum */
@@ -389,6 +571,7 @@ export default {
         /** Zurück zur Liste mit denselben Filtern, Suche und Seite (stehen in der Adresse der Akte) */
         closeFile() {
             this.initialAction = null;
+            this.allDone = false;
             this.$router.push({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: this.listQuery });
         },
 

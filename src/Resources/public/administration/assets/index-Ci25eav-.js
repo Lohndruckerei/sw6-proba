@@ -1,4 +1,4 @@
-import{a as l,i as o,p as n}from"./api-DQ2FKOtk.js";const d=["release","resend","exchange_decide"],p={template:`
+import{a as l,i as o,p as n}from"./api-Cezh_RAZ.js";const d=["release","resend","exchange_decide"],p={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 

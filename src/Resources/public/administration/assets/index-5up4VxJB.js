@@ -1,4 +1,4 @@
-import{S as s,a}from"./ld-proba-Cz08ZKjP.js";const p={template:`
+import{S as s,a}from"./ld-proba-bPq44ZYg.js";const p={template:`
 <span
     class="lp-status"
     :class="'lp-status--' + state"

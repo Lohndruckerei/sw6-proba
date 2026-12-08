@@ -1,4 +1,4 @@
-import{a,p as i,i as o}from"./api-DQ2FKOtk.js";const r={template:`
+import{a,p as i,i as o}from"./api-Cezh_RAZ.js";const r={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="default" @modal-close="$emit('close')">
     <p class="lp-message-modal__intro">{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 

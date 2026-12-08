@@ -1,6 +1,6 @@
 import './acl';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
-import { WORKSPACE_ROUTE, FILE_ROUTE } from './constants';
+import { WORKSPACE_ROUTE, FILE_ROUTE, JUMP_ROUTE } from './constants';
 
 Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
 Shopware.Component.register('lp-file-preview', () => import('./component/lp-file-preview'));
@@ -22,7 +22,8 @@ Shopware.Component.register('lp-check-profile-items', () => import('./component/
 /**
  * Modul „Proba“ (Druckdaten): Vollbild-Arbeitsplatz `#/proba/<bereich>` und Akte `#/proba/<bereich>/akte/<id>`
  * (coreRoutes aus ld-admin-design, DESIGN.md 7.12) sowie ein Menüpunkt unter „Bestellungen“, der den Arbeitsplatz
- * öffnet, dazu die Pflege der Textbausteine (`#/ld/proba/message-blocks`). Ordo verlinkt nur hierher (KONZEPT 2.6).
+ * öffnet, dazu die Pflege der Textbausteine (`#/ld/proba/message-blocks`). Ordo verlinkt nur hierher (KONZEPT 2.6),
+ * über den Einsprung `#/ld-proba/proba?order=…&lineItem=…` (Ü1).
  */
 Shopware.Module.register('ld-proba', {
     type: 'plugin',
@@ -51,6 +52,15 @@ Shopware.Module.register('ld-proba', {
             meta: { privilege: 'ld_proba.admin', parentPath: 'ld.proba.index' },
         },
         ...workspaceRoutes({ component: 'lp-workspace-page', path: '/proba', privilege: 'ld_proba.viewer' }),
+        // Ü1 (DESIGN 7.15): Einsprung der gemeinsamen Vorlage `#/ld-proba/proba?order=<orderId>&lineItem=<lineItemId>`;
+        // dieselbe Seite wie `#/proba`, sie sucht die Akte und stellt die Adresse auf Akte bzw. Liste um.
+        jump: {
+            component: 'lp-workspace-page',
+            path: '/ld-proba/proba',
+            coreRoute: true,
+            props: { default: () => ({ area: null }) },
+            meta: { privilege: 'ld_proba.viewer' },
+        },
     },
 
     navigation: [
@@ -73,7 +83,7 @@ registerWorkspace({
     privilege: 'ld_proba.viewer',
     privilegePrefix: 'ld_proba.',
     allowedForeign: [],
-    routes: [],
+    routes: [JUMP_ROUTE],
     title: 'ld-proba.workspace.title',
     icon: 'regular-file-text',
     adminRoute: 'ld.proba.index',

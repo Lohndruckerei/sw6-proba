@@ -1,6 +1,7 @@
 import { apiError, isConflict, fileBlob, probaApi } from '../../api';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
+import { handoverArtworkFiles, handoverFileMode, partFileUrl, partPages, partsOf } from '../../workplace';
 
 /**
  * Akte einer Position, lesend (B3, Admin-API GET artwork/{id}, KONZEPT 2.6 W2).
@@ -18,6 +19,10 @@ import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
  * artwork.production_returned bzw. artwork.production_return_ignored.
  * Q51 (Admin-API 0.12): Zahlungstor (`paymentHold` {since, reason}) als Status „Wartet auf Zahlung“ in der Kopfkarte und
  * Hinweiskarte oben (seit wann, Grund, was gesperrt ist); Protokoll artwork.payment_hold_set/_released/_ignored.
+ * Admin-API 0.13: Grundnummer (`baseNumber`) in der Kopfkarte; Versionen mit Kundenname (`fileName`) und internem Namen
+ * (`internalName`, Download-Name), Zeitpunkten (`checkedAt`, `approvedAt`, `handedOverAt`) und Teilen (`parts`, a, b …)
+ * mit Download je Teil (`?part=`) und dem zusammengeführten PDF; Übergaben mit `fileMode` und `files[].part`.
+ * Ü1 (DESIGN 7.15): rechts in der Kopfkarte Sprung zu Ordo, Opus und Versand für denselben Auftrag (lp-workplace-jump).
  */
 const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
 const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
@@ -57,6 +62,9 @@ export default {
                 />
             </p>
             <div class="lp-header__meta">
+                <span v-if="artwork.baseNumber" class="lp-artwork-file__base" :title="$tc('ld-proba.file.baseNumberHelp')">
+                    {{ $t('ld-proba.file.baseNumber', { number: artwork.baseNumber }) }}
+                </span>
                 <span>{{ customerLine }}</span>
                 <span v-if="artwork.customer.customerNumber">{{ $t('ld-proba.file.customerNumber', { number: artwork.customer.customerNumber }) }}</span>
                 <span>{{ $t('ld-proba.queue.orderedAt', { date: date(artwork.order.orderDate) }) }}</span>
@@ -67,6 +75,7 @@ export default {
                 </a>
             </div>
         </div>
+        <div class="lp-artwork-file__head-side">
         <div class="lp-header__stats">
             <div class="lp-header__stat"><span>{{ $tc('ld-proba.file.stat.version') }}</span><b>{{ currentFile ? currentFile.versionNumber : '–' }}</b></div>
             <div class="lp-header__stat" :class="{ 'is--warn': summary.open }">
@@ -78,6 +87,13 @@ export default {
             <div class="lp-header__stat" :class="{ 'is--warn': dueWarn }">
                 <span>{{ $tc('ld-proba.file.stat.due') }}</span><b>{{ artwork.dueDate ? date(artwork.dueDate) : '–' }}</b>
             </div>
+        </div>
+        <lp-workplace-jump
+            :order-id="artwork.order.id"
+            :order-number="artwork.order.orderNumber"
+            :line-item-id="artwork.lineItem.id"
+            :position-number="artwork.lineItem.position"
+        />
         </div>
     </div>
 
@@ -140,7 +156,7 @@ export default {
         class="lp-artwork-file__actions"
         :artwork="artwork"
         :initial-action="initialAction"
-        @done="$emit('update', $event)"
+        @done="(next, action) => $emit('update', next, action)"
         @conflict="$emit('conflict', $event)"
     />
 
@@ -242,7 +258,60 @@ export default {
                         <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
                         <lp-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
                         <lp-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
-                        <div>{{ file.fileName }} <span class="lp-muted">· {{ size(file.size) }}</span></div>
+                        <dl class="lp-artwork-file__names">
+                            <dt>
+                                {{ $tc('ld-proba.file.names.customer') }}
+                                <sw-help-text :text="$tc('ld-proba.file.names.customerHelp')" />
+                            </dt>
+                            <dd>{{ file.fileName }} <span class="lp-muted">· {{ size(file.size) }}</span></dd>
+                            <template v-if="file.internalName">
+                                <dt>
+                                    {{ $tc('ld-proba.file.names.internal') }}
+                                    <sw-help-text :text="$tc('ld-proba.file.names.internalHelp')" />
+                                </dt>
+                                <dd><code>{{ file.internalName }}</code></dd>
+                            </template>
+                        </dl>
+                        <div v-if="file.checkedAt || file.approvedAt || file.handedOverAt" class="lp-artwork-file__milestones">
+                            <span v-if="file.checkedAt"><mt-icon name="regular-search" size="12px" /> {{ $t('ld-proba.file.milestone.checked', { date: dateTime(file.checkedAt) }) }}</span>
+                            <span v-if="file.approvedAt"><mt-icon name="regular-checkmark-s" size="12px" /> {{ $t('ld-proba.file.milestone.approved', { date: dateTime(file.approvedAt) }) }}</span>
+                            <span v-if="file.handedOverAt"><mt-icon name="regular-truck" size="12px" /> {{ $t('ld-proba.file.milestone.handedOver', { date: dateTime(file.handedOverAt) }) }}</span>
+                        </div>
+                        <div v-if="parts(file).length" class="lp-artwork-file__parts">
+                            <p class="lp-artwork-file__parts-head">
+                                <strong>{{ $tc('ld-proba.file.parts.title', parts(file).length, { count: parts(file).length }) }}</strong>
+                                <sw-help-text :text="$tc('ld-proba.file.parts.help')" />
+                            </p>
+                            <ul>
+                                <li v-for="part in parts(file)" :key="part.key">
+                                    <lp-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
+                                    <span>{{ part.fileName }}</span>
+                                    <code class="lp-muted">{{ part.internalName }}</code>
+                                    <span v-if="partPages(part)" class="lp-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
+                                    <span v-if="part.size" class="lp-muted">· {{ size(part.size) }}</span>
+                                    <mt-button
+                                        variant="secondary"
+                                        size="x-small"
+                                        :disabled="downloading === file.id + part.key"
+                                        :title="$t('ld-proba.file.parts.downloadHelp', { name: part.internalName })"
+                                        @click="download(partUrl(file, part), part.internalName, file.id + part.key)"
+                                    >
+                                        <mt-icon name="regular-cloud-download" size="12px" />
+                                        {{ $t('ld-proba.file.parts.download', { key: part.key.toUpperCase() }) }}
+                                    </mt-button>
+                                </li>
+                            </ul>
+                            <mt-button
+                                variant="secondary"
+                                size="x-small"
+                                :disabled="downloading === file.id"
+                                :title="$tc('ld-proba.file.parts.mergedHelp')"
+                                @click="download(file.fileUrl, file.internalName || file.fileName, file.id)"
+                            >
+                                <mt-icon name="regular-cloud-download" size="12px" />
+                                {{ $tc('ld-proba.file.parts.merged') }}
+                            </mt-button>
+                        </div>
                         <div v-if="file.source === 'reorder' && artwork.reuse" class="lp-muted">
                             {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
                         </div>
@@ -267,14 +336,17 @@ export default {
                                 class="lp-artwork-file__checkbox"
                                 :checked="item.done"
                                 :disabled="checking === item.id"
-                                :aria-label="$t('ld-proba.file.checkAria', { label: item.label })"
+                                :aria-labelledby="'lp-check-' + item.id"
                                 @change="toggleItem(item, $event.target)"
                             />
                             <mt-icon v-else :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
-                            <strong>{{ item.label }}</strong>
+                            <strong :id="'lp-check-' + item.id">{{ item.label }}</strong>
                             <lp-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
                         </div>
                         <div v-if="item.message">{{ item.message }}</div>
+                        <div v-if="ruleHint(item.ruleKey)" class="lp-artwork-file__rule-hint">
+                            <mt-icon name="regular-lightbulb" size="12px" /> {{ ruleHint(item.ruleKey) }}
+                        </div>
                         <div class="lp-muted">
                             {{ $tc('ld-proba.file.origin.' + (item.origin || 'user')) }}
                             <span v-if="item.done"> · {{ $t('ld-proba.file.doneBy', { who: item.doneBy || '–', date: dateTime(item.doneAt) }) }}</span>
@@ -324,6 +396,21 @@ export default {
                             <span v-if="handover.linkExpiresAt"> · {{ $t('ld-proba.file.linkUntil', { date: date(handover.linkExpiresAt) }) }}</span>
                         </div>
                         <div v-if="handover.message">{{ handover.message }}</div>
+                        <div v-if="fileMode(handover)" class="lp-artwork-file__handover-mode">
+                            <lp-chip
+                                color="neutral"
+                                :icon="fileMode(handover) === 'parts' ? 'regular-files' : 'regular-file'"
+                                :label="$tc('ld-proba.file.fileMode.' + fileMode(handover))"
+                                :title="$tc('ld-proba.file.fileMode.help')"
+                            />
+                        </div>
+                        <ul v-if="artworkFiles(handover).length" class="lp-artwork-file__handover-files">
+                            <li v-for="entry in artworkFiles(handover)" :key="entry.name + (entry.part || '')">
+                                <code>{{ entry.name }}</code>
+                                <span v-if="entry.part" class="lp-muted"> · {{ $t('ld-proba.file.parts.part', { key: entry.part.toUpperCase() }) }}</span>
+                                <span v-if="entry.archiveDeleted" class="lp-muted"> · {{ $tc('ld-proba.file.archiveDeleted') }}</span>
+                            </li>
+                        </ul>
                         <div v-if="handover.orderAttachment" class="lp-muted">
                             {{ $t('ld-proba.file.orderAttachment', { number: handover.orderAttachment.supplierOrderNumber, date: dateTime(handover.orderAttachment.sentAt) }) }}
                         </div>
@@ -401,7 +488,7 @@ export default {
     },
 
     data() {
-        return { checking: null, resendHandover: null, openingSheet: null };
+        return { checking: null, resendHandover: null, openingSheet: null, downloading: null };
     },
 
     computed: {
@@ -551,6 +638,52 @@ export default {
                 }
             } finally {
                 this.checking = null;
+            }
+        },
+
+        parts(file) {
+            return partsOf(file);
+        },
+
+        partPages(part) {
+            return partPages(part);
+        },
+
+        partUrl(file, part) {
+            return partFileUrl(file, part);
+        },
+
+        fileMode(handover) {
+            return handoverFileMode(handover);
+        },
+
+        artworkFiles(handover) {
+            return handoverArtworkFiles(handover);
+        },
+
+        /** Hinweis für den Mitarbeiter zu einer Prüfregel (Admin-API 0.13: Teile, Format der Teile, Weiß), sonst null */
+        ruleHint(ruleKey) {
+            const key = 'ld-proba.file.ruleHint.' + String(ruleKey || '').replace(/\./g, '_');
+
+            return ruleKey && this.$te(key) ? this.$tc(key) : null;
+        },
+
+        /** Datei bzw. Teil herunterladen (Name vom Server: interner Name, Admin-API 0.13) */
+        async download(url, fallbackName, key) {
+            this.downloading = key;
+            try {
+                const { blob, fileName } = await fileBlob(url, true);
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = fileName || fallbackName;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+            } catch (error) {
+                this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-proba.workspace.unknownError') });
+            } finally {
+                this.downloading = null;
             }
         },
 

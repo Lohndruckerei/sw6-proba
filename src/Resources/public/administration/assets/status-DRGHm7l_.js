@@ -1,1 +1,0 @@
-const r={missing:"warn",external_pending:"warn",checking:"off",manual_review:"warn",in_work:"warn",customer_action:"err",question:"warn",awaiting_approval:"warn",approved:"ok",released:"ok",exchange_requested:"warn"},e={ok:"ok",warning:"warn",error:"err",not_checked:"off",skipped:"off"};export{e as C,r as S};

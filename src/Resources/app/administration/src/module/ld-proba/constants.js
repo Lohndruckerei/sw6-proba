@@ -18,6 +18,9 @@ export const ARCHIVE_AREA = 'archiv';
 export const WORKSPACE_ROUTE = 'ld.proba.workspace';
 export const FILE_ROUTE = 'ld.proba.workspaceFile';
 
+/** Ü1: Einsprung aus anderen Arbeitsplätzen (`#/ld-proba/proba?order=…&lineItem=…`, DESIGN 7.15) */
+export const JUMP_ROUTE = 'ld.proba.jump';
+
 /** Zähler und Liste neu laden (nur wenn das Fenster sichtbar ist). */
 export const COUNTS_REFRESH_MS = 60000;
 
@@ -70,6 +73,8 @@ export const RULE_KEYS = [
     'file.type', 'fonts.embedded', 'format.ratio', 'format.size', 'geometry.angle', 'geometry.max_size',
     'geometry.web_width', 'image.resolution', 'lines.min_width', 'pages.count', 'pages.sides', 'review.required',
     'safety.margin', 'spot.colors', 'spot.unexpected', 'spot.white',
+    // Admin-API 0.13 (mehrere Dateien je Position, Weiß)
+    'files.merge', 'files.parts_pdf_only', 'files.size_mismatch', 'white.missing',
 ];
 
 /** Schlüssel eines Textbausteins: klein, ohne Leerzeichen, z. B. bleed.missing (eindeutig, max. 64 Zeichen) */
