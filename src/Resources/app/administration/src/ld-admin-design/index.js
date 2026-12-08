@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.7.0 (62281af) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 /**
  * Lohndruckerei Admin-Design (Richtung B · Druckbogen) für LdProba.
  *
@@ -7,7 +7,7 @@
  * `lpDesignClass` an ihr Wurzelelement. `lpDesign` ist immer 'b'; die Wahl A/B/C über
  * `LdProba.config.adminDesign` und user_config `ld-proba.admin-design` gibt es nicht mehr.
  * Bausteine: lp-design-switch (nur noch „Markieren“), lp-status, lp-chip, lp-transport-chip,
- * lp-tabs, lp-info-card, lp-tile-board, lp-picker, lp-workspace-frame (mit workspace.js); Klassen siehe design.scss und DESIGN.md.
+ * lp-tabs, lp-info-card, lp-tile-board, lp-picker, lp-workplace-jump, lp-workspace-frame (mit workspace.js); Klassen siehe design.scss und DESIGN.md.
  */
 import './design.scss';
 import deDE from './snippet/de-DE.json';
@@ -105,5 +105,6 @@ Shopware.Component.register('lp-tabs', () => import('./component/tabs'));
 Shopware.Component.register('lp-info-card', () => import('./component/info-card'));
 Shopware.Component.register('lp-tile-board', () => import('./component/tile-board'));
 Shopware.Component.register('lp-picker', () => import('./component/picker'));
+Shopware.Component.register('lp-workplace-jump', () => import('./component/workplace-jump'));
 // Vollbild-Arbeitsplatz (DESIGN.md 7.12); Routen und Guard: import { registerWorkspace, workspaceRoutes } from './ld-admin-design/workspace'
 Shopware.Component.register('lp-workspace-frame', () => import('./component/workspace-frame'));
