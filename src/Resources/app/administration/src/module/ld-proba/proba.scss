@@ -927,3 +927,117 @@
 .lp-header__title .lp-return-status {
     margin-left: 8px;
 }
+
+// ---------- Admin-API 0.13, P1, Ü1 ----------
+.lp-workspace-page__file-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+
+    .mt-field--switch,
+    .mt-switch {
+        margin-bottom: 0;
+    }
+}
+
+.lp-workspace-page__empty {
+    margin: 32px auto;
+}
+
+.lp-artwork-file__head-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    margin-left: auto;
+}
+
+.lp-artwork-file__base {
+    font-weight: 600;
+    color: var(--color-text-primary-default);
+}
+
+.lp-artwork-file__names {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 2px 12px;
+    margin: 4px 0;
+
+    dt {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--color-text-secondary-default);
+    }
+
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.lp-artwork-file__milestones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 4px 0;
+    color: var(--color-text-secondary-default);
+    font-size: 12px;
+
+    span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+}
+
+.lp-artwork-file__parts {
+    margin: 8px 0 4px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border-primary-default);
+    border-radius: 8px;
+
+    &-head {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0 0 4px;
+    }
+
+    ul {
+        margin: 0 0 8px;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 4px 0;
+    }
+}
+
+.lp-artwork-file__rule-hint {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin-top: 2px;
+    color: var(--color-text-secondary-default);
+    font-size: 12px;
+}
+
+.lp-artwork-file__handover-mode {
+    margin-top: 4px;
+}
+
+.lp-artwork-file__handover-files {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}

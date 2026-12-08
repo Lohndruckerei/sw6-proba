@@ -7,7 +7,8 @@
  * Q51: Wartet die Bestellung auf die Zahlung (paymentHold), liefert der Server nur note und upload; ein Hinweis sagt,
  * warum Prüfung, Fehlermeldung, Freigabe und Übergabe fehlen.
  *
- * Ereignisse: done(artwork) nach Erfolg, conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
+ * Ereignisse: done(artwork, action) nach Erfolg (action z. B. approve, reject; P1 „Automatisch weiter“),
+ * conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
  */
 const PRIMARY = {
     question: 'resume',
@@ -138,7 +139,7 @@ export default {
             this.open = null;
             if (action === 'exchange_decide') {
                 this.createNotificationSuccess({ message: this.$tc(artwork.status === 'released' ? 'ld-proba.action.exchange_decide.successDecline' : 'ld-proba.action.exchange_decide.successAccept') });
-                this.$emit('done', artwork);
+                this.$emit('done', artwork, action);
 
                 return;
             }
@@ -146,7 +147,7 @@ export default {
                 ? (artwork.status === 'exchange_requested' ? 'ld-proba.upload.successExchange' : 'ld-proba.upload.success')
                 : 'ld-proba.action.' + action + '.success';
             this.createNotificationSuccess({ message: this.$tc(key) });
-            this.$emit('done', artwork);
+            this.$emit('done', artwork, action);
         },
 
         fail(failure) {

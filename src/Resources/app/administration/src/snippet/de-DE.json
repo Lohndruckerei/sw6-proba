@@ -89,6 +89,20 @@
                 "status": "Die Aktion wurde nicht ausgeführt: Die Position steht inzwischen auf „{status}“. Prüfen Sie den neuen Stand, bevor Sie weiterarbeiten.",
                 "changed": "Der Stand hat sich inzwischen geändert und steht jetzt auf „{status}“.",
                 "generic": "Inzwischen gibt es eine neue Version. Bitte prüfen Sie sie."
+            },
+            "jump": {
+                "missingTitle": "Keine Druckdaten zu diesem Auftrag",
+                "missingText": "Zu dieser Bestellung bzw. Position gibt es in Proba keine Akte, z. B. weil das Produkt keine Druckdaten braucht.",
+                "toList": "Zur Liste"
+            },
+            "autoNext": {
+                "label": "Automatisch weiter",
+                "help": "Nach „Für Produktion freigeben“ oder „Fehlermeldung senden“ öffnet sich gleich die nächste Akte derselben Liste (gleicher Filter, gleiche Sortierung). Beispiel: Sie arbeiten die Prüfung von oben nach unten ab, ohne zur Liste zurückzugehen. Die Einstellung gilt für Sie in diesem Browser.",
+                "loading": "Nächste Akte wird gesucht …",
+                "doneTitle": "Alles erledigt",
+                "doneText": "In „{area}“ ist mit diesem Filter keine weitere Akte offen.",
+                "toList": "Zur Liste",
+                "error": "Die nächste Akte ließ sich nicht laden: {detail}. Die Aktion ist gespeichert."
             }
         },
         "status": {
@@ -179,7 +193,8 @@
             "paymentHold": {
                 "yes": "Wartet auf Zahlung",
                 "no": "Bezahlt bzw. ohne Vorkasse"
-            }
+            },
+            "baseNumberHelp": "Grundnummer „Bestellnummer - Position“, z. B. „270001 - 1“. Die Suche findet sie mit und ohne Leerzeichen, z. B. „270001-1“."
         },
         "file": {
             "customerNumber": "Kd.-Nr. {number}",
@@ -393,6 +408,42 @@
             "logReason": {
                 "production_data_error": "Daten fehlerhaft (Rückmeldung aus der Produktion)",
                 "reorder_reused": "Nachbestellung: Druckdaten übernommen"
+            },
+            "baseNumber": "Nr. {number}",
+            "baseNumberHelp": "Grundnummer der Position aus Bestellnummer und Position, z. B. „270001 - 1“. Sie steht in allen internen Dateinamen und auf dem Auftragsblatt.",
+            "names": {
+                "customer": "Name beim Kunden",
+                "customerHelp": "So hat der Kunde die Datei hochgeladen und so sieht er sie im Konto, z. B. „Flyer_final.pdf“.",
+                "internal": "Interner Name",
+                "internalHelp": "Name nach dem Nummernschema, so heißt der Download hier, z. B. „270001 - 1-2“ (Version 2). Der Kunde sieht ihn nicht."
+            },
+            "milestone": {
+                "checked": "Geprüft {date}",
+                "approved": "Für Produktion frei {date}",
+                "handedOver": "Übergeben {date}"
+            },
+            "parts": {
+                "title": "{count} Datei, zusammengeführt | {count} Dateien, zu einem PDF zusammengeführt",
+                "help": "Der Kunde hat mehrere Dateien zu dieser Position hochgeladen (Teile A, B …). Proba führt sie in dieser Reihenfolge zu einem PDF zusammen; geprüft und übergeben wird das zusammengeführte PDF, an Lieferanten mit Einstellung „Teile“ die einzelnen Dateien.",
+                "part": "Teil {key}",
+                "partHelp": "Originaldatei des Kunden, unverändert. Beispiel: Teil A = Vorderseite, Teil B = Rückseite.",
+                "pages": "Seite {pages}",
+                "download": "Teil {key}",
+                "downloadHelp": "Original dieses Teils herunterladen ({name})",
+                "merged": "Zusammengeführtes PDF",
+                "mergedHelp": "Alle Teile als ein PDF herunterladen, so wie es geprüft und übergeben wird."
+            },
+            "fileMode": {
+                "merged": "Übergeben als ein PDF (zusammengeführt)",
+                "parts": "Übergeben als einzelne Teile",
+                "help": "Je Lieferant eingestellt: ein zusammengeführtes PDF (Vorgabe) oder jede Datei einzeln, z. B. „270001 - 1_a.pdf“, „270001 - 1_b.pdf“."
+            },
+            "archiveDeleted": "im Archiv gelöscht",
+            "ruleHint": {
+                "files_merge": "Die Teile ließen sich nicht automatisch zusammenführen. Bitte von Hand zu einem PDF zusammenführen und über „Datei hochladen“ als neue Version anlegen.",
+                "files_parts_pdf_only": "Mehrere Dateien je Position gehen nur als PDF. Fehlermeldung senden oder die Dateien selbst als ein PDF hochladen.",
+                "files_size_mismatch": "Die Teile haben unterschiedliche Endformate. Prüfen, ob ein Teil falsch angelegt ist, und bei Bedarf eine Fehlermeldung senden.",
+                "white_missing": "Weiß ist bestellt, in der Datei fehlt aber die Volltonfarbe „Weiss“/„White“. Mit dem Kunden klären oder die Weißfläche selbst anlegen."
             }
         },
         "action": {

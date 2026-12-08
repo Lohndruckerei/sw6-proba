@@ -89,6 +89,20 @@
                 "status": "The action was not carried out: the item is now “{status}”. Check the new status before you continue.",
                 "changed": "The status has changed in the meantime and is now “{status}”.",
                 "generic": "There is a new version now. Please check it."
+            },
+            "jump": {
+                "missingTitle": "No print files for this order",
+                "missingText": "Proba has no file for this order or item, e.g. because the product needs no print files.",
+                "toList": "To the list"
+            },
+            "autoNext": {
+                "label": "Continue automatically",
+                "help": "After “Release for production” or “Send rejection” the next file of the same list opens right away (same filter, same sorting). Example: you work through the check list from top to bottom without going back to the list. The setting applies to you in this browser.",
+                "loading": "Looking for the next file …",
+                "doneTitle": "All done",
+                "doneText": "No further file is open in “{area}” with this filter.",
+                "toList": "To the list",
+                "error": "The next file could not be loaded: {detail}. The action has been saved."
             }
         },
         "status": {
@@ -179,7 +193,8 @@
             "paymentHold": {
                 "yes": "Awaiting payment",
                 "no": "Paid or no prepayment"
-            }
+            },
+            "baseNumberHelp": "Base number “order number - position”, e.g. “270001 - 1”. Search finds it with or without spaces, e.g. “270001-1”."
         },
         "file": {
             "customerNumber": "Cust. no. {number}",
@@ -393,6 +408,42 @@
             "logReason": {
                 "production_data_error": "Artwork faulty (feedback from production)",
                 "reorder_reused": "Reorder: artwork reused"
+            },
+            "baseNumber": "No. {number}",
+            "baseNumberHelp": "Base number of the item from order number and position, e.g. “270001 - 1”. It appears in all internal file names and on the job sheet.",
+            "names": {
+                "customer": "Customer’s name",
+                "customerHelp": "The name the customer uploaded and sees in their account, e.g. “Flyer_final.pdf”.",
+                "internal": "Internal name",
+                "internalHelp": "Name following the numbering scheme, used for downloads here, e.g. “270001 - 1-2” (version 2). The customer does not see it."
+            },
+            "milestone": {
+                "checked": "Checked {date}",
+                "approved": "Released for production {date}",
+                "handedOver": "Handed over {date}"
+            },
+            "parts": {
+                "title": "{count} file, merged | {count} files, merged into one PDF",
+                "help": "The customer uploaded several files for this item (parts A, B …). Proba merges them into one PDF in this order; the merged PDF is checked and handed over, suppliers set to “parts” get the single files.",
+                "part": "Part {key}",
+                "partHelp": "Original file of the customer, unchanged. Example: part A = front, part B = back.",
+                "pages": "page {pages}",
+                "download": "Part {key}",
+                "downloadHelp": "Download the original of this part ({name})",
+                "merged": "Merged PDF",
+                "mergedHelp": "Download all parts as one PDF, exactly as it is checked and handed over."
+            },
+            "fileMode": {
+                "merged": "Handed over as one PDF (merged)",
+                "parts": "Handed over as single parts",
+                "help": "Set per supplier: one merged PDF (default) or every file on its own, e.g. “270001 - 1_a.pdf”, “270001 - 1_b.pdf”."
+            },
+            "archiveDeleted": "deleted from archive",
+            "ruleHint": {
+                "files_merge": "The parts could not be merged automatically. Please merge them into one PDF by hand and add it as a new version via “Upload file”.",
+                "files_parts_pdf_only": "Several files per item only work as PDF. Send a rejection or upload the files yourself as one PDF.",
+                "files_size_mismatch": "The parts have different trim sizes. Check whether one part is set up wrongly and send a rejection if needed.",
+                "white_missing": "White was ordered, but the file has no spot colour “White”/“Weiss”. Clarify with the customer or create the white area yourself."
             }
         },
         "action": {
