@@ -1,6 +1,6 @@
 {
-  "_api-DQ2FKOtk.js": {
-    "file": "assets/api-DQ2FKOtk.js",
+  "_api-Cezh_RAZ.js": {
+    "file": "assets/api-Cezh_RAZ.js",
     "name": "api"
   },
   "_check-profiles-B6BSg2_D.js": {
@@ -11,16 +11,19 @@
     "file": "assets/message-blocks-DZiVZvrC.js",
     "name": "message-blocks"
   },
-  "_proba-5IINwlbF.css": {
-    "file": "assets/proba-5IINwlbF.css",
-    "src": "_proba-5IINwlbF.css"
+  "_proba-D2fQ72oO.css": {
+    "file": "assets/proba-D2fQ72oO.css",
+    "src": "_proba-D2fQ72oO.css"
   },
-  "_status-DRGHm7l_.js": {
-    "file": "assets/status-DRGHm7l_.js",
-    "name": "status"
+  "_status-BAxXEUvo.js": {
+    "file": "assets/status-BAxXEUvo.js",
+    "name": "status",
+    "imports": [
+      "main.js"
+    ]
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-BNKcvUB-.js",
+    "file": "assets/index-wCLwP-8o.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -47,7 +50,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-CQ2E3cbv.js",
+    "file": "assets/index-5up4VxJB.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -68,7 +71,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-BT2jW5bI.js",
+    "file": "assets/index-B9n7d3gi.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
@@ -76,8 +79,17 @@
       "main.js"
     ]
   },
+  "ld-admin-design/component/workplace-jump/index.js": {
+    "file": "assets/index-BP1JakmP.js",
+    "name": "index",
+    "src": "ld-admin-design/component/workplace-jump/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "main.js"
+    ]
+  },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-DmSerxXE.js",
+    "file": "assets/index-NC7QXBfN.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -95,7 +107,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-proba-DHDDDVZS.js",
+    "file": "assets/ld-proba-bPq44ZYg.js",
     "name": "ld-proba",
     "src": "main.js",
     "isEntry": true,
@@ -109,6 +121,7 @@
       "ld-admin-design/component/info-card/index.js",
       "ld-admin-design/component/tile-board/index.js",
       "ld-admin-design/component/picker/index.js",
+      "ld-admin-design/component/workplace-jump/index.js",
       "ld-admin-design/component/workspace-frame/index.js",
       "module/ld-proba/component/lp-queue/index.js",
       "module/ld-proba/component/lp-file-preview/index.js",
@@ -128,23 +141,23 @@
       "module/ld-proba/component/lp-check-profile-items/index.js"
     ],
     "css": [
-      "assets/ld-proba-DoNcdgyQ.css"
+      "assets/ld-proba-DxqGLMI2.css"
     ]
   },
   "module/ld-proba/component/lp-artwork-actions/index.js": {
-    "file": "assets/index-DZxSmiLT.js",
+    "file": "assets/index-crxTTTNX.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-artwork-actions/index.js",
     "isDynamicEntry": true
   },
   "module/ld-proba/component/lp-artwork-file/index.js": {
-    "file": "assets/index-DGjZlxRK.js",
+    "file": "assets/index-uJb8cc6w.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-artwork-file/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js",
-      "_status-DRGHm7l_.js",
+      "_api-Cezh_RAZ.js",
+      "_status-BAxXEUvo.js",
       "main.js"
     ]
   },
@@ -158,7 +171,7 @@
     ]
   },
   "module/ld-proba/component/lp-check-profile-modal/index.js": {
-    "file": "assets/index-EFqc23jC.js",
+    "file": "assets/index-B_nKXukW.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-check-profile-modal/index.js",
     "isDynamicEntry": true,
@@ -177,25 +190,25 @@
     ]
   },
   "module/ld-proba/component/lp-file-preview/index.js": {
-    "file": "assets/index-B1yEOZ_q.js",
+    "file": "assets/index-CH0KaoL6.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-file-preview/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js"
+      "_api-Cezh_RAZ.js"
     ]
   },
   "module/ld-proba/component/lp-handover-modal/index.js": {
-    "file": "assets/index-qBdklWeD.js",
+    "file": "assets/index-Ci25eav-.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-handover-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js"
+      "_api-Cezh_RAZ.js"
     ]
   },
   "module/ld-proba/component/lp-message-block-modal/index.js": {
-    "file": "assets/index-Bdf3jsQy.js",
+    "file": "assets/index-DmL2g7fu.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-message-block-modal/index.js",
     "isDynamicEntry": true,
@@ -205,45 +218,45 @@
     ]
   },
   "module/ld-proba/component/lp-message-modal/index.js": {
-    "file": "assets/index-WWHkCmdO.js",
+    "file": "assets/index-CApeSFqq.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-message-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js"
+      "_api-Cezh_RAZ.js"
     ]
   },
   "module/ld-proba/component/lp-note-modal/index.js": {
-    "file": "assets/index-BaAJvBHO.js",
+    "file": "assets/index-CW86XWJ4.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-note-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js"
+      "_api-Cezh_RAZ.js"
     ]
   },
   "module/ld-proba/component/lp-queue/index.js": {
-    "file": "assets/index-CsC2fcyq.js",
+    "file": "assets/index-CIEmmjj7.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-queue/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js",
+      "_api-Cezh_RAZ.js",
       "main.js",
-      "_status-DRGHm7l_.js"
+      "_status-BAxXEUvo.js"
     ]
   },
   "module/ld-proba/component/lp-upload-modal/index.js": {
-    "file": "assets/index-DQG0FhsD.js",
+    "file": "assets/index-BNyn0ouE.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-upload-modal/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js"
+      "_api-Cezh_RAZ.js"
     ]
   },
   "module/ld-proba/page/lp-check-profile-list/index.js": {
-    "file": "assets/index-DCvgFIsF.js",
+    "file": "assets/index-CtNJut8y.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-check-profile-list/index.js",
     "isDynamicEntry": true,
@@ -251,24 +264,24 @@
       "_check-profiles-B6BSg2_D.js"
     ],
     "css": [
-      "assets/proba-5IINwlbF.css"
+      "assets/proba-D2fQ72oO.css"
     ]
   },
   "module/ld-proba/page/lp-index-page/index.js": {
-    "file": "assets/index-qVmpXL5O.js",
+    "file": "assets/index-BKwysAyw.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-index-page/index.js",
     "isDynamicEntry": true,
     "imports": [
       "main.js",
-      "_api-DQ2FKOtk.js"
+      "_api-Cezh_RAZ.js"
     ],
     "css": [
-      "assets/proba-5IINwlbF.css"
+      "assets/proba-D2fQ72oO.css"
     ]
   },
   "module/ld-proba/page/lp-message-block-list/index.js": {
-    "file": "assets/index-DMvIZFpc.js",
+    "file": "assets/index-DGJm0XP-.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-message-block-list/index.js",
     "isDynamicEntry": true,
@@ -276,21 +289,21 @@
       "_message-blocks-DZiVZvrC.js"
     ],
     "css": [
-      "assets/proba-5IINwlbF.css"
+      "assets/proba-D2fQ72oO.css"
     ]
   },
   "module/ld-proba/page/lp-workspace-page/index.js": {
-    "file": "assets/index-BXUQ8dTf.js",
+    "file": "assets/index-CCHMdQq1.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-workspace-page/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_api-DQ2FKOtk.js",
+      "_api-Cezh_RAZ.js",
       "main.js",
-      "_status-DRGHm7l_.js"
+      "_status-BAxXEUvo.js"
     ],
     "css": [
-      "assets/proba-5IINwlbF.css"
+      "assets/proba-D2fQ72oO.css"
     ]
   }
 }
