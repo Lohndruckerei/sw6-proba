@@ -840,6 +840,46 @@ def test_parts():
     R.check('anderes Endformat: files.size_mismatch (error) an Teil b, nicht an a', st == 200 and qc(1).get('files.size_mismatch') == 'error' and 'files.size_mismatch' not in qc(0), (st, item))
     s('DELETE', '/checkout/cart')
 
+    # 4/4 mit Vorder- und Rückseite als zwei 1-seitigen Teilen: Seitenfrage über alle Teile, also keine Frage, Bestellung möglich
+    s2 = Store(KEY)
+    CUSTOMERS.append(s2.guest(ADMIN))
+    li2 = s2.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')
+    st, vs = s2.upload('vorderseite.pdf', pdf(148, 210, bleed=2), {'lineItemId': li2})
+    st, rs = s2.upload('rueckseite.pdf', pdf(148, 210, bleed=2), {'lineItemId': li2})
+    st, item = s2('PATCH', f'/ld-proba/cart/line-item/{li2}/artwork', {'uploadIds': [vs['id'], rs['id']], 'acknowledgements': acks(vs) + acks(rs)})
+    questions = [((u.get('pages') or {}).get('question')) for u in (item.get('uploads') or [])] if st == 200 else None
+    sides = [[x['key'] for x in (u.get('quickCheck') or {}).get('results', []) if x['key'] == 'pages.sides'] for u in (item.get('uploads') or [])] if st == 200 else None
+    st2, state = s2('GET', '/ld-proba/cart/artwork')
+    # blocking wird nicht ausgeliefert: nicht gesperrt = canOrder und kein upload_*-Stand mit Frage an Teil a
+    R.check('4/4 mit zwei 1-seitigen Teilen: keine Seitenfrage, keine pages.sides-Warnung an a und b, upload_ok, canOrder',
+            st == 200 and questions == [None, None] and sides == [[], []] and item.get('state') == 'upload_ok'
+            and 'Frage' not in (item.get('reminder') or '') and state.get('canOrder') is True,
+            (st, item.get('state') if isinstance(item, dict) else item, sides, questions, state.get('canOrder') if isinstance(state, dict) else state))
+    R.check('4/4 mit zwei Teilen: Bestellung möglich', order(s2) is not None)
+
+    # 4/4 mit drei 1-seitigen Teilen (3 Seiten, ungerade): Gesamtfrage an Teil a; Antwort nur dort, bleibt gespeichert
+    if opts.get('maxFiles', 1) >= 3:
+        s3 = Store(KEY)
+        CUSTOMERS.append(s3.guest(ADMIN))
+        li3 = s3.mensura(ALU, 148, 210, per=10, farbigkeit='4-4')
+        ups = [s3.upload(f'teil-{n}.pdf', pdf(148, 210, bleed=2), {'lineItemId': li3})[1] for n in 'abc']
+        ids = [u['id'] for u in ups]
+        st, item = s3('PATCH', f'/ld-proba/cart/line-item/{li3}/artwork', {'uploadIds': ids, 'acknowledgements': [a for u in ups for a in acks(u)]})
+        q = [((u.get('pages') or {}).get('question') or {}).get('key') for u in (item.get('uploads') or [])] if st == 200 else None
+        st2, state = s3('GET', '/ld-proba/cart/artwork')
+        R.check('4/4 mit drei 1-seitigen Teilen: Frage nur an Teil a, Bestellung gesperrt', q == ['pages.sides', None, None] and state.get('canOrder') is False, (st, q, state))
+        st, res = s3('PATCH', f'/ld-proba/cart/line-item/{li3}/artwork', {'answers': [{'uploadId': ids[1], 'key': 'pages.sides', 'answer': 'back_blank'}]})
+        R.check('Antwort an Teil b: 422 ANSWER_INVALID', st == 422 and (res.get('errors') or [{}])[0].get('code') == 'PROBA__ANSWER_INVALID', (st, res))
+        answer = {'uploadId': ids[0], 'key': 'pages.sides', 'answer': 'back_blank'}
+        st, item = s3('PATCH', f'/ld-proba/cart/line-item/{li3}/artwork', {'answers': [answer]})
+        st2, state = s3('GET', '/ld-proba/cart/artwork')
+        saved = next((i for i in state.get('items') or [] if i['lineItemId'] == li3), {}).get('artwork', {}).get('answers')
+        R.check('Antwort an Teil a gespeichert, Bestellung möglich', st == 200 and saved == [answer] and state.get('canOrder') is True, (st, saved, state.get('canOrder')))
+        o3 = order(s3)
+        if o3:
+            akte3 = kernel({'action': 'artwork', 'artworkId': artworks(o3['id'])[li3]['id']})['result']
+            R.check('nach der Bestellung: Antwort an der Version (Teil a)', (akte3.get('files') or [{}])[0].get('answers') == [answer], (akte3.get('files') or [{}])[0].get('answers'))
+
     test_supplier = supplier_setup()
     CUSTOMERS.append(s.customer(ADMIN))
     li = s.mensura(FOLIE, 1000, 1000, per=2, motifs=2, datencheck='check')   # zwei Motive, je Teil eine Seite

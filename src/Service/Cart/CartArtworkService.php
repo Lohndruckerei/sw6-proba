@@ -14,6 +14,7 @@ use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\QuickCheck\ContourCheck;
 use Lohndruckerei\Proba\Service\QuickCheck\PartsCheck;
+use Lohndruckerei\Proba\Service\QuickCheck\PartsPages;
 use Lohndruckerei\Proba\Service\QuickCheck\TargetResolver;
 use Lohndruckerei\Proba\Service\Reorder\CartReuseRules;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
@@ -379,6 +380,21 @@ class CartArtworkService
         $item['uploads'] = array_map(fn (ProbaUploadEntity $u): array => $this->serializer->toArray($u, $routePrefix), $own);
         // ab 0.9: Teile a, b … und gleiches Endformat aller Teile (files.size_mismatch am abweichenden Teil)
         $item['parts'] = VersionParts::cartView(self::partSources($own));
+        // Seitenzahl bei Teilen über die Gesamtseiten: pages.* nur an Teil a, Status je Teil neu (PartsPages::recheck);
+        // die Seitenfrage steht nur an Teil a und nur, wenn die Gesamtseiten sie ergeben
+        if (\count($own) > 1) {
+            $rechecked = PartsPages::recheck(array_map(static fn (ProbaUploadEntity $u): array => [
+                'uploadId' => $u->getId(), 'pageCount' => $u->getPageCount(), 'quickCheck' => $u->getQuickCheck() ?? [],
+                'analysis' => ['pages' => $u->getAnalysis()['pages'] ?? null],
+            ], $own), $locale);
+            foreach ($rechecked as $index => $part) {
+                $item['uploads'][$index]['quickCheck'] = $part['quickCheck'];
+                if (\is_array($part['analysis']['pages'] ?? null)) {
+                    $item['uploads'][$index]['pages'] = $part['analysis']['pages'];
+                }
+            }
+        }
+        $item['uploads'] = PartsPages::viewUploads($item['uploads'], ArtworkInput::pagesQuestion($own));
         $sizeErrors = [];
         if ($item['parts'] !== null) {
             $sources = self::partSources($own);
@@ -446,29 +462,25 @@ class CartArtworkService
         foreach ($artwork['acknowledgements'] as $ack) {
             $acknowledged[($ack['uploadId'] ?? '') . '|' . ($ack['key'] ?? '')] = true;
         }
-        $answered = [];
-        foreach ($artwork['answers'] as $answer) {
-            $answered[($answer['uploadId'] ?? '') . '|' . ($answer['key'] ?? '')] = true;
-        }
         $statuses = $sizeErrors !== [] ? [CheckResult::ERROR] : [];
         $openQuestion = false;
         $chooseContour = false;
-        foreach ($own as $upload) {
-            $quickCheck = $upload->getQuickCheck() ?? [];
+        foreach ($own as $index => $upload) {
+            // Sicht des Teils (bei Teilen ohne Seitenergebnisse je Teil, mit Formatvergleich)
+            $quickCheck = (array) ($item['uploads'][$index]['quickCheck'] ?? $upload->getQuickCheck() ?? []);
             $statuses[] = $quickCheck['status'] ?? CheckResult::NOT_CHECKED;
             foreach ($quickCheck['results'] ?? [] as $result) {
                 if (($result['customerApproval'] ?? false) && !isset($acknowledged[$upload->getId() . '|' . $result['key']])) {
                     $item['openApprovals'][] = ['uploadId' => $upload->getId(), 'key' => $result['key'], 'message' => $result['message']];
                 }
             }
-            $question = $upload->getAnalysis()['pages']['question'] ?? null;
-            if (\is_array($question) && !isset($answered[$upload->getId() . '|' . ($question['key'] ?? '')])) {
-                $openQuestion = true;
-            }
             if (($upload->getAnalysis()['cutContour']['status'] ?? null) === 'choose' && $artwork['cutContourColor'] === null) {
                 $chooseContour = true;
             }
         }
+
+        // Seitenfrage über alle Teile (p25-1 a): Vorder- und Rückseite als zwei Teile bei 4/4 = keine Frage
+        $openQuestion = ArtworkInput::questionOpen($own, $artwork['answers']);
 
         if ($item['openApprovals'] !== []) {
             $item['state'] = self::STATE_APPROVAL_MISSING;

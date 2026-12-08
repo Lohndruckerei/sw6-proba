@@ -49,7 +49,7 @@ class PagesCheck
         $motifsText = $this->count($t, 'motifs', $motifs);
 
         // Beidseitig gewählt, aber Rückseiten fehlen
-        if ($sides === 2 && ($total < $expected || $total % 2 === 1)) {
+        if (PartsPages::asks($sides, $total, $expected)) {
             $pages['mode'] = 'ask';
             $pages['question'] = [
                 'key' => 'pages.sides',

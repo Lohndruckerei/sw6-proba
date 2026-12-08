@@ -172,10 +172,8 @@ class ArtworkLinkService
             ? ArtworkInput::distribution($withUpload($distribution), $uploads, $quantity)
             : null;
         $answerRows = $answers !== null ? ArtworkInput::answers($withUpload($answers), $uploads) : [];
-        foreach ($uploads as $upload) {
-            if (ArtworkInput::questionOpen($upload, $answerRows)) {
-                throw new UploadException(422, 'PROBA__ANSWER_MISSING', 'link.answer_missing');
-            }
+        if (ArtworkInput::questionOpen($uploads, $answerRows)) { // über alle Teile (p25-1 a)
+            throw new UploadException(422, 'PROBA__ANSWER_MISSING', 'link.answer_missing');
         }
         if ($writes !== []) {
             $this->acknowledgementRepository->create($writes, $systemContext);
