@@ -31,7 +31,7 @@ final class VersionHistoryTest extends TestCase
         ];
 
         $versions = AccountRules::versions($files, '0190d4e5f60718293a4b5c6d7e8fb092', '270001 - 1', '0190d4e5f60718293a4b5c6d7e8fb092',
-            '/account/line-item/' . $lineItemId . '/approval/file');
+            '/store-api/ld-proba/account/line-item/' . $lineItemId . '/approval/file');
 
         self::assertSame($item['versions'], $versions);
         self::assertSame($item['currentFile']['parts'], VersionParts::customerView($parts, '270001 - 1', 2));
