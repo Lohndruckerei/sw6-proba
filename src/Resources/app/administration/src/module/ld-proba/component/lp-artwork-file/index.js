@@ -336,11 +336,11 @@ export default {
                                 class="lp-artwork-file__checkbox"
                                 :checked="item.done"
                                 :disabled="checking === item.id"
-                                :aria-label="$t('ld-proba.file.checkAria', { label: item.label })"
+                                :aria-labelledby="'lp-check-' + item.id"
                                 @change="toggleItem(item, $event.target)"
                             />
                             <mt-icon v-else :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
-                            <strong>{{ item.label }}</strong>
+                            <strong :id="'lp-check-' + item.id">{{ item.label }}</strong>
                             <lp-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
                         </div>
                         <div v-if="item.message">{{ item.message }}</div>

@@ -218,7 +218,7 @@
                 "noneTitle": "No preview in the browser",
                 "noneText": "The browser cannot show this format, e.g. EPS or PSD. Download the file and open it in PitStop or Photoshop.",
                 "download": "Download file",
-                "downloadHelp": "with a uniform name, e.g. 10057_1_v2.pdf",
+                "downloadHelp": "with the internal name, e.g. “270001 - 1-2.pdf” (base number, version)",
                 "loadError": "The file could not be loaded: {detail}"
             },
             "targetTitle": "Targets and configuration",
@@ -348,7 +348,6 @@
             "logTitle": "Log",
             "logShow": "Show {count} entry | Show {count} entries",
             "logStatus": "Status: {from} → {to}",
-            "checkAria": "Mark “{label}” as done",
             "checklistHintEdit": "Tick when the item is checked and fine. Open errors later block the approval.",
             "checklistHintRead": "Ticking off is not possible in this status or with your rights.",
             "cutType": {

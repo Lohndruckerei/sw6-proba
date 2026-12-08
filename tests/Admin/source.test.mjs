@@ -48,3 +48,18 @@ test('neue Regel-Schlüssel für Textbausteine', async () => {
         assert.ok(C.RULE_KEYS.includes(key), key);
     }
 });
+
+test('Ü1: leerer Einsprung wird beim Aufruf einer Akte bzw. beim Bereichswechsel zurückgesetzt (Browser-Prüfung 2758817)', () => {
+    const watchers = page.slice(page.indexOf('watch: {'), page.indexOf('created() {'));
+    const fileWatcher = watchers.slice(watchers.indexOf('fileId: {'), watchers.indexOf('area() {'));
+    assert.match(fileWatcher, /this\.jumpMissing = false;/, 'fileId-Watcher');
+    const areaWatcher = watchers.slice(watchers.indexOf('area() {'), watchers.indexOf("'$route.query.order'"));
+    assert.match(areaWatcher, /this\.jumpMissing = false;/, 'area-Watcher');
+    assert.match(watchers, /else \{\s*this\.jumpMissing = false;/, 'order aus der Adresse entfernt');
+});
+
+test('Checkliste: Haken heißt wie der sichtbare Text (aria-labelledby statt eigener Übersetzung)', () => {
+    assert.match(file, /:aria-labelledby="'lp-check-' \+ item\.id"/);
+    assert.match(file, /<strong :id="'lp-check-' \+ item\.id">\{\{ item\.label \}\}<\/strong>/);
+    assert.doesNotMatch(file, /checkAria/);
+});

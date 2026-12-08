@@ -218,7 +218,7 @@
                 "noneTitle": "Keine Vorschau im Browser",
                 "noneText": "Dieses Format kann der Browser nicht anzeigen, z. B. EPS oder PSD. Laden Sie die Datei herunter und öffnen Sie sie in PitStop oder Photoshop.",
                 "download": "Datei herunterladen",
-                "downloadHelp": "mit einheitlichem Namen, z. B. 10057_1_v2.pdf",
+                "downloadHelp": "mit dem internen Namen, z. B. „270001 - 1-2.pdf“ (Grundnummer, Version)",
                 "loadError": "Die Datei konnte nicht geladen werden: {detail}"
             },
             "targetTitle": "Sollwerte und Konfiguration",
@@ -348,7 +348,6 @@
             "logTitle": "Protokoll",
             "logShow": "{count} Eintrag anzeigen | {count} Einträge anzeigen",
             "logStatus": "Stand: {from} → {to}",
-            "checkAria": "„{label}“ als erledigt markieren",
             "checklistHintEdit": "Haken setzen, wenn der Punkt geprüft und in Ordnung ist. Offene Fehler verhindern später die Freigabe.",
             "checklistHintRead": "Abhaken ist im aktuellen Stand bzw. mit Ihren Rechten nicht möglich.",
             "cutType": {

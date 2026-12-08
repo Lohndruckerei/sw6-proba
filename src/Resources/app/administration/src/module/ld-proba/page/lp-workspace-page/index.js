@@ -307,6 +307,8 @@ export default {
                 this.fileError = null;
                 this.staleNotice = null;
                 this.allDone = false;
+                // Ü1: ein leerer Einsprung darf eine danach aufgerufene Akte nicht verdecken
+                this.jumpMissing = false;
                 if (id) {
                     this.loadArtwork(id);
                 }
@@ -315,12 +317,15 @@ export default {
         // Auch beim Wechsel innerhalb des Arbeitsplatzes (#/proba ohne Bereich) die Adresse ergänzen
         area() {
             this.allDone = false;
+            this.jumpMissing = false;
             this.normalizeArea();
         },
         // Ü1: Einsprung auch, wenn der Arbeitsplatz schon offen ist (Link aus Ordo im selben Fenster)
         '$route.query.order'(value) {
             if (value) {
                 this.resolveJump();
+            } else {
+                this.jumpMissing = false;
             }
         },
     },

@@ -54,3 +54,11 @@ test('Regel-Hinweise der Akte für die neuen Prüfposten (Admin-API 0.13)', () =
         assert.ok(en[`ld-proba.file.ruleHint.${rule}`], `en-GB ${rule}`);
     }
 });
+
+test('Download-Hinweis nennt das Namensschema 0.13 statt des alten {Bestellnummer}_{Position}_v{Version}', () => {
+    for (const snippets of [de, en]) {
+        const text = snippets['ld-proba.file.preview.downloadHelp'];
+        assert.match(text, /270001 - 1-2\.pdf/);
+        assert.doesNotMatch(text, /_v\d/);
+    }
+});
