@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\QuickCheck;
 
-use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
-use Lohndruckerei\Proba\Service\Upload\UploadException;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
+use Lohndruckerei\Proba\Service\Account\CompanyScope;
+use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Defaults;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -45,6 +47,7 @@ class TargetResolver
     public function __construct(
         private readonly CartService $cartService,
         private readonly Connection $connection,
+        private readonly CompanyScope $company,
     ) {
     }
 
@@ -166,8 +169,9 @@ class TargetResolver
         $target = $this->connection->fetchOne(
             'SELECT a.`target` FROM `ld_proba_artwork` a
                JOIN `order_customer` oc ON oc.`order_id` = a.`order_id` AND oc.`order_version_id` = :version
-              WHERE a.`order_line_item_id` = :lineItem AND oc.`customer_id` = :customer',
-            ['lineItem' => hex2bin($orderLineItemId), 'customer' => hex2bin($customer->getId()), 'version' => hex2bin(Defaults::LIVE_VERSION)]
+              WHERE a.`order_line_item_id` = :lineItem AND oc.`customer_id` IN (:customers)',
+            ['lineItem' => hex2bin($orderLineItemId), 'customers' => array_map('hex2bin', $this->company->customerIds($customer->getId())), 'version' => hex2bin(Defaults::LIVE_VERSION)],
+            ['customers' => ArrayParameterType::BINARY]
         );
         if ($target === false) {
             throw new UploadException(404, 'PROBA__LINE_ITEM_NOT_FOUND', 'account.line_item_not_found');

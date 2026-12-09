@@ -159,6 +159,11 @@
             <argument key="$userRepository" type="service" id="user.repository"/>
         </service>
 
+        <!-- Kollegen im Firmenkonto (Partnerportal 4c): lose, on-invalid="null" = nur der Besteller -->
+        <service id="Lohndruckerei\Proba\Service\Account\CompanyScope">
+            <argument type="service" id="ld_partnerportal.customer_scope" on-invalid="null"/>
+        </service>
+
         <!-- Druckdaten im Kundenkonto (Store-API 0.7, U8/U9); öffentlich für den Shop-Test und das Partnerportal -->
         <service id="Lohndruckerei\Proba\Service\Account\ArtworkAccountService" public="true">
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>

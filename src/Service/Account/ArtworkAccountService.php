@@ -59,6 +59,7 @@ class ArtworkAccountService
         private readonly CheckProfileResolver $profiles,
         private readonly BaseNumberService $numbers,
         private readonly EntityRepository $approvalRepository,
+        private readonly CompanyScope $company,
     ) {
     }
 
@@ -76,7 +77,7 @@ class ArtworkAccountService
         if ($ids === []) {
             return ['orders' => []];
         }
-        $orders = $this->orders($ids, $customerId, $context->getContext());
+        $orders = $this->orders($ids, $this->company->customerIds($customerId), $context->getContext());
         $artworks = $this->artworkRepository->search(
             (new Criteria())->addFilter(new EqualsAnyFilter('orderId', array_keys($orders))),
             $context->getContext()
@@ -105,7 +106,7 @@ class ArtworkAccountService
     public function order(string $orderId, SalesChannelContext $context, string $routePrefix): array
     {
         $customerId = $this->customerId($context);
-        $order = Uuid::isValid($orderId) ? ($this->orders([$orderId], $customerId, $context->getContext())[$orderId] ?? null) : null;
+        $order = Uuid::isValid($orderId) ? ($this->orders([$orderId], $this->company->customerIds($customerId), $context->getContext())[$orderId] ?? null) : null;
         if ($order === null) {
             throw new UploadException(404, 'PROBA__ORDER_NOT_FOUND', 'account.order_not_found');
         }
@@ -187,7 +188,7 @@ class ArtworkAccountService
      */
     public function approval(string $lineItemId, SalesChannelContext $context, string $routePrefix): array
     {
-        [$artwork] = $this->artwork($lineItemId, $context);
+        [$artwork] = $this->artwork($lineItemId, $context, true);
 
         return $this->approvals->viewForArtwork($artwork, $context, self::approvalBase($routePrefix, $lineItemId));
     }
@@ -199,14 +200,14 @@ class ArtworkAccountService
      */
     public function decideApproval(string $lineItemId, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
     {
-        [$artwork] = $this->artwork($lineItemId, $context);
+        [$artwork] = $this->artwork($lineItemId, $context, true);
 
         return $this->approvals->decideForArtwork($artwork, $body, $context, self::approvalBase($routePrefix, $lineItemId), $ip);
     }
 
     public function approvalFileId(string $lineItemId, SalesChannelContext $context): string
     {
-        [$artwork] = $this->artwork($lineItemId, $context);
+        [$artwork] = $this->artwork($lineItemId, $context, true);
 
         return $this->approvals->proofFileIdForArtwork($artwork, $context);
     }
@@ -229,14 +230,15 @@ class ArtworkAccountService
      *
      * @return array{0: ProbaArtworkEntity, 1: OrderEntity}
      */
-    private function artwork(string $lineItemId, SalesChannelContext $context): array
+    private function artwork(string $lineItemId, SalesChannelContext $context, bool $ownerOnly = false): array
     {
         $customerId = $this->customerId($context);
+        $scope = $ownerOnly ? [$customerId] : $this->company->customerIds($customerId);
         $artwork = Uuid::isValid($lineItemId) ? $this->artworkRepository->search(
             (new Criteria())->addFilter(new EqualsFilter('orderLineItemId', $lineItemId))->setLimit(1),
             $context->getContext()
         )->getEntities()->first() : null;
-        $order = $artwork instanceof ProbaArtworkEntity ? ($this->orders([$artwork->getOrderId()], $customerId, $context->getContext())[$artwork->getOrderId()] ?? null) : null;
+        $order = $artwork instanceof ProbaArtworkEntity ? ($this->orders([$artwork->getOrderId()], $scope, $context->getContext())[$artwork->getOrderId()] ?? null) : null;
         if (!$artwork instanceof ProbaArtworkEntity || $order === null) {
             throw new UploadException(404, 'PROBA__LINE_ITEM_NOT_FOUND', 'account.line_item_not_found');
         }
@@ -248,13 +250,14 @@ class ArtworkAccountService
      * Eigene Bestellungen (Live-Version) mit Status.
      *
      * @param list<string> $ids
+     * @param list<string> $customerIds Besteller, bei Firmenkonto auch die Kollegen (CompanyScope)
      *
      * @return array<string, OrderEntity>
      */
-    private function orders(array $ids, string $customerId, Context $context): array
+    private function orders(array $ids, array $customerIds, Context $context): array
     {
         $criteria = (new Criteria($ids))
-            ->addFilter(CustomerScope::filter([$customerId]))   // dieselbe Kundenprüfung wie das Partnerportal
+            ->addFilter(CustomerScope::filter($customerIds))   // dieselbe Kundenprüfung wie das Partnerportal
             ->addAssociation('stateMachineState');
         $orders = [];
         foreach ($this->orderRepository->search($criteria, $context)->getEntities() as $order) {
