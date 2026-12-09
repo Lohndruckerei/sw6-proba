@@ -1733,6 +1733,14 @@ def cleanup():
     # Testbestellungen in allen Versionen (Shopware legt für jedes Dokument eine Version der Bestellung an)
     mysql = lambda q: sh('mysql', '-uroot', '-proot', 'shopware', '-N', '-e', q)
     all_orders = sorted(set(orders) | {x.lower() for x in mysql("SELECT DISTINCT HEX(order_id) FROM order_customer WHERE last_name = 'Shoptest'").stdout.split()})
+    # Bestellungen der Umgebung für die Testphase (Kommentar „UMGEBUNG-…“, Gast ebenfalls „Shoptest“) bleiben samt Kunde stehen
+    kept = {x.lower() for x in mysql("SELECT DISTINCT HEX(id) FROM `order` WHERE customer_comment LIKE 'UMGEBUNG-%'").stdout.split()}
+    if kept:
+        kept_customers = {x.lower() for x in mysql('SELECT DISTINCT HEX(customer_id) FROM order_customer WHERE order_id IN (' + ','.join(f"UNHEX('{k}')" for k in kept) + ')').stdout.split()}
+        orders = [o for o in orders if o not in kept]
+        all_orders = [o for o in all_orders if o not in kept]
+        customers = [c for c in customers if c not in kept_customers]
+        print(f'  {len(kept)} Bestellung(en) der Umgebung (UMGEBUNG-…) bleiben stehen')
     # Auftragsblätter (Dokumente samt PDF in media) zuerst, sonst bleiben sie an den Versionen hängen
     sheets = 0
     if all_orders:
