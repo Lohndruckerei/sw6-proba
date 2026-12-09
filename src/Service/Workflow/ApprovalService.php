@@ -218,7 +218,7 @@ class ApprovalService
     }
 
     /**
-     * Partnerportal: Entscheidung über eine bestimmte Freigabe (Weg `portal`); neue Dateien beim Ablehnen noch nicht.
+     * Partnerportal: Entscheidung über eine bestimmte Freigabe (Weg `portal`); beim Ablehnen auch mit neuer Datei (`uploadIds[]`, Kommentar freiwillig).
      *
      * @param array<string, mixed> $body
      *
@@ -226,9 +226,6 @@ class ApprovalService
      */
     public function decidePortal(ProbaApprovalEntity $approval, ProbaArtworkEntity $artwork, array $body, SalesChannelContext $context, ?string $base, ?string $ip): array
     {
-        if (VersionParts::uploadIds($body) !== null) {
-            throw new UploadException(422, 'PROBA__UPLOAD_NOT_ALLOWED', 'approval.upload_not_allowed');
-        }
         $this->decideApproval($approval, $artwork, $body, $context, $base, $ip, self::CHANNEL_PORTAL);
         $system = $context->getContext();
         $fresh = $this->approvalRepository->search(new Criteria([$approval->getId()]), $system)->getEntities()->first();

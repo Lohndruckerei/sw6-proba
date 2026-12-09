@@ -1309,8 +1309,10 @@ def test_portal():
     R.check('viewById fremd: 404 PROBA__APPROVAL_INVALID', portal('view', approvalId=aid, customerIds=foreign) == {'error': 'PROBA__APPROVAL_INVALID', 'status': 404, 'meta': []})
     f = portal('file', approvalId=aid, customerIds=[cid])
     R.check('fileById: Datei als Strom (PDF)', f.get('head') == '%PDF-' and f.get('size', 0) > 0, f)
-    body = {'versionId': p['versionId'], 'decision': 'reject', 'comment': 'Bitte Logo größer', 'uploadId': uuid.uuid4().hex, 'approvalTextHash': (view.get('approvalText') or {}).get('hash')}
-    R.check('decideById mit uploadId: 422 PROBA__UPLOAD_NOT_ALLOWED', portal('decide', approvalId=aid, customerIds=[cid], body=body).get('error') == 'PROBA__UPLOAD_NOT_ALLOWED')
+    body = {'versionId': p['versionId'], 'decision': 'reject', 'comment': 'Bitte Logo größer', 'uploadIds': [uuid.uuid4().hex], 'approvalTextHash': (view.get('approvalText') or {}).get('hash')}
+    bad = portal('decide', approvalId=aid, customerIds=[cid], body=body)
+    R.check('decideById mit unbekanntem uploadIds[]: Fehler vom Upload, nicht UPLOAD_NOT_ALLOWED, Freigabe bleibt offen', bad.get('error') not in (None, 'PROBA__UPLOAD_NOT_ALLOWED')
+            and portal('view', approvalId=aid, customerIds=[cid]).get('state') == 'open', bad)
     R.check('decideById fremd: 404', portal('decide', approvalId=aid, customerIds=foreign, body=body).get('error') == 'PROBA__APPROVAL_INVALID')
     res = portal('decide', approvalId=aid, customerIds=[cid], body={'versionId': p['versionId'], 'decision': 'approve', 'approvalTextHash': (view.get('approvalText') or {}).get('hash'),
         'acknowledgements': [{'key': x['key']} for x in view.get('acknowledgements', [])], 'name': 'Proba Shoptest'})

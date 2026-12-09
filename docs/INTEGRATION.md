@@ -109,7 +109,7 @@ fehlen. `open` = state open; `decided` = approved oder rejected; `all` = alle vi
 - 404 `PROBA__APPROVAL_INVALID`: unbekannt, fremd (kein `customerIds`-Treffer) oder leere `customerIds`
 - wie decide: 409 `PROBA__APPROVAL_SUPERSEDED` (mit `meta.approval`), 409 `PROBA__APPROVAL_TEXT_CHANGED`,
   410 `PROBA__APPROVAL_DECIDED`, 410 `PROBA__APPROVAL_EXPIRED`, 422 `PROBA__APPROVAL_MISSING`, 422 `PROBA__COMMENT_REQUIRED`
-- 422 `PROBA__UPLOAD_NOT_ALLOWED`: `uploadId` beim Ablehnen; neue Dateien aus dem Portal kommen später (Portal 5.5)
+- Ablehnen mit neuer Datei (seit 2026-12-09): `uploadIds[]` (oder `uploadId`) im Body wie bei der Entscheidung per Link; Kommentar freiwillig, `acknowledgements`/`distribution`/`answers` wie bei `attach`. 422 `PROBA__UPLOAD_NOT_ALLOWED` nur bei Positionen, die keine neuen Daten mehr annehmen (Status `NO_UPLOAD`)
 - Den Text für den Kunden liefert `Lohndruckerei\Proba\Service\Text\ProbaTexts::get($textKey, $locale, $params)` bzw.
   das aufrufende Plugin aus eigenen Snippets nach `errorCode`.
 
