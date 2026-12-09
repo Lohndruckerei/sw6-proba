@@ -22,6 +22,10 @@ Druckdaten im Kundenkonto (U8, U9, Stufe 6), siehe Abschnitt „Kundenkonto“ u
 **Nachtrag 2026-12-08: Store-API 0.9.1** (p32-1 a) – Fehlerliste um `PROBA__ARTWORK_NOT_REQUIRED` ergänzt (422 beim
 Anhängen an eine Position ohne Druck, `state: not_required`); kein neues Verhalten.
 
+**Nachtrag 2026-12-09: Store-API 0.9.2** (Benutzer, Partnerportal Stufe 4c) – Kollegen im Firmenkonto: Bestellungen des
+Firmenkontos zählen für Liste, Druckdaten, Upload-Start, `attach` und Datei ansehen als eigene, wenn das Portal aktiv ist
+(Dienst `ld_partnerportal.customer_scope`). Freigaben über die Store-API bleiben beim Besteller. Ohne Portal unverändert.
+
 ## Übergabe an Produktion und Lieferanten (Stufe 5)
 **1.4, freigegeben 2026-11-30, noch nicht umgesetzt**: [uebergabe.md](uebergabe.md) – Freigeben, Übergeben, Ziel aus
 Ordo bzw. LieferLotse (Lieferant „INTERN“), Paket mit Auftragsblatt und Download-Link, Wege über Opus und LieferLotse,

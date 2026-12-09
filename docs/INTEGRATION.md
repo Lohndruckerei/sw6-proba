@@ -54,10 +54,14 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
   `/store-api/ld-proba/account/order/{orderId}/artwork` (`canUpload`, `exchange`, `nextAction`, `uploadBlockedReason`),
   die Upload-Kette `/store-api/ld-proba/upload…` (Start mit `target.orderLineItemId`, damit die Schnellprüfung die
   Sollwerte der Position nutzt) und `…/account/line-item/{id}/attach` (`uploadId`, `currentVersionId`, Kundenfreigaben).
-- **Vorgemerkt für Stufe 4 (Kollegen im Firmenkonto):** Die Kundensicht lässt heute nur den Besteller zu. Geplant ist
-  ein lose gekoppelter Dienst des Portals (Service-ID, z. B. `ld_partnerportal.customer_scope`, über `container->has()`),
-  der die erlaubten `customerIds` liefert; Proba nutzt ihn wie `CustomerScope` beim `CustomerApprovalService` (3.1).
-  Ohne Portal bleibt es beim Besteller. Vertrag dazu erst, wenn Stufe 4 ansteht.
+- **Kollegen im Firmenkonto (Stufe 4c, Store-API 0.9.2, Benutzer 2026-12-09):** Der Dienst des Portals
+  `ld_partnerportal.customer_scope` (public, `customerIds(string $customerId, string $permission): array`) liefert die
+  Kunden-IDs, deren Bestellungen der Kunde sehen bzw. bearbeiten darf; Proba holt ihn über `container->has()` (Klasse
+  `CompanyScope`) und ruft ihn nur mit `orders.read` auf. Er gilt für Bestellliste, Druckdaten, Position, Upload-Start
+  (`target.orderLineItemId`), `attach` und Datei ansehen. Freigabe-Ansicht und -Entscheidung der Store-API bleiben beim
+  Besteller; das Portal entscheidet über `CustomerApprovalService` (3.1). Ohne Portal, bei Fehler oder ungültiger Antwort
+  gilt nur der Besteller. „Ändern mit Datei“ bei offener Freigabe läuft über die Entscheidung „Ablehnen mit neuer Datei“
+  (`decideById` mit `uploadIds[]`), nicht über `attach` (409 `PROBA__UPLOAD_NOT_ALLOWED`).
 - **Nachbestellung im Warenkorb (0.8.4):** Proba liest das Payload `ldPartnerportalReorder` {sourceOrderId, sourceLineItemId,
   artwork} der Warenkorbposition nach dem Namen. Bei `reuse` und übernehmbaren Daten zeigt der Druckdaten-Block statt der
   Pflichtfrage „Druckdaten aus Bestellung {Nr.} werden übernommen ({Dateiname})“; `new` wie bisher.

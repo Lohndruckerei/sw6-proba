@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.9.1
+  version: 0.9.2
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -89,6 +89,14 @@ info:
     0.9.1 (Nachtrag, 2026-12-08, p32-1 a): Fehlerliste ergänzt, kein neues Verhalten. `PATCH /ld-proba/cart/line-item/{id}/artwork`
     antwortet bei einer Position ohne Druck (z. B. Zubehör, `cart/artwork` meldet sie mit `state: not_required`) mit
     422 `PROBA__ARTWORK_NOT_REQUIRED`. Aufrufer überspringen solche Positionen, statt Druckdaten anzuhängen.
+    0.9.2 (Nachtrag, 2026-12-09, Benutzer: Freigabe a, Partnerportal Stufe 4c): Kollegen im Firmenkonto. Bestellungen und
+    Positionen sind für den Besteller zugänglich. Ist das Partnerportal aktiv und liefert es für den angemeldeten Kunden
+    weitere Kunden (Dienst `ld_partnerportal.customer_scope`, Recht „Bestellungen ansehen“), gelten deren Bestellungen
+    für Bestellliste, Druckdaten einer Bestellung, Position, Upload-Start (`target.orderLineItemId`), `attach` und Datei
+    ansehen ebenfalls als eigene. Die Freigabe über die Store-API (`…/approval`, `…/approval/decide`, `…/approval/file`)
+    bleibt beim Besteller; das Portal entscheidet Freigaben über seine eigene Schnittstelle (INTEGRATION.md 3.1).
+    Fremde Bestellungen bleiben „nicht gefunden“ (404). Ohne Portal, bei Fehler oder ungültiger Antwort des Dienstes
+    gilt nur der Besteller. Keine neuen Fehlercodes, keine neuen Felder.
     Neue Daten im Konto je Status (feste Tabelle, Backend und Frontend leiten gleich ab):
       canUpload true:  missing, external_pending, customer_action, question, checking, manual_review,
                        approved (die Freigabe verfällt mit der neuen Version, es folgt eine neue Prüfung)
