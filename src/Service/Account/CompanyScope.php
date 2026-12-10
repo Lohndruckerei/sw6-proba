@@ -16,6 +16,9 @@ final class CompanyScope
 {
     public const READ = 'orders.read';
 
+    /** Neue Daten hochladen (Upload-Start, attach): nicht für die Buchhaltung (Partnerportal-Vertrag 11.13, Benutzer 2026-12-10). */
+    public const UPLOAD = 'approvals.read';
+
     public function __construct(private readonly ?object $portal = null)
     {
     }
