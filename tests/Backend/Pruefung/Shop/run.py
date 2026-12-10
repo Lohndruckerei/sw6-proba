@@ -1326,6 +1326,29 @@ def test_portal():
         st, link = s('GET', f'/ld-proba/approval/{token}')
         R.check('Mail-Link danach entschieden', st == 200 and link.get('state') == 'approved', link.get('state') if isinstance(link, dict) else link)
 
+    # Ablehnen mit neuer Datei über das Portal (Kanal portal): zweite Bestellung, Upload mit target.orderLineItemId, uploadIds[]
+    li2 = s.mensura(FOLIE, 1000, 1000, per=1, datencheck='check')
+    st, up1 = s.upload('datei.pdf', pdf(1000, 1000, bleed=2), {'lineItemId': li2})
+    s('PATCH', f'/ld-proba/cart/line-item/{li2}/artwork', {'uploadIds': [up1['id']], 'acknowledgements': [{'uploadId': up1['id'], 'key': x['key']} for x in up1['quickCheck']['results'] if x.get('customerApproval')]})
+    o2 = order(s)
+    if not o2:
+        return
+    p2 = artworks(o2['id'])[li2]
+    kernel({'action': 'approvalRequest', 'artworkId': p2['id'], 'versionId': p2['versionId'], 'text': 'Bitte prüfen.'})
+    portal2 = lambda call, **kw: kernel({'action': 'portal', 'call': call, 'orderId': o2['id'], 'contextCustomerId': cid, **kw}).get('result') or {}
+    aid2 = ((portal2('list', customerIds=[cid], filter={'state': 'open'}).get('items') or [{}])[0]).get('approvalId')
+    view2 = portal2('view', approvalId=aid2, customerIds=[cid])
+    st, up2 = s.upload('neu.pdf', pdf(1000, 1000, bleed=2, content='0 0 0 1 k 10 10 50 50 re f'), {'orderLineItemId': p2['lineItemId']})
+    R.check('Upload mit target.orderLineItemId für die Position', st in (200, 201) and up2.get('id'), (st, up2))
+    res2 = portal2('decide', approvalId=aid2, customerIds=[cid], body={'versionId': p2['versionId'], 'decision': 'reject', 'uploadIds': [up2.get('id')],
+        'acknowledgements': [{'uploadId': up2.get('id'), 'key': x['key']} for x in (up2.get('quickCheck') or {}).get('results', []) if x.get('customerApproval')],
+        'approvalTextHash': (view2.get('approvalText') or {}).get('hash')})
+    after = artworks(o2['id'])[li2]
+    R.check('decideById reject mit uploadIds[] (ohne Kommentar): abgelehnt, neue Version, Position nicht mehr auf der alten Datei', res2.get('state') == 'rejected'
+            and after['versionId'] != p2['versionId'], (res2, after))
+    src = mysql(f"SELECT source FROM ld_proba_artwork_file WHERE artwork_id = UNHEX('{p2['id']}') ORDER BY created_at DESC LIMIT 1").stdout.split()
+    R.check('neue Version mit Quelle portal', src == ['portal'], src)
+
 
 def test_reorder():
     section('Nachbestellung aus dem Partnerportal: Druckdaten übernehmen (Q49, proba.artwork.reused)')
