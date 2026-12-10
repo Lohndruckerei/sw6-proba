@@ -170,7 +170,7 @@ class TargetResolver
             'SELECT a.`target` FROM `ld_proba_artwork` a
                JOIN `order_customer` oc ON oc.`order_id` = a.`order_id` AND oc.`order_version_id` = :version
               WHERE a.`order_line_item_id` = :lineItem AND oc.`customer_id` IN (:customers)',
-            ['lineItem' => hex2bin($orderLineItemId), 'customers' => array_map('hex2bin', $this->company->customerIds($customer->getId())), 'version' => hex2bin(Defaults::LIVE_VERSION)],
+            ['lineItem' => hex2bin($orderLineItemId), 'customers' => array_map('hex2bin', $this->company->customerIds($customer->getId(), CompanyScope::UPLOAD)), 'version' => hex2bin(Defaults::LIVE_VERSION)],
             ['customers' => ArrayParameterType::BINARY]
         );
         if ($target === false) {

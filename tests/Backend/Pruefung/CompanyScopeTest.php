@@ -45,6 +45,25 @@ final class CompanyScopeTest extends TestCase
         self::assertSame([[self::ME, 'orders.read']], $portal->calls);
     }
 
+    public function testUploadAsksWithApprovalsRead(): void
+    {
+        $portal = new class() {
+            /** @var list<array{string, string}> */
+            public array $calls = [];
+
+            /** @return array<mixed> */
+            public function customerIds(string $customerId, string $permission): array
+            {
+                $this->calls[] = [$customerId, $permission];
+
+                return [];
+            }
+        };
+
+        self::assertSame([self::ME], (new CompanyScope($portal))->customerIds(self::ME, CompanyScope::UPLOAD));
+        self::assertSame([[self::ME, 'approvals.read']], $portal->calls);
+    }
+
     public function testPortalErrorOrWrongAnswerFallsBackToOrderer(): void
     {
         $failing = new class() {

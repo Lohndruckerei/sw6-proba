@@ -57,8 +57,9 @@ Stand: 2026-11-30 · Entwurf. Was andere Plugins ändern müssen, wird dort abge
 - **Kollegen im Firmenkonto (Stufe 4c, Store-API 0.9.2, Benutzer 2026-12-09):** Der Dienst des Portals
   `ld_partnerportal.customer_scope` (public, `customerIds(string $customerId, string $permission): array`) liefert die
   Kunden-IDs, deren Bestellungen der Kunde sehen bzw. bearbeiten darf; Proba holt ihn über `container->has()` (Klasse
-  `CompanyScope`) und ruft ihn nur mit `orders.read` auf. Er gilt für Bestellliste, Druckdaten, Position, Upload-Start
-  (`target.orderLineItemId`), `attach` und Datei ansehen. Freigabe-Ansicht und -Entscheidung der Store-API bleiben beim
+  `CompanyScope`) und ruft ihn nur mit `orders.read` (Bestellliste, Druckdaten, Position, Datei ansehen) bzw. `approvals.read`
+  (Upload-Start mit `target.orderLineItemId` und `attach`; die Buchhaltung lädt keine Druckdaten hoch, Benutzer 2026-12-10,
+  Partnerportal-Vertrag 11.13) auf. Freigabe-Ansicht und -Entscheidung der Store-API bleiben beim
   Besteller; das Portal entscheidet über `CustomerApprovalService` (3.1). Ohne Portal, bei Fehler oder ungültiger Antwort
   gilt nur der Besteller. „Ändern mit Datei“ bei offener Freigabe läuft über die Entscheidung „Ablehnen mit neuer Datei“
   (`decideById` mit `uploadIds[]`), nicht über `attach` (409 `PROBA__UPLOAD_NOT_ALLOWED`).

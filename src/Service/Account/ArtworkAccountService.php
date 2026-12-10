@@ -132,7 +132,7 @@ class ArtworkAccountService
      */
     public function attach(string $lineItemId, array $body, SalesChannelContext $context, string $routePrefix, ?string $ip): array
     {
-        [$artwork, $order] = $this->artwork($lineItemId, $context);
+        [$artwork, $order] = $this->artwork($lineItemId, $context, false, CompanyScope::UPLOAD);
         $uploadIds = VersionParts::uploadIds($body); // ab 0.9 auch uploadIds[] (Teile a, b …)
         if ($uploadIds === null || $uploadIds === []) {
             throw UploadException::invalid('uploadId');
@@ -165,7 +165,7 @@ class ArtworkAccountService
         );
         $this->closeOpenLinks($artwork->getId(), $context->getContext());
 
-        [$artwork, $order] = $this->artwork($lineItemId, $context);
+        [$artwork, $order] = $this->artwork($lineItemId, $context, false, CompanyScope::UPLOAD);
 
         return $this->item($artwork, $order, $context, $routePrefix);
     }
@@ -230,10 +230,10 @@ class ArtworkAccountService
      *
      * @return array{0: ProbaArtworkEntity, 1: OrderEntity}
      */
-    private function artwork(string $lineItemId, SalesChannelContext $context, bool $ownerOnly = false): array
+    private function artwork(string $lineItemId, SalesChannelContext $context, bool $ownerOnly = false, string $permission = CompanyScope::READ): array
     {
         $customerId = $this->customerId($context);
-        $scope = $ownerOnly ? [$customerId] : $this->company->customerIds($customerId);
+        $scope = $ownerOnly ? [$customerId] : $this->company->customerIds($customerId, $permission);
         $artwork = Uuid::isValid($lineItemId) ? $this->artworkRepository->search(
             (new Criteria())->addFilter(new EqualsFilter('orderLineItemId', $lineItemId))->setLimit(1),
             $context->getContext()
