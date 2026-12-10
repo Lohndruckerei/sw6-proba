@@ -150,7 +150,7 @@ try {
             $channelId = $c->get('Doctrine\DBAL\Connection')->fetchOne('SELECT LOWER(HEX(sales_channel_id)) FROM `order` WHERE id = UNHEX(:id) LIMIT 1', ['id' => $cmd['orderId']]);
             // SalesChannelContextService ist im prod-Container nicht öffentlich, die Fabrik schon
             $sc = $c->get(\Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory::class)
-                ->create(\Shopware\Core\Framework\Uuid\Uuid::randomHex(), (string) $channelId);
+                ->create(\Shopware\Core\Framework\Uuid\Uuid::randomHex(), (string) $channelId, isset($cmd['contextCustomerId']) ? [\Shopware\Core\System\SalesChannel\Context\SalesChannelContextService::CUSTOMER_ID => $cmd['contextCustomerId']] : []);
             $ids = $cmd['customerIds'] ?? [];
             try {
                 return match ($cmd['call']) {

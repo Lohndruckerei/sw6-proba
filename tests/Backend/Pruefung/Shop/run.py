@@ -1335,7 +1335,7 @@ def test_portal():
         return
     p2 = artworks(o2['id'])[li2]
     kernel({'action': 'approvalRequest', 'artworkId': p2['id'], 'versionId': p2['versionId'], 'text': 'Bitte prüfen.'})
-    portal2 = lambda call, **kw: kernel({'action': 'portal', 'call': call, 'orderId': o2['id'], **kw}).get('result') or {}
+    portal2 = lambda call, **kw: kernel({'action': 'portal', 'call': call, 'orderId': o2['id'], 'contextCustomerId': cid, **kw}).get('result') or {}
     aid2 = ((portal2('list', customerIds=[cid], filter={'state': 'open'}).get('items') or [{}])[0]).get('approvalId')
     view2 = portal2('view', approvalId=aid2, customerIds=[cid])
     st, up2 = s.upload('neu.pdf', pdf(1000, 1000, bleed=2, content='0 0 0 1 k 10 10 50 50 re f'), {'orderLineItemId': p2['lineItemId']})
