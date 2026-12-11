@@ -7,7 +7,7 @@
         },
         "index": {
             "infoTitle": "Druckdaten prüfen im Arbeitsplatz",
-            "info": "Die Datenprüfung arbeitet im Vollbild-Arbeitsplatz ohne Shopware-Menü. Öffnen Sie ihn am besten in einem eigenen Fenster, z. B. auf dem zweiten Bildschirm.",
+            "info": "Die Datenprüfung arbeitet im Vollbild-Arbeitsplatz ohne Shopware-Menü. Öffne ihn am besten in einem eigenen Fenster, z. B. auf dem zweiten Bildschirm.",
             "workspaceText": "Eingang, Prüfung, Ausgang, Freigabe und Archiv mit Zählern und Akte je Position.",
             "openHere": "Arbeitsplatz öffnen",
             "openWindow": "In eigenem Fenster öffnen",
@@ -54,13 +54,13 @@
             "areas": {
                 "eingang": {
                     "title": "Eingang",
-                    "info": "Positionen, für die noch Druckdaten fehlen oder angekündigt sind, z. B. „kommt per WeTransfer“. Kommt eine Datei per Mail, ordnen Sie sie hier der Position zu.",
+                    "info": "Positionen, für die noch Druckdaten fehlen oder angekündigt sind, z. B. „kommt per WeTransfer“. Kommt eine Datei per Mail, ordne sie hier der Position zu.",
                     "emptyTitle": "Keine fehlenden Druckdaten",
                     "emptyText": "Hier erscheinen Positionen, für die noch Daten kommen, z. B. per WeTransfer angekündigt."
                 },
                 "pruefung": {
                     "title": "Prüfung",
-                    "info": "Warteschlange der manuellen Prüfung, dringendste zuerst. Beispiel: Bei „Mit Datencheck“ sichten Sie Datei und Prüfbericht, haken die Checkliste ab und geben frei oder senden eine Fehlermeldung.",
+                    "info": "Warteschlange der manuellen Prüfung, dringendste zuerst. Beispiel: Bei „Mit Datencheck“ sichtest du Datei und Prüfbericht, hakst die Checkliste ab und gibst frei oder sendest eine Fehlermeldung.",
                     "emptyTitle": "Nichts zu prüfen",
                     "emptyText": "Neue Uploads mit Datencheck oder mit Fehlern in der Schnellprüfung landen hier."
                 },
@@ -72,23 +72,23 @@
                 },
                 "freigabe": {
                     "title": "Freigabe",
-                    "info": "Druckfertige Positionen: an die Produktion (Opus) oder einen Lieferanten übergeben und Datentausch entscheiden. Beispiel: Kommt nach der Übergabe neue Daten, entscheiden Sie hier, ob getauscht wird.",
+                    "info": "Druckfertige Positionen: an die Produktion (Opus) oder einen Lieferanten übergeben und Datentausch entscheiden. Beispiel: Kommt nach der Übergabe neue Daten, entscheidest du hier, ob getauscht wird.",
                     "emptyTitle": "Nichts freizugeben",
                     "emptyText": "Druckdaten, die für die Produktion frei sind, und Übergaben der letzten 14 Tage erscheinen hier."
                 },
                 "archiv": {
                     "title": "Archiv",
-                    "info": "Alle Positionen und Versionen. Suchen Sie nach Bestellnummer, Kunde, Firma oder Dateiname, z. B. „10057“ oder „Müller GmbH“.",
-                    "emptyTitle": "Suchen Sie eine Position",
-                    "emptyText": "Geben Sie oben eine Bestellnummer, einen Kunden oder einen Dateinamen ein oder wählen Sie einen Filter, z. B. „Überfällig“."
+                    "info": "Alle Positionen und Versionen. Suche nach Bestellnummer, Kunde, Firma oder Dateiname, z. B. „10057“ oder „Müller GmbH“.",
+                    "emptyTitle": "Suche eine Position",
+                    "emptyText": "Gib oben eine Bestellnummer, einen Kunden oder einen Dateinamen ein oder wähle einen Filter, z. B. „Überfällig“."
                 }
             },
             "stale": {
                 "title": "Die Akte hat sich geändert",
-                "version": "Inzwischen gibt es Version {number} ({source}, {date}). Sie sehen jetzt die neue Version; prüfen Sie sie, bevor Sie weiterarbeiten.",
-                "status": "Die Aktion wurde nicht ausgeführt: Die Position steht inzwischen auf „{status}“. Prüfen Sie den neuen Stand, bevor Sie weiterarbeiten.",
+                "version": "Inzwischen gibt es Version {number} ({source}, {date}). Du siehst jetzt die neue Version; prüfe sie, bevor du weiterarbeitest.",
+                "status": "Die Aktion wurde nicht ausgeführt: Die Position steht inzwischen auf „{status}“. Prüfe den neuen Stand, bevor du weiterarbeitest.",
                 "changed": "Der Stand hat sich inzwischen geändert und steht jetzt auf „{status}“.",
-                "generic": "Inzwischen gibt es eine neue Version. Bitte prüfen Sie sie."
+                "generic": "Inzwischen gibt es eine neue Version. Bitte prüfe sie."
             },
             "jump": {
                 "missingTitle": "Keine Druckdaten zu diesem Auftrag",
@@ -97,7 +97,7 @@
             },
             "autoNext": {
                 "label": "Automatisch weiter",
-                "help": "Nach „Für Produktion freigeben“ oder „Fehlermeldung senden“ öffnet sich gleich die nächste Akte derselben Liste (gleicher Filter, gleiche Sortierung). Beispiel: Sie arbeiten die Prüfung von oben nach unten ab, ohne zur Liste zurückzugehen. Die Einstellung gilt für Sie in diesem Browser.",
+                "help": "Nach „Für Produktion freigeben“ oder „Fehlermeldung senden“ öffnet sich gleich die nächste Akte derselben Liste (gleicher Filter, gleiche Sortierung). Beispiel: Du arbeitest die Prüfung von oben nach unten ab, ohne zur Liste zurückzugehen. Die Einstellung gilt für dich in diesem Browser.",
                 "loading": "Nächste Akte wird gesucht …",
                 "doneTitle": "Alles erledigt",
                 "doneText": "In „{area}“ ist mit diesem Filter keine weitere Akte offen.",
@@ -216,7 +216,7 @@
             "noVersionText": "Für diese Position ist noch keine Datei da. Sie erscheint hier, sobald der Kunde hochlädt oder ein Mitarbeiter eine Datei zuordnet.",
             "preview": {
                 "noneTitle": "Keine Vorschau im Browser",
-                "noneText": "Dieses Format kann der Browser nicht anzeigen, z. B. EPS oder PSD. Laden Sie die Datei herunter und öffnen Sie sie in PitStop oder Photoshop.",
+                "noneText": "Dieses Format kann der Browser nicht anzeigen, z. B. EPS oder PSD. Lade die Datei herunter und öffne sie in PitStop oder Photoshop.",
                 "download": "Datei herunterladen",
                 "downloadHelp": "mit dem internen Namen, z. B. „270001 - 1-2.pdf“ (Grundnummer, Version)",
                 "loadError": "Die Datei konnte nicht geladen werden: {detail}"
@@ -349,7 +349,7 @@
             "logShow": "{count} Eintrag anzeigen | {count} Einträge anzeigen",
             "logStatus": "Stand: {from} → {to}",
             "checklistHintEdit": "Haken setzen, wenn der Punkt geprüft und in Ordnung ist. Offene Fehler verhindern später die Freigabe.",
-            "checklistHintRead": "Abhaken ist im aktuellen Stand bzw. mit Ihren Rechten nicht möglich.",
+            "checklistHintRead": "Abhaken ist im aktuellen Stand bzw. mit deinen Rechten nicht möglich.",
             "cutType": {
                 "rectangular": "rechteckig",
                 "freeform": "Freiform (Kontur)"
@@ -470,7 +470,7 @@
                 "button": "Rückfrage …",
                 "help": "Frage an den Kunden ohne neue Daten, z. B. „Soll das Logo bis zum Rand gehen?“",
                 "title": "Rückfrage an den Kunden",
-                "intro": "Für eine Frage, die der Kunde ohne neue Daten beantworten kann. Die Position wartet im Ausgang, bis Sie fortsetzen.",
+                "intro": "Für eine Frage, die der Kunde ohne neue Daten beantworten kann. Die Position wartet im Ausgang, bis du fortsetzt.",
                 "placeholder": "z. B. Soll die weiße Fläche gedruckt werden oder transparent bleiben?",
                 "submit": "Rückfrage senden",
                 "success": "Rückfrage gesendet."
@@ -479,7 +479,7 @@
                 "button": "Fortsetzen",
                 "help": "Rückfrage oder Fehlermeldung ist erledigt, die Position geht zurück in die Prüfung.",
                 "title": "Bearbeitung fortsetzen",
-                "intro": "Die Position geht zurück in die Prüfung. Notieren Sie kurz, wie es geklärt wurde.",
+                "intro": "Die Position geht zurück in die Prüfung. Notiere kurz, wie es geklärt wurde.",
                 "label": "Notiz (optional)",
                 "placeholder": "z. B. telefonisch geklärt, Logo soll bis zum Rand gehen",
                 "submit": "Fortsetzen",
@@ -511,7 +511,7 @@
                 "placeholder": "z. B. alles geprüft, Beschnitt ergänzt",
                 "submit": "Für Produktion freigeben",
                 "success": "Druckdaten sind für die Produktion frei.",
-                "blocked": "Freigeben geht noch nicht: In der Checkliste sind diese Fehler offen. Haken Sie sie ab, wenn sie geklärt sind, oder senden Sie eine Fehlermeldung."
+                "blocked": "Freigeben geht noch nicht: In der Checkliste sind diese Fehler offen. Hake sie ab, wenn sie geklärt sind, oder sende eine Fehlermeldung."
             },
             "approval_request": {
                 "button": "Korrekturabzug senden …",
@@ -526,7 +526,7 @@
             },
             "approval_reminders_restart": {
                 "button": "Erinnerungen neu starten …",
-                "help": "Nach drei Erinnerungen erinnert Proba nicht mehr; hier starten Sie sie neu, z. B. nach einem Telefonat.",
+                "help": "Nach drei Erinnerungen erinnert Proba nicht mehr; hier startest du sie neu, z. B. nach einem Telefonat.",
                 "title": "Erinnerungen neu starten",
                 "intro": "Der Zähler beginnt wieder bei 0; die nächste Erinnerung an den Korrekturabzug geht am nächsten Werktag ab 8 Uhr raus.",
                 "label": "Grund (optional)",
@@ -623,7 +623,7 @@
             "cardText": "Fertige Absätze für Fehlermeldungen und Rückfragen an den Kunden. Bausteine mit Prüfregel werden im Dialog „Fehlermeldung senden“ vorausgewählt, wenn diese Regel in der Checkliste als Fehler offen ist.",
             "openList": "Textbausteine pflegen",
             "infoTitle": "So arbeiten Textbausteine",
-            "info": "Im Dialog „Fehlermeldung senden“ bzw. „Rückfrage“ kreuzt der Mitarbeiter aktive Bausteine an; Proba setzt die Mail aus ihren Texten (in der Sprache der Bestellung) und dem Freitext zusammen. Gesendete Nachrichten behalten ihren Text – Änderungen und Löschen gelten nur für neue Nachrichten. Name und Text pflegen Sie je Sprache über den Sprachumschalter oben.",
+            "info": "Im Dialog „Fehlermeldung senden“ bzw. „Rückfrage“ kreuzt der Mitarbeiter aktive Bausteine an; Proba setzt die Mail aus ihren Texten (in der Sprache der Bestellung) und dem Freitext zusammen. Gesendete Nachrichten behalten ihren Text – Änderungen und Löschen gelten nur für neue Nachrichten. Name und Text pflegst du je Sprache über den Sprachumschalter oben.",
             "searchPlaceholder": "Textbausteine nach Name, Schlüssel oder Regel durchsuchen …",
             "filterLabel": "Textbausteine filtern",
             "filter": {
@@ -661,7 +661,7 @@
                 "titleEdit": "Textbaustein bearbeiten",
                 "save": "Baustein speichern",
                 "saveAnyway": "Trotzdem speichern",
-                "languageHint": "Sie bearbeiten eine Übersetzung: Name und Text werden in der oben gewählten Sprache gespeichert. Leere Felder zeigen den Text der Standardsprache."
+                "languageHint": "Du bearbeitest eine Übersetzung: Name und Text werden in der oben gewählten Sprache gespeichert. Leere Felder zeigen den Text der Standardsprache."
             },
             "keyInvalid": "Schlüssel ungültig: nur Kleinbuchstaben, Ziffern, Punkt, Bindestrich und Unterstrich, z. B. bleed.missing.",
             "keyTaken": "Diesen Schlüssel gibt es schon. Bitte einen anderen wählen, z. B. mit Zusatz „-2“.",
@@ -684,9 +684,9 @@
                 "deactivateInstead": "Stattdessen deaktivieren"
             },
             "emptyTitle": "Noch keine Textbausteine",
-            "emptySubline": "Legen Sie Absätze an, die Mitarbeiter in Fehlermeldungen ankreuzen, z. B. „Beschnitt fehlt“.",
+            "emptySubline": "Lege Absätze an, die Mitarbeiter in Fehlermeldungen ankreuzen, z. B. „Beschnitt fehlt“.",
             "emptyFilterTitle": "Keine Bausteine in diesem Filter",
-            "emptyFilterSubline": "Wählen Sie „Alle“, um alle Textbausteine zu sehen.",
+            "emptyFilterSubline": "Wähle „Alle“, um alle Textbausteine zu sehen.",
             "noResultsTitle": "Keine Treffer",
             "noResultsSubline": "Kein Textbaustein passt zu „{term}“."
         },
@@ -727,7 +727,7 @@
             },
             "activate": "Aktivieren",
             "deactivate": "Deaktivieren",
-            "defaultLocked": "Das Standardprofil lässt sich nicht deaktivieren oder löschen; seine Werte können Sie bearbeiten.",
+            "defaultLocked": "Das Standardprofil lässt sich nicht deaktivieren oder löschen; seine Werte kannst du bearbeiten.",
             "activated": "„{name}“ ist wieder aktiv.",
             "deactivated": "„{name}“ ist deaktiviert und wird bei neuen Prüfungen nicht mehr verwendet.",
             "saved": "Prüfprofil „{name}“ gespeichert.",
@@ -742,9 +742,9 @@
                 "deactivateInstead": "Stattdessen deaktivieren"
             },
             "emptyTitle": "Noch keine Prüfprofile",
-            "emptySubline": "Legen Sie Vorgaben für ein Material oder eine Kalkulation an, z. B. 5 mm Beschnitt für Platten.",
+            "emptySubline": "Lege Vorgaben für ein Material oder eine Kalkulation an, z. B. 5 mm Beschnitt für Platten.",
             "emptyFilterTitle": "Keine Profile in diesem Filter",
-            "emptyFilterSubline": "Wählen Sie „Alle“, um alle Prüfprofile zu sehen.",
+            "emptyFilterSubline": "Wähle „Alle“, um alle Prüfprofile zu sehen.",
             "noResultsTitle": "Keine Treffer",
             "noResultsSubline": "Kein Prüfprofil passt zu „{term}“.",
             "mensuraMissing": "Mensura fehlt: ID der Kalkulation bzw. des Materials eintragen oder leer lassen.",
@@ -757,7 +757,7 @@
                 "titleEdit": "Prüfprofil bearbeiten",
                 "save": "Profil speichern",
                 "saveAnyway": "Trotzdem speichern",
-                "defaultHint": "Das ist das Standardprofil: Es gilt für alle Positionen, zu denen kein anderes Profil passt. Zuordnung und Status sind fest, die Werte können Sie ändern.",
+                "defaultHint": "Das ist das Standardprofil: Es gilt für alle Positionen, zu denen kein anderes Profil passt. Zuordnung und Status sind fest, die Werte kannst du ändern.",
                 "sectionBase": "Grunddaten",
                 "sectionAssignment": "Gilt für",
                 "sectionValues": "Druckdaten-Vorgaben",
@@ -775,8 +775,8 @@
                 "itemsManualOff": "„Immer manuell prüfen“ legt fest, dass ein Mitarbeiter prüft; die festen Punkte sagen, was er prüft. Ohne den Schalter stehen die Punkte offen in der Checkliste, bis jemand sie abhakt. Gilt für Uploads ab dem Speichern."
             },
             "warn": {
-                "noAssignment": "Das Profil hat keine Zuordnung und wird deshalb nie verwendet. Wählen Sie eine Kalkulation, ein Material oder eine Daten-Option.",
-                "sameAssignment": "Das aktive Profil „{name}“ hat genau dieselbe Zuordnung. Dann ist nicht festgelegt, welches gilt – deaktivieren Sie eins oder ändern Sie die Zuordnung.",
+                "noAssignment": "Das Profil hat keine Zuordnung und wird deshalb nie verwendet. Wähle eine Kalkulation, ein Material oder eine Daten-Option.",
+                "sameAssignment": "Das aktive Profil „{name}“ hat genau dieselbe Zuordnung. Dann ist nicht festgelegt, welches gilt – deaktiviere eins oder ändere die Zuordnung.",
                 "dpiOrder": "Hinweis-dpi ({warnDpi}) liegt unter Mindest-dpi ({minDpi}). Üblich ist: Hinweis ab z. B. 150 dpi, Kundenfreigabe unter 72 dpi.",
                 "inkOrder": "Die Fehlergrenze des Farbauftrags ({errorThreshold} %) liegt unter der Hinweisgrenze ({threshold} %); die Prüfung setzt sie dann auf {threshold} %.",
                 "readableOff": "Die Lesbarkeit wird nicht geprüft: beschädigte oder verschlüsselte Dateien fallen in der Tiefenprüfung dann nicht auf.",
@@ -871,7 +871,7 @@
             },
             "items": {
                 "emptyTitle": "Noch keine festen Punkte",
-                "emptyText": "Tragen Sie unten ein, was ein Mitarbeiter bei diesen Positionen immer von Hand prüfen soll, z. B. „Roll-up: Kassette prüfen“.",
+                "emptyText": "Trage unten ein, was ein Mitarbeiter bei diesen Positionen immer von Hand prüfen soll, z. B. „Roll-up: Kassette prüfen“.",
                 "new": "Neuer Punkt",
                 "newHelp": "Ein kurzer Satz, was zu prüfen ist; er steht so in der Checkliste. Beispiel: „Folie: Wickelrichtung prüfen“. Mit Enter hinzufügen.",
                 "newPlaceholder": "z. B. Roll-up: Kassette prüfen",
@@ -880,7 +880,7 @@
                 "down": "Nach unten",
                 "remove": "Punkt entfernen",
                 "count": "{count}/{max} Punkte",
-                "full": "Höchstens {max} Punkte je Profil. Entfernen Sie einen, um einen neuen einzutragen.",
+                "full": "Höchstens {max} Punkte je Profil. Entferne einen, um einen neuen einzutragen.",
                 "length": "{length}/{max} Zeichen",
                 "inherited": "dazu {count} Punkt aus dem Standardprofil: {items} | dazu {count} Punkte aus dem Standardprofil: {items}",
                 "duplicate": "Steht schon weiter oben und wird nur einmal gespeichert.",
@@ -907,7 +907,7 @@
             "text": "Die Bestellung ist per Vorkasse bestellt und noch nicht bezahlt. Bis dahin keine Tiefenprüfung, keine Fehlermeldung, kein Korrekturabzug und keine Übergabe an die Produktion. Die Schnellprüfung läuft, der Kunde kann Druckdaten hochladen.",
             "release": "Geht automatisch weiter, sobald Ordo den Zahlungseingang meldet oder die Bestellung dort freigegeben wird – z. B. wenn die Buchhaltung die Überweisung verbucht. Danach wandert die Position in ihren Bereich und die Tiefenprüfung startet.",
             "actionsHint": "Prüfen, Fehlermeldung, Freigabe und Übergabe erst nach dem Zahlungseingang",
-            "actionsHelp": "Solange die Bestellung auf die Zahlung wartet, sind nur Notiz und Datei-Upload möglich. Beispiel: Der Kunde schickt seine Daten per E-Mail – Sie können sie schon hochladen, geprüft wird nach dem Zahlungseingang.",
+            "actionsHelp": "Solange die Bestellung auf die Zahlung wartet, sind nur Notiz und Datei-Upload möglich. Beispiel: Der Kunde schickt seine Daten per E-Mail – Du kannst sie schon hochladen, geprüft wird nach dem Zahlungseingang.",
             "conflict": "Die Aktion wurde nicht ausgeführt: Die Bestellung wartet auf die Zahlung (Vorkasse). Bis zum Zahlungseingang sind nur Notizen und neue Druckdaten möglich. Die Akte zeigt jetzt den aktuellen Stand.",
             "changedHold": "Die Bestellung wartet jetzt wieder auf die Zahlung (Meldung aus Ordo). Prüfung, Fehlermeldung, Freigabe und Übergabe sind bis zum Zahlungseingang gesperrt.",
             "changedReleased": "Die Zahlung ist inzwischen geklärt (Meldung aus Ordo). Die Prüfung kann weitergehen.",
@@ -923,7 +923,7 @@
             "pleaseReview": "Bitte sichten, ob die Datei noch passt.",
             "sameTarget": "Gleiche Sollwerte wie in der Quelle; die Position ist direkt für die Produktion frei.",
             "reusedAt": "Übernommen am {date}",
-            "handoverHint": "Die Übergabe an die Produktion bleibt ein Klick von Ihnen.",
+            "handoverHint": "Die Übergabe an die Produktion bleibt ein Klick von dir.",
             "openSource": "Quell-Akte suchen",
             "openSourceHelp": "Öffnet das Archiv mit der Suche nach der Bestellnummer der Quelle.",
             "openSourceOrder": "Bestellung {orderNumber} öffnen",
