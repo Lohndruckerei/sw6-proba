@@ -14,8 +14,8 @@ export default {
     <div v-for="rule in rows" :key="rule.key" class="lp-check-profile-rules__row" :class="{ 'is--inherited': rule.mode === 'inherit' }">
         <div class="lp-check-profile-rules__name">
             <strong>{{ $tc('ld-proba.profiles.rules.name.' + rule.snippet) }}</strong>
-            <code class="lp-muted">{{ rule.key }}</code>
-            <small class="lp-muted">{{ $tc('ld-proba.profiles.rules.help.' + rule.snippet) }}</small>
+            <code class="ldd-muted">{{ rule.key }}</code>
+            <small class="ldd-muted">{{ $tc('ld-proba.profiles.rules.help.' + rule.snippet) }}</small>
         </div>
         <sw-single-select
             :value="rule.mode"
@@ -53,11 +53,11 @@ export default {
                     :disabled="disabled || rule.mode !== 'on'"
                     @update:model-value="setField(rule.key, field, $event === '' || $event === undefined ? null : $event)"
                 />
-                <p class="lp-muted lp-check-profile-rules__limits-hint">{{ limitsHint }}</p>
+                <p class="ldd-muted lp-check-profile-rules__limits-hint">{{ limitsHint }}</p>
             </template>
-            <span v-else class="lp-muted">{{ $tc('ld-proba.profiles.rules.noLimits') }}</span>
+            <span v-else class="ldd-muted">{{ $tc('ld-proba.profiles.rules.noLimits') }}</span>
         </div>
-        <p v-if="rule.mode === 'inherit'" class="lp-muted lp-check-profile-rules__inherited">{{ inheritedText(rule.key) }}</p>
+        <p v-if="rule.mode === 'inherit'" class="ldd-muted lp-check-profile-rules__inherited">{{ inheritedText(rule.key) }}</p>
     </div>
 </div>`,
 

@@ -28,7 +28,7 @@ export default {
             <mt-icon name="regular-cloud-download" size="14px" />
             {{ $tc('ld-proba.file.preview.download') }}
         </mt-button>
-        <span class="lp-muted">{{ $tc('ld-proba.file.preview.downloadHelp') }}</span>
+        <span class="ldd-muted">{{ $tc('ld-proba.file.preview.downloadHelp') }}</span>
     </div>
 </div>`,
 

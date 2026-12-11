@@ -10,7 +10,7 @@
         cursor: pointer;
 
         &:focus-visible {
-            outline: 2px solid var(--color-border-brand-selected, var(--lp-brand));
+            outline: 2px solid var(--color-border-brand-selected, var(--ldd-brand));
             outline-offset: 2px;
             border-radius: 99px;
         }
@@ -112,30 +112,30 @@
 
         // Kundenservice-Fälle: Markenbalken links, zusätzlich zum Chip (nie nur Farbe)
         tr.is--service td:first-child {
-            box-shadow: inset 3px 0 0 var(--lp-c2);
+            box-shadow: inset 3px 0 0 var(--ldd-c2);
         }
 
         // Nachbestellung in der Freigabe (Q49): getönte Zeile und Balken, zusätzlich zu Chip und Text
         tr.is--reorder td {
-            background: color-mix(in srgb, var(--lp-c3) 8%, transparent);
+            background: color-mix(in srgb, var(--ldd-c3) 8%, transparent);
         }
 
         // Zurück aus der Produktion (Q50): Balken in Warnfarbe
         tr.is--return td:first-child {
-            box-shadow: inset 4px 0 0 var(--lp-warn);
+            box-shadow: inset 4px 0 0 var(--ldd-warn);
         }
 
         // Wartet auf Zahlung (Q51): Balken in Warnfarbe, zusätzlich zu Status und Text
         tr.is--hold td:first-child {
-            box-shadow: inset 4px 0 0 var(--lp-warn);
+            box-shadow: inset 4px 0 0 var(--ldd-warn);
         }
 
         tr.is--reorder td:first-child {
-            box-shadow: inset 4px 0 0 var(--lp-c3);
+            box-shadow: inset 4px 0 0 var(--ldd-c3);
         }
 
-        .lp-status,
-        .lp-chip {
+        .ldd-status,
+        .ldd-chip {
             margin-top: 4px;
         }
     }
@@ -171,14 +171,14 @@
         align-items: center;
         gap: 4px 8px;
         margin-top: 4px;
-        color: var(--lp-warn);
+        color: var(--ldd-warn);
         font-size: 12px;
         overflow-wrap: anywhere;
     }
 
     &__reorder {
         margin-top: 4px;
-        color: var(--lp-warn);
+        color: var(--ldd-warn);
         font-size: 12px;
         font-weight: 600;
     }
@@ -427,7 +427,7 @@
 
     &__list > li {
         &.is--current {
-            box-shadow: inset 3px 0 0 var(--lp-brand);
+            box-shadow: inset 3px 0 0 var(--ldd-brand);
             padding-left: 12px;
         }
 
@@ -435,7 +435,7 @@
             opacity: 0.75;
         }
 
-        .lp-status {
+        .ldd-status {
             margin-left: 8px;
         }
     }
@@ -524,12 +524,12 @@
 
         &:hover,
         &:focus-visible {
-            background: color-mix(in srgb, var(--lp-brand) 8%, transparent);
+            background: color-mix(in srgb, var(--ldd-brand) 8%, transparent);
         }
     }
 
     &__error {
-        color: var(--lp-err);
+        color: var(--ldd-err);
     }
 }
 
@@ -572,7 +572,7 @@
     }
 
     /* Name und Kurzzeile je einzeilig mit Ellipsis: höchstens zwei Zeilen, kein seitliches Scrollen */
-    &__card .lp-namecell {
+    &__card .ldd-namecell {
         > span:last-child {
             min-width: 0;
             max-width: 240px;
@@ -683,13 +683,13 @@
         min-width: 0;
         overflow: hidden;
 
-        .lp-chip {
+        .ldd-chip {
             flex: 0 1 auto;
             min-width: 0;
             overflow: hidden;
         }
 
-        .lp-chip__label {
+        .ldd-chip__label {
             overflow: hidden;
             text-overflow: ellipsis;
         }
@@ -768,7 +768,7 @@
         grid-template-columns: 1fr 1fr;
         gap: 0 8px;
 
-        > .lp-muted {
+        > .ldd-muted {
             grid-column: 1 / -1;
             padding-top: 30px;
         }
@@ -817,7 +817,7 @@
         border-radius: 8px;
 
         .mt-icon {
-            color: var(--lp-brand);
+            color: var(--ldd-brand);
         }
     }
 
@@ -882,18 +882,18 @@
     margin-bottom: 16px;
     padding: 12px 16px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--lp-c3) 13%, transparent);
-    box-shadow: inset 4px 0 0 var(--lp-c3);
+    background: color-mix(in srgb, var(--ldd-c3) 13%, transparent);
+    box-shadow: inset 4px 0 0 var(--ldd-c3);
 
     &.is--changed {
-        background: var(--lp-warn-bg);
-        box-shadow: inset 4px 0 0 var(--lp-warn);
+        background: var(--ldd-warn-bg);
+        box-shadow: inset 4px 0 0 var(--ldd-warn);
     }
 
     &__icon {
         flex: 0 0 auto;
         margin-top: 2px;
-        color: color-mix(in srgb, var(--lp-c3) 72%, #1c1c1c);
+        color: color-mix(in srgb, var(--ldd-c3) 72%, #1c1c1c);
     }
 
     &__main {
@@ -913,7 +913,7 @@
     }
 
     &__changed {
-        color: var(--lp-warn);
+        color: var(--ldd-warn);
     }
 
     &__links {
@@ -923,8 +923,8 @@
     }
 }
 
-.lp-header__title .lp-reorder-chip,
-.lp-header__title .lp-return-status {
+.ldd-header__title .lp-reorder-chip,
+.ldd-header__title .lp-return-status {
     margin-left: 8px;
 }
 

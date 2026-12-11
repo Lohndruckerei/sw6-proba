@@ -17,7 +17,7 @@ function storage() {
 }
 
 /**
- * Vollbild-Arbeitsplatz Datenprüfung (KONZEPT 2.6/3.6) im gemeinsamen Rahmen lp-workspace-frame (DESIGN.md 7.12).
+ * Vollbild-Arbeitsplatz Datenprüfung (KONZEPT 2.6/3.6) im gemeinsamen Rahmen ldd-workspace-frame (DESIGN.md 7.12).
  *
  * B1: Kopfleiste mit den fünf Bereichen und ihren Zählern (GET workspace/counts: Anzahl, „dringend“ =
  * Kundenservice-Fälle, Warnung bei Überfälligen), Hinweis auf Kundenservice-Fälle rechts (Admin-API 0.5, Q34),
@@ -36,7 +36,7 @@ function storage() {
  */
 export default {
     template: `
-<lp-workspace-frame
+<ldd-workspace-frame
     class="lp-workspace-page"
     route="${WORKSPACE_ROUTE}"
     icon="regular-file-text"
@@ -58,7 +58,7 @@ export default {
             :title="customerServiceHelp"
             @click="openCustomerService"
         >
-            <lp-status :state="customerService.light === 'red' ? 'err' : 'ok'" :label="customerServiceLabel" />
+            <ldd-status :state="customerService.light === 'red' ? 'err' : 'ok'" :label="customerServiceLabel" />
         </button>
     </template>
 
@@ -99,7 +99,7 @@ export default {
                 :help-text="$tc('ld-proba.workspace.autoNext.help')"
                 @update:model-value="setAutoNext"
             />
-            <span v-if="nextLoading" class="lp-muted">{{ $tc('ld-proba.workspace.autoNext.loading') }}</span>
+            <span v-if="nextLoading" class="ldd-muted">{{ $tc('ld-proba.workspace.autoNext.loading') }}</span>
         </div>
         <mt-loader v-if="fileLoading" />
         <mt-empty-state
@@ -151,7 +151,7 @@ export default {
             @open="openFile"
         />
     </template>
-</lp-workspace-frame>`,
+</ldd-workspace-frame>`,
 
     mixins: [Shopware.Mixin.getByName('notification')],
 

@@ -68,8 +68,8 @@ export default {
     />
 
     <template v-if="mode === 'exchange_decide'">
-        <p class="lp-muted">{{ exchangeLine }}</p>
-        <p v-if="artwork.exchange.note" class="lp-muted">„{{ artwork.exchange.note }}“</p>
+        <p class="ldd-muted">{{ exchangeLine }}</p>
+        <p v-if="artwork.exchange.note" class="ldd-muted">„{{ artwork.exchange.note }}“</p>
         <mt-select
             :model-value="decision"
             :label="$tc('ld-proba.action.exchange_decide.decision')"

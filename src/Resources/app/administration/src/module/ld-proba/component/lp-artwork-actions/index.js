@@ -41,12 +41,12 @@ export default {
             {{ $tc('ld-proba.action.' + action + '.button') }}
         </mt-button>
     </template>
-    <span v-if="artwork.paymentHold" class="lp-artwork-actions__hold lp-muted">
+    <span v-if="artwork.paymentHold" class="lp-artwork-actions__hold ldd-muted">
         <mt-icon name="regular-lock" size="12px" />
         {{ $tc('ld-proba.paymentHold.actionsHint') }}
         <sw-help-text :text="$tc('ld-proba.paymentHold.actionsHelp')" />
     </span>
-    <span v-else-if="!actions.length" class="lp-muted">{{ $tc('ld-proba.action.none') }}</span>
+    <span v-else-if="!actions.length" class="ldd-muted">{{ $tc('ld-proba.action.none') }}</span>
 
     <lp-message-modal
         v-if="open === 'reject' || open === 'question'"

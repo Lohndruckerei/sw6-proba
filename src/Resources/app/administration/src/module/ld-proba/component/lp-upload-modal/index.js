@@ -22,7 +22,7 @@ export default {
             <sw-help-text :text="$tc('ld-proba.upload.fileHelp')" />
         </label>
         <input :id="inputId" ref="input" type="file" :disabled="busy" @change="onFile" />
-        <p v-if="file" class="lp-muted">{{ file.name }} · {{ size(file.size) }}</p>
+        <p v-if="file" class="ldd-muted">{{ file.name }} · {{ size(file.size) }}</p>
     </div>
 
     <mt-select
@@ -54,7 +54,7 @@ export default {
 
     <div v-if="busy || progress === 100" class="lp-upload-modal__progress" role="progressbar" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
         <div class="lp-upload-modal__bar"><span :style="{ width: progress + '%' }"></span></div>
-        <span class="lp-muted">{{ stepText }}</span>
+        <span class="ldd-muted">{{ stepText }}</span>
     </div>
 
     <mt-banner v-if="error" variant="critical">{{ error }}</mt-banner>

@@ -13,7 +13,7 @@ export default {
     template: `
 <sw-modal
     class="lp-message-block-modal"
-    :class="lpDesignClass"
+    :class="lddDesignClass"
     :title="$tc(isNew ? 'ld-proba.blocks.modal.titleCreate' : 'ld-proba.blocks.modal.titleEdit')"
     variant="default"
     @modal-close="$emit('close')"
@@ -112,7 +112,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('notification')],
+    mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('notification')],
 
     emits: ['close', 'saved'],
 

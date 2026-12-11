@@ -20,7 +20,7 @@ export default {
     template: `
 <sw-modal
     class="lp-check-profile-modal"
-    :class="lpDesignClass"
+    :class="lddDesignClass"
     :title="$tc(isNew ? 'ld-proba.profiles.modal.titleCreate' : 'ld-proba.profiles.modal.titleEdit')"
     variant="large"
     @modal-close="$emit('close')"
@@ -55,7 +55,7 @@ export default {
         />
 
         <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionAssignment') }}</h3>
-        <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.assignmentDefault' : 'ld-proba.profiles.modal.assignmentIntro') }}</p>
+        <p class="ldd-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.assignmentDefault' : 'ld-proba.profiles.modal.assignmentIntro') }}</p>
         <div class="lp-check-profile-modal__row">
             <template v-for="kind in ['calculation', 'material']" :key="kind">
                 <sw-entity-single-select
@@ -96,7 +96,7 @@ export default {
         </div>
 
         <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionValues') }}</h3>
-        <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.valuesDefault' : 'ld-proba.profiles.modal.valuesIntro') }}</p>
+        <p class="ldd-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.valuesDefault' : 'ld-proba.profiles.modal.valuesIntro') }}</p>
         <div class="lp-check-profile-modal__row">
             <mt-number-field
                 v-for="field in numberFields"
@@ -129,12 +129,12 @@ export default {
             :disabled="readOnly"
             @update:value="setContourNames"
         />
-        <p class="lp-muted lp-check-profile-modal__hint">
+        <p class="ldd-muted lp-check-profile-modal__hint">
             {{ $tc('ld-proba.profiles.field.contourNamesInherited', { names: inheritedContourNames }, 0) }}
         </p>
 
         <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionItems') }}</h3>
-        <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.itemsDefault' : 'ld-proba.profiles.modal.itemsIntro') }}</p>
+        <p class="ldd-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.itemsDefault' : 'ld-proba.profiles.modal.itemsIntro') }}</p>
         <mt-banner variant="info" class="lp-check-profile-modal__items-hint">
             {{ $tc(profile.alwaysManual ? 'ld-proba.profiles.modal.itemsManualOn' : 'ld-proba.profiles.modal.itemsManualOff') }}
         </mt-banner>
@@ -146,7 +146,7 @@ export default {
         />
 
         <h3 class="lp-check-profile-modal__section">{{ $tc('ld-proba.profiles.modal.sectionRules') }}</h3>
-        <p class="lp-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.rulesDefault' : 'ld-proba.profiles.modal.rulesIntro') }}</p>
+        <p class="ldd-muted">{{ $tc(profile.isDefault ? 'ld-proba.profiles.modal.rulesDefault' : 'ld-proba.profiles.modal.rulesIntro') }}</p>
         <lp-check-profile-rules
             :value="profile.rules || null"
             :inherited="profile.isDefault ? null : (standard?.rules || null)"
@@ -176,7 +176,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('notification')],
+    mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('notification')],
 
     emits: ['close', 'saved'],
 

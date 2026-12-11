@@ -1,5 +1,5 @@
 /**
- * Stand einer Position (KONZEPT 3.3) → Darstellung in lp-status (ok/warn/err/off, DESIGN.md 3).
+ * Stand einer Position (KONZEPT 3.3) → Darstellung in ldd-status (ok/warn/err/off, DESIGN.md 3).
  * „warn“ = jemand muss etwas tun (Mitarbeiter oder Kunde), „ok“ = freigegeben bzw. übergeben, „off“ = Automatik läuft.
  */
 export const STATUS_STATE = {
@@ -18,7 +18,7 @@ export const STATUS_STATE = {
 
 export const STATUSES = Object.keys(STATUS_STATE);
 
-/** Ergebnis der Schnellprüfung (quickCheckStatus) → lp-status */
+/** Ergebnis der Schnellprüfung (quickCheckStatus) → ldd-status */
 export const CHECK_STATE = {
     ok: 'ok',
     warning: 'warn',

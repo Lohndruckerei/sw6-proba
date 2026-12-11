@@ -13,7 +13,7 @@ export default {
     <div v-if="!texts.length" class="lp-check-profile-items__empty">
         <mt-icon name="regular-check-square" size="32px" />
         <strong>{{ $tc('ld-proba.profiles.items.emptyTitle') }}</strong>
-        <span class="lp-muted">{{ $tc('ld-proba.profiles.items.emptyText') }}</span>
+        <span class="ldd-muted">{{ $tc('ld-proba.profiles.items.emptyText') }}</span>
     </div>
     <ol v-else class="lp-check-profile-items__list">
         <li
@@ -83,7 +83,7 @@ export default {
             {{ $tc('ld-proba.profiles.items.add') }}
         </mt-button>
     </div>
-    <p class="lp-muted lp-check-profile-items__count">
+    <p class="ldd-muted lp-check-profile-items__count">
         {{ $tc('ld-proba.profiles.items.count', { count: filledCount, max }, 0) }}
         <template v-if="inheritedTexts.length">
             · {{ $tc('ld-proba.profiles.items.inherited', { count: inheritedTexts.length, items: inheritedTexts.join(' · ') }, inheritedTexts.length) }}

@@ -11,30 +11,30 @@ import { AREA_NAMES, CHECK_PROFILE_ROUTE, DEFAULT_AREA, MESSAGE_BLOCK_ROUTE, WOR
  */
 export default {
     template: `
-<sw-page class="lp-index-page" :class="lpDesignClass">
+<sw-page class="lp-index-page" :class="lddDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-proba.general.mainMenuItem') }}</h2>
     </template>
     <template #smart-bar-actions>
-        <lp-design-switch />
+        <ldd-design-switch />
     </template>
     <template #content>
         <div class="lp-index-page__content">
-            <div v-if="canView" class="lp-header lp-index-page__header">
-                <div class="lp-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
-                <div class="lp-header__main">
-                    <p class="lp-header__title">{{ $tc('ld-proba.workspace.title') }}</p>
-                    <div class="lp-header__meta">
+            <div v-if="canView" class="ldd-header lp-index-page__header">
+                <div class="ldd-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
+                <div class="ldd-header__main">
+                    <p class="ldd-header__title">{{ $tc('ld-proba.workspace.title') }}</p>
+                    <div class="ldd-header__meta">
                         <span v-if="countsError" class="lp-index-page__error">{{ countsError }}</span>
                         <span v-else-if="!counts">{{ $tc('ld-proba.index.countsLoading') }}</span>
                         <span v-else>{{ dueLine }}</span>
                     </div>
                 </div>
-                <div v-if="counts" class="lp-header__stats">
+                <div v-if="counts" class="ldd-header__stats">
                     <router-link
                         v-for="area in areaStats"
                         :key="area.name"
-                        class="lp-header__stat lp-index-page__stat"
+                        class="ldd-header__stat lp-index-page__stat"
                         :class="{ 'is--warn': area.overdue > 0 }"
                         :to="{ name: workspaceRoute, params: { area: area.name } }"
                         :title="$t('ld-proba.index.openArea', { area: area.label })"
@@ -43,9 +43,9 @@ export default {
                     </router-link>
                 </div>
             </div>
-            <lp-info-card name="index" :title="$tc('ld-proba.index.infoTitle')">
+            <ldd-info-card name="index" :title="$tc('ld-proba.index.infoTitle')">
                 {{ $tc('ld-proba.index.info') }}
-            </lp-info-card>
+            </ldd-info-card>
             <mt-card :title="$tc('ld-proba.workspace.title')">
                 <p class="lp-index-page__text">{{ $tc('ld-proba.index.workspaceText') }}</p>
                 <div class="lp-index-page__buttons">
@@ -88,7 +88,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('lp-page-title')],
+    mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('ldd-page-title')],
 
     data() {
         return { counts: null, countsError: null, workspaceRoute: WORKSPACE_ROUTE };

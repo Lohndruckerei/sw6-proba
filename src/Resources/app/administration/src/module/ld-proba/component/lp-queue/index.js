@@ -27,13 +27,13 @@ export default {
             :help-text="$tc('ld-proba.queue.searchHelp')"
             @update:model-value="onTerm"
         />
-        <div class="lp-filters lp-queue__sort" role="group" :aria-label="$tc('ld-proba.queue.sortLabel')">
+        <div class="ldd-filters lp-queue__sort" role="group" :aria-label="$tc('ld-proba.queue.sortLabel')">
             <span class="lp-queue__group-label">{{ $tc('ld-proba.queue.sortLabel') }}</span>
             <button
                 v-for="sort in sorts"
                 :key="sort"
                 type="button"
-                class="lp-filter"
+                class="ldd-filter"
                 :class="{ 'is--active': activeSort === sort }"
                 :aria-pressed="activeSort === sort ? 'true' : 'false'"
                 @click="update({ sort: sort === 'urgency' ? null : sort })"
@@ -43,12 +43,12 @@ export default {
         </div>
     </div>
 
-    <div v-for="group in filterGroups" :key="group.name" class="lp-filters" role="group" :aria-label="group.label">
+    <div v-for="group in filterGroups" :key="group.name" class="ldd-filters" role="group" :aria-label="group.label">
         <span class="lp-queue__group-label">{{ group.label }}</span>
         <sw-help-text v-if="group.help" class="lp-queue__group-help" :text="group.help" />
         <button
             type="button"
-            class="lp-filter"
+            class="ldd-filter"
             :class="{ 'is--active': !query[group.name] }"
             :aria-pressed="!query[group.name] ? 'true' : 'false'"
             @click="update({ [group.name]: null })"
@@ -59,7 +59,7 @@ export default {
             v-for="value in group.values"
             :key="value"
             type="button"
-            class="lp-filter"
+            class="ldd-filter"
             :class="{ 'is--active': query[group.name] === value }"
             :aria-pressed="query[group.name] === value ? 'true' : 'false'"
             @click="update({ [group.name]: query[group.name] === value ? null : value })"
@@ -102,7 +102,7 @@ export default {
                         :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold }"
                     >
                         <td>
-                            <div class="lp-namecell">
+                            <div class="ldd-namecell">
                                 <div>
                                     <a href="#" :title="$tc('ld-proba.queue.baseNumberHelp')" @click.prevent="$emit('open', item.artworkId)">
                                         {{ item.baseNumber || $t('ld-proba.queue.orderPosition', { orderNumber: item.order.orderNumber, position: item.lineItem.position || '–' }) }}
@@ -111,7 +111,7 @@ export default {
                                     <small>{{ $t('ld-proba.queue.orderedAt', { date: formatDate(item.order.orderDate) }) }}</small>
                                 </div>
                             </div>
-                            <lp-chip
+                            <ldd-chip
                                 v-if="item.reuse && item.reuse.sourceOrderNumber"
                                 class="lp-queue__chip lp-reorder-chip"
                                 color="c3"
@@ -120,11 +120,11 @@ export default {
                                 :title="$tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.chipChangedHelp' : 'ld-proba.reorder.chipHelp')"
                             />
                             <div v-if="item.paymentHold" class="lp-queue__hold">
-                                <lp-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
-                                <span class="lp-muted">{{ holdText(item.paymentHold) }}</span>
+                                <ldd-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
+                                <span class="ldd-muted">{{ holdText(item.paymentHold) }}</span>
                             </div>
                             <div v-if="item.productionReturn" class="lp-queue__return">
-                                <lp-status state="warn" :label="$tc('ld-proba.productionReturn.chip')" :title="$tc('ld-proba.productionReturn.chipHelp')" />
+                                <ldd-status state="warn" :label="$tc('ld-proba.productionReturn.chip')" :title="$tc('ld-proba.productionReturn.chipHelp')" />
                                 <span>{{ returnText(item.productionReturn) }}</span>
                             </div>
                             <div v-if="item.reuse && area === 'freigabe'" class="lp-queue__reorder">
@@ -133,8 +133,8 @@ export default {
                         </td>
                         <td>
                             <strong>{{ item.lineItem.label }}</strong>
-                            <div class="lp-muted">{{ $t('ld-proba.workspace.file.quantity', { quantity: item.lineItem.quantity }) }}</div>
-                            <lp-chip
+                            <div class="ldd-muted">{{ $t('ld-proba.workspace.file.quantity', { quantity: item.lineItem.quantity }) }}</div>
+                            <ldd-chip
                                 v-if="item.checkOption"
                                 class="lp-queue__chip"
                                 color="c1"
@@ -145,44 +145,44 @@ export default {
                         <td>
                             <template v-if="item.currentFile">
                                 <div class="lp-queue__file">{{ item.currentFile.fileName }}</div>
-                                <div class="lp-muted">{{ $t('ld-proba.queue.version', { number: item.currentFile.versionNumber }) }}</div>
-                                <lp-status
+                                <div class="ldd-muted">{{ $t('ld-proba.queue.version', { number: item.currentFile.versionNumber }) }}</div>
+                                <ldd-status
                                     :state="checkState(item.currentFile.quickCheckStatus)"
                                     :label="$tc('ld-proba.queue.quickCheck.' + (item.currentFile.quickCheckStatus || 'not_checked'))"
                                 />
-                                <div v-if="item.checklist && item.checklist.open" class="lp-muted">
+                                <div v-if="item.checklist && item.checklist.open" class="ldd-muted">
                                     {{ checklistLine(item.checklist) }}
                                 </div>
                             </template>
-                            <span v-else class="lp-muted">
+                            <span v-else class="ldd-muted">
                                 {{ item.externalChannel
                                     ? $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + item.externalChannel) })
                                     : $tc('ld-proba.workspace.file.noVersion') }}
                             </span>
                         </td>
                         <td>
-                            <lp-status :state="statusState(item.status)" :label="$tc('ld-proba.status.' + item.status)" />
+                            <ldd-status :state="statusState(item.status)" :label="$tc('ld-proba.status.' + item.status)" />
                             <div v-if="item.nextAction" class="lp-queue__next">{{ item.nextAction }}</div>
-                            <lp-chip
+                            <ldd-chip
                                 v-if="item.customerService"
                                 class="lp-queue__chip"
                                 color="c2"
                                 icon="regular-users"
                                 :label="serviceLine(item.customerService)"
                             />
-                            <div v-else-if="item.reminderCount" class="lp-muted">
+                            <div v-else-if="item.reminderCount" class="ldd-muted">
                                 {{ $tc('ld-proba.queue.reminders', item.reminderCount, { count: item.reminderCount }) }}
                             </div>
                         </td>
                         <td class="lp-queue__due">
                             <div v-if="item.dueDate">{{ formatDate(item.dueDate) }}</div>
-                            <div v-else class="lp-muted">{{ $tc('ld-proba.queue.noDue') }}</div>
-                            <lp-status
+                            <div v-else class="ldd-muted">{{ $tc('ld-proba.queue.noDue') }}</div>
+                            <ldd-status
                                 v-if="item.urgency === 'overdue' || item.urgency === 'today'"
                                 :state="item.urgency === 'overdue' ? 'err' : 'warn'"
                                 :label="$tc('ld-proba.queue.urgency.' + item.urgency)"
                             />
-                            <div class="lp-muted">{{ waitingLine(item.waitingSince) }}</div>
+                            <div class="ldd-muted">{{ waitingLine(item.waitingSince) }}</div>
                         </td>
                         <td class="lp-queue__actions">
                             <mt-button
@@ -214,7 +214,7 @@ export default {
             <mt-button variant="secondary" size="small" :disabled="page <= 1" @click="update({ page: page - 1 > 1 ? String(page - 1) : null })">
                 {{ $tc('ld-proba.queue.previous') }}
             </mt-button>
-            <span class="lp-muted">{{ $t('ld-proba.queue.pageOf', { page, pages, total }) }}</span>
+            <span class="ldd-muted">{{ $t('ld-proba.queue.pageOf', { page, pages, total }) }}</span>
             <mt-button variant="secondary" size="small" :disabled="page >= pages" @click="update({ page: String(page + 1) })">
                 {{ $tc('ld-proba.queue.next') }}
             </mt-button>

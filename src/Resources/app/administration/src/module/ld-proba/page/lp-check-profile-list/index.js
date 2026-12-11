@@ -14,7 +14,7 @@ const LIMIT = 25;
  */
 export default {
     template: `
-<sw-page class="lp-check-profile-list" :class="lpDesignClass">
+<sw-page class="lp-check-profile-list" :class="lddDesignClass">
     <template #search-bar>
         <sw-search-bar
             initial-search-type="ld_proba_check_profile"
@@ -25,11 +25,11 @@ export default {
     </template>
 
     <template #smart-bar-header>
-        <h2>{{ $tc('ld-proba.profiles.title') }} <span v-if="counts.all !== null" class="lp-muted">({{ counts.all }})</span></h2>
+        <h2>{{ $tc('ld-proba.profiles.title') }} <span v-if="counts.all !== null" class="ldd-muted">({{ counts.all }})</span></h2>
     </template>
 
     <template #smart-bar-actions>
-        <lp-design-switch />
+        <ldd-design-switch />
         <mt-button
             v-tooltip.bottom="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canEdit, showOnDisabledElements: true }"
             variant="primary"
@@ -43,16 +43,16 @@ export default {
 
     <template #content>
         <div class="lp-check-profile-list__content">
-            <lp-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
+            <ldd-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
                 {{ $tc('ld-proba.profiles.info') }}
-            </lp-info-card>
+            </ldd-info-card>
 
-            <div class="lp-filters" role="group" :aria-label="$tc('ld-proba.profiles.filterLabel')">
+            <div class="ldd-filters" role="group" :aria-label="$tc('ld-proba.profiles.filterLabel')">
                 <button
                     v-for="item in filterItems"
                     :key="item.name"
                     type="button"
-                    class="lp-filter"
+                    class="ldd-filter"
                     :class="{ 'is--active': filter === item.name }"
                     :aria-pressed="filter === item.name ? 'true' : 'false'"
                     @click="setFilter(item.name)"
@@ -79,8 +79,8 @@ export default {
                     @page-change="onPageChange"
                 >
                     <template #column-name="{ item }">
-                        <div class="lp-namecell lp-check-profile-list__name">
-                            <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-check-square" size="16px" /></span>
+                        <div class="ldd-namecell lp-check-profile-list__name">
+                            <span class="ldd-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-check-square" size="16px" /></span>
                             <span>
                                 <a href="#" :title="item.name" @click.prevent="openEdit(item)">{{ item.name }}</a>
                                 <small v-if="item.isDefault">{{ $tc('ld-proba.profiles.defaultLabel') }}</small>
@@ -89,22 +89,22 @@ export default {
                         </div>
                     </template>
                     <template #column-assignment="{ item }">
-                        <span v-if="item.isDefault" class="lp-muted">{{ $tc('ld-proba.profiles.assignment.all') }}</span>
+                        <span v-if="item.isDefault" class="ldd-muted">{{ $tc('ld-proba.profiles.assignment.all') }}</span>
                         <div v-else class="lp-check-profile-list__assignment">
-                            <lp-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" :title="nameOf('calculation', item.calculationId)" />
-                            <lp-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" :title="nameOf('material', item.materialId)" />
-                            <lp-chip v-if="item.checkOption" color="c3" icon="regular-check-circle" :label="$tc('ld-proba.queue.checkOption.' + item.checkOption)" />
-                            <lp-status v-if="!item.calculationId && !item.materialId && !item.checkOption" state="warn" :label="$tc('ld-proba.profiles.assignment.none')" />
+                            <ldd-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" :title="nameOf('calculation', item.calculationId)" />
+                            <ldd-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" :title="nameOf('material', item.materialId)" />
+                            <ldd-chip v-if="item.checkOption" color="c3" icon="regular-check-circle" :label="$tc('ld-proba.queue.checkOption.' + item.checkOption)" />
+                            <ldd-status v-if="!item.calculationId && !item.materialId && !item.checkOption" state="warn" :label="$tc('ld-proba.profiles.assignment.none')" />
                         </div>
                     </template>
                     <template #column-values="{ item }">
                         <div class="lp-check-profile-list__valuescell">
                             <span class="lp-check-profile-list__values" :title="valuesLine(item)">{{ valuesLine(item) }}</span>
-                            <lp-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
+                            <ldd-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
                         </div>
                     </template>
                     <template #column-active="{ item }">
-                        <lp-status
+                        <ldd-status
                             :state="item.active === false ? 'off' : 'ok'"
                             :label="$tc(item.active === false ? 'ld-proba.profiles.status.inactive' : 'ld-proba.profiles.status.active')"
                         />
@@ -194,7 +194,7 @@ export default {
 
     inject: ['acl'],
 
-    mixins: [Shopware.Mixin.getByName('lp-design'), Shopware.Mixin.getByName('notification'), Shopware.Mixin.getByName('lp-page-title')],
+    mixins: [Shopware.Mixin.getByName('ldd-design'), Shopware.Mixin.getByName('notification'), Shopware.Mixin.getByName('ldd-page-title')],
 
     data() {
         return {
