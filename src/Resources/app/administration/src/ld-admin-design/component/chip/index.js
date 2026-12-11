@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 1.8.2 (b43b1cc) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.0.0 (0668499) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { CHIP_COLORS } from '../../constants';
 
 /**
@@ -10,17 +10,17 @@ import { CHIP_COLORS } from '../../constants';
 export default {
     template: `
 <span
-    class="lp-chip"
-    :style="{ '--lp-t': 'var(--lp-' + color + ')' }"
+    class="ldd-chip"
+    :style="{ '--ldd-t': 'var(--ldd-' + color + ')' }"
     :title="title"
 >
     <mt-icon
         v-if="icon"
-        class="lp-chip__icon"
+        class="ldd-chip__icon"
         :name="icon"
         size="12px"
     />
-    <span class="lp-chip__label">{{ label }}</span>
+    <span class="ldd-chip__label">{{ label }}</span>
 </span>`,
 
     props: {
