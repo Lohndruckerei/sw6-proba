@@ -142,9 +142,10 @@
                 "takeover": "Übernahme offener Daten"
             },
             "urgency": {
+                "due": "Heute fällig",
                 "customer_service": "Kundenservice",
                 "overdue": "Überfällig",
-                "today": "Heute fällig"
+                "today": "Nur heute"
             },
             "loadError": "Die Liste konnte nicht geladen werden: {detail}",
             "column": {
@@ -212,6 +213,7 @@
             },
             "remindersStopped": "Nach {count} Erinnerungen an den Kundenservice übergeben ({date}). Proba erinnert nicht mehr automatisch.",
             "previewTitle": "Vorschau · Version {number}: {name}",
+            "orderPanel": "Auftrag (Ordo)",
             "previewTitleEmpty": "Vorschau",
             "noVersionText": "Für diese Position ist noch keine Datei da. Sie erscheint hier, sobald der Kunde hochlädt oder ein Mitarbeiter eine Datei zuordnet.",
             "preview": {

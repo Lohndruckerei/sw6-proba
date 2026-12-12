@@ -46,6 +46,7 @@ export default {
     :heading="$tc('ld-proba.workspace.areas.' + activeArea + '.title')"
     :info="$tc('ld-proba.workspace.areas.' + activeArea + '.info')"
     :file-title="fileId ? fileTitle : null"
+    :side-title="$tc('ld-proba.file.orderPanel')"
     :back-label="$t('ld-proba.workspace.backToArea', { area: $tc('ld-proba.workspace.areas.' + activeArea + '.title') })"
     @select="selectArea"
     @close-file="closeFile"
@@ -151,6 +152,9 @@ export default {
             @open="openFile"
         />
     </template>
+    <template v-if="hasOrderPanel" #side>
+        <component :is="'lo-order-panel'" :order-id="artwork.order.id" :line-item-id="artwork.lineItem.id" />
+    </template>
 </ldd-workspace-frame>`,
 
     mixins: [Shopware.Mixin.getByName('notification')],
@@ -184,6 +188,16 @@ export default {
     },
 
     computed: {
+        /** A3 (Bedienung Runde 2, DESIGN 7.17): Seitenleiste „Auftrag“ aus Ordo, nur wenn Ordo sie registriert hat */
+        hasOrderPanel() {
+            try {
+                return !!(this.fileId && this.artwork && this.artwork.order && this.artwork.order.id
+                    && Shopware.Component.getComponentRegistry().has('lo-order-panel'));
+            } catch (error) {
+                return false;
+            }
+        },
+
         activeArea() {
             return AREA_NAMES.includes(this.area) ? this.area : DEFAULT_AREA;
         },
@@ -414,12 +428,12 @@ export default {
             this.nextLoading = true;
             try {
                 let query = this.listQuery;
-                let result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query));
+                let result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query, { dueDefault: true }));
                 let nextId = nextArtworkId(result.items, currentId, this.queueIds);
                 if (!nextId && pageOf(query) > 1) {
                     query = { ...query };
                     delete query.page;
-                    result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query));
+                    result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query, { dueDefault: true }));
                     nextId = nextArtworkId(result.items, currentId, this.queueIds);
                 }
                 if (this.fileId !== currentId) {

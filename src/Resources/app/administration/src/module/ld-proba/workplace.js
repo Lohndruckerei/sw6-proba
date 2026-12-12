@@ -1,4 +1,4 @@
-import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES } from './constants';
+import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES, URGENCY_ALL, URGENCY_DUE, DUE_URGENCIES } from './constants';
 
 /**
  * Reine Hilfen des Arbeitsplatzes ohne Shopware (getestet in tests/Admin/workplace.test.mjs):
@@ -16,8 +16,23 @@ export function pageOf(query = {}) {
     return Math.max(1, parseInt(query.page || '1', 10) || 1);
 }
 
+/**
+ * Dringlichkeitsfilter der Warteschlange (B4, 2026-12-12): ohne Angabe in der Adresse gilt „Heute fällig“ (`due`:
+ * Kundenservice, überfällig und heute fällig), `all` zeigt alles. Nur mit `dueDefault` (Warteschlange, nicht Archiv).
+ */
+export function effectiveUrgency(area, query = {}, dueDefault = false) {
+    if (query.urgency === URGENCY_ALL) {
+        return null;
+    }
+    if (query.urgency === URGENCY_DUE || (dueDefault && area !== 'archiv' && !URGENCIES.includes(query.urgency))) {
+        return URGENCY_DUE;
+    }
+
+    return URGENCIES.includes(query.urgency) ? query.urgency : null;
+}
+
 /** Body für POST workspace/{area} aus dem Zustand der Adresse (status, option, urgency, paymentHold, term, sort, page) */
-export function listRequest(area, query = {}) {
+export function listRequest(area, query = {}, { dueDefault = false } = {}) {
     const filter = {};
     if (query.status && (AREA_STATUSES[area] || []).includes(query.status)) {
         filter.status = [query.status];
@@ -25,8 +40,11 @@ export function listRequest(area, query = {}) {
     if (CHECK_OPTIONS.includes(query.option)) {
         filter.checkOption = [query.option];
     }
-    if (URGENCIES.includes(query.urgency)) {
-        filter.urgency = [query.urgency];
+    const urgency = effectiveUrgency(area, query, dueDefault);
+    if (urgency === URGENCY_DUE) {
+        filter.urgency = DUE_URGENCIES;
+    } else if (urgency) {
+        filter.urgency = [urgency];
     }
     if (PAYMENT_HOLD_AREAS.includes(area) && PAYMENT_HOLD_VALUES.includes(query.paymentHold)) {
         filter.paymentHold = query.paymentHold === 'yes';

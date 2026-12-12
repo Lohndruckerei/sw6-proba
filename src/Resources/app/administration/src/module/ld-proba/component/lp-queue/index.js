@@ -1,6 +1,6 @@
 import { apiError, probaApi } from '../../api';
 import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES } from '../../constants';
-import { activeSort, listRequest, pageOf } from '../../workplace';
+import { activeSort, effectiveUrgency, listRequest, pageOf } from '../../workplace';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 
 /**
@@ -49,9 +49,9 @@ export default {
         <button
             type="button"
             class="ldd-filter"
-            :class="{ 'is--active': !query[group.name] }"
-            :aria-pressed="!query[group.name] ? 'true' : 'false'"
-            @click="update({ [group.name]: null })"
+            :class="{ 'is--active': isAll(group.name) }"
+            :aria-pressed="isAll(group.name) ? 'true' : 'false'"
+            @click="update({ [group.name]: group.name === 'urgency' ? 'all' : null })"
         >
             {{ $tc('ld-proba.queue.all') }}
         </button>
@@ -60,9 +60,9 @@ export default {
             :key="value"
             type="button"
             class="ldd-filter"
-            :class="{ 'is--active': query[group.name] === value }"
-            :aria-pressed="query[group.name] === value ? 'true' : 'false'"
-            @click="update({ [group.name]: query[group.name] === value ? null : value })"
+            :class="{ 'is--active': activeValue(group.name) === value }"
+            :aria-pressed="activeValue(group.name) === value ? 'true' : 'false'"
+            @click="update({ [group.name]: activeValue(group.name) === value ? (group.name === 'urgency' ? 'all' : null) : (group.name === 'urgency' && value === 'due' ? null : value) })"
         >
             {{ $tc(group.snippet + value) }}
             <b v-if="group.counts && group.counts[value]">{{ group.counts[value] }}</b>
@@ -281,9 +281,9 @@ export default {
                 groups.push({ name: 'status', label: this.$tc('ld-proba.queue.filter.status'), values: statuses, snippet: 'ld-proba.status.' });
             }
             groups.push({ name: 'option', label: this.$tc('ld-proba.queue.filter.option'), values: CHECK_OPTIONS, snippet: 'ld-proba.queue.checkOption.' });
-            const urgencies = this.customerService || this.query.urgency === 'customer_service'
+            const urgencies = ['due'].concat(this.customerService || this.query.urgency === 'customer_service'
                 ? URGENCIES
-                : URGENCIES.filter((value) => value !== 'customer_service');
+                : URGENCIES.filter((value) => value !== 'customer_service'));
             groups.push({ name: 'urgency', label: this.$tc('ld-proba.queue.filter.urgency'), values: urgencies, snippet: 'ld-proba.queue.urgency.' });
             if (this.paymentHoldFilter) {
                 groups.push({
@@ -309,8 +309,13 @@ export default {
         },
 
         filtered() {
-            return !!(this.query.status || this.query.option || this.query.urgency || this.query.term
+            return !!(this.query.status || this.query.option || this.effectiveUrgency || this.query.term
                 || (this.paymentHoldFilter && this.query.paymentHold));
+        },
+
+        /** B4: gültige Dringlichkeit (Vorgabe „Heute fällig“ außer im Archiv) */
+        effectiveUrgency() {
+            return effectiveUrgency(this.area, this.query, true);
         },
 
         /** Archiv nur mit Suchbegriff oder Filter (Admin-API: „nur mit Suchbegriff oder Filter sinnvoll“) */
@@ -320,7 +325,7 @@ export default {
 
         /** Gleiche Anfrage wie „Automatisch weiter“ (workplace.js), damit die nächste Akte aus genau dieser Liste kommt */
         request() {
-            return listRequest(this.area, this.query);
+            return listRequest(this.area, this.query, { dueDefault: true });
         },
     },
 
@@ -425,6 +430,15 @@ export default {
                     this.update({ term: term || null });
                 }
             }, 400);
+        },
+
+        /** Gewählter Wert einer Filtergruppe; bei der Dringlichkeit gilt ohne Angabe „Heute fällig“ */
+        activeValue(name) {
+            return name === 'urgency' ? this.effectiveUrgency : this.query[name];
+        },
+
+        isAll(name) {
+            return name === 'urgency' ? !this.effectiveUrgency : !this.query[name];
         },
 
         statusState(status) {

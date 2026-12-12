@@ -142,9 +142,10 @@
                 "takeover": "Open file takeover"
             },
             "urgency": {
+                "due": "Due today",
                 "customer_service": "Customer service",
                 "overdue": "Overdue",
-                "today": "Due today"
+                "today": "Today only"
             },
             "loadError": "The list could not be loaded: {detail}",
             "column": {
@@ -212,6 +213,7 @@
             },
             "remindersStopped": "Passed to customer service after {count} reminders ({date}). Proba no longer reminds automatically.",
             "previewTitle": "Preview · version {number}: {name}",
+            "orderPanel": "Order (Ordo)",
             "previewTitleEmpty": "Preview",
             "noVersionText": "No file yet for this item. It appears here as soon as the customer uploads or staff assign a file.",
             "preview": {

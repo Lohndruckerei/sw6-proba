@@ -42,6 +42,11 @@ export const CHECK_OPTIONS = ['none', 'check', 'takeover'];
 /** Dringlichkeit (Admin-API 0.5): Kundenservice-Fälle ganz oben */
 export const URGENCIES = ['customer_service', 'overdue', 'today'];
 
+/** B4: Standardfilter „Heute fällig“ (Sammelwert) und „Alle“; `due` umfasst Kundenservice, überfällig, heute */
+export const URGENCY_DUE = 'due';
+export const URGENCY_ALL = 'all';
+export const DUE_URGENCIES = ['customer_service', 'overdue', 'today'];
+
 /** Sortierung der Liste; Vorgabe urgency */
 export const SORTS = ['urgency', 'orderDate', 'waitingSince'];
 

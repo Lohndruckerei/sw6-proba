@@ -2,7 +2,7 @@
   "errors": [
     {
       "code": "PROBA__VERSION_OUTDATED",
-      "detail": "Inzwischen gibt es eine neuere Version der Druckdaten. Bitte prüfen Sie die aktuelle Version.",
+      "detail": "Inzwischen gibt es eine neuere Version der Druckdaten. Bitte prüfe die aktuelle Version.",
       "meta": {
         "versionId": "0190b1c2d3e4f5061728394a5b6c7e01",
         "currentVersionId": "0190b1c2d3e4f5061728394a5b6c7e02",

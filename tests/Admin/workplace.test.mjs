@@ -21,6 +21,15 @@ test('listRequest: Filter nur mit gültigen Werten, Status nur im eigenen Bereic
     assert.deepEqual(W.listRequest('pruefung', { paymentHold: 'yes' }).filter, {});
 });
 
+test('B4: Warteschlange öffnet mit „Heute fällig“, „Alle“ hebt es auf, Archiv ohne Vorgabe', () => {
+    const due = ['customer_service', 'overdue', 'today'];
+    assert.deepEqual(W.listRequest('pruefung', {}, { dueDefault: true }).filter, { urgency: due });
+    assert.deepEqual(W.listRequest('pruefung', { urgency: 'all' }, { dueDefault: true }).filter, {});
+    assert.deepEqual(W.listRequest('pruefung', { urgency: 'overdue' }, { dueDefault: true }).filter, { urgency: ['overdue'] });
+    assert.deepEqual(W.listRequest('archiv', {}, { dueDefault: true }).filter, {});
+    assert.deepEqual(W.listRequest('pruefung', { urgency: 'due' }).filter, { urgency: due });
+});
+
 test('P1: nächste Akte ist die, die in der alten Liste dahinter stand und noch offen ist', () => {
     const items = [{ artworkId: 'a' }, { artworkId: 'c' }, { artworkId: 'd' }];
     // b wurde freigegeben und ist aus der Liste verschwunden → c
