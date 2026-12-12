@@ -1,7 +1,7 @@
 import './acl';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
 import { probaApi } from './api';
-import { WORKSPACE_ROUTE, FILE_ROUTE, JUMP_ROUTE } from './constants';
+import { AREAS, WORKSPACE_ROUTE, FILE_ROUTE, JUMP_ROUTE } from './constants';
 
 Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
 Shopware.Component.register('lp-file-preview', () => import('./component/lp-file-preview'));
@@ -90,10 +90,35 @@ registerWorkspace({
     icon: 'regular-file-text',
     adminRoute: 'ld.proba.index',
     order: 20,
-    // Zähler in der Leiste „Arbeitsplätze“ (Vorlage 2.2.0): Dateien zu prüfen, warn bei Überfälligem; eine leichte Abfrage
-    count: async () => {
-        const area = (await probaApi.counts())?.areas?.pruefung || {};
+    // Einträge der linken Leiste (Vorlage 3.0.0): die früheren Reiter
+    entries: AREAS.map(({ name, icon }) => ({ name, icon, label: `ld-proba.workspace.areas.${name}.title` })),
+    // Zähler und Warnton aller Einträge in EINER leichten Abfrage (workspace/counts); das Archiv zählt nicht
+    counts: async () => {
+        const areas = (await probaApi.counts())?.areas || {};
 
-        return { count: area.total || 0, warn: (area.overdue || 0) > 0 };
+        return Object.fromEntries(AREAS.filter(({ name }) => name !== 'archiv').map(({ name }) => {
+            const area = areas[name] || {};
+
+            return [name, { count: area.total || 0, warn: (area.overdue || 0) > 0 || (area.paymentHold || 0) > 0 }];
+        }));
+    },
+    // Hinweise für Streifen und Glocke; ohne Zahlen im Text, damit der Streifen nicht ständig zurückkehrt
+    notices: async () => {
+        const areas = (await probaApi.counts())?.areas || {};
+        const text = (key) => {
+            const root = Shopware.Application.getApplicationRoot?.();
+            const tc = root?.$tc || root?.config?.globalProperties?.$tc;
+
+            return tc ? tc.call(root, key) : key;
+        };
+        const notices = [];
+        if ((areas.pruefung?.overdue || 0) > 0) {
+            notices.push({ key: 'proba.overdue.pruefung', level: 'warn', text: text('ld-proba.workspace.notice.overdueCheck'), to: { name: WORKSPACE_ROUTE, params: { area: 'pruefung' }, query: { urgency: 'overdue' } } });
+        }
+        if ((areas.freigabe?.overdue || 0) > 0) {
+            notices.push({ key: 'proba.overdue.freigabe', level: 'warn', text: text('ld-proba.workspace.notice.overdueApproval'), to: { name: WORKSPACE_ROUTE, params: { area: 'freigabe' }, query: { urgency: 'overdue' } } });
+        }
+
+        return notices;
     },
 });

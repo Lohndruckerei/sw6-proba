@@ -20,6 +20,10 @@
             "title": "Datenprüfung",
             "backToArea": "Zurück zu {area}",
             "urgentLabel": "Kundenservice",
+            "notice": {
+                "overdueCheck": "Überfällige Prüfungen",
+                "overdueApproval": "Freigaben liegen zu lange beim Kunden"
+            },
             "overdueWarn": "{count} Position überfällig | {count} Positionen überfällig",
             "loadError": "Der Stand konnte nicht geladen werden: {detail}",
             "unknownError": "Unbekannter Fehler – bitte die Seite neu laden.",

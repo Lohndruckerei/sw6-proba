@@ -19,14 +19,6 @@ export default {
     template: `
 <div class="lp-queue">
     <div class="lp-queue__tools">
-        <mt-text-field
-            class="lp-queue__search"
-            :model-value="termInput"
-            :label="$tc('ld-proba.queue.search')"
-            :placeholder="$tc('ld-proba.queue.searchPlaceholder')"
-            :help-text="$tc('ld-proba.queue.searchHelp')"
-            @update:model-value="onTerm"
-        />
         <div class="ldd-filters lp-queue__sort" role="group" :aria-label="$tc('ld-proba.queue.sortLabel')">
             <span class="lp-queue__group-label">{{ $tc('ld-proba.queue.sortLabel') }}</span>
             <button
@@ -242,8 +234,6 @@ export default {
             total: 0,
             loading: false,
             error: null,
-            termInput: this.query.term || '',
-            termTimer: null,
             requestId: 0,
         };
     },
@@ -343,19 +333,10 @@ export default {
         refreshKey() {
             this.load();
         },
-        'query.term'(value) {
-            if ((value || '') !== this.termInput.trim()) {
-                this.termInput = value || '';
-            }
-        },
     },
 
     created() {
         this.load();
-    },
-
-    beforeUnmount() {
-        window.clearTimeout(this.termTimer);
     },
 
     methods: {
@@ -419,17 +400,6 @@ export default {
                 }
             });
             this.$emit('update-query', next);
-        },
-
-        onTerm(value) {
-            this.termInput = value || '';
-            window.clearTimeout(this.termTimer);
-            this.termTimer = window.setTimeout(() => {
-                const term = this.termInput.trim().slice(0, 100);
-                if (term !== (this.query.term || '')) {
-                    this.update({ term: term || null });
-                }
-            }, 400);
         },
 
         /** Gewählter Wert einer Filtergruppe; bei der Dringlichkeit gilt ohne Angabe „Heute fällig“ */
