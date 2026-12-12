@@ -1,4 +1,4 @@
-import{a as l,i as o,p as n}from"./api-Cezh_RAZ.js";const d=["release","resend","exchange_decide"],p={template:`
+import{b as l,k as o,p as n}from"./ld-proba-8a1iCYCO.js";const d=["release","resend","exchange_decide"],p={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 
@@ -52,8 +52,8 @@ import{a as l,i as o,p as n}from"./api-Cezh_RAZ.js";const d=["release","resend",
     />
 
     <template v-if="mode === 'exchange_decide'">
-        <p class="lp-muted">{{ exchangeLine }}</p>
-        <p v-if="artwork.exchange.note" class="lp-muted">„{{ artwork.exchange.note }}“</p>
+        <p class="ldd-muted">{{ exchangeLine }}</p>
+        <p v-if="artwork.exchange.note" class="ldd-muted">„{{ artwork.exchange.note }}“</p>
         <mt-select
             :model-value="decision"
             :label="$tc('ld-proba.action.exchange_decide.decision')"

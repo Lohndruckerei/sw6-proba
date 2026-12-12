@@ -1,12 +1,12 @@
-import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,h as v,b,c as w,d as g,e as $}from"./status-BAxXEUvo.js";import{f as _,g as y}from"./ld-proba-bPq44ZYg.js";const u={ok:"ok",warning:"warn",error:"err",not_checked:"off"},S={queued:"off",done:null,failed:"err",skipped:"off"},A={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},N={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},H={template:`
+import{h as m,j as f,g as p,b as o,p as h,k}from"./ld-proba-8a1iCYCO.js";import{C as v,S as b,h as w,b as g,c as $,d as _,f as y}from"./status-DtOxw24q.js";const u={ok:"ok",warning:"warn",error:"err",not_checked:"off"},S={queued:"off",done:null,failed:"err",skipped:"off"},A={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},N={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},O={template:`
 <div class="lp-artwork-file">
-    <div class="lp-header">
-        <div class="lp-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
-        <div class="lp-header__main">
-            <p class="lp-header__title">
+    <div class="ldd-header">
+        <div class="ldd-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
+        <div class="ldd-header__main">
+            <p class="ldd-header__title">
                 {{ artwork.lineItem.label }}
-                <lp-status :state="statusState(artwork.status)" :label="$tc('ld-proba.status.' + artwork.status)" />
-                <lp-chip
+                <ldd-status :state="statusState(artwork.status)" :label="$tc('ld-proba.status.' + artwork.status)" />
+                <ldd-chip
                     v-if="reorderNumber"
                     class="lp-reorder-chip"
                     color="c3"
@@ -14,14 +14,14 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                     :label="$t('ld-proba.reorder.chip', { orderNumber: reorderNumber })"
                     :title="$tc('ld-proba.reorder.chipHelp')"
                 />
-                <lp-status
+                <ldd-status
                     v-if="artwork.paymentHold"
                     class="lp-return-status"
                     state="warn"
                     :label="$tc('ld-proba.paymentHold.chip')"
                     :title="$tc('ld-proba.paymentHold.chipHelp')"
                 />
-                <lp-status
+                <ldd-status
                     v-if="returnOpen"
                     class="lp-return-status"
                     state="warn"
@@ -29,7 +29,7 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                     :title="$tc('ld-proba.productionReturn.chipHelp')"
                 />
             </p>
-            <div class="lp-header__meta">
+            <div class="ldd-header__meta">
                 <span v-if="artwork.baseNumber" class="lp-artwork-file__base" :title="$tc('ld-proba.file.baseNumberHelp')">
                     {{ $t('ld-proba.file.baseNumber', { number: artwork.baseNumber }) }}
                 </span>
@@ -44,19 +44,19 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
             </div>
         </div>
         <div class="lp-artwork-file__head-side">
-        <div class="lp-header__stats">
-            <div class="lp-header__stat"><span>{{ $tc('ld-proba.file.stat.version') }}</span><b>{{ currentFile ? currentFile.versionNumber : '–' }}</b></div>
-            <div class="lp-header__stat" :class="{ 'is--warn': summary.open }">
+        <div class="ldd-header__stats">
+            <div class="ldd-header__stat"><span>{{ $tc('ld-proba.file.stat.version') }}</span><b>{{ currentFile ? currentFile.versionNumber : '–' }}</b></div>
+            <div class="ldd-header__stat" :class="{ 'is--warn': summary.open }">
                 <span>{{ $tc('ld-proba.file.stat.open') }}</span><b>{{ summary.open || 0 }}</b>
             </div>
-            <div class="lp-header__stat" :class="{ 'is--warn': summary.errors }">
+            <div class="ldd-header__stat" :class="{ 'is--warn': summary.errors }">
                 <span>{{ $tc('ld-proba.file.stat.errors') }}</span><b>{{ summary.errors || 0 }}</b>
             </div>
-            <div class="lp-header__stat" :class="{ 'is--warn': dueWarn }">
+            <div class="ldd-header__stat" :class="{ 'is--warn': dueWarn }">
                 <span>{{ $tc('ld-proba.file.stat.due') }}</span><b>{{ artwork.dueDate ? date(artwork.dueDate) : '–' }}</b>
             </div>
         </div>
-        <lp-workplace-jump
+        <ldd-workplace-jump
             :order-id="artwork.order.id"
             :order-number="artwork.order.orderNumber"
             :line-item-id="artwork.lineItem.id"
@@ -71,7 +71,7 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
             <p class="lp-reorder-card__title">{{ holdLine }}</p>
             <p v-if="artwork.paymentHold.reason">{{ $t('ld-proba.paymentHold.reason', { reason: artwork.paymentHold.reason }) }}</p>
             <p>{{ $tc('ld-proba.paymentHold.text') }}</p>
-            <p class="lp-muted">{{ $tc('ld-proba.paymentHold.release') }}</p>
+            <p class="ldd-muted">{{ $tc('ld-proba.paymentHold.release') }}</p>
         </div>
     </div>
 
@@ -80,9 +80,9 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
         <div class="lp-reorder-card__main">
             <p class="lp-reorder-card__title">{{ returnLine }}</p>
             <p v-if="artwork.productionReturn.reason">{{ artwork.productionReturn.reason }}</p>
-            <p class="lp-muted">{{ returnMeta }}</p>
+            <p class="ldd-muted">{{ returnMeta }}</p>
             <p v-if="returnOpen" class="lp-reorder-card__changed">{{ $tc('ld-proba.productionReturn.todo') }}</p>
-            <p v-else class="lp-muted">{{ $tc('ld-proba.productionReturn.done') }}</p>
+            <p v-else class="ldd-muted">{{ $tc('ld-proba.productionReturn.done') }}</p>
         </div>
     </div>
 
@@ -94,8 +94,8 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                 <strong>{{ $t('ld-proba.reorder.changed', { fields: changedFields }) }}</strong>
                 {{ $tc('ld-proba.reorder.pleaseReview') }}
             </p>
-            <p v-else class="lp-muted">{{ $tc('ld-proba.reorder.sameTarget') }}</p>
-            <p class="lp-muted">{{ $t('ld-proba.reorder.reusedAt', { date: dateTime(artwork.reuse.reusedAt) }) }} · {{ $tc('ld-proba.reorder.handoverHint') }}</p>
+            <p v-else class="ldd-muted">{{ $tc('ld-proba.reorder.sameTarget') }}</p>
+            <p class="ldd-muted">{{ $t('ld-proba.reorder.reusedAt', { date: dateTime(artwork.reuse.reusedAt) }) }} · {{ $tc('ld-proba.reorder.handoverHint') }}</p>
             <div class="lp-reorder-card__links">
                 <router-link :to="sourceSearch(artwork.reuse.sourceOrderNumber)" :title="$tc('ld-proba.reorder.openSourceHelp')">
                     {{ $tc('ld-proba.reorder.openSource') }}
@@ -166,26 +166,26 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                 </dl>
                 <div v-if="currentFile && currentFile.distribution && currentFile.distribution.length" class="lp-artwork-file__sub">
                     <strong>{{ $tc('ld-proba.file.distribution') }}</strong>
-                    <span v-for="part in currentFile.distribution" :key="part.page" class="lp-muted">
+                    <span v-for="part in currentFile.distribution" :key="part.page" class="ldd-muted">
                         · {{ $t('ld-proba.file.distributionPart', { page: part.page, quantity: part.quantity }) }}
                     </span>
                 </div>
                 <div v-if="currentFile && currentFile.answers && currentFile.answers.length" class="lp-artwork-file__sub">
                     <strong>{{ $tc('ld-proba.file.answers') }}</strong>
-                    <span v-for="answer in currentFile.answers" :key="answer.key" class="lp-muted"> · {{ answerLine(answer) }}</span>
+                    <span v-for="answer in currentFile.answers" :key="answer.key" class="ldd-muted"> · {{ answerLine(answer) }}</span>
                 </div>
             </mt-card>
 
             <mt-card v-if="currentFile" :title="$tc('ld-proba.file.checkTitle')">
                 <h4 class="lp-artwork-file__h">
                     {{ $tc('ld-proba.file.quickCheck') }}
-                    <lp-status :state="summaryState(currentFile.quickCheck.status)" :label="$tc('ld-proba.queue.quickCheck.' + currentFile.quickCheck.status)" />
+                    <ldd-status :state="summaryState(currentFile.quickCheck.status)" :label="$tc('ld-proba.queue.quickCheck.' + currentFile.quickCheck.status)" />
                 </h4>
                 <ul class="lp-artwork-file__results">
                     <li v-for="result in currentFile.quickCheck.results" :key="'q' + result.key">
-                        <lp-status :state="resultState(result.status)" :label="$tc('ld-proba.file.result.' + result.status)" />
+                        <ldd-status :state="resultState(result.status)" :label="$tc('ld-proba.file.result.' + result.status)" />
                         <span>{{ result.message }}</span>
-                        <span v-if="result.customerApproval" class="lp-muted"> · {{ $tc('ld-proba.file.customerApproval') }}</span>
+                        <span v-if="result.customerApproval" class="ldd-muted"> · {{ $tc('ld-proba.file.customerApproval') }}</span>
                     </li>
                 </ul>
                 <dl class="lp-artwork-file__facts lp-artwork-file__facts--small">
@@ -201,37 +201,37 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
 
                 <h4 class="lp-artwork-file__h">
                     {{ $tc('ld-proba.file.deepCheck') }}
-                    <lp-status v-if="deep" :state="deepState" :label="deepLabel" />
+                    <ldd-status v-if="deep" :state="deepState" :label="deepLabel" />
                 </h4>
-                <p v-if="!deep" class="lp-muted">{{ $tc('ld-proba.file.deepNone') }}</p>
+                <p v-if="!deep" class="ldd-muted">{{ $tc('ld-proba.file.deepNone') }}</p>
                 <template v-else>
-                    <p v-if="deep.status === 'skipped'" class="lp-muted">{{ $tc('ld-proba.file.deepSkipped.' + (deep.reason || 'type')) }}</p>
+                    <p v-if="deep.status === 'skipped'" class="ldd-muted">{{ $tc('ld-proba.file.deepSkipped.' + (deep.reason || 'type')) }}</p>
                     <mt-banner v-if="deep.status === 'failed'" variant="critical">{{ deep.error }}</mt-banner>
                     <ul v-if="deep.results && deep.results.length" class="lp-artwork-file__results">
                         <li v-for="result in deep.results" :key="'d' + result.key">
-                            <lp-status :state="resultState(result.status)" :label="$tc('ld-proba.file.result.' + result.status)" />
+                            <ldd-status :state="resultState(result.status)" :label="$tc('ld-proba.file.result.' + result.status)" />
                             <span>{{ result.message }}</span>
                         </li>
                     </ul>
-                    <p v-if="deep.status === 'done'" class="lp-muted lp-artwork-file__small">
+                    <p v-if="deep.status === 'done'" class="ldd-muted lp-artwork-file__small">
                         {{ deepTools }}<span v-if="deep.durationMs !== undefined"> · {{ $t('ld-proba.file.deepDuration', { seconds: (deep.durationMs / 1000).toFixed(1), date: dateTime(deep.finishedAt) }) }}</span>
                     </p>
                 </template>
             </mt-card>
 
             <mt-card :title="$tc('ld-proba.file.versionsTitle')">
-                <p v-if="!artwork.files.length" class="lp-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
+                <p v-if="!artwork.files.length" class="ldd-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
                 <ul class="lp-artwork-file__list">
                     <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
                         <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
-                        <lp-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
-                        <lp-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
+                        <ldd-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
+                        <ldd-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
                         <dl class="lp-artwork-file__names">
                             <dt>
                                 {{ $tc('ld-proba.file.names.customer') }}
                                 <sw-help-text :text="$tc('ld-proba.file.names.customerHelp')" />
                             </dt>
-                            <dd>{{ file.fileName }} <span class="lp-muted">· {{ size(file.size) }}</span></dd>
+                            <dd>{{ file.fileName }} <span class="ldd-muted">· {{ size(file.size) }}</span></dd>
                             <template v-if="file.internalName">
                                 <dt>
                                     {{ $tc('ld-proba.file.names.internal') }}
@@ -252,11 +252,11 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                             </p>
                             <ul>
                                 <li v-for="part in parts(file)" :key="part.key">
-                                    <lp-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
+                                    <ldd-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
                                     <span>{{ part.fileName }}</span>
-                                    <code class="lp-muted">{{ part.internalName }}</code>
-                                    <span v-if="partPages(part)" class="lp-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
-                                    <span v-if="part.size" class="lp-muted">· {{ size(part.size) }}</span>
+                                    <code class="ldd-muted">{{ part.internalName }}</code>
+                                    <span v-if="partPages(part)" class="ldd-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
+                                    <span v-if="part.size" class="ldd-muted">· {{ size(part.size) }}</span>
                                     <mt-button
                                         variant="secondary"
                                         size="x-small"
@@ -280,13 +280,13 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                                 {{ $tc('ld-proba.file.parts.merged') }}
                             </mt-button>
                         </div>
-                        <div v-if="file.source === 'reorder' && artwork.reuse" class="lp-muted">
+                        <div v-if="file.source === 'reorder' && artwork.reuse" class="ldd-muted">
                             {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
                         </div>
-                        <div class="lp-muted">
+                        <div class="ldd-muted">
                             {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
                         </div>
-                        <div v-if="file.note" class="lp-muted">„{{ file.note }}“</div>
+                        <div v-if="file.note" class="ldd-muted">„{{ file.note }}“</div>
                     </li>
                 </ul>
             </mt-card>
@@ -294,7 +294,7 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
 
         <div class="lp-artwork-file__column">
             <mt-card :title="$t('ld-proba.file.checklistTitle', { done: summary.done || 0, total: summary.total || 0 })">
-                <p v-if="!artwork.checklist.length" class="lp-muted">{{ $tc('ld-proba.file.checklistEmpty') }}</p>
+                <p v-if="!artwork.checklist.length" class="ldd-muted">{{ $tc('ld-proba.file.checklistEmpty') }}</p>
                 <ul class="lp-artwork-file__list">
                     <li v-for="item in artwork.checklist" :key="item.id" :class="{ 'is--done': item.done }">
                         <div class="lp-artwork-file__check">
@@ -309,20 +309,20 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                             />
                             <mt-icon v-else :name="item.done ? 'regular-checkmark-s' : 'regular-circle-s'" size="14px" />
                             <strong :id="'lp-check-' + item.id">{{ item.label }}</strong>
-                            <lp-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
+                            <ldd-status :state="resultState(item.result)" :label="$tc('ld-proba.file.result.' + item.result)" />
                         </div>
                         <div v-if="item.message">{{ item.message }}</div>
                         <div v-if="ruleHint(item.ruleKey)" class="lp-artwork-file__rule-hint">
                             <mt-icon name="regular-lightbulb" size="12px" /> {{ ruleHint(item.ruleKey) }}
                         </div>
-                        <div class="lp-muted">
+                        <div class="ldd-muted">
                             {{ $tc('ld-proba.file.origin.' + (item.origin || 'user')) }}
                             <span v-if="item.done"> · {{ $t('ld-proba.file.doneBy', { who: item.doneBy || '–', date: dateTime(item.doneAt) }) }}</span>
                         </div>
-                        <div v-if="item.note" class="lp-muted">„{{ item.note }}“</div>
+                        <div v-if="item.note" class="ldd-muted">„{{ item.note }}“</div>
                     </li>
                 </ul>
-                <p class="lp-muted lp-artwork-file__small">
+                <p class="ldd-muted lp-artwork-file__small">
                     {{ canCheck ? $tc('ld-proba.file.checklistHintEdit') : $tc('ld-proba.file.checklistHintRead') }}
                 </p>
             </mt-card>
@@ -330,14 +330,14 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
             <mt-card v-if="artwork.acknowledgements.length" :title="$tc('ld-proba.file.acknowledgementsTitle')">
                 <ul class="lp-artwork-file__list">
                     <li v-for="ack in artwork.acknowledgements" :key="ack.versionId + ack.ruleKey">
-                        <strong>{{ ack.ruleKey }}</strong> <span class="lp-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
+                        <strong>{{ ack.ruleKey }}</strong> <span class="ldd-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
                         <div>„{{ ack.wording }}“</div>
                     </li>
                 </ul>
             </mt-card>
 
             <mt-card v-if="artwork.approval" :title="$tc('ld-proba.file.approvalTitle')">
-                <lp-status :state="approvalState(artwork.approval.state)" :label="$tc('ld-proba.file.approvalState.' + artwork.approval.state)" />
+                <ldd-status :state="approvalState(artwork.approval.state)" :label="$tc('ld-proba.file.approvalState.' + artwork.approval.state)" />
                 <dl class="lp-artwork-file__facts lp-artwork-file__facts--small">
                     <dt>{{ $tc('ld-proba.file.approval.version') }}</dt><dd>{{ artwork.approval.versionNumber }}</dd>
                     <dt>{{ $tc('ld-proba.file.approval.sent') }}</dt><dd>{{ dateTime(artwork.approval.sentAt) }}</dd>
@@ -353,19 +353,19 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                 <p v-if="artwork.destination">
                     <strong>{{ $tc('ld-proba.file.destination') }}:</strong>
                     {{ destinationLine }}
-                    <span class="lp-muted"> · {{ $tc('ld-proba.file.destinationSource.' + (artwork.destination.source || 'fallback')) }}</span>
+                    <span class="ldd-muted"> · {{ $tc('ld-proba.file.destinationSource.' + (artwork.destination.source || 'fallback')) }}</span>
                 </p>
                 <ul class="lp-artwork-file__list">
                     <li v-for="handover in artwork.handovers || []" :key="handover.id">
                         <strong>{{ handover.target === 'opus' ? $tc('ld-proba.file.internal') : (handover.supplierName || '–') }}</strong>
-                        <lp-status :state="handoverState(handover.status)" :label="$tc('ld-proba.file.handoverStatus.' + handover.status)" />
-                        <div class="lp-muted">
+                        <ldd-status :state="handoverState(handover.status)" :label="$tc('ld-proba.file.handoverStatus.' + handover.status)" />
+                        <div class="ldd-muted">
                             {{ $t('ld-proba.queue.version', { number: handover.versionNumber || '–' }) }} · {{ dateTime(handover.createdAt) }}<span v-if="handover.user"> · {{ handover.user }}</span>
                             <span v-if="handover.linkExpiresAt"> · {{ $t('ld-proba.file.linkUntil', { date: date(handover.linkExpiresAt) }) }}</span>
                         </div>
                         <div v-if="handover.message">{{ handover.message }}</div>
                         <div v-if="fileMode(handover)" class="lp-artwork-file__handover-mode">
-                            <lp-chip
+                            <ldd-chip
                                 color="neutral"
                                 :icon="fileMode(handover) === 'parts' ? 'regular-files' : 'regular-file'"
                                 :label="$tc('ld-proba.file.fileMode.' + fileMode(handover))"
@@ -375,14 +375,14 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                         <ul v-if="artworkFiles(handover).length" class="lp-artwork-file__handover-files">
                             <li v-for="entry in artworkFiles(handover)" :key="entry.name + (entry.part || '')">
                                 <code>{{ entry.name }}</code>
-                                <span v-if="entry.part" class="lp-muted"> · {{ $t('ld-proba.file.parts.part', { key: entry.part.toUpperCase() }) }}</span>
-                                <span v-if="entry.archiveDeleted" class="lp-muted"> · {{ $tc('ld-proba.file.archiveDeleted') }}</span>
+                                <span v-if="entry.part" class="ldd-muted"> · {{ $t('ld-proba.file.parts.part', { key: entry.part.toUpperCase() }) }}</span>
+                                <span v-if="entry.archiveDeleted" class="ldd-muted"> · {{ $tc('ld-proba.file.archiveDeleted') }}</span>
                             </li>
                         </ul>
-                        <div v-if="handover.orderAttachment" class="lp-muted">
+                        <div v-if="handover.orderAttachment" class="ldd-muted">
                             {{ $t('ld-proba.file.orderAttachment', { number: handover.orderAttachment.supplierOrderNumber, date: dateTime(handover.orderAttachment.sentAt) }) }}
                         </div>
-                        <div v-if="handover.jobSheet && handover.jobSheet.error" class="lp-muted">
+                        <div v-if="handover.jobSheet && handover.jobSheet.error" class="ldd-muted">
                             {{ $t('ld-proba.file.jobSheetError', { error: handover.jobSheet.error }) }}
                         </div>
                         <div v-if="canResend(handover) || hasJobSheet(handover)" class="lp-artwork-file__handover-actions">
@@ -401,17 +401,17 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
 
             <mt-card v-if="artwork.exchange" :title="$tc('ld-proba.file.exchangeTitle')">
                 <p>{{ $t('ld-proba.file.exchangeLine', { number: artwork.exchange.versionNumber, date: dateTime(artwork.exchange.requestedAt), source: $tc('ld-proba.file.source.' + (artwork.exchange.source || 'staff')) }) }}</p>
-                <p v-if="artwork.exchange.note" class="lp-muted">„{{ artwork.exchange.note }}“</p>
+                <p v-if="artwork.exchange.note" class="ldd-muted">„{{ artwork.exchange.note }}“</p>
             </mt-card>
 
             <mt-card :title="$tc('ld-proba.file.messagesTitle')">
-                <p v-if="!artwork.messages.length" class="lp-muted">{{ $tc('ld-proba.file.messagesEmpty') }}</p>
+                <p v-if="!artwork.messages.length" class="ldd-muted">{{ $tc('ld-proba.file.messagesEmpty') }}</p>
                 <ul class="lp-artwork-file__list">
                     <li v-for="message in artwork.messages" :key="message.id">
                         <strong>{{ $tc('ld-proba.file.messageKind.' + message.kind) }}</strong>
-                        <span class="lp-muted"> · {{ message.author }} · {{ dateTime(message.createdAt) }}</span>
+                        <span class="ldd-muted"> · {{ message.author }} · {{ dateTime(message.createdAt) }}</span>
                         <div class="lp-artwork-file__text">{{ message.text }}</div>
-                        <div v-if="message.link" class="lp-muted">
+                        <div v-if="message.link" class="ldd-muted">
                             {{ message.link.usedAt
                                 ? $t('ld-proba.file.linkUsed', { date: dateTime(message.link.usedAt) })
                                 : $t('ld-proba.file.linkUntil', { date: date(message.link.expiresAt) }) }}
@@ -426,7 +426,7 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
                     <ul class="lp-artwork-file__list">
                         <li v-for="(entry, index) in artwork.log" :key="index">
                             <strong>{{ logAction(entry) }}</strong>
-                            <span class="lp-muted"> · {{ entry.actor }} · {{ dateTime(entry.createdAt) }}</span>
+                            <span class="ldd-muted"> · {{ entry.actor }} · {{ dateTime(entry.createdAt) }}</span>
                             <div v-if="entry.reason">{{ known('ld-proba.file.logReason.' + entry.reason, entry.reason) }}</div>
                         </li>
                     </ul>
@@ -444,4 +444,4 @@ import{f as c,a as o,p as m,i as f}from"./api-Cezh_RAZ.js";import{C as h,S as k,
         @done="onResent"
         @conflict="resendHandover = null; $emit('conflict', $event)"
     />
-</div>`,mixins:[Shopware.Mixin.getByName("notification")],emits:["update","conflict"],props:{artwork:{type:Object,required:!0},initialAction:{type:String,required:!1,default:null}},data(){return{checking:null,resendHandover:null,openingSheet:null,downloading:null}},computed:{canCheck(){return(this.artwork.allowedActions||[]).includes("check_item")},currentFile(){return this.artwork.files.find(e=>e.id===this.artwork.currentVersionId)||null},summary(){return this.artwork.checklistSummary||{}},customerLine(){const e=this.artwork.customer;return[e.name,e.company,e.email].filter(Boolean).join(" · ")},canOpenOrder(){var e;return!!((e=Shopware.Service("acl"))!=null&&e.can("order.viewer"))},dueWarn(){const e=this.artwork.dueDate;return!!e&&e<=new Date().toISOString().slice(0,10)},deep(){var e;return((e=this.currentFile)==null?void 0:e.deepCheck)||null},deepState(){return this.deep?S[this.deep.status]??u[this.deep.summary]??"off":"off"},deepLabel(){return this.deep.status==="done"?this.$tc("ld-proba.queue.quickCheck."+(this.deep.summary||"not_checked")):this.$tc("ld-proba.file.deepStatus."+this.deep.status)},deepTools(){var r;const e=Object.entries(((r=this.deep)==null?void 0:r.tools)||{}).map(([t,a])=>a.available?`${t} ${a.version||""}`.trim():this.$t("ld-proba.file.toolMissing",{name:t}));return e.length?this.$t("ld-proba.file.deepTools",{tools:e.join(", ")}):""},spotColors(){var e;return(((e=this.currentFile)==null?void 0:e.spotColors)||[]).map(r=>typeof r=="string"?r:r.name).join(", ")},reorderNumber(){var e,r;return((e=this.artwork.reuse)==null?void 0:e.sourceOrderNumber)||((r=this.artwork.reorderWithoutData)==null?void 0:r.sourceOrderNumber)||null},holdLine(){return this.$t("ld-proba.paymentHold.title",{date:this.dateTime(this.artwork.paymentHold.since)})},returnOpen(){return!!this.artwork.productionReturn&&!["released","exchange_requested"].includes(this.artwork.status)},returnLine(){const e=this.artwork.productionReturn,r=e.stationName||this.$tc("ld-proba.productionReturn.unknownStation");return e.count>1?this.$t("ld-proba.productionReturn.titleAgain",{station:r,count:e.count}):this.$t("ld-proba.productionReturn.title",{station:r})},returnMeta(){const e=this.artwork.productionReturn;return this.$t("ld-proba.productionReturn.meta",{who:e.actorName||this.$tc("ld-proba.productionReturn.unknownActor"),date:this.dateTime(e.returnedAt),job:e.jobNumber||"–",version:e.versionNumber??"–"})},reuseLine(){const e=this.artwork.reuse;return this.$t("ld-proba.reorder.reused",{orderNumber:e.sourceOrderNumber,position:e.sourcePosition??"–",version:e.sourceVersionNumber,fileName:e.fileName})},changedFields(){var r;const e=((r=this.artwork.reuse)==null?void 0:r.changed)||[];return e.length?e.map(t=>this.known("ld-proba.reorder.field."+t,t)).join(", "):this.$tc("ld-proba.reorder.changedUnknown")},destinationLine(){const e=this.artwork.destination;return e.target?e.target==="opus"||e.internal?this.$tc("ld-proba.file.internal"):e.supplierName||"–":this.$tc("ld-proba.file.destinationOpen."+(e.reason||"no_default"))}},methods:{async toggleItem(e,r){const t=r.checked;this.checking=e.id;try{const a=await m.checkItem(this.artwork.artworkId,e.id,{versionId:this.artwork.currentVersionId,done:t}),i=this.artwork.checklist.map(l=>l.id===e.id?a.item||{...l,done:t}:l);this.$emit("update",{...this.artwork,checklist:i,checklistSummary:a.checklist||this.artwork.checklistSummary})}catch(a){const i=o(a);f(i)?this.$emit("conflict",i):(r.checked=e.done,this.createNotificationError({message:i.detail||this.$tc("ld-proba.workspace.unknownError")}))}finally{this.checking=null}},parts(e){return $(e)},partPages(e){return g(e)},partUrl(e,r){return w(e,r)},fileMode(e){return b(e)},artworkFiles(e){return v(e)},ruleHint(e){const r="ld-proba.file.ruleHint."+String(e||"").replace(/\./g,"_");return e&&this.$te(r)?this.$tc(r):null},async download(e,r,t){this.downloading=t;try{const{blob:a,fileName:i}=await c(e,!0),l=document.createElement("a");l.href=URL.createObjectURL(a),l.download=i||r,document.body.appendChild(l),l.click(),l.remove(),window.setTimeout(()=>URL.revokeObjectURL(l.href),1e4)}catch(a){this.createNotificationError({message:o(a).detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.downloading=null}},known(e,r){return this.$te(e)?this.$tc(e):r},answerLine(e){const r=this.known(`ld-proba.file.answer.${e.key}.question`,e.key),t=this.known(`ld-proba.file.answer.${e.key}.${e.answer}`,e.answer);return`${r}: ${t}`},statusState(e){return k[e]||"off"},resultState(e){return h[e]||"off"},summaryState(e){return u[e]||"off"},versionState(e){return{current:"ok",requested:"warn",rejected:"err"}[e]||"off"},handoverState(e){return A[e]||"off"},canResend(e){return(this.artwork.allowedActions||[]).includes("resend")&&e.target==="supplier"&&e.status!=="superseded"&&e.versionId===this.artwork.currentVersionId},hasJobSheet(e){return!!(e.jobSheet&&e.jobSheet.documentId&&e.jobSheet.deepLinkCode)},async openJobSheet(e){const r=window.open("","_blank");this.openingSheet=e.id;try{const{blob:t}=await c(`/api/_action/document/${e.jobSheet.documentId}/${e.jobSheet.deepLinkCode}`),a=URL.createObjectURL(t);r?r.location.href=a:window.open(a,"_blank"),setTimeout(()=>URL.revokeObjectURL(a),6e4)}catch(t){r==null||r.close(),this.createNotificationError({message:o(t).detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.openingSheet=null}},onResent(e){this.resendHandover=null,this.createNotificationSuccess({message:this.$tc("ld-proba.action.resend.success")}),this.$emit("update",e)},approvalState(e){return N[e]||"off"},pageLine(e){const r=[];if(e.trimMm&&r.push(this.$t("ld-proba.file.target.formatValue",{width:Math.round(e.trimMm.width),height:Math.round(e.trimMm.height)})),e.bleedMm){const t=e.bleedMm;r.push(this.$t("ld-proba.file.bleed",{mm:Math.min(t.top,t.right,t.bottom,t.left)}))}return e.effectiveDpi&&r.push(this.$t("ld-proba.file.dpi",{dpi:Math.round(e.effectiveDpi)})),r.join(" · ")||"–"},logAction(e){var t,a,i,l,s,d;if(e.action==="status"&&((t=e.newValue)!=null&&t.status))return this.$t("ld-proba.file.logStatus",{from:(a=e.oldValue)!=null&&a.status?this.$tc("ld-proba.status."+e.oldValue.status):"–",to:this.$tc("ld-proba.status."+e.newValue.status)});const r="ld-proba.file.logAction."+String(e.action).replace(/\./g,"_");if(this.$te(r)){const n=((i=e.newValue)==null?void 0:i.sourceOrderNumber)||((s=(l=e.newValue)==null?void 0:l.reuse)==null?void 0:s.sourceOrderNumber),p=(d=e.newValue)==null?void 0:d.stationName;return(n||p)&&this.$te(r+"From")?this.$t(r+"From",{orderNumber:n,stationName:p}):this.$tc(r)}return e.action},sourceSearch(e){return{name:y,params:{area:_},query:{term:e}}},size(e){if(!e&&e!==0)return"–";const r=e/1048576;return r>=1?`${r.toFixed(1)} MB`:`${Math.max(1,Math.round(e/1024))} KB`},date(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:void 0,minute:void 0}):"–"},dateTime(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–"}}};export{H as default};
+</div>`,mixins:[Shopware.Mixin.getByName("notification")],emits:["update","conflict"],props:{artwork:{type:Object,required:!0},initialAction:{type:String,required:!1,default:null}},data(){return{checking:null,resendHandover:null,openingSheet:null,downloading:null}},inject:{lddWorkspace:{from:"lddWorkspace",default:null}},computed:{readOnly(){return!!this.lddWorkspace&&this.lddWorkspace.canEdit===!1},canCheck(){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("check_item")},currentFile(){return this.artwork.files.find(e=>e.id===this.artwork.currentVersionId)||null},summary(){return this.artwork.checklistSummary||{}},customerLine(){const e=this.artwork.customer;return[e.name,e.company,e.email].filter(Boolean).join(" · ")},canOpenOrder(){var e;return!!((e=Shopware.Service("acl"))!=null&&e.can("order.viewer"))},dueWarn(){const e=this.artwork.dueDate;return!!e&&e<=new Date().toISOString().slice(0,10)},deep(){var e;return((e=this.currentFile)==null?void 0:e.deepCheck)||null},deepState(){return this.deep?S[this.deep.status]??u[this.deep.summary]??"off":"off"},deepLabel(){return this.deep.status==="done"?this.$tc("ld-proba.queue.quickCheck."+(this.deep.summary||"not_checked")):this.$tc("ld-proba.file.deepStatus."+this.deep.status)},deepTools(){var r;const e=Object.entries(((r=this.deep)==null?void 0:r.tools)||{}).map(([t,a])=>a.available?`${t} ${a.version||""}`.trim():this.$t("ld-proba.file.toolMissing",{name:t}));return e.length?this.$t("ld-proba.file.deepTools",{tools:e.join(", ")}):""},spotColors(){var e;return(((e=this.currentFile)==null?void 0:e.spotColors)||[]).map(r=>typeof r=="string"?r:r.name).join(", ")},reorderNumber(){var e,r;return((e=this.artwork.reuse)==null?void 0:e.sourceOrderNumber)||((r=this.artwork.reorderWithoutData)==null?void 0:r.sourceOrderNumber)||null},holdLine(){return this.$t("ld-proba.paymentHold.title",{date:this.dateTime(this.artwork.paymentHold.since)})},returnOpen(){return!!this.artwork.productionReturn&&!["released","exchange_requested"].includes(this.artwork.status)},returnLine(){const e=this.artwork.productionReturn,r=e.stationName||this.$tc("ld-proba.productionReturn.unknownStation");return e.count>1?this.$t("ld-proba.productionReturn.titleAgain",{station:r,count:e.count}):this.$t("ld-proba.productionReturn.title",{station:r})},returnMeta(){const e=this.artwork.productionReturn;return this.$t("ld-proba.productionReturn.meta",{who:e.actorName||this.$tc("ld-proba.productionReturn.unknownActor"),date:this.dateTime(e.returnedAt),job:e.jobNumber||"–",version:e.versionNumber??"–"})},reuseLine(){const e=this.artwork.reuse;return this.$t("ld-proba.reorder.reused",{orderNumber:e.sourceOrderNumber,position:e.sourcePosition??"–",version:e.sourceVersionNumber,fileName:e.fileName})},changedFields(){var r;const e=((r=this.artwork.reuse)==null?void 0:r.changed)||[];return e.length?e.map(t=>this.known("ld-proba.reorder.field."+t,t)).join(", "):this.$tc("ld-proba.reorder.changedUnknown")},destinationLine(){const e=this.artwork.destination;return e.target?e.target==="opus"||e.internal?this.$tc("ld-proba.file.internal"):e.supplierName||"–":this.$tc("ld-proba.file.destinationOpen."+(e.reason||"no_default"))}},methods:{async toggleItem(e,r){const t=r.checked;this.checking=e.id;try{const a=await h.checkItem(this.artwork.artworkId,e.id,{versionId:this.artwork.currentVersionId,done:t}),i=this.artwork.checklist.map(l=>l.id===e.id?a.item||{...l,done:t}:l);this.$emit("update",{...this.artwork,checklist:i,checklistSummary:a.checklist||this.artwork.checklistSummary})}catch(a){const i=o(a);k(i)?this.$emit("conflict",i):(r.checked=e.done,this.createNotificationError({message:i.detail||this.$tc("ld-proba.workspace.unknownError")}))}finally{this.checking=null}},parts(e){return y(e)},partPages(e){return _(e)},partUrl(e,r){return $(e,r)},fileMode(e){return g(e)},artworkFiles(e){return w(e)},ruleHint(e){const r="ld-proba.file.ruleHint."+String(e||"").replace(/\./g,"_");return e&&this.$te(r)?this.$tc(r):null},async download(e,r,t){this.downloading=t;try{const{blob:a,fileName:i}=await p(e,!0),l=document.createElement("a");l.href=URL.createObjectURL(a),l.download=i||r,document.body.appendChild(l),l.click(),l.remove(),window.setTimeout(()=>URL.revokeObjectURL(l.href),1e4)}catch(a){this.createNotificationError({message:o(a).detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.downloading=null}},known(e,r){return this.$te(e)?this.$tc(e):r},answerLine(e){const r=this.known(`ld-proba.file.answer.${e.key}.question`,e.key),t=this.known(`ld-proba.file.answer.${e.key}.${e.answer}`,e.answer);return`${r}: ${t}`},statusState(e){return b[e]||"off"},resultState(e){return v[e]||"off"},summaryState(e){return u[e]||"off"},versionState(e){return{current:"ok",requested:"warn",rejected:"err"}[e]||"off"},handoverState(e){return A[e]||"off"},canResend(e){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("resend")&&e.target==="supplier"&&e.status!=="superseded"&&e.versionId===this.artwork.currentVersionId},hasJobSheet(e){return!!(e.jobSheet&&e.jobSheet.documentId&&e.jobSheet.deepLinkCode)},async openJobSheet(e){const r=window.open("","_blank");this.openingSheet=e.id;try{const{blob:t}=await p(`/api/_action/document/${e.jobSheet.documentId}/${e.jobSheet.deepLinkCode}`),a=URL.createObjectURL(t);r?r.location.href=a:window.open(a,"_blank"),setTimeout(()=>URL.revokeObjectURL(a),6e4)}catch(t){r==null||r.close(),this.createNotificationError({message:o(t).detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.openingSheet=null}},onResent(e){this.resendHandover=null,this.createNotificationSuccess({message:this.$tc("ld-proba.action.resend.success")}),this.$emit("update",e)},approvalState(e){return N[e]||"off"},pageLine(e){const r=[];if(e.trimMm&&r.push(this.$t("ld-proba.file.target.formatValue",{width:Math.round(e.trimMm.width),height:Math.round(e.trimMm.height)})),e.bleedMm){const t=e.bleedMm;r.push(this.$t("ld-proba.file.bleed",{mm:Math.min(t.top,t.right,t.bottom,t.left)}))}return e.effectiveDpi&&r.push(this.$t("ld-proba.file.dpi",{dpi:Math.round(e.effectiveDpi)})),r.join(" · ")||"–"},logAction(e){var t,a,i,l,d,s;if(e.action==="status"&&((t=e.newValue)!=null&&t.status))return this.$t("ld-proba.file.logStatus",{from:(a=e.oldValue)!=null&&a.status?this.$tc("ld-proba.status."+e.oldValue.status):"–",to:this.$tc("ld-proba.status."+e.newValue.status)});const r="ld-proba.file.logAction."+String(e.action).replace(/\./g,"_");if(this.$te(r)){const n=((i=e.newValue)==null?void 0:i.sourceOrderNumber)||((d=(l=e.newValue)==null?void 0:l.reuse)==null?void 0:d.sourceOrderNumber),c=(s=e.newValue)==null?void 0:s.stationName;return(n||c)&&this.$te(r+"From")?this.$t(r+"From",{orderNumber:n,stationName:c}):this.$tc(r)}return e.action},sourceSearch(e){return{name:f,params:{area:m},query:{term:e}}},size(e){if(!e&&e!==0)return"–";const r=e/1048576;return r>=1?`${r.toFixed(1)} MB`:`${Math.max(1,Math.round(e/1024))} KB`},date(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:void 0,minute:void 0}):"–"},dateTime(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–"}}};export{O as default};

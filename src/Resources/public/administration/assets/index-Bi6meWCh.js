@@ -1,5 +1,5 @@
-/* empty css              */import{n,m as o,p as c}from"./check-profiles-B6BSg2_D.js";const{Criteria:a}=Shopware.Data,p=25,u={template:`
-<sw-page class="lp-check-profile-list" :class="lpDesignClass">
+/* empty css              */import{n,m as o,p as c}from"./check-profiles-B6BSg2_D.js";const{Criteria:a}=Shopware.Data,d=25,u={template:`
+<sw-page class="lp-check-profile-list" :class="lddDesignClass">
     <template #search-bar>
         <sw-search-bar
             initial-search-type="ld_proba_check_profile"
@@ -10,11 +10,11 @@
     </template>
 
     <template #smart-bar-header>
-        <h2>{{ $tc('ld-proba.profiles.title') }} <span v-if="counts.all !== null" class="lp-muted">({{ counts.all }})</span></h2>
+        <h2>{{ $tc('ld-proba.profiles.title') }} <span v-if="counts.all !== null" class="ldd-muted">({{ counts.all }})</span></h2>
     </template>
 
     <template #smart-bar-actions>
-        <lp-design-switch />
+        <ldd-design-switch />
         <mt-button
             v-tooltip.bottom="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canEdit, showOnDisabledElements: true }"
             variant="primary"
@@ -28,16 +28,16 @@
 
     <template #content>
         <div class="lp-check-profile-list__content">
-            <lp-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
+            <ldd-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
                 {{ $tc('ld-proba.profiles.info') }}
-            </lp-info-card>
+            </ldd-info-card>
 
-            <div class="lp-filters" role="group" :aria-label="$tc('ld-proba.profiles.filterLabel')">
+            <div class="ldd-filters" role="group" :aria-label="$tc('ld-proba.profiles.filterLabel')">
                 <button
                     v-for="item in filterItems"
                     :key="item.name"
                     type="button"
-                    class="lp-filter"
+                    class="ldd-filter"
                     :class="{ 'is--active': filter === item.name }"
                     :aria-pressed="filter === item.name ? 'true' : 'false'"
                     @click="setFilter(item.name)"
@@ -64,8 +64,8 @@
                     @page-change="onPageChange"
                 >
                     <template #column-name="{ item }">
-                        <div class="lp-namecell lp-check-profile-list__name">
-                            <span class="lp-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-check-square" size="16px" /></span>
+                        <div class="ldd-namecell lp-check-profile-list__name">
+                            <span class="ldd-sicon" :class="{ 'is--off': item.active === false }"><mt-icon name="regular-check-square" size="16px" /></span>
                             <span>
                                 <a href="#" :title="item.name" @click.prevent="openEdit(item)">{{ item.name }}</a>
                                 <small v-if="item.isDefault">{{ $tc('ld-proba.profiles.defaultLabel') }}</small>
@@ -74,22 +74,22 @@
                         </div>
                     </template>
                     <template #column-assignment="{ item }">
-                        <span v-if="item.isDefault" class="lp-muted">{{ $tc('ld-proba.profiles.assignment.all') }}</span>
+                        <span v-if="item.isDefault" class="ldd-muted">{{ $tc('ld-proba.profiles.assignment.all') }}</span>
                         <div v-else class="lp-check-profile-list__assignment">
-                            <lp-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" :title="nameOf('calculation', item.calculationId)" />
-                            <lp-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" :title="nameOf('material', item.materialId)" />
-                            <lp-chip v-if="item.checkOption" color="c3" icon="regular-check-circle" :label="$tc('ld-proba.queue.checkOption.' + item.checkOption)" />
-                            <lp-status v-if="!item.calculationId && !item.materialId && !item.checkOption" state="warn" :label="$tc('ld-proba.profiles.assignment.none')" />
+                            <ldd-chip v-if="item.calculationId" color="c1" icon="regular-products" :label="nameOf('calculation', item.calculationId)" :title="nameOf('calculation', item.calculationId)" />
+                            <ldd-chip v-if="item.materialId" color="c2" icon="regular-layer-group" :label="nameOf('material', item.materialId)" :title="nameOf('material', item.materialId)" />
+                            <ldd-chip v-if="item.checkOption" color="c3" icon="regular-check-circle" :label="$tc('ld-proba.queue.checkOption.' + item.checkOption)" />
+                            <ldd-status v-if="!item.calculationId && !item.materialId && !item.checkOption" state="warn" :label="$tc('ld-proba.profiles.assignment.none')" />
                         </div>
                     </template>
                     <template #column-values="{ item }">
                         <div class="lp-check-profile-list__valuescell">
                             <span class="lp-check-profile-list__values" :title="valuesLine(item)">{{ valuesLine(item) }}</span>
-                            <lp-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
+                            <ldd-chip v-if="item.alwaysManual" color="c4" icon="regular-eye" :label="$tc('ld-proba.profiles.field.alwaysManual')" />
                         </div>
                     </template>
                     <template #column-active="{ item }">
-                        <lp-status
+                        <ldd-status
                             :state="item.active === false ? 'off' : 'ok'"
                             :label="$tc(item.active === false ? 'ld-proba.profiles.status.inactive' : 'ld-proba.profiles.status.active')"
                         />
@@ -175,4 +175,4 @@
             </sw-modal>
         </div>
     </template>
-</sw-page>`,inject:["acl"],mixins:[Shopware.Mixin.getByName("lp-design"),Shopware.Mixin.getByName("notification"),Shopware.Mixin.getByName("lp-page-title")],data(){return{items:null,total:0,loading:!0,page:1,limit:p,term:"",filter:"all",counts:{all:null,active:null,inactive:null},names:{calculation:{},material:{}},showModal:!1,editId:null,deleteItem:null,working:!1}},metaInfo(){return{title:this.$tc("ld-proba.profiles.title")}},computed:{repository(){return c()},canEdit(){return this.acl.can("ld_proba.admin")},columns(){return[{property:"name",label:this.$tc("ld-proba.profiles.field.name"),primary:!0,sortable:!1,width:"30%"},{property:"assignment",label:this.$tc("ld-proba.profiles.column.assignment"),sortable:!1,width:"20%"},{property:"values",label:this.$tc("ld-proba.profiles.column.values"),sortable:!1,width:"20%"},{property:"active",label:this.$tc("ld-proba.profiles.field.active"),sortable:!1}]},filterItems(){return["all","active","inactive"].map(e=>({name:e,label:this.$tc("ld-proba.profiles.filter."+e),count:this.counts[e]}))}},created(){this.load()},methods:{baseCriteria(e,t){const i=new a(e,t);return this.term&&i.addFilter(a.multi("OR",[a.contains("name",this.term),a.contains("description",this.term)])),i},async load(){this.loading=!0;try{const e=this.baseCriteria(this.page,this.limit);this.filter!=="all"&&e.addFilter(a.equals("active",this.filter==="active")),e.addSorting(a.sort("isDefault","DESC")),e.addSorting(a.sort("name","ASC")),e.setTotalCountMode(1);const[t]=await Promise.all([this.repository.search(e,Shopware.Context.api),this.loadCounts()]),[i,s]=await Promise.all([o("calculation",t.map(l=>l.calculationId)),o("material",t.map(l=>l.materialId))]);this.names={calculation:i,material:s},this.items=t,this.total=t.total}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.loadError")})}finally{this.loading=!1}},async loadCounts(){const e=async s=>{const l=this.baseCriteria(1,1);return l.addFilter(a.equals("active",s)),l.setTotalCountMode(1),(await this.repository.searchIds(l,Shopware.Context.api)).total},[t,i]=await Promise.all([e(!0),e(!1)]);this.counts={all:t+i,active:t,inactive:i}},nameOf(e,t){return this.names[e][t]||`${this.$tc("ld-proba.profiles.field."+e)} ${t.slice(0,8)}…`},valuesLine(e){const t=[],i=r=>String(r).replace(".",",");e.bleedMm!=null&&t.push(this.$tc("ld-proba.profiles.values.bleed",{value:i(e.bleedMm)},0)),e.safetyMm!=null&&t.push(this.$tc("ld-proba.profiles.values.safety",{value:i(e.safetyMm)},0)),(e.minDpi!=null||e.warnDpi!=null)&&t.push(this.$tc("ld-proba.profiles.values.dpi",{min:e.minDpi??"–",warn:e.warnDpi??"–"},0));const s=Object.keys(e.rules||{}).length;s&&t.push(this.$tc("ld-proba.profiles.values.rules",{count:s},s));const l=n(e.manualItems).length;return l&&t.push(this.$tc("ld-proba.profiles.values.items",{count:l},l)),t.length?t.join(" · "):this.$tc("ld-proba.profiles.values.inherit")},canChange(e){return this.canEdit&&!e.isDefault},disabledReason(e){return this.canEdit?this.$tc("ld-proba.profiles.defaultLocked"):this.$tc("sw-privileges.tooltip.warning")},onSearch(e){this.term=(e||"").trim(),this.page=1,this.load()},setFilter(e){this.filter=e,this.page=1,this.load()},onPageChange({page:e,limit:t}){this.page=e,this.limit=t,this.load()},openCreate(){this.editId=null,this.showModal=!0},openEdit(e){this.editId=e.id,this.showModal=!0},onSaved(){this.showModal=!1,this.load()},async setActive(e,t){if(!e.isDefault){this.working=!0;try{await this.repository.save(Object.assign(e,{active:t}),Shopware.Context.api),this.createNotificationSuccess({message:this.$tc(t?"ld-proba.profiles.activated":"ld-proba.profiles.deactivated",{name:e.name},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.saveError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}},async confirmDelete(){const e=this.deleteItem;if(!(!e||e.isDefault)){this.working=!0;try{await this.repository.delete(e.id,Shopware.Context.api),this.createNotificationSuccess({message:this.$tc("ld-proba.profiles.deleted",{name:e.name},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.deleteError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}}}};export{u as default};
+</sw-page>`,inject:["acl"],mixins:[Shopware.Mixin.getByName("ldd-design"),Shopware.Mixin.getByName("notification"),Shopware.Mixin.getByName("ldd-page-title")],data(){return{items:null,total:0,loading:!0,page:1,limit:d,term:"",filter:"all",counts:{all:null,active:null,inactive:null},names:{calculation:{},material:{}},showModal:!1,editId:null,deleteItem:null,working:!1}},metaInfo(){return{title:this.$tc("ld-proba.profiles.title")}},computed:{repository(){return c()},canEdit(){return this.acl.can("ld_proba.admin")},columns(){return[{property:"name",label:this.$tc("ld-proba.profiles.field.name"),primary:!0,sortable:!1,width:"30%"},{property:"assignment",label:this.$tc("ld-proba.profiles.column.assignment"),sortable:!1,width:"20%"},{property:"values",label:this.$tc("ld-proba.profiles.column.values"),sortable:!1,width:"20%"},{property:"active",label:this.$tc("ld-proba.profiles.field.active"),sortable:!1}]},filterItems(){return["all","active","inactive"].map(e=>({name:e,label:this.$tc("ld-proba.profiles.filter."+e),count:this.counts[e]}))}},created(){this.load()},methods:{baseCriteria(e,t){const i=new a(e,t);return this.term&&i.addFilter(a.multi("OR",[a.contains("name",this.term),a.contains("description",this.term)])),i},async load(){this.loading=!0;try{const e=this.baseCriteria(this.page,this.limit);this.filter!=="all"&&e.addFilter(a.equals("active",this.filter==="active")),e.addSorting(a.sort("isDefault","DESC")),e.addSorting(a.sort("name","ASC")),e.setTotalCountMode(1);const[t]=await Promise.all([this.repository.search(e,Shopware.Context.api),this.loadCounts()]),[i,s]=await Promise.all([o("calculation",t.map(l=>l.calculationId)),o("material",t.map(l=>l.materialId))]);this.names={calculation:i,material:s},this.items=t,this.total=t.total}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.loadError")})}finally{this.loading=!1}},async loadCounts(){const e=async s=>{const l=this.baseCriteria(1,1);return l.addFilter(a.equals("active",s)),l.setTotalCountMode(1),(await this.repository.searchIds(l,Shopware.Context.api)).total},[t,i]=await Promise.all([e(!0),e(!1)]);this.counts={all:t+i,active:t,inactive:i}},nameOf(e,t){return this.names[e][t]||`${this.$tc("ld-proba.profiles.field."+e)} ${t.slice(0,8)}…`},valuesLine(e){const t=[],i=r=>String(r).replace(".",",");e.bleedMm!=null&&t.push(this.$tc("ld-proba.profiles.values.bleed",{value:i(e.bleedMm)},0)),e.safetyMm!=null&&t.push(this.$tc("ld-proba.profiles.values.safety",{value:i(e.safetyMm)},0)),(e.minDpi!=null||e.warnDpi!=null)&&t.push(this.$tc("ld-proba.profiles.values.dpi",{min:e.minDpi??"–",warn:e.warnDpi??"–"},0));const s=Object.keys(e.rules||{}).length;s&&t.push(this.$tc("ld-proba.profiles.values.rules",{count:s},s));const l=n(e.manualItems).length;return l&&t.push(this.$tc("ld-proba.profiles.values.items",{count:l},l)),t.length?t.join(" · "):this.$tc("ld-proba.profiles.values.inherit")},canChange(e){return this.canEdit&&!e.isDefault},disabledReason(e){return this.canEdit?this.$tc("ld-proba.profiles.defaultLocked"):this.$tc("sw-privileges.tooltip.warning")},onSearch(e){this.term=(e||"").trim(),this.page=1,this.load()},setFilter(e){this.filter=e,this.page=1,this.load()},onPageChange({page:e,limit:t}){this.page=e,this.limit=t,this.load()},openCreate(){this.editId=null,this.showModal=!0},openEdit(e){this.editId=e.id,this.showModal=!0},onSaved(){this.showModal=!1,this.load()},async setActive(e,t){if(!e.isDefault){this.working=!0;try{await this.repository.save(Object.assign(e,{active:t}),Shopware.Context.api),this.createNotificationSuccess({message:this.$tc(t?"ld-proba.profiles.activated":"ld-proba.profiles.deactivated",{name:e.name},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.saveError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}},async confirmDelete(){const e=this.deleteItem;if(!(!e||e.isDefault)){this.working=!0;try{await this.repository.delete(e.id,Shopware.Context.api),this.createNotificationSuccess({message:this.$tc("ld-proba.profiles.deleted",{name:e.name},0)})}catch{this.createNotificationError({message:this.$tc("ld-proba.profiles.deleteError")})}finally{this.working=!1,this.deleteItem=null,this.load()}}}}};export{u as default};

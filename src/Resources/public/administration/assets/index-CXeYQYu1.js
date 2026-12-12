@@ -1,39 +1,39 @@
 const e={template:`
 <nav
-    class="lp-tabs"
+    class="ldd-tabs"
     :aria-label="ariaLabel"
 >
     <button
         v-for="item in items"
         :key="item.name"
         type="button"
-        class="lp-tabs__item"
+        class="ldd-tabs__item"
         :class="{ 'is--active': item.name === active, 'is--warn': item.warn }"
         :aria-current="item.name === active ? 'page' : undefined"
         @click="$emit('select', item.name)"
     >
         <mt-icon
-            class="lp-tabs__icon"
+            class="ldd-tabs__icon"
             :name="item.icon"
             size="16px"
         />
-        <span class="lp-tabs__label">{{ item.label }}</span>
+        <span class="ldd-tabs__label">{{ item.label }}</span>
         <span
             v-if="item.count !== undefined && item.count !== null"
-            class="lp-tabs__count"
+            class="ldd-tabs__count"
         >
             {{ item.count }}
         </span>
         <span
             v-if="item.urgent"
-            class="lp-tabs__urgent"
+            class="ldd-tabs__urgent"
         >
-            · {{ item.urgent }} {{ item.urgentLabel || $tc('lp-design.tabs.urgent') }}
+            · {{ item.urgent }} {{ item.urgentLabel || $tc('ldd-design.tabs.urgent') }}
         </span>
         <mt-icon
             v-if="item.warn"
             v-tooltip="item.warnText || ''"
-            class="lp-tabs__warn"
+            class="ldd-tabs__warn"
             name="regular-exclamation-triangle"
             size="12px"
         />
