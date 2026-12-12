@@ -117,9 +117,15 @@ export default {
         }
     },
 
+    inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
+
     computed: {
         /** Reihenfolge: Hauptaktion zuerst, dann Datei, Fehlermeldung, Rückfrage, Notiz */
         actions() {
+            // Nur ansehen (Vorlage 2.3.0): keine Aktionen, auch wenn der Server sie meldet
+            if (this.lddWorkspace && this.lddWorkspace.canEdit === false) {
+                return [];
+            }
             const allowed = this.artwork.allowedActions || [];
             const order = ['approve', 'release', 'exchange_decide', 'upload', 'resume', 'approval_request', 'approval_reminders_restart', 'reject', 'question', 'note']
                 .filter((action) => allowed.includes(action));

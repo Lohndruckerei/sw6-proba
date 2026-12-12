@@ -82,6 +82,7 @@ registerWorkspace({
     route: WORKSPACE_ROUTE,
     fileRoute: FILE_ROUTE,
     privilege: 'ld_proba.viewer',
+    editPrivilege: 'ld_proba.editor', // ohne: „Nur ansehen“, Aktionen ausgeblendet (Vorlage 2.3.0)
     privilegePrefix: 'ld_proba.',
     allowedForeign: [],
     routes: [JUMP_ROUTE],

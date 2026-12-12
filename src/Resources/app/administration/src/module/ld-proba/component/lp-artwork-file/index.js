@@ -491,10 +491,17 @@ export default {
         return { checking: null, resendHandover: null, openingSheet: null, downloading: null };
     },
 
+    inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
+
     computed: {
+        /** Nur ansehen (Vorlage 2.3.0): Abhaken, Erneut senden u. Ä. ausgeblendet */
+        readOnly() {
+            return !!this.lddWorkspace && this.lddWorkspace.canEdit === false;
+        },
+
         /** Abhaken nur, wenn der Server es erlaubt (Stand der Prüfung und Recht ld_proba.editor) */
         canCheck() {
-            return (this.artwork.allowedActions || []).includes('check_item');
+            return !this.readOnly && (this.artwork.allowedActions || []).includes('check_item');
         },
 
         currentFile() {
@@ -721,7 +728,7 @@ export default {
 
         /** Erneut senden nur an Lieferanten, für die aktuelle Version und nicht ersetzt (sonst 409 HANDOVER_NOT_RESENDABLE) */
         canResend(handover) {
-            return (this.artwork.allowedActions || []).includes('resend')
+            return !this.readOnly && (this.artwork.allowedActions || []).includes('resend')
                 && handover.target === 'supplier'
                 && handover.status !== 'superseded'
                 && handover.versionId === this.artwork.currentVersionId;
