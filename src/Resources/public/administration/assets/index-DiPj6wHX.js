@@ -1,4 +1,4 @@
-/* empty css              */import{o as l,D as o,j as n,M as d,t as c,p,b as u,l as m}from"./ld-proba-8a1iCYCO.js";const x={template:`
+/* empty css              */import{o as l,D as o,j as n,M as d,t as c,p,b as u,l as m}from"./ld-proba-BpNgQe-y.js";const x={template:`
 <sw-page class="lp-index-page" :class="lddDesignClass">
     <template #smart-bar-header>
         <h2>{{ $tc('ld-proba.general.mainMenuItem') }}</h2>
