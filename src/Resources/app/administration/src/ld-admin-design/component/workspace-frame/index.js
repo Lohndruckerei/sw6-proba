@@ -1,4 +1,4 @@
-/* GENERIERT aus ld-admin-design 2.3.0 (09ec7a6) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
+/* GENERIERT aus ld-admin-design 2.3.1 (45df0d5) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen. */
 import { isWorkspaceWindow, openWorkspaceWindow, workspaces } from '../../workspace';
 
 /**
@@ -139,7 +139,7 @@ export default {
         </button>
     </nav>
 
-    <main class="ldd-workspace-frame__main" :class="{ 'has--side': hasSide }">
+    <main class="ldd-workspace-frame__main" :class="{ 'has--side': hasSide() }">
         <div class="ldd-workspace-frame__content">
         <template v-if="fileTitle !== null">
             <mt-button class="ldd-workspace-frame__back" variant="secondary" @click="$emit('close-file')">
@@ -177,7 +177,7 @@ export default {
         <slot />
         </div>
 
-        <aside v-if="hasSide" class="ldd-workspace-frame__side" :class="{ 'is--open': sideOpen }" :aria-label="sideTitle || $tc('ldd-design.workspace.sideLabel')">
+        <aside v-if="hasSide()" class="ldd-workspace-frame__side" :class="{ 'is--open': sideOpen }" :aria-label="sideTitle || $tc('ldd-design.workspace.sideLabel')">
             <button type="button" class="ldd-workspace-frame__side-toggle" :aria-expanded="sideOpen ? 'true' : 'false'" @click="sideOpen = !sideOpen">
                 <mt-icon :name="sideOpen ? 'regular-chevron-down-xs' : 'regular-chevron-right-xs'" size="12px" />
                 {{ sideTitle || $tc('ldd-design.workspace.sideLabel') }}
@@ -260,9 +260,6 @@ export default {
     },
 
     computed: {
-        hasSide() {
-            return !!this.$slots.side;
-        },
 
         registry() {
             return workspaces();
@@ -317,6 +314,11 @@ export default {
     },
 
     methods: {
+        // Methode statt computed: $slots ist in Vue 3 nicht reaktiv, ein computed bliebe auf dem Wert beim Mount stehen
+        hasSide() {
+            return !!this.$slots.side;
+        },
+
         loadCounts() {
             this.registry?.loadCounts().then((counts) => {
                 this.counts = counts;
