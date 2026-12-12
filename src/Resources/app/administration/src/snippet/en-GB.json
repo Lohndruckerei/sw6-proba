@@ -20,6 +20,10 @@
             "title": "Print file check",
             "backToArea": "Back to {area}",
             "urgentLabel": "customer service",
+            "notice": {
+                "overdueCheck": "Overdue checks",
+                "overdueApproval": "Approvals have been with the customer too long"
+            },
             "overdueWarn": "{count} item overdue | {count} items overdue",
             "loadError": "The status could not be loaded: {detail}",
             "unknownError": "Unknown error – please reload the page.",

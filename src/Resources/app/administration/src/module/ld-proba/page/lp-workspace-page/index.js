@@ -1,7 +1,7 @@
 // Stile von Proba erst mit den Proba-Seiten laden (eigene CSS-Datei beim Nachladen); fremde Admin-Seiten bleiben schlank.
 import '../../proba.scss';
 import { apiError, probaApi } from '../../api';
-import { ARCHIVE_AREA, AREAS, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
+import { ARCHIVE_AREA, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
 import { STATUS_STATE } from '../../status';
 import { AUTO_NEXT_ACTIONS, jumpPlan, jumpQuery, listRequest, nextArtworkId, pageOf, readAutoNext, writeAutoNext } from '../../workplace';
 
@@ -41,16 +41,24 @@ export default {
     route="${WORKSPACE_ROUTE}"
     icon="regular-file-text"
     :title="$tc('ld-proba.workspace.title')"
-    :areas="areaItems"
     :active="activeArea"
     :heading="$tc('ld-proba.workspace.areas.' + activeArea + '.title')"
     :info="$tc('ld-proba.workspace.areas.' + activeArea + '.info')"
     :file-title="fileId ? fileTitle : null"
     :side-title="$tc('ld-proba.file.orderPanel')"
     :back-label="$t('ld-proba.workspace.backToArea', { area: $tc('ld-proba.workspace.areas.' + activeArea + '.title') })"
-    @select="selectArea"
     @close-file="closeFile"
 >
+    <template #search>
+        <mt-text-field
+            class="lp-workspace-page__search"
+            :model-value="searchInput"
+            :placeholder="$tc('ld-proba.queue.searchPlaceholder')"
+            :aria-label="$tc('ld-proba.queue.search')"
+            @update:model-value="onSearch"
+        />
+    </template>
+
     <template #actions>
         <button
             v-if="showCustomerService"
@@ -167,6 +175,8 @@ export default {
     data() {
         return {
             counts: null,
+            searchInput: this.$route?.query?.term || '',
+            searchTimer: null,
             countsLoading: false,
             loadError: null,
             timer: null,
@@ -218,29 +228,6 @@ export default {
             });
 
             return query;
-        },
-
-        areaItems() {
-            return AREAS.map(({ name, icon }) => {
-                const count = this.counts?.areas?.[name] || null;
-                const overdue = count?.overdue || 0;
-                const hold = count?.paymentHold || 0;
-                const warnText = [
-                    overdue > 0 ? this.$tc('ld-proba.workspace.overdueWarn', overdue, { count: overdue }) : '',
-                    hold > 0 ? this.$tc('ld-proba.workspace.summary.paymentHold', hold, { count: hold }) : '',
-                ].filter(Boolean).join(' · ');
-
-                return {
-                    name,
-                    icon,
-                    label: this.$tc(`ld-proba.workspace.areas.${name}.title`),
-                    count: name === 'archiv' || !count ? null : count.total,
-                    urgent: count?.customerService || 0,
-                    urgentLabel: this.$tc('ld-proba.workspace.urgentLabel'),
-                    warn: overdue > 0 || hold > 0,
-                    warnText,
-                };
-            });
         },
 
         areaCount() {
@@ -314,6 +301,11 @@ export default {
     },
 
     watch: {
+        '$route.query.term'(value) {
+            if ((value || '') !== this.searchInput.trim()) {
+                this.searchInput = value || '';
+            }
+        },
         fileId: {
             immediate: true,
             handler(id) {
@@ -374,11 +366,29 @@ export default {
     },
 
     methods: {
+        /** Suchfeld der Kopfleiste (Slot search): schreibt den Begriff in die Adresse der Liste */
+        onSearch(value) {
+            this.searchInput = value || '';
+            window.clearTimeout(this.searchTimer);
+            this.searchTimer = window.setTimeout(() => {
+                const term = this.searchInput.trim().slice(0, 100);
+                if (term !== (this.listQuery.term || '')) {
+                    if (this.fileId) {
+                        this.$router.push({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: term ? { term } : {} });
+                    } else {
+                        this.setListQuery({ ...this.listQuery, term: term || undefined, page: undefined });
+                    }
+                }
+            }, 400);
+        },
+
         async loadCounts() {
             this.countsLoading = true;
             try {
                 this.counts = await probaApi.counts();
                 this.loadError = null;
+                // linke Leiste und Hinweise sofort nachziehen (Vorlage 3.0.0)
+                window.ldAdminWorkspaces?.refresh?.();
             } catch (error) {
                 this.loadError = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
             } finally {
@@ -571,11 +581,6 @@ export default {
             if (this.area !== this.activeArea && !this.fileId) {
                 this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: this.listQuery });
             }
-        },
-
-        selectArea(name) {
-            // Filter gelten je Bereich: beim Wechsel ohne Filter beginnen
-            this.$router.push({ name: WORKSPACE_ROUTE, params: { area: name } });
         },
 
         setListQuery(query) {

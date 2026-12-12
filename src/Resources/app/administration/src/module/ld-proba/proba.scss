@@ -893,7 +893,7 @@
     &__icon {
         flex: 0 0 auto;
         margin-top: 2px;
-        color: color-mix(in srgb, var(--ldd-c3) 72%, #1c1c1c);
+        color: color-mix(in srgb, var(--ldd-c3) 72%, var(--color-text-primary-default));
     }
 
     &__main {
