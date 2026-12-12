@@ -1,5 +1,6 @@
 import './acl';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
+import { probaApi } from './api';
 import { WORKSPACE_ROUTE, FILE_ROUTE, JUMP_ROUTE } from './constants';
 
 Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
@@ -88,4 +89,10 @@ registerWorkspace({
     icon: 'regular-file-text',
     adminRoute: 'ld.proba.index',
     order: 20,
+    // Zähler in der Leiste „Arbeitsplätze“ (Vorlage 2.2.0): Dateien zu prüfen, warn bei Überfälligem; eine leichte Abfrage
+    count: async () => {
+        const area = (await probaApi.counts())?.areas?.pruefung || {};
+
+        return { count: area.total || 0, warn: (area.overdue || 0) > 0 };
+    },
 });
