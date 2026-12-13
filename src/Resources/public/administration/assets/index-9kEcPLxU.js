@@ -1,4 +1,4 @@
-import{b as l,k as o,p as n}from"./ld-proba-BpNgQe-y.js";const d=["release","resend","exchange_decide"],p={template:`
+import{b as l,k as o,p as n}from"./ld-proba-Dt_FWj_4.js";const d=["release","resend","exchange_decide"],p={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 

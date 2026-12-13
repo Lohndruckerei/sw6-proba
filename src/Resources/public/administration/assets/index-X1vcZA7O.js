@@ -1,4 +1,4 @@
-import{p as l,b as s,P as u,A as o,c as n,U as a,d,e as c,f as p}from"./ld-proba-BpNgQe-y.js";import{C as m,S as h,l as b,e as v,a as f,p as g}from"./status-Bt-n29J9.js";const $={template:`
+import{p as l,b as s,P as u,A as o,c as n,U as a,d,e as c,f as p}from"./ld-proba-Dt_FWj_4.js";import{C as m,S as h,l as b,e as v,a as f,p as g}from"./status-M4cnf-Gx.js";const $={template:`
 <div class="lp-queue">
     <div class="lp-queue__tools">
         <div class="ldd-filters lp-queue__sort" role="group" :aria-label="$tc('ld-proba.queue.sortLabel')">

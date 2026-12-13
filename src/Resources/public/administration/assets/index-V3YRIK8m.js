@@ -1,4 +1,4 @@
-import{b as i,k as s,p as o}from"./ld-proba-BpNgQe-y.js";const a={note:5e3,resume:1e3,approve:1e3,approval_request:5e3,approval_reminders_restart:1e3},n={template:`
+import{b as i,k as s,p as o}from"./ld-proba-Dt_FWj_4.js";const a={note:5e3,resume:1e3,approve:1e3,approval_request:5e3,approval_reminders_restart:1e3},n={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
     <mt-textarea

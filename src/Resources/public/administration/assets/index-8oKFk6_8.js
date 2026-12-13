@@ -1,4 +1,4 @@
-/* empty css              */import{j as s,F as d,p as o,l as m,h as w,b as n,m as g,n as $,Q as A,D as S}from"./ld-proba-BpNgQe-y.js";import{S as I,j as f,g as N,l as k,n as v,p as _,w as x,A as E,r as C}from"./status-Bt-n29J9.js";const{Criteria:h}=Shopware.Data;function y(){try{return window.localStorage}catch{return null}}const L={template:`
+/* empty css              */import{j as s,F as d,p as o,l as m,h as w,b as n,m as g,n as $,Q as A,D as S}from"./ld-proba-Dt_FWj_4.js";import{S as I,j as f,g as N,l as k,n as v,p as _,w as x,A as E,r as C}from"./status-M4cnf-Gx.js";const{Criteria:h}=Shopware.Data;function y(){try{return window.localStorage}catch{return null}}const L={template:`
 <ldd-workspace-frame
     class="lp-workspace-page"
     route="${s}"
