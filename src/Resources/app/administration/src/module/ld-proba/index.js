@@ -2,6 +2,7 @@ import './acl';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
 import { probaApi } from './api';
 import { AREAS, WORKSPACE_ROUTE, FILE_ROUTE, JUMP_ROUTE } from './constants';
+import { registerProbaStationTypes } from './stations';
 
 Shopware.Component.register('lp-queue', () => import('./component/lp-queue'));
 Shopware.Component.register('lp-file-preview', () => import('./component/lp-file-preview'));
@@ -99,7 +100,7 @@ registerWorkspace({
         return Object.fromEntries(AREAS.filter(({ name }) => name !== 'archiv').map(({ name }) => {
             const area = areas[name] || {};
 
-            return [name, { count: area.total || 0, warn: (area.overdue || 0) > 0 || (area.paymentHold || 0) > 0 }];
+            return [name, { count: area.total || 0, warn: (area.overdue || 0) > 0 || (area.paymentHold || 0) > 0 || (area.requests || 0) > 0 }];
         }));
     },
     // Hinweise für Streifen und Glocke; ohne Zahlen im Text, damit der Streifen nicht ständig zurückkehrt
@@ -122,3 +123,6 @@ registerWorkspace({
         return notices;
     },
 });
+
+// Stationen Stufe 2 (Ordo-Vertrag 1.22): eigene Stationstypen Eingang, Prüfen (Filter, Auffangstation), Kundenfreigabe, Übergabe
+registerProbaStationTypes();

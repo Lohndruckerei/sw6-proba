@@ -1,3 +1,4 @@
+import { profilesFilter } from './station-rules';
 import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES, URGENCY_ALL, URGENCY_DUE, DUE_URGENCIES } from './constants';
 
 /**
@@ -48,6 +49,10 @@ export function listRequest(area, query = {}, { dueDefault = false } = {}) {
     }
     if (PAYMENT_HOLD_AREAS.includes(area) && PAYMENT_HOLD_VALUES.includes(query.paymentHold)) {
         filter.paymentHold = query.paymentHold === 'yes';
+    }
+    // Prüfstation aus Ordo (P3): nur bestimmte Prüfprofile bzw. Auffangstation (alle außer denen der anderen Prüfstationen)
+    if (area === 'pruefung') {
+        Object.assign(filter, profilesFilter(query.profiles));
     }
 
     return { page: pageOf(query), limit: PAGE_LIMIT, term: query.term || undefined, sort: activeSort(query), filter };

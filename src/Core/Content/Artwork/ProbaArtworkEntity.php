@@ -40,6 +40,9 @@ class ProbaArtworkEntity extends Entity
     /** @var array<string, mixed>|null */
     protected ?array $productionReturn = null;
 
+    /** @var array<string, mixed>|null Anfrage an die Datenprüfung von außen (Ordo 1.22, 5.13.5), letzte */
+    protected ?array $externalRequest = null;
+
     /** @var array<string, mixed>|null */
     protected ?array $paymentHold = null;
     protected ?\DateTimeInterface $receivedAt = null;
@@ -115,6 +118,24 @@ class ProbaArtworkEntity extends Entity
     public function setProductionReturn(?array $productionReturn): void
     {
         $this->productionReturn = $productionReturn;
+    }
+
+    /**
+     * Anfrage an die Datenprüfung (Ordo 1.22, 5.13.5): {requestId, state open|accepted|declined, reason, fromStep, actor, …} oder null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getExternalRequest(): ?array
+    {
+        return $this->externalRequest;
+    }
+
+    /**
+     * @param array<string, mixed>|null $externalRequest
+     */
+    public function setExternalRequest(?array $externalRequest): void
+    {
+        $this->externalRequest = $externalRequest;
     }
 
     /**

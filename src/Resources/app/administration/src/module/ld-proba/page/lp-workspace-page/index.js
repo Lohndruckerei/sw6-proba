@@ -4,6 +4,10 @@ import { apiError, probaApi } from '../../api';
 import { ARCHIVE_AREA, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
 import { STATUS_STATE } from '../../status';
 import { AUTO_NEXT_ACTIONS, jumpPlan, jumpQuery, listRequest, nextArtworkId, pageOf, readAutoNext, writeAutoNext } from '../../workplace';
+import { fileBridge } from '../../stations';
+
+/** Fachaktionen, die ein Einsprung (`?action=`) bzw. Ordos Leiste in der Akte starten darf (P4) */
+const START_ACTIONS = ['upload'];
 
 const { Criteria } = Shopware.Data;
 
@@ -161,7 +165,13 @@ export default {
         />
     </template>
     <template v-if="hasOrderPanel" #side>
-        <component :is="'lo-order-panel'" :order-id="artwork.order.id" :line-item-id="artwork.lineItem.id" />
+        <component
+            :is="'lo-order-panel'"
+            :order-id="artwork.order.id"
+            :line-item-id="artwork.lineItem.id"
+            :station-id="stationId"
+            @changed="onPanelChanged"
+        />
     </template>
 </ldd-workspace-frame>`,
 
@@ -210,6 +220,13 @@ export default {
 
         activeArea() {
             return AREA_NAMES.includes(this.area) ? this.area : DEFAULT_AREA;
+        },
+
+        /** Geöffnete Ordo-Station (Stationen-Modus, `?station=`), für Hervorhebung und Vorauswahl in Ordos Leiste */
+        stationId() {
+            const value = this.$route?.query?.station;
+
+            return typeof value === 'string' && value !== '' ? value : null;
         },
 
         /** Schalter nur für Benutzer, die freigeben bzw. Fehlermeldungen senden dürfen (ld_proba.editor) */
@@ -320,6 +337,12 @@ export default {
                 }
             },
         },
+        // Ordos Leiste (Fachaktion „Korrigierte Version hochladen“) startet die Aktion in dieser Akte, ohne neu zu laden
+        artwork(value) {
+            fileBridge.current = value?.lineItem?.id
+                ? { lineItemId: value.lineItem.id, run: (action) => this.startAction(action) }
+                : null;
+        },
         // Auch beim Wechsel innerhalb des Arbeitsplatzes (#/proba ohne Bereich) die Adresse ergänzen
         area() {
             this.allDone = false;
@@ -361,6 +384,7 @@ export default {
     },
 
     beforeUnmount() {
+        fileBridge.current = null;
         window.clearInterval(this.timer);
         window.clearInterval(this.fileTimer);
     },
@@ -408,6 +432,39 @@ export default {
             } finally {
                 this.fileLoading = false;
             }
+        },
+
+        /** Aktion der Akte starten (P4, Ordos Leiste bzw. Einsprung mit `?action=`); neu gesetzt, damit sie auch zweimal greift */
+        startAction(action) {
+            if (!START_ACTIONS.includes(action)) {
+                return;
+            }
+            this.initialAction = null;
+            this.$nextTick(() => {
+                this.initialAction = action;
+            });
+        },
+
+        /**
+         * Ordos Leiste hat etwas getan (Weiterleiten, Zurück, Anhalten …, Ordo-Vertrag 1.22, 5.13.10): Akte still neu laden, Zähler
+         * und Liste nachziehen. Nur die Auswahl einer Position ändert nichts.
+         */
+        async onPanelChanged(event) {
+            if (!event || event.action === 'select' || !this.fileId) {
+                return;
+            }
+            const id = this.fileId;
+            try {
+                const artwork = await probaApi.artwork(id);
+                if (this.fileId === id) {
+                    this.artwork = artwork;
+                    this.staleNotice = null;
+                }
+            } catch (error) {
+                // Akte bleibt, wie sie war; der nächste stille Abgleich holt sie
+            }
+            this.loadCounts();
+            this.refreshKey += 1;
         },
 
         /** Neue Akte nach einer Aktion: übernehmen, Zähler und Liste neu laden; P1: ggf. zur nächsten Akte */
@@ -497,6 +554,8 @@ export default {
                 const artwork = await probaApi.artwork(plan.artworkId);
                 if (plan.kind === 'file') {
                     const area = AREA_NAMES.includes(artwork.area) ? artwork.area : ARCHIVE_AREA;
+                    // P4: Einsprung mit `action=upload` (Ordos Leiste) öffnet gleich den Upload
+                    this.initialAction = START_ACTIONS.includes(this.$route.query.action) ? this.$route.query.action : null;
                     this.$router.replace({ name: FILE_ROUTE, params: { area, id: artwork.artworkId } });
                 } else {
                     this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: ARCHIVE_AREA }, query: { term: artwork.order.orderNumber } });

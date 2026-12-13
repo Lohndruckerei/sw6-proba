@@ -495,6 +495,45 @@ paths:
         '404': { description: unbekannte Position }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /_action/ld-proba/artwork/{artworkId}/request/decide:
+    post:
+      summary: Anfrage von außen entscheiden (Stationen Stufe 2, Ordo-Vertrag 1.22, 5.13.5)
+      description: |
+        Nur bei offener Anfrage (`externalRequest.state` `open`, sonst 409 `PROBA__REQUEST_NOT_OPEN`). `accepted` startet eine neue
+        Prüfrunde, wenn die Position schon weiter als die Prüfung ist; `declined` braucht `note` (422 `PROBA__REQUEST_NOTE_REQUIRED`).
+        Ereignis `proba.artwork.request_decided`. Akte: `externalRequest` {requestId, state, reason, fromStep, actor, receivedAt, note,
+        decidedAt, decidedBy} oder null, Aktion `request_decide`; Listen `externalRequest` nur offen; Zähler `areas.eingang.requests`.
+        Offene Anfragen stehen nur im Eingang (wie das Zahlungstor). Listenfilter `filter.checkProfileIds` bzw.
+        `filter.excludeCheckProfileIds` (Prüfstationen, P3). Nur Ergänzungen.
+      operationId: probaArtworkRequestDecide
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [accepted, declined] }
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/stations/check-counts:
+    post:
+      summary: Zähler der Prüfstationen (Ordo-Stationen vom Typ proba.check, P3)
+      description: |
+        Eine Abfrage für alle Prüfstationen: `{stations: [{id, config: {checkProfileIds?, catchAll?}}]}` → `{<id>: {count, warn}}`.
+        Stationen mit Filter zählen ihre Prüfprofile, Auffangstationen alles, was keine Station mit Filter nimmt.
+      operationId: probaStationCheckCounts
+      x-acl: ld_proba.viewer
+      responses:
+        '200': { description: Zähler je Station }
+
   /_action/ld-proba/message-blocks:
     get:
       summary: Aktive Textbausteine für Fehlermeldungen und Rückfragen (Sprache des Benutzers)

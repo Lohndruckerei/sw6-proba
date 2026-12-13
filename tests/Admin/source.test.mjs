@@ -11,7 +11,7 @@ const api = readSource('module/ld-proba/api.js');
 
 test('Akte: Grundnummer, beide Dateinamen, Zeitpunkte, Teile, Übergabe-Modus, Sprung-Baustein', () => {
     for (const needle of ['artwork.baseNumber', 'file.internalName', 'file.fileName', 'file.checkedAt', 'file.approvedAt',
-        'file.handedOverAt', 'parts(file)', 'partUrl(file, part)', 'fileMode(handover)', '<lp-workplace-jump',
+        'file.handedOverAt', 'parts(file)', 'partUrl(file, part)', 'fileMode(handover)', '<ldd-workplace-jump',
         ':order-id="artwork.order.id"', ':line-item-id="artwork.lineItem.id"', 'ruleHint(item.ruleKey)']) {
         assert.ok(file.includes(needle), needle);
     }

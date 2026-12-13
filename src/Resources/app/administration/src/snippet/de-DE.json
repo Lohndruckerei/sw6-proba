@@ -408,7 +408,10 @@
                 "upload_deleted": "Hochgeladene Datei entfernt",
                 "cart_artwork": "Druckdaten im Warenkorb geändert",
                 "file_parts_merged": "Teile zusammengeführt",
-                "file_parts_merge_failed": "Teile nicht zusammengeführt"
+                "file_parts_merge_failed": "Teile nicht zusammengeführt",
+                "artwork_request_received": "Anfrage von außen erhalten",
+                "artwork_request_decided": "Anfrage von außen entschieden",
+                "artwork_path_action": "Aktion aus dem Auftragsweg (Ordo)"
             },
             "logReason": {
                 "production_data_error": "Daten fehlerhaft (Rückmeldung aus der Produktion)",
@@ -947,6 +950,38 @@
                 "calculationId": "Produkt",
                 "motifs": "Motive"
             }
+        },
+        "station": {
+            "types": {
+                "inbox": "Eingang (Datenprüfung)",
+                "check": "Prüfen (Datenprüfung)",
+                "customer": "Kundenfreigabe (Datenprüfung)",
+                "release": "Übergabe (Datenprüfung)"
+            },
+            "upload": "Korrigierte Version hochladen",
+            "download": "Herunterladen",
+            "actionUnavailable": "Diese Aktion ist im aktuellen Stand der Druckdaten nicht möglich."
+        },
+        "request": {
+            "chip": "Anfrage von außen",
+            "chipHelp": "Jemand außerhalb der Datenprüfung (z. B. Produktion oder Kundenservice) bittet, die Druckdaten erneut zu prüfen. Die Position ist bei Ordo angehalten, bis du entscheidest.",
+            "title": "Anfrage von außen: Daten bitte erneut prüfen",
+            "meta": "von {who} am {date}",
+            "unknownActor": "unbekannt",
+            "todo": "Annehmen startet eine neue Prüfrunde (bei schon freigegebenen oder übergebenen Daten wieder in die Prüfung). Ablehnen nur mit Begründung; die anfragende Stelle bekommt sie als Aufgabe.",
+            "noteLabel": "Begründung bzw. Notiz",
+            "notePlaceholder": "z. B. „Daten sind korrekt, die Farbabweichung liegt am Material“",
+            "noteHelp": "Beim Ablehnen Pflicht, beim Annehmen freiwillig. Beispiel: „Kunde schickt neue Datei, Schnittkontur fehlte“.",
+            "accept": "Annehmen und neu prüfen",
+            "decline": "Ablehnen",
+            "declineHelp": "Zum Ablehnen zuerst eine Begründung eintragen.",
+            "accepted": "Anfrage von außen angenommen ({who}, {date})",
+            "declined": "Anfrage von außen abgelehnt ({who}, {date})",
+            "note": "Begründung: {note}",
+            "success": {
+                "accepted": "Anfrage angenommen. Die Position ist wieder in der Prüfung; Ordo hebt den Halt auf.",
+                "declined": "Anfrage abgelehnt. Die anfragende Stelle bekommt deine Begründung als Aufgabe."
+            }
         }
     },
     "sw-flow": {
@@ -984,7 +1019,11 @@
             "exchangeDecided": "Datentausch entschieden",
             "reused": "Druckdaten aus Nachbestellung übernommen",
             "status_changed": "Stand geändert",
-            "statusChanged": "Stand geändert"
+            "statusChanged": "Stand geändert",
+            "request_decided": "Anfrage von außen entschieden",
+            "requestDecided": "Anfrage von außen entschieden",
+            "request": "Anfrage",
+            "decided": "entschieden"
         }
     },
     "sw-privileges": {

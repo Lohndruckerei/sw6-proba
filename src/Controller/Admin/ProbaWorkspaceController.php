@@ -9,6 +9,7 @@ use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Handover\ProbaHandoverEntity;
 use Lohndruckerei\Proba\Service\Handover\ExchangeRules;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
+use Lohndruckerei\Proba\Service\Station\StationService;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
@@ -61,6 +62,7 @@ class ProbaWorkspaceController
         private readonly ApprovalService $approvals,
         private readonly ApprovalReminderService $approvalReminders,
         private readonly EntityRepository $handoverRepository,
+        private readonly StationService $stations,
     ) {
     }
 
@@ -68,6 +70,35 @@ class ProbaWorkspaceController
     public function counts(Context $context): JsonResponse
     {
         return $this->handle($context, fn () => new JsonResponse($this->query->counts($context)));
+    }
+
+    /**
+     * Zähler der Prüfstationen (Ordo-Stationen vom Typ `proba.check`, P3), eine Abfrage für alle: `{stations: [{id, config}]}`
+     * → `{<stationId>: {count, warn}}` (Muster `counts(stations)` aus registerStationType, Ordo 1.22, 5.13.8).
+     */
+    #[Route(path: self::PREFIX . '/stations/check-counts', name: 'api.action.ld-proba.stations.check-counts', defaults: ['_acl' => [self::VIEWER]], methods: ['POST'])]
+    public function checkStationCounts(Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($request): JsonResponse {
+            $stations = array_values(array_filter((array) ($this->body($request, false)['stations'] ?? []), 'is_array'));
+
+            return new JsonResponse((object) $this->query->checkStationCounts(\array_slice($stations, 0, 50)));
+        });
+    }
+
+    /**
+     * Anfrage von außen entscheiden (Ordo 1.22, 5.13.5): `{decision: accepted|declined, note}` (note bei declined Pflicht).
+     * Antwort: Akte. Proba meldet `proba.artwork.request_decided` an Ordo.
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/request/decide', name: 'api.action.ld-proba.artwork.request.decide', defaults: ['_acl' => [self::EDITOR]], methods: ['POST'])]
+    public function requestDecide(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $body = $this->body($request);
+            $this->stations->decide($artworkId, (string) ($body['decision'] ?? ''), self::optionalString($body, 'note', 1000), $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        }, $artworkId);
     }
 
     #[Route(path: self::PREFIX . '/workspace/{area}', name: 'api.action.ld-proba.workspace.list', defaults: ['_acl' => [self::VIEWER]], methods: ['POST'])]

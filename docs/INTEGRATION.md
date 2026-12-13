@@ -181,6 +181,33 @@ entschieden (dieselbe Freigabe).
   nur wenn das jeweilige Plugin installiert ist (DESIGN 7.15).
 - Rechte: Rollenvorschlag „Ordo – Datenprüfung“ sollte die Proba-Rechte `ld_proba.viewer/editor/release` enthalten,
   wenn Proba installiert ist.
+- **Stationen Stufe 2 „Eine Akte, ein Weg“ (Ordo-Vertrag 1.22, `admin-api.md` 5.13.12, umgesetzt auf `arbeitsplatz/stationen-2`)**.
+  Proba hört nur auf Namen (`StationSubscriber`, keine Ordo-Klasse); ohne Ordo kommt nichts davon.
+  - `ordo.station_types.collect`: Typen `proba.inbox` (Eingang), `proba.check` (Prüfen, `configSchema` `checkProfileIds` (ids) und
+    `catchAll` (bool), P3), `proba.customer` (Kundenfreigabe = Proba-Liste „Ausgang“), `proba.release` (Übergabe = Proba-Liste
+    „Freigabe“). Vorschläge: je Typ einer, „Prüfen (alle übrigen)“ (`catchAll`) und „Prüfen <Profil>“ je aktivem Prüfprofil.
+  - `ordo.position_path.collect`: Abschnitt `artwork` mit vier Schritten `proba:inbox` → `proba:check` → `proba:customer` →
+    `proba:release` (Beschriftung Eingang, Prüfen, Kundenfreigabe, **Übergabe** statt „Ausgang“, weil Probas Liste „Ausgang“ die
+    Kundenfreigabe ist). `skippable: false`; Zahlungstor → Schritt `blocked`; Hinweis bei offener Anfrage. `stationIds`: Stationen des
+    eigenen Typs und die Stationen „Liste“ des Proba-Arbeitsplatzes (`list:ld.proba.workspace/<bereich>`); Prüfen nach Prüfprofil,
+    sonst die Auffangstation(en). Knöpfe: Prüfen `forward` (= Freigeben, nicht während `checking`), Kundenfreigabe kein `forward`,
+    `back`/`move` nur zurück in die Prüfung (bei Rückfrage/Fehlermeldung), Übergabe `forward` (= Übergeben,
+    `privileges.forward` `ld_proba.release`, P2) und `back`/`move` („Neu prüfen“); Fachaktionen `specific:upload` („Korrigierte
+    Version hochladen“, P4) und `specific:download`. Datentausch (`exchange_requested`) entscheidet nur die Proba-Akte.
+  - `ordo.position_path.execute` (Plugin `proba`): `forward` → `approve` bzw. `release` (Ziel wie bisher aus Ordo), `back`/`move`
+    → `manual_review` (`in_work` bei Übernahme). Proba prüft Stand, Zahlungstor und Rechte selbst und antwortet mit `fail()` und
+    Text. Protokoll `artwork.path_action`.
+  - `ordo.artwork.request` → `ld_proba_artwork.external_request` (offen), Position steht im Eingang („Anfrage von außen“, Zähler
+    `areas.eingang.requests`). Entscheidung in der Akte (Admin-API `artwork/{id}/request/decide`): `accepted` → neue Prüfrunde
+    (`manual_review` aus Kundenfreigabe, Freigabe oder übergeben; Eingang/Prüfung bleiben), `declined` mit Begründung. Antwort
+    Flow-Ereignis **`proba.artwork.request_decided`** (`getValues()['artwork']`: id, status, orderId, lineItemId, requestId,
+    positionId, decision, note, actor {type, userId, name}, eventId, occurredAt). Hat Proba zu der Position keine Druckdaten, lehnt
+    Proba sofort ab (sonst bliebe die Position bei Ordo angehalten). Protokoll `artwork.request_received`/`_decided`.
+  - Browser: `registerStationType` für die vier Typen (Ziel = Proba-Liste, Prüfen mit `?profiles=`; Zähler über
+    `workspace/counts` bzw. `stations/check-counts`; `actions` mit den Handlern `proba.upload`/`proba.download`). Die Proba-Akte zeigt
+    Ordos Leiste `lo-order-panel` mit `station-id` und lädt nach `changed` neu.
+  - Offen (nicht im Vertrag): Probas eigener Knopf „Übergeben“ in der Akte prüft Ordos Halt (`on_hold`) nicht; gesperrt ist die
+    Übergabe bei angehaltener Position nur über Ordos Leiste.
 
 ## 6. LieferLotse (Bereitstellung an Lieferanten, KONZEPT 2.8 und 3.7)
 
