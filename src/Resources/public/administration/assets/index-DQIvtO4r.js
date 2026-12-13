@@ -1,4 +1,4 @@
-import{o as v,w as m,i as b}from"./ld-proba-Dt_FWj_4.js";const k=["light","dark","system"],_={template:`
+import{o as v,w as m,i as b}from"./ld-proba-1Gt4HI8y.js";const k=["light","dark","system"],_={template:`
 <div class="ldd-workspace-frame" :class="[lddDesignClass, { 'is--collapsed': railCollapsed }]">
     <nav
         class="ldd-workspace-frame__rail"
