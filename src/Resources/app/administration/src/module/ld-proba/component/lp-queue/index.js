@@ -91,7 +91,7 @@ export default {
                     <tr
                         v-for="item in items"
                         :key="item.artworkId"
-                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold }"
+                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold || item.externalRequest }"
                     >
                         <td>
                             <div class="ldd-namecell">
@@ -114,6 +114,10 @@ export default {
                             <div v-if="item.paymentHold" class="lp-queue__hold">
                                 <ldd-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
                                 <span class="ldd-muted">{{ holdText(item.paymentHold) }}</span>
+                            </div>
+                            <div v-if="item.externalRequest" class="lp-queue__request">
+                                <ldd-status state="warn" :label="$tc('ld-proba.request.chip')" :title="$tc('ld-proba.request.chipHelp')" />
+                                <span>{{ item.externalRequest.reason }}</span>
                             </div>
                             <div v-if="item.productionReturn" class="lp-queue__return">
                                 <ldd-status state="warn" :label="$tc('ld-proba.productionReturn.chip')" :title="$tc('ld-proba.productionReturn.chipHelp')" />

@@ -23,6 +23,9 @@ import { handoverArtworkFiles, handoverFileMode, partFileUrl, partPages, partsOf
  * (`internalName`, Download-Name), Zeitpunkten (`checkedAt`, `approvedAt`, `handedOverAt`) und Teilen (`parts`, a, b …)
  * mit Download je Teil (`?part=`) und dem zusammengeführten PDF; Übergaben mit `fileMode` und `files[].part`.
  * Ü1 (DESIGN 7.15): rechts in der Kopfkarte Sprung zu Ordo, Opus und Versand für denselben Auftrag (ldd-workplace-jump).
+ * Stationen Stufe 2 (Ordo 1.22, 5.13.5): Anfrage von außen (`externalRequest`) als Status in der Kopfkarte und Hinweiskarte oben;
+ * offen mit „Annehmen“ (neue Prüfrunde) bzw. „Ablehnen“ (Begründung Pflicht), danach als erledigter Hinweis. Protokoll
+ * artwork.request_received/_decided, artwork.path_action (Knöpfe aus Ordos Leiste).
  */
 const CHECK_SUMMARY = { ok: 'ok', warning: 'warn', error: 'err', not_checked: 'off' };
 const DEEP_STATE = { queued: 'off', done: null, failed: 'err', skipped: 'off' };
@@ -52,6 +55,13 @@ export default {
                     state="warn"
                     :label="$tc('ld-proba.paymentHold.chip')"
                     :title="$tc('ld-proba.paymentHold.chipHelp')"
+                />
+                <ldd-status
+                    v-if="requestOpen"
+                    class="lp-return-status"
+                    state="warn"
+                    :label="$tc('ld-proba.request.chip')"
+                    :title="$tc('ld-proba.request.chipHelp')"
                 />
                 <ldd-status
                     v-if="returnOpen"
@@ -104,6 +114,45 @@ export default {
             <p v-if="artwork.paymentHold.reason">{{ $t('ld-proba.paymentHold.reason', { reason: artwork.paymentHold.reason }) }}</p>
             <p>{{ $tc('ld-proba.paymentHold.text') }}</p>
             <p class="ldd-muted">{{ $tc('ld-proba.paymentHold.release') }}</p>
+        </div>
+    </div>
+
+    <div v-if="artwork.externalRequest" class="lp-reorder-card lp-request-card" :class="{ 'is--changed': requestOpen }">
+        <mt-icon name="regular-exclamation-triangle" size="20px" class="lp-reorder-card__icon" />
+        <div class="lp-reorder-card__main">
+            <p class="lp-reorder-card__title">{{ requestOpen ? $tc('ld-proba.request.title') : requestDecidedLine }}</p>
+            <p v-if="artwork.externalRequest.reason">„{{ artwork.externalRequest.reason }}“</p>
+            <p class="ldd-muted">{{ requestMeta }}</p>
+            <p v-if="!requestOpen && artwork.externalRequest.note">{{ $t('ld-proba.request.note', { note: artwork.externalRequest.note }) }}</p>
+            <template v-if="requestOpen">
+                <p class="lp-reorder-card__changed">{{ $tc('ld-proba.request.todo') }}</p>
+                <div v-if="canDecideRequest" class="lp-request-card__form">
+                    <mt-textarea
+                        v-model="requestNote"
+                        class="lp-request-card__note"
+                        :label="$tc('ld-proba.request.noteLabel')"
+                        :placeholder="$tc('ld-proba.request.notePlaceholder')"
+                        :help-text="$tc('ld-proba.request.noteHelp')"
+                        :disabled="requestSaving"
+                    />
+                    <div class="lp-request-card__buttons">
+                        <mt-button variant="primary" size="small" :disabled="requestSaving" @click="decideRequest('accepted')">
+                            <mt-icon name="regular-checkmark-s" size="12px" />
+                            {{ $tc('ld-proba.request.accept') }}
+                        </mt-button>
+                        <mt-button
+                            variant="secondary"
+                            size="small"
+                            :disabled="requestSaving || !requestNote.trim()"
+                            :title="$tc('ld-proba.request.declineHelp')"
+                            @click="decideRequest('declined')"
+                        >
+                            <mt-icon name="regular-times-s" size="12px" />
+                            {{ $tc('ld-proba.request.decline') }}
+                        </mt-button>
+                    </div>
+                </div>
+            </template>
         </div>
     </div>
 
@@ -488,7 +537,7 @@ export default {
     },
 
     data() {
-        return { checking: null, resendHandover: null, openingSheet: null, downloading: null };
+        return { checking: null, resendHandover: null, openingSheet: null, downloading: null, requestNote: '', requestSaving: false };
     },
 
     inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
@@ -565,6 +614,34 @@ export default {
         /** Q51: „Wartet auf Zahlung seit 05.12.2026, 09:12“ */
         holdLine() {
             return this.$t('ld-proba.paymentHold.title', { date: this.dateTime(this.artwork.paymentHold.since) });
+        },
+
+        /** Anfrage von außen (Ordo 1.22) noch nicht entschieden */
+        requestOpen() {
+            return this.artwork.externalRequest?.state === 'open';
+        },
+
+        canDecideRequest() {
+            return !this.readOnly && (this.artwork.allowedActions || []).includes('request_decide');
+        },
+
+        /** „von Max Muster am 13.12.2026, 10:15 (aus Schneiden)“ */
+        requestMeta() {
+            const r = this.artwork.externalRequest;
+
+            return this.$t('ld-proba.request.meta', {
+                who: r.actor || this.$tc('ld-proba.request.unknownActor'),
+                date: this.dateTime(r.receivedAt),
+            });
+        },
+
+        requestDecidedLine() {
+            const r = this.artwork.externalRequest;
+
+            return this.$t(r.state === 'accepted' ? 'ld-proba.request.accepted' : 'ld-proba.request.declined', {
+                who: r.decidedBy || this.$tc('ld-proba.request.unknownActor'),
+                date: this.dateTime(r.decidedAt),
+            });
         },
 
         /** Rückmeldung aus der Produktion noch offen (Position nicht wieder übergeben) */
@@ -676,6 +753,29 @@ export default {
         },
 
         /** Datei bzw. Teil herunterladen (Name vom Server: interner Name, Admin-API 0.13) */
+        /** Anfrage von außen entscheiden; Ablehnen nur mit Begründung (der Server prüft es auch) */
+        async decideRequest(decision) {
+            if (this.requestSaving || (decision === 'declined' && !this.requestNote.trim())) {
+                return;
+            }
+            this.requestSaving = true;
+            try {
+                const artwork = await probaApi.decideRequest(this.artwork.artworkId, { decision, note: this.requestNote.trim() || null });
+                this.requestNote = '';
+                this.createNotificationSuccess({ message: this.$tc(`ld-proba.request.success.${decision}`) });
+                this.$emit('update', artwork, 'request_decide');
+            } catch (error) {
+                const failure = apiError(error);
+                if (isConflict(failure)) {
+                    this.$emit('conflict', failure);
+                } else {
+                    this.createNotificationError({ message: failure.detail || this.$tc('ld-proba.workspace.unknownError') });
+                }
+            } finally {
+                this.requestSaving = false;
+            }
+        },
+
         async download(url, fallbackName, key) {
             this.downloading = key;
             try {

@@ -30,6 +30,7 @@ use Lohndruckerei\Proba\Service\QuickCheck\ManualItems;
 use Lohndruckerei\Proba\Service\QuickCheck\QuickCheckService;
 use Lohndruckerei\Proba\Service\Production\ProductionReturnRules;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
+use Lohndruckerei\Proba\Service\Station\StationRules;
 use Lohndruckerei\Proba\Service\Text\ProbaTexts;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
@@ -66,7 +67,7 @@ class ArtworkQueryService
     private const WAITING_ACTIONS = ['status', 'artwork.created'];
 
     /** Aktionen, die ld_proba.editor brauchen (sonst reicht ld_proba.viewer für nichts davon) */
-    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve', 'approval_request', 'approval_reminders_restart'];
+    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve', 'approval_request', 'approval_reminders_restart', 'request_decide'];
 
     /**
      * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
@@ -99,7 +100,7 @@ class ArtworkQueryService
             }
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT a.`status`, a.`updated_at`, a.`created_at`, a.`payment_hold`,
+            'SELECT a.`status`, a.`updated_at`, a.`created_at`, a.`payment_hold`, a.`external_request`,
                     JSON_UNQUOTE(JSON_EXTRACT(oli.`payload`, \'$.ldDeliveryDate\')) AS due
                FROM `ld_proba_artwork` a
                JOIN `order_line_item` oli ON oli.`id` = a.`order_line_item_id` AND oli.`version_id` = a.`order_line_item_version_id`
@@ -110,16 +111,23 @@ class ArtworkQueryService
         $releasedSince = (new \DateTimeImmutable('-' . self::RELEASED_DAYS . ' days'))->format('Y-m-d H:i:s');
         // Zahlungstor (Admin-API 0.12): angehaltene Positionen zählen nur im Eingang
         $areas['eingang']['paymentHold'] = 0;
+        // Anfragen von außen (Ordo 1.22, 5.13.5): offene stehen im Eingang, wie das Zahlungstor
+        $areas['eingang']['requests'] = 0;
         foreach ($rows as $row) {
             $hold = \is_string($row['payment_hold'] ?? null) ? json_decode($row['payment_hold'], true) : null;
             $held = PaymentHoldRules::active(\is_array($hold) ? $hold : null);
-            if (!$held && $row['status'] === ArtworkStatus::RELEASED && ($row['updated_at'] ?? $row['created_at']) < $releasedSince) {
+            $request = \is_string($row['external_request'] ?? null) ? json_decode($row['external_request'], true) : null;
+            $asked = StationRules::openRequest(\is_array($request) ? $request : null) !== null;
+            if (!$held && !$asked && $row['status'] === ArtworkStatus::RELEASED && ($row['updated_at'] ?? $row['created_at']) < $releasedSince) {
                 continue;
             }
-            $area = $held ? 'eingang' : $statusArea[$row['status']];
+            $area = $held || $asked ? 'eingang' : $statusArea[$row['status']];
             ++$areas[$area]['total'];
             if ($held) {
                 ++$areas['eingang']['paymentHold'];
+            }
+            if ($asked) {
+                ++$areas['eingang']['requests'];
             }
             $urgency = self::urgency(\is_string($row['due']) && $row['due'] !== 'null' ? $row['due'] : null);
             if ($urgency === 'overdue') {
@@ -198,17 +206,30 @@ class ArtworkQueryService
         $locale = $this->locale($context);
 
         $criteria = self::listCriteria($area);
-        // Zahlungstor (Admin-API 0.12): angehaltene Positionen nur im Eingang (unabhängig vom Status), sonst nirgends
+        // Zahlungstor (Admin-API 0.12) und offene Anfragen von außen (Ordo 1.22): nur im Eingang (unabhängig vom Status), sonst nirgends
         $held = $this->heldIds();
+        $pinned = array_values(array_unique([...$held, ...$this->requestIds()]));
         if ($area === 'eingang') {
-            $criteria->addFilter($held === [] ? new EqualsAnyFilter('status', self::AREAS[$area]) : new MultiFilter(MultiFilter::CONNECTION_OR, [
-                new EqualsAnyFilter('status', self::AREAS[$area]), new EqualsAnyFilter('id', $held),
+            $criteria->addFilter($pinned === [] ? new EqualsAnyFilter('status', self::AREAS[$area]) : new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsAnyFilter('status', self::AREAS[$area]), new EqualsAnyFilter('id', $pinned),
             ]));
         } elseif ($area !== 'archiv') {
             $criteria->addFilter(new EqualsAnyFilter('status', self::AREAS[$area]));
-            if ($held !== []) {
-                $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $held)]));
+            if ($pinned !== []) {
+                $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $pinned)]));
             }
+        }
+        // Prüfstationen (Ordo-Stationen, P3): nur bestimmte Prüfprofile bzw. Auffangstation = alle außer den Profilen anderer Stationen
+        $profiles = self::idList($filter['checkProfileIds'] ?? null);
+        if ($profiles !== []) {
+            $criteria->addFilter(new EqualsAnyFilter('checkProfileId', $profiles));
+        }
+        $excluded = self::idList($filter['excludeCheckProfileIds'] ?? null);
+        if ($excluded !== []) {
+            $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsFilter('checkProfileId', null),
+                new NotFilter(NotFilter::CONNECTION_AND, [new EqualsAnyFilter('checkProfileId', $excluded)]),
+            ]));
         }
         if (\is_bool($filter['paymentHold'] ?? null)) {
             $criteria->addFilter($filter['paymentHold']
@@ -379,6 +400,7 @@ class ArtworkQueryService
             'target' => $artwork->getTarget(),
             'reuse' => ReuseRules::view($artwork->getReuse()),
             'productionReturn' => ProductionReturnRules::view($artwork->getProductionReturn()),
+            'externalRequest' => StationRules::view($artwork->getExternalRequest()),
             'reorderWithoutData' => ($artwork->getReuse()['withoutData'] ?? false) === true
                 ? ['sourceOrderNumber' => (string) ($artwork->getReuse()['sourceOrderNumber'] ?? ''), 'sourceLineItemId' => $artwork->getReuse()['sourceLineItemId'] ?? null]
                 : null,
@@ -533,6 +555,90 @@ class ArtworkQueryService
      *
      * @return list<string>
      */
+    /**
+     * Positionen mit offener Anfrage von außen (Ordo 1.22, 5.13.5).
+     *
+     * @return list<string>
+     */
+    private function requestIds(): array
+    {
+        try {
+            $ids = $this->connection->fetchFirstColumn(
+                'SELECT LOWER(HEX(`id`)) FROM `ld_proba_artwork`
+                  WHERE `external_request` IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(`external_request`, \'$.state\')) = \'open\''
+            );
+        } catch (\Throwable) {
+            return []; // Migration noch nicht gelaufen
+        }
+
+        return array_values(array_map('strval', $ids));
+    }
+
+    /**
+     * Liste von IDs aus einem Filter (nur gültige, klein).
+     *
+     * @return list<string>
+     */
+    private static function idList(mixed $value): array
+    {
+        if (!\is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_map('strtolower', array_filter($value, static fn ($id): bool => \is_string($id) && Uuid::isValid($id)))));
+    }
+
+    /**
+     * Zähler der Prüfstationen (Ordo-Stationen vom Typ `proba.check`, P3) in einer Abfrage: je Station die Positionen der Prüfung
+     * mit passendem Prüfprofil; Auffangstationen zählen alles, was keine Station mit Filter nimmt. Wie der Bereich „Prüfung“ ohne
+     * Positionen, die auf die Zahlung warten oder eine offene Anfrage haben (die stehen im Eingang).
+     *
+     * @param list<array<string, mixed>> $stations `{id, config}`
+     *
+     * @return array<string, array{count: int, warn: bool}>
+     */
+    public function checkStationCounts(array $stations): array
+    {
+        $pinned = array_flip([...$this->heldIds(), ...$this->requestIds()]);
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT LOWER(HEX(a.`id`)) AS id, LOWER(HEX(a.`check_profile_id`)) AS profile,
+                    JSON_UNQUOTE(JSON_EXTRACT(oli.`payload`, \'$.ldDeliveryDate\')) AS due
+               FROM `ld_proba_artwork` a
+               JOIN `order_line_item` oli ON oli.`id` = a.`order_line_item_id` AND oli.`version_id` = a.`order_line_item_version_id`
+              WHERE a.`status` IN (:statuses)',
+            ['statuses' => self::AREAS['pruefung']],
+            ['statuses' => ArrayParameterType::STRING]
+        );
+        $filtered = [];
+        foreach ($stations as $station) {
+            array_push($filtered, ...StationRules::profileFilter($station['config'] ?? []));
+        }
+        $result = [];
+        foreach ($stations as $station) {
+            $id = (string) ($station['id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $own = StationRules::profileFilter($station['config'] ?? []);
+            $count = 0;
+            $warn = false;
+            foreach ($rows as $row) {
+                if (isset($pinned[$row['id']])) {
+                    continue;
+                }
+                $profile = $row['profile'] !== null && $row['profile'] !== '' ? (string) $row['profile'] : null;
+                $matches = $own !== [] ? ($profile !== null && \in_array($profile, $own, true)) : ($profile === null || !\in_array($profile, $filtered, true));
+                if ($matches) {
+                    ++$count;
+                    $warn = $warn || self::urgency(\is_string($row['due']) && $row['due'] !== 'null' ? $row['due'] : null) === 'overdue';
+                }
+            }
+            $result[$id] = ['count' => $count, 'warn' => $warn];
+        }
+
+        return $result;
+    }
+
     private function heldIds(): array
     {
         $ids = $this->connection->fetchFirstColumn(
@@ -697,11 +803,14 @@ class ArtworkQueryService
             'customerService' => $case,
             'reuse' => ($r = ReuseRules::view($artwork->getReuse())) !== null ? ['sourceOrderNumber' => $r['sourceOrderNumber'], 'sameTarget' => $r['sameTarget']] : null,
             'productionReturn' => ProductionReturnRules::queueView($artwork->getProductionReturn(), $artwork->getStatus()),
-            'nextAction' => PaymentHoldRules::active($artwork->getPaymentHold())
+            'externalRequest' => StationRules::view(StationRules::openRequest($artwork->getExternalRequest())),
+            'nextAction' => StationRules::openRequest($artwork->getExternalRequest()) !== null
+                ? ProbaTexts::get('next.external_request', $locale)
+                : (PaymentHoldRules::active($artwork->getPaymentHold())
                 ? ProbaTexts::get('next.payment_hold', $locale)
                 : ($case !== null
                 ? ProbaTexts::get(CustomerServiceRules::nextActionKey($case['reason']), $locale)
-                : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale))),
+                : (ProbaTexts::get('next.' . $artwork->getStatus(), $locale) === 'next.' . $artwork->getStatus() ? null : ProbaTexts::get('next.' . $artwork->getStatus(), $locale)))),
         ];
     }
 
@@ -899,7 +1008,14 @@ class ArtworkQueryService
         }
 
         // Zahlungstor (Admin-API 0.12): nur Notiz und neue Daten
-        return PaymentHoldRules::filterActions(array_values(array_unique($actions)), $artwork->getPaymentHold());
+        $actions = PaymentHoldRules::filterActions(array_values(array_unique($actions)), $artwork->getPaymentHold());
+        // Anfrage von außen entscheiden (Ordo 1.22, 5.13.5), auch während des Zahlungstors
+        if (StationRules::openRequest($artwork->getExternalRequest()) !== null
+            && (!$source instanceof AdminApiSource || $source->isAdmin() || $source->isAllowed('ld_proba.editor'))) {
+            $actions[] = 'request_decide';
+        }
+
+        return $actions;
     }
 
     /**

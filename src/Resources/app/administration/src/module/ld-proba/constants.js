@@ -54,7 +54,7 @@ export const SORTS = ['urgency', 'orderDate', 'waitingSince'];
 export const PAGE_LIMIT = 25;
 
 /** Diese Adressparameter gehören zur Liste (Zurück aus der Akte behält sie) */
-export const QUERY_KEYS = ['status', 'option', 'urgency', 'paymentHold', 'term', 'sort', 'page'];
+export const QUERY_KEYS = ['status', 'option', 'urgency', 'paymentHold', 'term', 'sort', 'page', 'profiles'];
 
 /**
  * Filter „Zahlung“ (Zahlungstor, Q51, Admin-API 0.12 filter.paymentHold): Werte in der Adresse; nur im Eingang und

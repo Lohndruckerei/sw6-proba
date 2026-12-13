@@ -94,6 +94,9 @@ export const probaApi = {
     resend: (handoverId, body) => post(`/handover/${handoverId}/resend`, body),
     exchangeDecide: (artworkId, body) => post(`/artwork/${artworkId}/exchange/decide`, body),
 
+    // Anfrage von außen entscheiden (Ordo 1.22, 5.13.5): { decision: accepted|declined, note }
+    decideRequest: (artworkId, body) => post(`/artwork/${artworkId}/request/decide`, body),
+
     // Mitarbeiter-Upload (B5): anmelden → Teilstücke → abschließen (neue Version bzw. Datentausch-Anfrage)
     uploadStart: (artworkId, body) => post(`/artwork/${artworkId}/upload`, body),
     uploadComplete: (uploadId, body) => post(`/upload/${uploadId}/complete`, body),

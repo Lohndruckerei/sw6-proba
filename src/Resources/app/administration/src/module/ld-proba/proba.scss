@@ -1041,3 +1041,26 @@
     font-size: 12px;
     overflow-wrap: anywhere;
 }
+
+/* Anfrage von außen (Ordo 1.22, 5.13.5): Entscheidung in der Hinweiskarte */
+.lp-request-card {
+    &__form {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    &__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}
+
+.lp-queue__request {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}

@@ -114,6 +114,15 @@
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\ProductionReturnSubscriber"/>
 
+        <!-- Stationen Stufe 2 (Ordo-Vertrag 1.22, 5.13.12): Stationstypen, Schritte im Auftragsweg, Aktionen, Anfragen von außen;
+             Ordo-Ereignisse nach dem Namen, ohne Ordo-Klasse -->
+        <service id="Lohndruckerei\Proba\Service\Station\StationService" public="true">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+            <argument key="$userRepository" type="service" id="user.repository"/>
+            <argument key="$orderRepository" type="service" id="order.repository"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\StationSubscriber"/>
+
         <!-- Zahlungstor bei Vorkasse (Q51, Admin-API 0.12, Ordo E30): Lesedienst ordo.payment_clearance nur über den
              Container (lose, ohne Ordo-Klasse), Ereignisse ordo.order.payment_cleared/_withdrawn nach dem Namen -->
         <!-- öffentlich: Shop-Tests (kernel.php) prüfen den Lesedienst; sonst nur intern -->

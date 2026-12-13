@@ -117,6 +117,17 @@ export default {
         }
     },
 
+    watch: {
+        // Ordos Leiste bzw. Einsprung (P4): Aktion in der schon offenen Akte starten
+        initialAction(value) {
+            if (value && this.actions.includes(value)) {
+                this.open = value;
+            } else if (value) {
+                this.createNotificationInfo({ message: this.$tc('ld-proba.station.actionUnavailable') });
+            }
+        },
+    },
+
     inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
 
     computed: {

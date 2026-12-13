@@ -408,7 +408,10 @@
                 "upload_deleted": "Uploaded file removed",
                 "cart_artwork": "Artwork changed in the cart",
                 "file_parts_merged": "Parts merged",
-                "file_parts_merge_failed": "Parts not merged"
+                "file_parts_merge_failed": "Parts not merged",
+                "artwork_request_received": "External request received",
+                "artwork_request_decided": "External request decided",
+                "artwork_path_action": "Action from the order path (Ordo)"
             },
             "logReason": {
                 "production_data_error": "Artwork faulty (feedback from production)",
@@ -947,6 +950,38 @@
                 "calculationId": "product",
                 "motifs": "motifs"
             }
+        },
+        "station": {
+            "types": {
+                "inbox": "Inbox (artwork check)",
+                "check": "Check (artwork check)",
+                "customer": "Customer approval (artwork check)",
+                "release": "Handover (artwork check)"
+            },
+            "upload": "Upload corrected version",
+            "download": "Download",
+            "actionUnavailable": "This action is not possible in the current state of the print files."
+        },
+        "request": {
+            "chip": "External request",
+            "chipHelp": "Someone outside the artwork check (e.g. production or customer service) asks to check the print files again. The item is on hold in Ordo until you decide.",
+            "title": "External request: please check the files again",
+            "meta": "by {who} on {date}",
+            "unknownActor": "unknown",
+            "todo": "Accepting starts a new check round (files already approved or handed over go back to the check). Declining needs a reason; the requester gets it as a task.",
+            "noteLabel": "Reason or note",
+            "notePlaceholder": "e.g. “Files are correct, the colour deviation is due to the material”",
+            "noteHelp": "Required when declining, optional when accepting. Example: “Customer sends a new file, cut contour was missing”.",
+            "accept": "Accept and check again",
+            "decline": "Decline",
+            "declineHelp": "Enter a reason before declining.",
+            "accepted": "External request accepted ({who}, {date})",
+            "declined": "External request declined ({who}, {date})",
+            "note": "Reason: {note}",
+            "success": {
+                "accepted": "Request accepted. The item is back in the check; Ordo releases the hold.",
+                "declined": "Request declined. The requester gets your reason as a task."
+            }
         }
     },
     "sw-flow": {
@@ -984,7 +1019,11 @@
             "exchangeDecided": "File exchange decided",
             "reused": "Artwork reused from reorder",
             "status_changed": "Status changed",
-            "statusChanged": "Status changed"
+            "statusChanged": "Status changed",
+            "request_decided": "External request decided",
+            "requestDecided": "External request decided",
+            "request": "Request",
+            "decided": "decided"
         }
     },
     "sw-privileges": {

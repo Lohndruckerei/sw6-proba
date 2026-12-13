@@ -1,4 +1,4 @@
-import{p as l,b as s,P as u,A as o,c as n,U as a,d,e as c,f as p}from"./ld-proba-Dt_FWj_4.js";import{C as m,S as h,l as b,e as v,a as f,p as g}from"./status-M4cnf-Gx.js";const $={template:`
+import{p as l,b as s,P as u,A as o,c as n,U as a,d,e as c,f as p}from"./ld-proba-1Gt4HI8y.js";import{C as m,S as h,l as b,e as v,a as f,p as g}from"./status-DKAYoqzs.js";const $={template:`
 <div class="lp-queue">
     <div class="lp-queue__tools">
         <div class="ldd-filters lp-queue__sort" role="group" :aria-label="$tc('ld-proba.queue.sortLabel')">
@@ -73,7 +73,7 @@ import{p as l,b as s,P as u,A as o,c as n,U as a,d,e as c,f as p}from"./ld-proba
                     <tr
                         v-for="item in items"
                         :key="item.artworkId"
-                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold }"
+                        :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold || item.externalRequest }"
                     >
                         <td>
                             <div class="ldd-namecell">
@@ -96,6 +96,10 @@ import{p as l,b as s,P as u,A as o,c as n,U as a,d,e as c,f as p}from"./ld-proba
                             <div v-if="item.paymentHold" class="lp-queue__hold">
                                 <ldd-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
                                 <span class="ldd-muted">{{ holdText(item.paymentHold) }}</span>
+                            </div>
+                            <div v-if="item.externalRequest" class="lp-queue__request">
+                                <ldd-status state="warn" :label="$tc('ld-proba.request.chip')" :title="$tc('ld-proba.request.chipHelp')" />
+                                <span>{{ item.externalRequest.reason }}</span>
                             </div>
                             <div v-if="item.productionReturn" class="lp-queue__return">
                                 <ldd-status state="warn" :label="$tc('ld-proba.productionReturn.chip')" :title="$tc('ld-proba.productionReturn.chipHelp')" />
