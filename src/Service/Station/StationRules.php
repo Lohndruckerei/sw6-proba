@@ -65,6 +65,10 @@ final class StationRules
     /** Ordo-Ereignis, Antwort von Proba */
     public const EVENT_REQUEST = 'ordo.artwork.request';
     public const EVENT_DECIDED = 'proba.artwork.request_decided';
+    /** Datenservice vorschlagen (Ordo 1.26, 5.17.4, E20): Ordo legt nur eine Aufgabe an, Proba berechnet nichts */
+    public const EVENT_DATA_SERVICE = 'proba.artwork.data_service_suggested';
+    public const DATA_SERVICE_MAX_MINUTES = 1440;
+    public const DATA_SERVICE_MAX_NOTE = 1000;
 
     /** Status, aus denen „Anfrage angenommen“ eine neue Prüfrunde startet (manual_review); in Eingang/Prüfung bleibt alles */
     private const REQUEST_REOPENS = [
@@ -460,6 +464,61 @@ final class StationRules
 
         return array_intersect_key($stored, array_flip(['requestId', 'state', 'reason', 'fromStep', 'actor', 'receivedAt', 'note', 'decidedAt', 'decidedBy']))
             + ['state' => self::REQUEST_OPEN];
+    }
+
+    /**
+     * Eingaben „Datenservice vorschlagen“ prüfen: `note` Pflicht (höchstens 1000 Zeichen), `minutes` optional, ganze Zahl 1–1440.
+     * Fehler als Schlüssel (`data_service.note_required`, `data_service.minutes_invalid`), sonst null.
+     */
+    public static function dataServiceError(mixed $minutes, mixed $note): ?string
+    {
+        if (!\is_string($note) || trim($note) === '') {
+            return 'data_service.note_required';
+        }
+        if ($minutes !== null && $minutes !== '' && self::minutes($minutes) === null) {
+            return 'data_service.minutes_invalid';
+        }
+
+        return null;
+    }
+
+    /**
+     * Werte des Ereignisses `proba.artwork.data_service_suggested` (Vertrag Ordo 1.26, 5.17.4) aus den geprüften Eingaben.
+     *
+     * @param array{type: string, userId: ?string, name: ?string} $actor
+     *
+     * @return array<string, mixed>
+     */
+    public static function dataServiceValues(string $artworkId, string $status, ?string $orderId, ?string $lineItemId, ?string $lineItemLabel,
+        mixed $minutes, string $note, array $actor, string $eventId, string $now): array
+    {
+        return [
+            'id' => $artworkId,
+            'status' => $status,
+            'orderId' => $orderId,
+            'lineItemId' => $lineItemId,
+            'lineItemLabel' => $lineItemLabel,
+            'minutes' => $minutes === null || $minutes === '' ? null : self::minutes($minutes),
+            'note' => trim(mb_substr(trim($note), 0, self::DATA_SERVICE_MAX_NOTE)),
+            'actor' => $actor,
+            'eventId' => $eventId,
+            'occurredAt' => $now,
+        ];
+    }
+
+    private static function minutes(mixed $value): ?int
+    {
+        if (\is_int($value)) {
+            $minutes = $value;
+        } elseif (\is_string($value) && preg_match('/^\s*\d+\s*$/', $value)) {
+            $minutes = (int) trim($value);
+        } elseif (\is_float($value) && floor($value) === $value) {
+            $minutes = (int) $value;
+        } else {
+            return null;
+        }
+
+        return $minutes >= 1 && $minutes <= self::DATA_SERVICE_MAX_MINUTES ? $minutes : null;
     }
 
     private static function id(mixed $value): ?string

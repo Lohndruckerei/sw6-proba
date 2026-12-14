@@ -7,6 +7,9 @@
  * Q51: Wartet die Bestellung auf die Zahlung (paymentHold), liefert der Server nur note und upload; ein Hinweis sagt,
  * warum Prüfung, Fehlermeldung, Freigabe und Übergabe fehlen.
  *
+ * Stationen Stufe 6 (Ordo 1.26, 5.17.4, E20): „Datenservice vorschlagen“ (Nebenaktion, lp-data-service-modal); Ordo legt eine
+ * Aufgabe an, berechnet wird nie automatisch.
+ *
  * Ereignisse: done(artwork, action) nach Erfolg (action z. B. approve, reject; P1 „Automatisch weiter“),
  * conflict(failure) bei 409 (veraltete Version bzw. Stand, W5).
  */
@@ -72,6 +75,13 @@ export default {
         @done="finish"
         @conflict="fail"
     />
+    <lp-data-service-modal
+        v-if="open === 'data_service'"
+        :artwork="artwork"
+        @close="open = null"
+        @done="finish"
+        @conflict="fail"
+    />
     <lp-upload-modal
         v-if="open === 'upload'"
         :artwork="artwork"
@@ -107,6 +117,7 @@ export default {
                 reject: 'regular-times-circle',
                 question: 'regular-question-circle',
                 note: 'regular-file-text',
+                data_service: 'regular-clock',
             },
         };
     },
@@ -138,7 +149,7 @@ export default {
                 return [];
             }
             const allowed = this.artwork.allowedActions || [];
-            const order = ['approve', 'release', 'exchange_decide', 'upload', 'resume', 'approval_request', 'approval_reminders_restart', 'reject', 'question', 'note']
+            const order = ['approve', 'release', 'exchange_decide', 'upload', 'resume', 'approval_request', 'approval_reminders_restart', 'reject', 'question', 'note', 'data_service']
                 .filter((action) => allowed.includes(action));
             const primary = this.primary;
 

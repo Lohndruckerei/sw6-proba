@@ -101,6 +101,21 @@ class ProbaWorkspaceController
         }, $artworkId);
     }
 
+    /**
+     * Datenservice vorschlagen (Ordo 1.26, 5.17.4, E20): `{note, minutes?}` (note Pflicht, minutes 1–1440). Antwort: Akte.
+     * Proba meldet `proba.artwork.data_service_suggested`; Ordo legt eine Aufgabe an. Nie automatisch berechnen.
+     */
+    #[Route(path: self::PREFIX . '/artwork/{artworkId}/data-service', name: 'api.action.ld-proba.artwork.data-service', defaults: ['_acl' => [self::EDITOR]], methods: ['POST'])]
+    public function dataService(string $artworkId, Request $request, Context $context): JsonResponse
+    {
+        return $this->handle($context, function () use ($artworkId, $request, $context): JsonResponse {
+            $body = $this->body($request);
+            $this->stations->suggestDataService($artworkId, $body['minutes'] ?? null, $body['note'] ?? null, $context);
+
+            return new JsonResponse($this->query->artwork($artworkId, $context));
+        }, $artworkId);
+    }
+
     #[Route(path: self::PREFIX . '/workspace/{area}', name: 'api.action.ld-proba.workspace.list', defaults: ['_acl' => [self::VIEWER]], methods: ['POST'])]
     public function list(string $area, Request $request, Context $context): JsonResponse
     {
