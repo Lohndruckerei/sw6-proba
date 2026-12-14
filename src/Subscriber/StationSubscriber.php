@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Subscriber;
 
+use Lohndruckerei\Proba\Service\Station\HomeTileRules;
+use Lohndruckerei\Proba\Service\Station\HomeTileService;
 use Lohndruckerei\Proba\Service\Station\StationRules;
 use Lohndruckerei\Proba\Service\Station\StationService;
 use Psr\Log\LoggerInterface;
@@ -20,6 +22,7 @@ class StationSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly StationService $service,
         private readonly LoggerInterface $logger,
+        private readonly HomeTileService $homeTiles,
     ) {
     }
 
@@ -30,7 +33,18 @@ class StationSubscriber implements EventSubscriberInterface
             'ordo.position_path.collect' => 'onCollect',
             'ordo.position_path.execute' => 'onExecute',
             StationRules::EVENT_REQUEST => 'onRequest',
+            HomeTileRules::EVENT => 'onHomeTiles',
         ];
+    }
+
+    /** Stufe 5 (Ordo-Vertrag 1.25, 5.16.4): Kacheln der Startseiten; Fehler nur ins Log, Ordos übrige Kacheln bleiben */
+    public function onHomeTiles(object $event): void
+    {
+        try {
+            $this->homeTiles->collect($event);
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Kacheln der Startseite nicht geliefert', ['exception' => $e->getMessage()]);
+        }
     }
 
     public function onStationTypes(object $event): void

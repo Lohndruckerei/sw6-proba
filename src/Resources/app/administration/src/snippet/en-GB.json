@@ -982,6 +982,15 @@
                 "accepted": "Request accepted. The item is back in the check; Ordo releases the hold.",
                 "declined": "Request declined. The requester gets your reason as a task."
             }
+        },
+        "home": {
+            "toCheck": "To check",
+            "toCheckHint": "Print files in the check (automatic, manual, in progress)",
+            "waitingCustomer": "Waiting for customer",
+            "waitingCustomerHint": "Error report, question or proof with the customer",
+            "overdue": "Overdue",
+            "overdueHint": "Delivery date of the position passed, print files not yet handed over",
+            "dueToday": "Due today"
         }
     },
     "sw-flow": {

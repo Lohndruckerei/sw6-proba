@@ -982,6 +982,15 @@
                 "accepted": "Anfrage angenommen. Die Position ist wieder in der Prüfung; Ordo hebt den Halt auf.",
                 "declined": "Anfrage abgelehnt. Die anfragende Stelle bekommt deine Begründung als Aufgabe."
             }
+        },
+        "home": {
+            "toCheck": "Zu prüfen",
+            "toCheckHint": "Druckdaten in der Prüfung (automatisch, manuell, in Arbeit)",
+            "waitingCustomer": "Wartet auf Kunde",
+            "waitingCustomerHint": "Fehlermeldung, Rückfrage oder Korrekturabzug beim Kunden",
+            "overdue": "Überfällig",
+            "overdueHint": "Liefertermin der Position überschritten, Druckdaten noch nicht übergeben",
+            "dueToday": "Heute fällig"
         }
     },
     "sw-flow": {

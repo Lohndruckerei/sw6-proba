@@ -208,6 +208,26 @@ entschieden (dieselbe Freigabe).
     Ordos Leiste `lo-order-panel` mit `station-id` und lädt nach `changed` neu.
   - Offen (nicht im Vertrag): Probas eigener Knopf „Übergeben“ in der Akte prüft Ordos Halt (`on_hold`) nicht; gesperrt ist die
     Übergabe bei angehaltener Position nur über Ordos Leiste.
+- **Stationen Stufe 5 „Startseiten mit echten Zahlen“ (Ordo-Vertrag 1.25, `admin-api.md` 5.16.4, umgesetzt auf
+  `arbeitsplatz/stationen-5`)**. Nur ergänzt; Probas eigene Verträge (Store-/Admin-API, Übergabe) ändern sich nicht.
+  - `ordo.home_tiles.collect` (Zuhörer im `StationSubscriber`, nur der Name, Typ-Hinweis `object`; Regeln `HomeTileRules`, Abfrage
+    `HomeTileService`). Proba liefert nur, wenn die Startseite **eigene** Stationen hat (`plugin` `proba`, Typ `proba.*` oder
+    `list:ld.proba.workspace/<eingang|pruefung|ausgang|freigabe>`) und `getContext()->isAllowed('ld_proba.viewer')` stimmt; jede Kachel
+    trägt zusätzlich `privilege` `ld_proba.viewer`. Rollengruppe `artwork`.
+  - Kennzahlen (ohne Station, `format` number, Texte als Snippet-Schlüssel `ld-proba.home.*`):
+    | `key` | Wert | `state` | Abschnitt | `to` |
+    |---|---|---|---|---|
+    | `proba.to_check` „Zu prüfen“ | Bereich Prüfung (`checking`, `manual_review`, `in_work`) | `warn`, wenn dort etwas überfällig ist | `metrics` | `ld.proba.workspace` `{area: pruefung}` |
+    | `proba.waiting_customer` „Wartet auf Kunde“ | Bereich Ausgang (`customer_action`, `question`, `awaiting_approval`) | wie oben | `metrics` | `{area: ausgang}` |
+    | `proba.overdue` „Überfällig“ | Liefertermin der Position (`ldDeliveryDate`) vor heute, alle offenen Bereiche | `err` bei Überfälligen, `warn` bei nur heute fälligen, sonst `ok` | `attention`, sobald etwas überfällig ist, sonst `metrics` | Bereich mit den meisten, `?urgency=overdue` bzw. `today` |
+    Zeilen (`rows`): bei „Überfällig“ je Bereich die Anzahl (mit Sprung) und „Heute fällig“; bei den beiden anderen „Überfällig“/„Heute fällig“.
+  - Je eigener Station hängt `proba.station_due` an der Zählerkachel („Überfällig“ `err` bzw. „Heute fällig“ `warn`, Sprung in die
+    Liste mit `urgency`), nur wenn es dort etwas gibt. Prüfstationen zählen nach Prüfprofil wie im Auftragsweg (P3: passende
+    Station, sonst Auffangstation unter den Stationen dieser Startseite).
+  - Zählung wie die Zähler des Arbeitsplatzes: angehaltene Positionen (Zahlungstor) und offene Anfragen von außen im Eingang,
+    Übergebene nie. „Heute“ in der Zeitzone der Startseite (`getTimeZone()`). **Eine** SQL-Abfrage für alle Kacheln und Stationen;
+    Fehler → Log „Proba: Kacheln der Startseite nicht geliefert“, Ordos übrige Kacheln bleiben.
+  - Mail/Anrufen (DESIGN 7.24, `ldd-contact`): Proba hat in der Administration keine eigenen `mailto:`-/`tel:`-Links; nichts umzustellen.
 
 ## 6. LieferLotse (Bereitstellung an Lieferanten, KONZEPT 2.8 und 3.7)
 
