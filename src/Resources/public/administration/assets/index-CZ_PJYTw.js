@@ -1,4 +1,4 @@
-import{h,j as k,g as p,b as o,p as u,k as m}from"./ld-proba-1Gt4HI8y.js";import{C as v,S as b,h as w,b as g,c as $,d as _,f as y}from"./status-DKAYoqzs.js";const f={ok:"ok",warning:"warn",error:"err",not_checked:"off"},q={queued:"off",done:null,failed:"err",skipped:"off"},S={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},x={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},T={template:`
+import{l as h,m as k,k as p,e as o,p as u,n as m}from"./ld-proba-CIrAZJvE.js";import{C as v,S as b,h as w,b as g,c as $,d as _,f as y}from"./status-D9BXiwBf.js";const f={ok:"ok",warning:"warn",error:"err",not_checked:"off"},q={queued:"off",done:null,failed:"err",skipped:"off"},S={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},x={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},T={template:`
 <div class="lp-artwork-file">
     <div class="ldd-header">
         <div class="ldd-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>

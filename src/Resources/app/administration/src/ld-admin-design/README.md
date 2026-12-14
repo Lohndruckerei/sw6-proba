@@ -1,7 +1,7 @@
 # ld-admin-design (generiert)
 
-GENERIERT aus ld-admin-design 4.0.0 (cd64e67) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
+GENERIERT aus ld-admin-design 4.2.0 (275f882) – nicht hier ändern, sondern in ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/vorlage und ./sync.sh ausführen.
 
-Version: 4.0.0 · Stand: cd64e67 · Plugin-Präfix: `lp-` · Design-Präfix: `ldd-` · Plugin: LdProba
+Version: 4.2.0 · Stand: 275f882 · Plugin-Präfix: `lp-` · Design-Präfix: `ldd-` · Plugin: LdProba
 
 Regeln und Bausteine: ~/projekte/sw6-entwicklung-lohndruckerei/ld-admin-design/DESIGN.md
