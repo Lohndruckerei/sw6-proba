@@ -8,7 +8,7 @@
         "index": {
             "infoTitle": "Check print files in the workspace",
             "info": "Print file checks run in the full-screen workspace without the Shopware menu. Best open it in its own window, e.g. on a second screen.",
-            "workspaceText": "Incoming, check, outgoing, release and archive with counters and a file per item.",
+            "workspaceText": "Incoming, check, customer approval, handover and archive with counters and a file per item.",
             "openHere": "Open workspace",
             "openWindow": "Open in own window",
             "countsLoading": "Loading counts …",
@@ -69,15 +69,15 @@
                     "emptyText": "New uploads with data check or with errors in the quick check land here."
                 },
                 "ausgang": {
-                    "title": "Outgoing",
+                    "title": "Customer approval",
                     "info": "Items waiting for the customer: rejection, question or proof. Example: after three reminders about the proof the item shows up as a customer service case.",
                     "emptyTitle": "No customer needs to act",
                     "emptyText": "Rejections, questions and proofs appear here until the customer answers."
                 },
                 "freigabe": {
-                    "title": "Release",
+                    "title": "Handover",
                     "info": "Print-ready items: hand over to production (Opus) or a supplier and decide on file exchanges. Example: if new files arrive after the handover, decide here whether to swap them.",
-                    "emptyTitle": "Nothing to release",
+                    "emptyTitle": "Nothing to hand over",
                     "emptyText": "Print files released for production and handovers of the last 14 days appear here."
                 },
                 "archiv": {
@@ -138,7 +138,10 @@
                 "option": "Data option",
                 "urgency": "Urgency",
                 "paymentHold": "Payment",
-                "paymentHoldHelp": "Prepayment orders without payment received. The check only starts once Ordo reports the payment, e.g. “Awaiting payment” for bank transfer orders that have not been paid yet."
+                "paymentHoldHelp": "Prepayment orders without payment received. The check only starts once Ordo reports the payment, e.g. “Awaiting payment” for bank transfer orders that have not been paid yet.",
+                "show": "Show filters",
+                "hide": "Hide filters",
+                "clear": "Clear filters"
             },
             "checkOption": {
                 "none": "No data check",
@@ -471,7 +474,7 @@
                 "button": "Send rejection …",
                 "help": "The customer gets an e-mail with an “upload new files” link; the version is rejected.",
                 "title": "Rejection to the customer",
-                "intro": "The files cannot be printed as they are. The customer gets an e-mail with a link to upload new files. The item then waits in outgoing.",
+                "intro": "The files cannot be printed as they are. The customer gets an e-mail with a link to upload new files. The item then waits in customer approval.",
                 "placeholder": "e.g. Please add 5 mm bleed on all sides.",
                 "submit": "Send rejection",
                 "success": "Rejection sent."
@@ -480,7 +483,7 @@
                 "button": "Ask customer …",
                 "help": "Question to the customer without new files, e.g. “Should the logo bleed off the edge?”",
                 "title": "Question to the customer",
-                "intro": "For a question the customer can answer without new files. The item waits in outgoing until you resume.",
+                "intro": "For a question the customer can answer without new files. The item waits in customer approval until you resume.",
                 "placeholder": "e.g. Should the white area be printed or stay transparent?",
                 "submit": "Send question",
                 "success": "Question sent."
@@ -515,7 +518,7 @@
                 "button": "Release for production …",
                 "help": "The files are fine and released for production; then they can be handed over to production.",
                 "title": "Release print files for production",
-                "intro": "Only release when all checklist errors are settled and ticked. The item then shows as “Released for production” in “Release” and waits for the handover.",
+                "intro": "Only release when all checklist errors are settled and ticked. The item then shows as “Released for production” in “Handover” and waits for the handover.",
                 "label": "Note (optional)",
                 "fieldHelp": "Appears in communication and log, e.g. “colours agreed with customer by phone”.",
                 "placeholder": "e.g. all checked, bleed added",

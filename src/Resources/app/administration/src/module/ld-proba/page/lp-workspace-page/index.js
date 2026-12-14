@@ -409,7 +409,7 @@ export default {
         async loadCounts() {
             this.countsLoading = true;
             try {
-                this.counts = await probaApi.counts();
+                this.counts = await probaApi.counts({ fresh: true });
                 this.loadError = null;
                 // linke Leiste und Hinweise sofort nachziehen (Vorlage 3.0.0)
                 window.ldAdminWorkspaces?.refresh?.();
@@ -495,12 +495,12 @@ export default {
             this.nextLoading = true;
             try {
                 let query = this.listQuery;
-                let result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query, { dueDefault: true }));
+                let result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query));
                 let nextId = nextArtworkId(result.items, currentId, this.queueIds);
                 if (!nextId && pageOf(query) > 1) {
                     query = { ...query };
                     delete query.page;
-                    result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query, { dueDefault: true }));
+                    result = await probaApi.list(this.activeArea, listRequest(this.activeArea, query));
                     nextId = nextArtworkId(result.items, currentId, this.queueIds);
                 }
                 if (this.fileId !== currentId) {

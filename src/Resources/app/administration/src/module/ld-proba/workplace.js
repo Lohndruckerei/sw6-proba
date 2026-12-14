@@ -18,8 +18,9 @@ export function pageOf(query = {}) {
 }
 
 /**
- * Dringlichkeitsfilter der Warteschlange (B4, 2026-12-12): ohne Angabe in der Adresse gilt „Heute fällig“ (`due`:
- * Kundenservice, überfällig und heute fällig), `all` zeigt alles. Nur mit `dueDefault` (Warteschlange, nicht Archiv).
+ * Dringlichkeitsfilter der Warteschlange. Korrektur P1 (2026-12-14): ohne Angabe in der Adresse gilt KEIN Filter, damit Zähler und
+ * Liste übereinstimmen; `due` (Kundenservice, überfällig, heute fällig) und die einzelnen Werte gelten nur auf Wunsch. `dueDefault`
+ * bleibt als Schalter für spätere Vorgaben (Vorgabe: aus).
  */
 export function effectiveUrgency(area, query = {}, dueDefault = false) {
     if (query.urgency === URGENCY_ALL) {

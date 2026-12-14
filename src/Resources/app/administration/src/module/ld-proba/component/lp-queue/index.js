@@ -35,7 +35,23 @@ export default {
         </div>
     </div>
 
-    <div v-for="group in filterGroups" :key="group.name" class="ldd-filters" role="group" :aria-label="group.label">
+    <div class="lp-queue__filter-bar">
+        <button
+            type="button"
+            class="ldd-filter lp-queue__filter-toggle"
+            :class="{ 'is--active': activeFilterCount > 0 }"
+            :aria-expanded="filtersOpen ? 'true' : 'false'"
+            @click="filtersOpen = !filtersOpen"
+        >
+            {{ filtersOpen ? $tc('ld-proba.queue.filter.hide') : $tc('ld-proba.queue.filter.show') }}
+            <b v-if="activeFilterCount">{{ activeFilterCount }}</b>
+        </button>
+        <button v-if="activeFilterCount" type="button" class="ldd-filter" @click="clearFilters">
+            {{ $tc('ld-proba.queue.filter.clear') }}
+        </button>
+    </div>
+
+    <div v-for="group in (filtersOpen ? filterGroups : [])" :key="group.name" class="ldd-filters" role="group" :aria-label="group.label">
         <span class="lp-queue__group-label">{{ group.label }}</span>
         <sw-help-text v-if="group.help" class="lp-queue__group-help" :text="group.help" />
         <button
@@ -43,7 +59,7 @@ export default {
             class="ldd-filter"
             :class="{ 'is--active': isAll(group.name) }"
             :aria-pressed="isAll(group.name) ? 'true' : 'false'"
-            @click="update({ [group.name]: group.name === 'urgency' ? 'all' : null })"
+            @click="update({ [group.name]: null })"
         >
             {{ $tc('ld-proba.queue.all') }}
         </button>
@@ -54,7 +70,7 @@ export default {
             class="ldd-filter"
             :class="{ 'is--active': activeValue(group.name) === value }"
             :aria-pressed="activeValue(group.name) === value ? 'true' : 'false'"
-            @click="update({ [group.name]: activeValue(group.name) === value ? (group.name === 'urgency' ? 'all' : null) : (group.name === 'urgency' && value === 'due' ? null : value) })"
+            @click="update({ [group.name]: activeValue(group.name) === value ? null : value })"
         >
             {{ $tc(group.snippet + value) }}
             <b v-if="group.counts && group.counts[value]">{{ group.counts[value] }}</b>
@@ -239,6 +255,7 @@ export default {
             loading: false,
             error: null,
             requestId: 0,
+            filtersOpen: false,
         };
     },
 
@@ -302,6 +319,12 @@ export default {
             return this.area !== 'eingang' || this.paymentHoldCount > 0 || !!this.query.paymentHold;
         },
 
+        /** Zahl der gesetzten Filter (ohne Suchbegriff und Sortierung) für die eingeklappte Leiste */
+        activeFilterCount() {
+            return [this.query.status, this.query.option, this.effectiveUrgency, this.paymentHoldFilter && this.query.paymentHold]
+                .filter(Boolean).length;
+        },
+
         filtered() {
             return !!(this.query.status || this.query.option || this.effectiveUrgency || this.query.term
                 || (this.paymentHoldFilter && this.query.paymentHold));
@@ -309,7 +332,7 @@ export default {
 
         /** B4: gültige Dringlichkeit (Vorgabe „Heute fällig“ außer im Archiv) */
         effectiveUrgency() {
-            return effectiveUrgency(this.area, this.query, true);
+            return effectiveUrgency(this.area, this.query);
         },
 
         /** Archiv nur mit Suchbegriff oder Filter (Admin-API: „nur mit Suchbegriff oder Filter sinnvoll“) */
@@ -319,7 +342,7 @@ export default {
 
         /** Gleiche Anfrage wie „Automatisch weiter“ (workplace.js), damit die nächste Akte aus genau dieser Liste kommt */
         request() {
-            return listRequest(this.area, this.query, { dueDefault: true });
+            return listRequest(this.area, this.query);
         },
     },
 
@@ -406,7 +429,12 @@ export default {
             this.$emit('update-query', next);
         },
 
-        /** Gewählter Wert einer Filtergruppe; bei der Dringlichkeit gilt ohne Angabe „Heute fällig“ */
+        /** Alle Filter zurücknehmen (Suchbegriff und Sortierung bleiben) */
+        clearFilters() {
+            this.update({ status: null, option: null, urgency: null, paymentHold: null });
+        },
+
+        /** Gewählter Wert einer Filtergruppe */
         activeValue(name) {
             return name === 'urgency' ? this.effectiveUrgency : this.query[name];
         },

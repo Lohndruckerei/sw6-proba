@@ -20,6 +20,7 @@ use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkVersionService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
 use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -63,6 +64,7 @@ class ProbaWorkspaceController
         private readonly ApprovalReminderService $approvalReminders,
         private readonly EntityRepository $handoverRepository,
         private readonly StationService $stations,
+        private readonly EntityRepository $userRepository,
     ) {
     }
 
@@ -561,8 +563,21 @@ class ProbaWorkspaceController
         return $value;
     }
 
+    /** Sprache der Texte im Arbeitsplatz: die des angemeldeten Admin-Benutzers (Admin-Texte sind für ihn), sonst die des Kontexts */
     private function locale(Context $context): string
     {
+        $source = $context->getSource();
+        $userId = $source instanceof AdminApiSource ? $source->getUserId() : null;
+        if ($userId !== null) {
+            if (!isset($this->locales['user:' . $userId])) {
+                $criteria = (new Criteria([$userId]))->addAssociation('locale');
+                $user = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->userRepository->search($criteria, $c)->getEntities()->first());
+                $this->locales['user:' . $userId] = $user?->getLocale()?->getCode() ?? '';
+            }
+            if ($this->locales['user:' . $userId] !== '') {
+                return $this->locales['user:' . $userId];
+            }
+        }
         $languageId = $context->getLanguageId();
         if (!isset($this->locales[$languageId])) {
             $criteria = (new Criteria([$languageId]))->addAssociation('locale');

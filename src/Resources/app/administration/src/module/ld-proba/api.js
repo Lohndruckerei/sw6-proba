@@ -71,8 +71,28 @@ export async function fileBlob(fileUrl, download = false) {
     return { blob: response.data, fileName: match ? decodeURIComponent(match[1]) : null };
 }
 
+/** Zähler: gleichzeitige Aufrufe (Leiste, Hinweise, Seite) teilen sich eine Abfrage; ein Treffer gilt 5 s, `fresh` holt neu. */
+const COUNTS_TTL_MS = 5000;
+let countsCache = { at: 0, promise: null };
+
+function counts({ fresh = false } = {}) {
+    const now = Date.now();
+    if (!fresh && countsCache.promise && now - countsCache.at < COUNTS_TTL_MS) {
+        return countsCache.promise;
+    }
+    const promise = get('/workspace/counts');
+    countsCache = { at: now, promise };
+    promise.catch(() => {
+        if (countsCache.promise === promise) {
+            countsCache = { at: 0, promise: null };
+        }
+    });
+
+    return promise;
+}
+
 export const probaApi = {
-    counts: () => get('/workspace/counts'),
+    counts,
     list: (area, request = {}) => post(`/workspace/${area}`, request),
     artwork: (artworkId) => get(`/artwork/${artworkId}`),
     messageBlocks: () => get('/message-blocks'),

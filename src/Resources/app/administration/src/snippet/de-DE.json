@@ -8,7 +8,7 @@
         "index": {
             "infoTitle": "Druckdaten prüfen im Arbeitsplatz",
             "info": "Die Datenprüfung arbeitet im Vollbild-Arbeitsplatz ohne Shopware-Menü. Öffne ihn am besten in einem eigenen Fenster, z. B. auf dem zweiten Bildschirm.",
-            "workspaceText": "Eingang, Prüfung, Ausgang, Freigabe und Archiv mit Zählern und Akte je Position.",
+            "workspaceText": "Eingang, Prüfung, Kundenfreigabe, Übergabe und Archiv mit Zählern und Akte je Position.",
             "openHere": "Arbeitsplatz öffnen",
             "openWindow": "In eigenem Fenster öffnen",
             "countsLoading": "Zähler werden geladen …",
@@ -69,15 +69,15 @@
                     "emptyText": "Neue Uploads mit Datencheck oder mit Fehlern in der Schnellprüfung landen hier."
                 },
                 "ausgang": {
-                    "title": "Ausgang",
+                    "title": "Kundenfreigabe",
                     "info": "Positionen, bei denen der Kunde etwas tun muss: Fehlermeldung, Rückfrage oder Korrekturabzug. Beispiel: Nach drei Erinnerungen zur Druckfreigabe erscheint die Position als Kundenservice-Fall.",
                     "emptyTitle": "Kein Kunde muss etwas tun",
                     "emptyText": "Hier erscheinen Fehlermeldungen, Rückfragen und Korrekturabzüge, bis der Kunde antwortet."
                 },
                 "freigabe": {
-                    "title": "Freigabe",
+                    "title": "Übergabe",
                     "info": "Druckfertige Positionen: an die Produktion (Opus) oder einen Lieferanten übergeben und Datentausch entscheiden. Beispiel: Kommt nach der Übergabe neue Daten, entscheidest du hier, ob getauscht wird.",
-                    "emptyTitle": "Nichts freizugeben",
+                    "emptyTitle": "Nichts zu übergeben",
                     "emptyText": "Druckdaten, die für die Produktion frei sind, und Übergaben der letzten 14 Tage erscheinen hier."
                 },
                 "archiv": {
@@ -138,7 +138,10 @@
                 "option": "Daten-Option",
                 "urgency": "Dringlichkeit",
                 "paymentHold": "Zahlung",
-                "paymentHoldHelp": "Vorkasse-Bestellungen ohne Zahlungseingang. Die Prüfung beginnt erst, wenn Ordo die Zahlung meldet, z. B. „Wartet auf Zahlung“ für Bestellungen per Überweisung, die noch nicht bezahlt sind."
+                "paymentHoldHelp": "Vorkasse-Bestellungen ohne Zahlungseingang. Die Prüfung beginnt erst, wenn Ordo die Zahlung meldet, z. B. „Wartet auf Zahlung“ für Bestellungen per Überweisung, die noch nicht bezahlt sind.",
+                "show": "Filter zeigen",
+                "hide": "Filter ausblenden",
+                "clear": "Filter zurücksetzen"
             },
             "checkOption": {
                 "none": "Kein Datencheck",
@@ -471,7 +474,7 @@
                 "button": "Fehlermeldung senden …",
                 "help": "Der Kunde bekommt eine E-Mail mit Link „Neue Daten hochladen“; die Version wird abgelehnt.",
                 "title": "Fehlermeldung an den Kunden",
-                "intro": "Die Druckdaten sind so nicht druckbar. Der Kunde bekommt eine E-Mail mit Link, über den er neue Daten hochlädt. Die Position wartet dann im Ausgang.",
+                "intro": "Die Druckdaten sind so nicht druckbar. Der Kunde bekommt eine E-Mail mit Link, über den er neue Daten hochlädt. Die Position wartet dann in der Kundenfreigabe.",
                 "placeholder": "z. B. Bitte 5 mm Beschnitt rundum anlegen.",
                 "submit": "Fehlermeldung senden",
                 "success": "Fehlermeldung gesendet."
@@ -480,7 +483,7 @@
                 "button": "Rückfrage …",
                 "help": "Frage an den Kunden ohne neue Daten, z. B. „Soll das Logo bis zum Rand gehen?“",
                 "title": "Rückfrage an den Kunden",
-                "intro": "Für eine Frage, die der Kunde ohne neue Daten beantworten kann. Die Position wartet im Ausgang, bis du fortsetzt.",
+                "intro": "Für eine Frage, die der Kunde ohne neue Daten beantworten kann. Die Position wartet in der Kundenfreigabe, bis du fortsetzt.",
                 "placeholder": "z. B. Soll die weiße Fläche gedruckt werden oder transparent bleiben?",
                 "submit": "Rückfrage senden",
                 "success": "Rückfrage gesendet."
@@ -515,7 +518,7 @@
                 "button": "Für Produktion freigeben …",
                 "help": "Die Druckdaten sind in Ordnung und für die Produktion frei; danach können sie an die Produktion übergeben werden.",
                 "title": "Druckdaten für die Produktion freigeben",
-                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Die Position steht danach als „Für Produktion frei“ im Bereich „Freigabe“ und wartet auf die Übergabe.",
+                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Die Position steht danach als „Für Produktion frei“ im Bereich „Übergabe“ und wartet auf die Übergabe.",
                 "label": "Notiz (optional)",
                 "fieldHelp": "Erscheint in Kommunikation und Protokoll, z. B. „Farben mit Kunde am Telefon abgestimmt“.",
                 "placeholder": "z. B. alles geprüft, Beschnitt ergänzt",
