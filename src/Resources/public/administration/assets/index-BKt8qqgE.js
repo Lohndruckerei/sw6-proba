@@ -1,4 +1,4 @@
-import{o as c,i as u,d as p,w as o}from"./ld-proba-A84by8J9.js";const d={template:`
+import{o as c,i as u,d as p,w as o}from"./ld-proba-D9uU-HWg.js";const d={template:`
 <ldd-workspace-frame
     class="ldd-page-frame"
     :route="workspaceRoute"

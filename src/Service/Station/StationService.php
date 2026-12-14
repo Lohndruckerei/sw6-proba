@@ -11,6 +11,7 @@ use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
+use Lohndruckerei\Proba\Core\Event\Flow\ArtworkDataServiceSuggestedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRequestDecidedEvent;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\LogWriter;
@@ -279,6 +280,40 @@ class StationService
                     'eventId' => $eventId,
                     'occurredAt' => $now,
                 ], $c), ArtworkRequestDecidedEvent::EVENT_NAME);
+            }
+        });
+    }
+
+    /**
+     * Datenservice vorschlagen (Ordo 1.26, 5.17.4, E20; Akte, Recht `ld_proba.editor`): Proba protokolliert den Vorschlag und meldet
+     * `proba.artwork.data_service_suggested`; Ordo legt eine Aufgabe an. Nie automatisch berechnen: Proba ändert weder Bestellung
+     * noch Stand, nachberechnet wird nur nach Absprache mit dem Kunden von Hand in Ordo.
+     */
+    public function suggestDataService(string $artworkId, mixed $minutes, mixed $note, Context $context): void
+    {
+        $error = StationRules::dataServiceError($minutes, $note);
+        if ($error !== null) {
+            throw new WorkflowException(422, 'PROBA__' . strtoupper(str_replace('.', '_', $error)), $error, [], ['artworkId' => $artworkId]);
+        }
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId, $minutes, $note): void {
+            $artwork = $this->workflow->load($artworkId, $c);
+            $userId = self::userId($c);
+            $userName = $this->userName($userId, $c);
+            $actor = ['type' => $userId !== null ? 'user' : 'system', 'userId' => $userId, 'name' => $userName];
+            $values = StationRules::dataServiceValues($artworkId, $artwork->getStatus(), $artwork->getOrderId(), $artwork->getOrderLineItemId(),
+                $artwork->getOrderLineItem()?->getLabel(), $minutes, (string) $note, $actor, Uuid::randomHex(), (new \DateTimeImmutable())->format(\DATE_ATOM));
+            $this->logs->write($c, [
+                'artworkId' => $artworkId,
+                'artworkFileId' => $artwork->getCurrentFileId(),
+                'action' => 'artwork.data_service_suggested',
+                'newValue' => ['minutes' => $values['minutes'], 'eventId' => $values['eventId'], 'actorName' => $userName],
+                'reason' => $values['note'],
+                'actorType' => $userId !== null ? LogActor::USER : LogActor::SYSTEM,
+                'userId' => $userId,
+            ]);
+            $order = $artwork->getOrder();
+            if ($order instanceof OrderEntity) {
+                $this->dispatcher->dispatch(new ArtworkDataServiceSuggestedEvent($order, $values, $c), ArtworkDataServiceSuggestedEvent::EVENT_NAME);
             }
         });
     }

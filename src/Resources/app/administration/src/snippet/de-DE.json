@@ -411,7 +411,8 @@
                 "file_parts_merge_failed": "Teile nicht zusammengeführt",
                 "artwork_request_received": "Anfrage von außen erhalten",
                 "artwork_request_decided": "Anfrage von außen entschieden",
-                "artwork_path_action": "Aktion aus dem Auftragsweg (Ordo)"
+                "artwork_path_action": "Aktion aus dem Auftragsweg (Ordo)",
+                "artwork_data_service_suggested": "Datenservice zum Nachberechnen vorgeschlagen"
             },
             "logReason": {
                 "production_data_error": "Daten fehlerhaft (Rückmeldung aus der Produktion)",
@@ -595,7 +596,22 @@
                 "successAccept": "Neue Version angenommen – bitte erneut prüfen und übergeben.",
                 "successDecline": "Datentausch abgelehnt, die übergebene Version bleibt."
             },
-            "blocksChanged": "Ein angekreuzter Textbaustein wurde inzwischen deaktiviert oder gelöscht. Die Auswahl ist aktualisiert – bitte die Vorschau prüfen und erneut senden."
+            "blocksChanged": "Ein angekreuzter Textbaustein wurde inzwischen deaktiviert oder gelöscht. Die Auswahl ist aktualisiert – bitte die Vorschau prüfen und erneut senden.",
+            "data_service": {
+                "button": "Datenservice vorschlagen …",
+                "help": "Aufwand an den Druckdaten zum Nachberechnen vorschlagen. Ordo legt eine Aufgabe an; berechnet wird nur nach Absprache mit dem Kunden.",
+                "title": "Datenservice vorschlagen",
+                "intro": "Die Daten mussten aufwendig nachgearbeitet werden? Schlage vor, den Aufwand nachzuberechnen. Der Kundenservice stimmt das mit dem Kunden ab und berechnet ihn erst danach von Hand in Ordo.",
+                "minutes": "Aufwand in Minuten (optional)",
+                "minutesHelp": "Geschätzte Arbeitszeit an den Daten, ganze Minuten. Beispiel: 20 für „Beschnitt ergänzt und Bilder freigestellt“. Leer lassen, wenn unklar.",
+                "minutesPlaceholder": "z. B. 20",
+                "label": "Was wurde gemacht?",
+                "fieldHelp": "Pflicht. Kurz und für den Kundenservice verständlich, Beispiel: „Beschnitt ergänzt, Schriften in Pfade umgewandelt, Farben auf CMYK umgestellt.“",
+                "placeholder": "z. B. Beschnitt ergänzt und Schriften in Pfade umgewandelt",
+                "notice": "Es wird nichts automatisch berechnet und der Stand der Position bleibt. Der Kunde sieht den Vorschlag nicht.",
+                "submit": "Vorschlag senden",
+                "success": "Vorschlag gesendet. Der Kundenservice stimmt den Datenservice mit dem Kunden ab."
+            }
         },
         "upload": {
             "title": "Datei hochladen bzw. zuordnen",
@@ -1032,7 +1048,9 @@
             "request_decided": "Anfrage von außen entschieden",
             "requestDecided": "Anfrage von außen entschieden",
             "request": "Anfrage",
-            "decided": "entschieden"
+            "decided": "entschieden",
+            "data_service_suggested": "Datenservice vorgeschlagen",
+            "dataServiceSuggested": "Datenservice vorgeschlagen"
         }
     },
     "sw-privileges": {

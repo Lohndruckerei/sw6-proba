@@ -183,4 +183,37 @@ final class StationRulesTest extends TestCase
         $step = self::byKey(R::steps(['status' => ArtworkStatus::APPROVED, 'externalRequest' => ['requestId' => self::REQUEST, 'state' => 'open']]))[R::STEP_RELEASE];
         self::assertStringContainsString('Anfrage von außen', $step['hint']);
     }
+
+    /** Datenservice vorschlagen (Ordo 1.26, 5.17.4, E20): Notiz Pflicht, Minuten optional 1–1440 */
+    public function testDataServiceInput(): void
+    {
+        self::assertSame('data_service.note_required', R::dataServiceError(null, null));
+        self::assertSame('data_service.note_required', R::dataServiceError(20, '   '));
+        self::assertSame('data_service.minutes_invalid', R::dataServiceError(0, 'Beschnitt ergänzt'));
+        self::assertSame('data_service.minutes_invalid', R::dataServiceError(1441, 'Beschnitt ergänzt'));
+        self::assertSame('data_service.minutes_invalid', R::dataServiceError('12,5', 'Beschnitt ergänzt'));
+        self::assertSame('data_service.minutes_invalid', R::dataServiceError(true, 'Beschnitt ergänzt'));
+        self::assertNull(R::dataServiceError(null, 'Beschnitt ergänzt'));
+        self::assertNull(R::dataServiceError('', 'Beschnitt ergänzt'));
+        self::assertNull(R::dataServiceError('20', 'Beschnitt ergänzt'));
+        self::assertNull(R::dataServiceError(1440, 'Beschnitt ergänzt'));
+    }
+
+    public function testDataServiceValuesFollowContract(): void
+    {
+        $actor = ['type' => 'user', 'userId' => self::REQUEST, 'name' => 'Petra Prüfer'];
+        $values = R::dataServiceValues('a1', ArtworkStatus::MANUAL_REVIEW, 'o1', 'l1', 'Flyer A5', '20', "  Beschnitt ergänzt \n", $actor, 'e1', '2026-12-14T10:00:00+01:00');
+        foreach (['lineItemId', 'orderId', 'minutes', 'note', 'actor', 'eventId'] as $key) {
+            self::assertArrayHasKey($key, $values, $key);
+        }
+        self::assertSame(20, $values['minutes']);
+        self::assertSame('Beschnitt ergänzt', $values['note']);
+        self::assertSame('l1', $values['lineItemId']);
+        self::assertSame($actor, $values['actor']);
+        self::assertNull(R::dataServiceValues('a1', 'x', 'o1', 'l1', null, null, 'n', $actor, 'e', 'now')['minutes']);
+        self::assertSame(1000, mb_strlen(R::dataServiceValues('a1', 'x', 'o1', 'l1', null, null, str_repeat('ä', 1200), $actor, 'e', 'now')['note']));
+        self::assertSame('proba.artwork.data_service_suggested', R::EVENT_DATA_SERVICE);
+        // nie in Kundenmails: nicht im Flow Builder auswählbar
+        self::assertStringNotContainsString('ArtworkDataServiceSuggestedEvent', (string) file_get_contents(__DIR__ . '/../../../src/Subscriber/FlowEventCollectorSubscriber.php'));
+    }
 }

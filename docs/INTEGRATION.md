@@ -228,6 +228,16 @@ entschieden (dieselbe Freigabe).
     Übergebene nie. „Heute“ in der Zeitzone der Startseite (`getTimeZone()`). **Eine** SQL-Abfrage für alle Kacheln und Stationen;
     Fehler → Log „Proba: Kacheln der Startseite nicht geliefert“, Ordos übrige Kacheln bleiben.
   - Mail/Anrufen (DESIGN 7.24, `ldd-contact`): Proba hat in der Administration keine eigenen `mailto:`-/`tel:`-Links; nichts umzustellen.
+- **Stationen Stufe 6 „Kundenservice“: Datenservice vorschlagen (Ordo-Vertrag 1.26, `admin-api.md` 5.17.4/5.17.8, E20,
+  Proba-Admin-API 0.14, umgesetzt auf `arbeitsplatz/stationen-6`)**. Nur ergänzt (Nachtrag).
+  - Fachaktion „Datenservice vorschlagen …“ in der Akte (`lp-data-service-modal`), nur mit `ld_proba.editor`, nur mit Druckdaten und
+    Bestellung, nicht während des Zahlungstors: Notiz Pflicht, Minuten optional (1–1440). Route `artwork/{id}/data-service`.
+  - Ereignis **`proba.artwork.data_service_suggested`** (`getValues()['artwork']`: id, status, orderId, lineItemId, lineItemLabel,
+    minutes|null, note, actor {type, userId, name}, eventId, occurredAt) → Ordo legt die Aufgabe `data_service_suggested` (Bereich
+    `service`) „Datenservice mit dem Kunden abstimmen“ an. Protokoll in der Proba-Akte `artwork.data_service_suggested`.
+  - **Nie automatisch berechnen:** Proba ändert weder Bestellung noch Stand. Nachberechnet wird nur nach Absprache mit dem Kunden,
+    von Hand in Ordo (Recht `ld_ordo.charge`, Pecunia `OrderChargeService`). Das Ereignis ist bewusst nicht im Flow Builder
+    auswählbar (keine Kundenmail), nicht in der Store-API. Ohne Ordo bleibt nur der Protokolleintrag.
 
 ## 6. LieferLotse (Bereitstellung an Lieferanten, KONZEPT 2.8 und 3.7)
 

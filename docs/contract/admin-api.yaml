@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.13.0
+  version: 0.14.0
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -77,6 +77,15 @@ info:
     `handovers[].files[]` um `part` (null = ganze Datei) und `fileMode` je Übergabe. Listen: Suche `term` findet die
     Grundnummer mit und ohne Leerzeichen, mit und ohne Präfix/Version („270001-1“, „FG_270001 - 1-2“, „270001 1“);
     Listeneintrag mit `baseNumber`. Nur Ergänzungen; die Namensänderung des Downloads ist gewollt (p24-1 b, o25-1 b).
+
+    **0.14 (Nachtrag, 2026-12-14, Stationen Stufe 6, Ordo-Vertrag 1.26 admin-api.md 5.17.4, E20)**: Route
+    `POST /_action/ld-proba/artwork/{id}/data-service` {note (Pflicht, ≤ 1000), minutes? (ganze Zahl 1–1440)}, Recht
+    `ld_proba.editor`; Aktion `data_service` in `allowedActions` (nur mit Druckdaten und Bestellung, nicht während des
+    Zahlungstors). Proba protokolliert `artwork.data_service_suggested` und meldet das Ereignis
+    `proba.artwork.data_service_suggested` (`getValues()['artwork']`: id, status, orderId, lineItemId, lineItemLabel, minutes|null,
+    note, actor {type, userId, name}, eventId, occurredAt); Ordo legt die Aufgabe `data_service_suggested` an. **Nie automatisch
+    berechnen:** Proba ändert weder Bestellung noch Stand; nachberechnet wird nur nach Absprache mit dem Kunden von Hand in Ordo.
+    Nur intern: nicht im Flow Builder, in keiner Kundenmail und keiner Store-API. Nur Ergänzungen.
 
     Aufteilung: Die Prüfung liefert die Dienste (Statuswechsel mit Protokoll, Versionen, Checkliste, Nachrichten,
     signierte Links, Ereignisse); der Arbeitsplatz stellt diese Routen bereit und prüft die Rechte. Beide Seiten
@@ -522,6 +531,33 @@ paths:
       responses:
         '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /_action/ld-proba/artwork/{artworkId}/data-service:
+    post:
+      summary: Datenservice vorschlagen (0.14, Stationen Stufe 6, Ordo-Vertrag 1.26, 5.17.4)
+      description: |
+        Der Prüfer schlägt vor, Aufwand an den Druckdaten nachzuberechnen. Proba protokolliert `artwork.data_service_suggested`
+        (Grund = Notiz) und meldet `proba.artwork.data_service_suggested`; Ordo legt die Aufgabe „Datenservice mit dem Kunden
+        abstimmen“ an. Proba berechnet nichts und ändert keinen Stand. 422 `PROBA__DATA_SERVICE_NOTE_REQUIRED` bzw.
+        `PROBA__DATA_SERVICE_MINUTES_INVALID`.
+      operationId: probaArtworkDataService
+      x-acl: ld_proba.editor
+      parameters:
+        - { name: artworkId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 1000 }
+                minutes: { type: [integer, 'null'], minimum: 1, maximum: 1440 }
+      responses:
+        '200': { description: neue Akte, content: { application/json: { schema: { $ref: 'schema/admin-artwork.schema.json' } } } }
+        '404': { description: unbekannte Position }
+        '422': { description: Eingabe ungültig }
 
   /_action/ld-proba/stations/check-counts:
     post:

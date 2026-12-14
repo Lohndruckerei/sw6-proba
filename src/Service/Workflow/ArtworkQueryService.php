@@ -67,7 +67,7 @@ class ArtworkQueryService
     private const WAITING_ACTIONS = ['status', 'artwork.created'];
 
     /** Aktionen, die ld_proba.editor brauchen (sonst reicht ld_proba.viewer für nichts davon) */
-    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve', 'approval_request', 'approval_reminders_restart', 'request_decide'];
+    private const EDITOR_ACTIONS = ['check_item', 'reject', 'question', 'resume', 'note', 'upload', 'approve', 'approval_request', 'approval_reminders_restart', 'request_decide', 'data_service'];
 
     /**
      * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
@@ -992,6 +992,9 @@ class ArtworkQueryService
         }
         if ($artwork->getCurrentFileId() === null) {
             $actions = array_values(array_diff($actions, ['check_item', 'question']));
+        } elseif ($artwork->getOrderId() !== null) {
+            // Datenservice vorschlagen (Ordo 1.26, 5.17.4, E20): nur mit Druckdaten und Bestellung; das Zahlungstor nimmt es heraus
+            $actions[] = 'data_service';
         }
 
         $source = $context->getSource();

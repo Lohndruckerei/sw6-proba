@@ -411,7 +411,8 @@
                 "file_parts_merge_failed": "Parts not merged",
                 "artwork_request_received": "External request received",
                 "artwork_request_decided": "External request decided",
-                "artwork_path_action": "Action from the order path (Ordo)"
+                "artwork_path_action": "Action from the order path (Ordo)",
+                "artwork_data_service_suggested": "Data service suggested for charging"
             },
             "logReason": {
                 "production_data_error": "Artwork faulty (feedback from production)",
@@ -595,7 +596,22 @@
                 "successAccept": "New version accepted – please check and hand over again.",
                 "successDecline": "File exchange declined, the handed-over version stays."
             },
-            "blocksChanged": "A ticked message block has been deactivated or deleted in the meantime. The selection has been updated – please check the preview and send again."
+            "blocksChanged": "A ticked message block has been deactivated or deleted in the meantime. The selection has been updated – please check the preview and send again.",
+            "data_service": {
+                "button": "Suggest data service …",
+                "help": "Suggest charging for the work on the print files. Ordo creates a task; the charge is only added after agreeing with the customer.",
+                "title": "Suggest data service",
+                "intro": "The files needed extensive rework? Suggest charging for the work. Customer service agrees on it with the customer and only then adds the charge manually in Ordo.",
+                "minutes": "Effort in minutes (optional)",
+                "minutesHelp": "Estimated working time on the files, whole minutes. Example: 20 for “added bleed and cut out images”. Leave empty if unclear.",
+                "minutesPlaceholder": "e.g. 20",
+                "label": "What was done?",
+                "fieldHelp": "Required. Short and clear for customer service, example: “Added bleed, outlined fonts, converted colours to CMYK.”",
+                "placeholder": "e.g. Added bleed and outlined fonts",
+                "notice": "Nothing is charged automatically and the item's state stays as it is. The customer does not see the suggestion.",
+                "submit": "Send suggestion",
+                "success": "Suggestion sent. Customer service will agree on the data service with the customer."
+            }
         },
         "upload": {
             "title": "Upload or assign file",
@@ -1032,7 +1048,9 @@
             "request_decided": "External request decided",
             "requestDecided": "External request decided",
             "request": "Request",
-            "decided": "decided"
+            "decided": "decided",
+            "data_service_suggested": "Data service suggested",
+            "dataServiceSuggested": "Data service suggested"
         }
     },
     "sw-privileges": {
