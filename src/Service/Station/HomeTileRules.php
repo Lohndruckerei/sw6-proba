@@ -222,6 +222,34 @@ final class HomeTileRules
         return $result;
     }
 
+    /**
+     * ★-Widgets der Datenprüfung für `addWidget` (Ordo 1.32, 5.20.2): „Zu prüfen“ und „Wartet auf Kunden“. Der Schlüssel entspricht dem der
+     * Kachel (`proba.to_check`, `proba.waiting_customer`), damit `wants()` und die Zahlen dieselben bleiben. Texte fertig in der Benutzersprache.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function widgets(string $locale): array
+    {
+        $de = !str_starts_with($locale, 'en');
+
+        return [
+            [
+                'key' => self::TILE_TO_CHECK, 'plugin' => StationRules::PLUGIN, 'area' => 'artwork',
+                'label' => $de ? 'Zu prüfen' : 'To check',
+                'description' => $de ? 'Druckdaten, die auf die Prüfung warten. Klick öffnet die Liste „Prüfen“.' : 'Print files waiting for the check. Click opens the “Check” list.',
+                'size' => 'S', 'sizes' => ['S', 'M'], 'standard' => true, 'privilege' => self::PRIVILEGE, 'order' => 10,
+                'to' => self::to('pruefung'),
+            ],
+            [
+                'key' => self::TILE_WAITING, 'plugin' => StationRules::PLUGIN, 'area' => 'artwork',
+                'label' => $de ? 'Wartet auf Kunden' : 'Waiting for customer',
+                'description' => $de ? 'Fehlermeldung, Rückfrage oder Korrekturabzug beim Kunden. Klick öffnet die Liste „Kundenfreigabe“.' : 'Error report, question or proof with the customer. Click opens the “Customer approval” list.',
+                'size' => 'S', 'sizes' => ['S', 'M'], 'standard' => true, 'privilege' => self::PRIVILEGE, 'order' => 20,
+                'to' => self::to('ausgang'),
+            ],
+        ];
+    }
+
     /** Ziel in Probas Arbeitsplatz (Admin-Route, Filter wie die Hinweise der Glocke) */
     public static function to(string $area, ?string $urgency = null): array
     {

@@ -25,12 +25,22 @@ class HomeTileService
         if (!method_exists($event, 'getStations') || !method_exists($event, 'addTile') || !method_exists($event, 'getContext')) {
             return;
         }
-        $own = HomeTileRules::ownStations((array) $event->getStations());
-        if ($own === []) {
-            return;
-        }
         $context = $event->getContext();
         if (!$context instanceof Context || !$context->isAllowed(HomeTileRules::PRIVILEGE)) {
+            return;
+        }
+        // Ordo ab 1.32 (5.20): ★-Widgets der Datenprüfung für die Bibliothek und die Vorgabe der Startseite melden
+        if (method_exists($event, 'addWidget')) {
+            $locale = $this->userLocale(method_exists($event, 'getUserId') ? $event->getUserId() : null);
+            foreach (HomeTileRules::widgets($locale) as $definition) {
+                $event->addWidget($definition);
+            }
+            if (method_exists($event, 'isCatalog') && $event->isCatalog()) {
+                return;
+            }
+        }
+        $own = HomeTileRules::ownStations((array) $event->getStations());
+        if ($own === []) {
             return;
         }
         $zone = method_exists($event, 'getTimeZone') && $event->getTimeZone() instanceof \DateTimeZone
@@ -44,6 +54,20 @@ class HomeTileService
         foreach (HomeTileRules::stationTiles($own, $tally) as ['stationId' => $stationId, 'tile' => $tile]) {
             $event->addTile($tile, $stationId);
         }
+    }
+
+    /** Sprache des Admin-Benutzers (de-DE, sonst en-GB), damit die Bibliothek fertige Texte bekommt; Rückfall de-DE */
+    private function userLocale(?string $userId): string
+    {
+        if ($userId === null || !preg_match('/^[0-9a-f]{32}$/i', $userId)) {
+            return 'de-DE';
+        }
+        $code = $this->connection->fetchOne(
+            'SELECT l.`code` FROM `user` u JOIN `locale` l ON l.`id` = u.`locale_id` WHERE u.`id` = :id',
+            ['id' => hex2bin($userId)]
+        );
+
+        return \is_string($code) && $code !== '' ? $code : 'de-DE';
     }
 
     /** @return list<array<string, mixed>> offene Positionen der Datenprüfung (eine Abfrage) */

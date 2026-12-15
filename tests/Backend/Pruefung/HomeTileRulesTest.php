@@ -180,4 +180,19 @@ final class HomeTileRulesTest extends TestCase
         self::assertSame('normal', R::urgency(null, self::TODAY));
         self::assertSame('normal', R::urgency('bald', self::TODAY));
     }
+
+    public function testWidgetsStandardMitZielUndSprache(): void
+    {
+        $de = array_column(R::widgets('de-DE'), null, 'key');
+        self::assertSame([R::TILE_TO_CHECK, R::TILE_WAITING], array_keys($de));
+        foreach ($de as $widget) {
+            self::assertTrue($widget['standard']);
+            self::assertSame('artwork', $widget['area']);
+            self::assertSame(R::PRIVILEGE, $widget['privilege']);
+        }
+        self::assertSame('pruefung', $de[R::TILE_TO_CHECK]['to']['params']['area']);
+        self::assertSame('ausgang', $de[R::TILE_WAITING]['to']['params']['area']);
+        self::assertSame('Wartet auf Kunden', $de[R::TILE_WAITING]['label']);
+        self::assertSame('Waiting for customer', array_column(R::widgets('en-GB'), 'label')[1]);
+    }
 }
