@@ -85,6 +85,7 @@ registerWorkspace({
     fileRoute: FILE_ROUTE,
     privilege: 'ld_proba.viewer',
     editPrivilege: 'ld_proba.editor', // ohne: „Nur ansehen“, Aktionen ausgeblendet (Vorlage 2.3.0)
+    setupPrivilege: 'ld_proba.admin', // Einrichtungseinträge (setup: true) nur mit Administrator-Recht (Vorlage 4.4.0); derzeit gibt es keine
     privilegePrefix: 'ld_proba.',
     allowedForeign: [],
     routes: [JUMP_ROUTE],
