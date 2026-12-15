@@ -544,7 +544,8 @@ class ArtworkQueryService
         if ($dueDate === null || preg_match('/^\d{4}-\d{2}-\d{2}/', $dueDate) !== 1) {
             return 'normal';
         }
-        $today = (new \DateTimeImmutable('today'))->format('Y-m-d');
+        // Kalendertag in Europe/Berlin (Welle 5): der Server läuft in UTC, zwischen 0 und 1 bzw. 2 Uhr wäre „heute“ sonst gestern
+        $today = (new \DateTimeImmutable('now', new \DateTimeZone(ArtworkReminderService::TIMEZONE)))->format('Y-m-d');
         $due = substr($dueDate, 0, 10);
 
         return $due < $today ? 'overdue' : ($due === $today ? 'today' : 'normal');

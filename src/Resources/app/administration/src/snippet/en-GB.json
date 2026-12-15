@@ -138,10 +138,7 @@
                 "option": "Data option",
                 "urgency": "Urgency",
                 "paymentHold": "Payment",
-                "paymentHoldHelp": "Prepayment orders without payment received. The check only starts once Ordo reports the payment, e.g. “Awaiting payment” for bank transfer orders that have not been paid yet.",
-                "show": "Show filters",
-                "hide": "Hide filters",
-                "clear": "Clear filters"
+                "paymentHoldHelp": "Prepayment orders without payment received. The check only starts once Ordo reports the payment, e.g. “Awaiting payment” for bank transfer orders that have not been paid yet."
             },
             "checkOption": {
                 "none": "No data check",
@@ -1010,6 +1007,14 @@
             "overdue": "Overdue",
             "overdueHint": "Delivery date of the position passed, print files not yet handed over",
             "dueToday": "Due today"
+        },
+        "stationBar": {
+            "dataCheck": "Data check",
+            "dataCheckHelp": "Show only positions with a paid data check (filter “Data option: with data check”), e.g. to check them before the others.",
+            "dataCheckOff": "Filter “with data check” is active. Click to show all positions again.",
+            "checkTools": "Check tools",
+            "checkToolsHelp": "Set up check profiles: which check rules and checkpoints apply to which products. Setup only (“Administrator” permission).",
+            "messageBlocks": "Text blocks"
         }
     },
     "sw-flow": {

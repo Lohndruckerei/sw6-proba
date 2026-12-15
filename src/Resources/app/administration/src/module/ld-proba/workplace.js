@@ -60,6 +60,61 @@ export function listRequest(area, query = {}, { dueDefault = false } = {}) {
 }
 
 /** P1: Nach diesen Aktionen geht es (wenn eingeschaltet) zur nächsten Akte: Freigeben bzw. Fehlermeldung („Neue Daten nötig“). */
+/**
+ * Filter „Zahlung“ nur, wo er wirkt (Eingang, Archiv); im Eingang nur, wenn gerade etwas wartet oder er gesetzt ist (Q51).
+ */
+export function paymentHoldFilterShown(area, query = {}, paymentHoldCount = 0) {
+    if (!PAYMENT_HOLD_AREAS.includes(area)) {
+        return false;
+    }
+
+    return area !== 'eingang' || paymentHoldCount > 0 || !!query.paymentHold;
+}
+
+/**
+ * Filtergruppen der Stationsleiste (Welle 5, DESIGN 7.30): Sortierung, Stand, Datencheck, Fälligkeit, Zahlung. Gibt Schlüssel
+ * statt Texte zurück (`label`, `snippet` = Präfix der Werte), die Seite übersetzt. `value` = gewählter Wert bzw. null („Alle“).
+ */
+export function filterGroups(area, query = {}, { customerService = true, paymentHoldCount = 0 } = {}) {
+    const groups = [{
+        name: 'sort', label: 'ld-proba.queue.sortLabel', values: SORTS, snippet: 'ld-proba.queue.sort.',
+        value: activeSort(query) === 'urgency' ? null : activeSort(query), all: 'ld-proba.queue.sort.urgency',
+    }];
+    const statuses = AREA_STATUSES[area] || [];
+    if (statuses.length > 1) {
+        groups.push({ name: 'status', label: 'ld-proba.queue.filter.status', values: statuses, snippet: 'ld-proba.status.',
+            value: statuses.includes(query.status) ? query.status : null });
+    }
+    groups.push({ name: 'option', label: 'ld-proba.queue.filter.option', values: CHECK_OPTIONS, snippet: 'ld-proba.queue.checkOption.',
+        value: CHECK_OPTIONS.includes(query.option) ? query.option : null });
+    const urgencies = ['due'].concat(customerService || query.urgency === 'customer_service'
+        ? URGENCIES
+        : URGENCIES.filter((value) => value !== 'customer_service'));
+    groups.push({ name: 'urgency', label: 'ld-proba.queue.filter.urgency', values: urgencies, snippet: 'ld-proba.queue.urgency.',
+        value: effectiveUrgency(area, query) });
+    if (paymentHoldFilterShown(area, query, paymentHoldCount)) {
+        groups.push({
+            name: 'paymentHold',
+            label: 'ld-proba.queue.filter.paymentHold',
+            help: 'ld-proba.queue.filter.paymentHoldHelp',
+            values: PAYMENT_HOLD_VALUES,
+            snippet: 'ld-proba.queue.paymentHold.',
+            counts: area === 'eingang' ? { yes: paymentHoldCount } : null,
+            value: PAYMENT_HOLD_VALUES.includes(query.paymentHold) ? query.paymentHold : null,
+        });
+    }
+
+    return groups;
+}
+
+/** Gesetzte Filter (Sortierung abweichend von „Dringlichkeit“ zählt mit, damit nichts verdeckt wirkt) */
+export function activeFilters(groups) {
+    return groups.filter((group) => group.value);
+}
+
+/** Adress-Änderung für „Zurücksetzen“: alle Filter und die Sortierung zurück, Suchbegriff bleibt */
+export const FILTER_RESET = { sort: null, status: null, option: null, urgency: null, paymentHold: null };
+
 export const AUTO_NEXT_ACTIONS = ['approve', 'reject'];
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Aktionen der Akte (B4): nur was der Server in `allowedActions` erlaubt (Stand und Recht ld_proba.editor).
- * Eine Hauptaktion je Stand (primär), die übrigen als Nebenaktionen. B5: Datei hochladen bzw. zuordnen.
+ * Eine Hauptaktion je Stand (primär, `main` in ldd-station-actions), die übrigen als Fachaktionen dahinter (Welle 5). B5: Datei hochladen bzw. zuordnen.
  * B6: Freigeben (Hauptaktion in der Prüfung), Korrekturabzug senden, Erinnerungen neu starten.
  * B7: Übergeben (Hauptaktion nach der Freigabe) und Datentausch entscheiden; erneut senden steht an der Übergabe.
  *
@@ -24,6 +24,9 @@ const PRIMARY = {
     exchange_requested: 'exchange_decide',
 };
 
+/** Schlüssel der Fachaktionen in ldd-station-actions (nicht mit den gemeinsamen wie resume verwechseln) */
+const ACTION_KEY_PREFIX = 'proba:';
+
 /** Aktionen mit dem Übergabe-Dialog (lp-handover-modal) */
 const HANDOVER_MODES = ['release', 'exchange_decide'];
 
@@ -33,23 +36,14 @@ const NOTE_MODES = ['note', 'resume', 'approve', 'approval_request', 'approval_r
 export default {
     template: `
 <div class="lp-artwork-actions">
-    <template v-for="action in actions" :key="action">
-        <mt-button
-            :variant="action === primary ? 'primary' : 'secondary'"
-            size="small"
-            :title="$tc('ld-proba.action.' + action + '.help')"
-            @click="open = action"
-        >
-            <mt-icon :name="icons[action]" size="14px" />
-            {{ $tc('ld-proba.action.' + action + '.button') }}
-        </mt-button>
-    </template>
+    <!-- Welle 5 (DESIGN 7.20/7.30): gemeinsame Aktionsleiste, Hauptschritt zuerst (main), Fachaktionen danach -->
+    <ldd-station-actions v-if="stationActions.length" :actions="stationActions" @action="onAction" />
     <span v-if="artwork.paymentHold" class="lp-artwork-actions__hold ldd-muted">
         <mt-icon name="regular-lock" size="12px" />
         {{ $tc('ld-proba.paymentHold.actionsHint') }}
         <sw-help-text :text="$tc('ld-proba.paymentHold.actionsHelp')" />
     </span>
-    <span v-else-if="!actions.length" class="ldd-muted">{{ $tc('ld-proba.action.none') }}</span>
+    <span v-else-if="!actions.length && canEdit" class="ldd-muted">{{ $tc('ld-proba.action.none') }}</span>
 
     <lp-message-modal
         v-if="open === 'reject' || open === 'question'"
@@ -159,9 +153,33 @@ export default {
         primary() {
             return PRIMARY[this.artwork.status] || null;
         },
+
+        canEdit() {
+            return !(this.lddWorkspace && this.lddWorkspace.canEdit === false);
+        },
+
+        /** Knöpfe für ldd-station-actions: eigener Schlüssel je Fachaktion (proba:…), Hauptschritt des Stands als `main` */
+        stationActions() {
+            return this.actions.map((action) => ({
+                key: ACTION_KEY_PREFIX + action,
+                label: this.$tc('ld-proba.action.' + action + '.button'),
+                icon: this.icons[action],
+                main: action === this.primary,
+                tooltip: this.$tc('ld-proba.action.' + action + '.help'),
+                reason: false,
+            }));
+        },
     },
 
     methods: {
+        /** Klick in der Aktionsleiste: Dialog der Aktion öffnen (Grund, Ziel usw. fragt der jeweilige Dialog) */
+        onAction({ key }) {
+            const action = String(key || '').replace(ACTION_KEY_PREFIX, '');
+            if (this.actions.includes(action)) {
+                this.open = action;
+            }
+        },
+
         finish(artwork) {
             const action = this.open;
             this.open = null;

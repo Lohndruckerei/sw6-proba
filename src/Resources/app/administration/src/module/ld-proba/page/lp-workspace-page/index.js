@@ -1,9 +1,10 @@
+import { formatDateTime } from '../../../../ld-admin-design/format';
 // Stile von Proba erst mit den Proba-Seiten laden (eigene CSS-Datei beim Nachladen); fremde Admin-Seiten bleiben schlank.
 import '../../proba.scss';
-import { apiError, probaApi } from '../../api';
+import { errorText, probaApi } from '../../api';
 import { ARCHIVE_AREA, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH_MS, FILE_ROUTE, QUERY_KEYS, WORKSPACE_ROUTE } from '../../constants';
 import { STATUS_STATE } from '../../status';
-import { AUTO_NEXT_ACTIONS, jumpPlan, jumpQuery, listRequest, nextArtworkId, pageOf, readAutoNext, writeAutoNext } from '../../workplace';
+import { AUTO_NEXT_ACTIONS, FILTER_RESET, activeFilters, filterGroups, jumpPlan, jumpQuery, listRequest, nextArtworkId, pageOf, readAutoNext, writeAutoNext } from '../../workplace';
 import { fileBridge } from '../../stations';
 
 /** Fachaktionen, die ein Einsprung (`?action=`) bzw. Ordos Leiste in der Akte starten darf (P4) */
@@ -53,14 +54,56 @@ export default {
     :back-label="$t('ld-proba.workspace.backToArea', { area: $tc('ld-proba.workspace.areas.' + activeArea + '.title') })"
     @close-file="closeFile"
 >
-    <template #search>
-        <mt-text-field
-            class="lp-workspace-page__search"
-            :model-value="searchInput"
-            :placeholder="$tc('ld-proba.queue.searchPlaceholder')"
-            :aria-label="$tc('ld-proba.queue.search')"
-            @update:model-value="onSearch"
-        />
+    <!-- Stationsleiste (Welle 5, DESIGN 7.30): links Filter und Suche, rechts Datencheck und Prüfwerkzeuge -->
+    <template #station-bar>
+        <ldd-station-bar
+            :name="'proba-' + activeArea"
+            :active-filters="activeFilterGroups.length"
+            :filter-summary="filterSummary"
+            :tools="stationTools"
+            :max-visible="2"
+            @tool="onTool"
+            @reset-filters="setListQuery(resetQuery)"
+        >
+            <template #search>
+                <mt-text-field
+                    class="lp-workspace-page__search"
+                    :model-value="searchInput"
+                    :placeholder="$tc('ld-proba.queue.searchPlaceholder')"
+                    :aria-label="$tc('ld-proba.queue.search')"
+                    @update:model-value="onSearch"
+                />
+            </template>
+            <template #filters>
+                <div v-for="group in filterGroups" :key="group.name" class="lp-workspace-page__filter-group">
+                    <span class="lp-workspace-page__filter-label">
+                        {{ $tc(group.label) }}
+                        <sw-help-text v-if="group.help" :text="$tc(group.help)" />
+                    </span>
+                    <div class="ldd-filters" role="group" :aria-label="$tc(group.label)">
+                        <button
+                            type="button"
+                            class="ldd-filter"
+                            :class="{ 'is--active': !group.value }"
+                            :aria-pressed="!group.value ? 'true' : 'false'"
+                            @click="setFilter(group.name, null)"
+                        >{{ $tc(group.all || 'ld-proba.queue.all') }}</button>
+                        <button
+                            v-for="value in group.values.filter((entry) => !group.all || entry !== 'urgency')"
+                            :key="value"
+                            type="button"
+                            class="ldd-filter"
+                            :class="{ 'is--active': group.value === value }"
+                            :aria-pressed="group.value === value ? 'true' : 'false'"
+                            @click="setFilter(group.name, group.value === value ? null : value)"
+                        >
+                            {{ $tc(group.snippet + value) }}
+                            <b v-if="group.counts && group.counts[value]">{{ group.counts[value] }}</b>
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </ldd-station-bar>
     </template>
 
     <template #actions>
@@ -128,7 +171,6 @@ export default {
             <lp-artwork-file
                 :key="artwork.artworkId"
                 :artwork="artwork"
-                :initial-action="initialAction"
                 @update="onArtworkUpdate"
                 @conflict="onConflict"
             />
@@ -164,12 +206,26 @@ export default {
             @open="openFile"
         />
     </template>
+    <!-- Aktionsleiste der Akte direkt unter der Überschrift (Welle 5, DESIGN 7.20/7.30): Hauptschritt zuerst -->
+    <template v-if="fileId && artwork && !fileLoading && !fileError && !allDone" #station-actions>
+        <lp-artwork-actions
+            :key="artwork.artworkId"
+            class="lp-artwork-file__actions"
+            :artwork="artwork"
+            :initial-action="initialAction"
+            @done="(next, action) => onArtworkUpdate(next, action)"
+            @conflict="onConflict"
+        />
+    </template>
+    <!-- Ordos Seitenpanel nur mit Weg und Knöpfen (compact); Zahlung, Versand, Sammelhinweis und „Kunde sieht“ stehen
+         eingeklappt unter „Weitere Angaben“ der Akte (Welle 5, DESIGN 7.31) -->
     <template v-if="hasOrderPanel" #side>
         <component
             :is="'lo-order-panel'"
             :order-id="artwork.order.id"
             :line-item-id="artwork.lineItem.id"
             :station-id="stationId"
+            compact
             @changed="onPanelChanged"
         />
     </template>
@@ -245,6 +301,54 @@ export default {
             });
 
             return query;
+        },
+
+        /** Filtergruppen der Stationsleiste (Sortierung, Stand, Datencheck, Fälligkeit, Zahlung), Logik in workplace.js */
+        filterGroups() {
+            return filterGroups(this.activeArea, this.listQuery, {
+                customerService: this.showCustomerService,
+                paymentHoldCount: this.paymentHoldCount,
+            });
+        },
+
+        activeFilterGroups() {
+            return activeFilters(this.filterGroups);
+        },
+
+        /** Zugeklappt sichtbar: „Datencheck: Mit Datencheck · Zahlung: wartet“ */
+        filterSummary() {
+            return this.activeFilterGroups
+                .map((group) => `${this.$tc(group.label)}: ${this.$tc(group.snippet + group.value)}`)
+                .join(' · ');
+        },
+
+        resetQuery() {
+            return { ...this.listQuery, ...FILTER_RESET, page: undefined };
+        },
+
+        /**
+         * Sonderfunktionen rechts (DESIGN 7.30, Bedienungsprüfung 14.12.: „Prüfwerkzeuge, Datencheck“): „Datencheck“ zeigt nur
+         * Positionen mit bezahltem Datencheck (Schalter), „Prüfwerkzeuge“ führt zu den Prüfprofilen, „Textbausteine“ steht im
+         * Menü. Die Einrichtung sieht nur, wer sie ändern darf (ld_proba.admin); andere Rollen sehen nur den Datencheck.
+         */
+        stationTools() {
+            const acl = Shopware.Service('acl');
+            const checkOn = this.listQuery.option === 'check';
+            const tools = [{
+                key: 'datacheck',
+                label: this.$tc('ld-proba.stationBar.dataCheck'),
+                icon: 'regular-sliders-v',
+                primary: checkOn,
+                tooltip: this.$tc(checkOn ? 'ld-proba.stationBar.dataCheckOff' : 'ld-proba.stationBar.dataCheckHelp'),
+            }];
+            if (acl?.can('ld_proba.admin')) {
+                tools.push(
+                    { key: 'profiles', label: this.$tc('ld-proba.stationBar.checkTools'), icon: 'regular-tools', to: { name: 'ld.proba.checkProfiles' }, tooltip: this.$tc('ld-proba.stationBar.checkToolsHelp') },
+                    { key: 'blocks', label: this.$tc('ld-proba.stationBar.messageBlocks'), icon: 'regular-file-text', to: { name: 'ld.proba.messageBlocks' } },
+                );
+            }
+
+            return tools;
         },
 
         areaCount() {
@@ -406,6 +510,18 @@ export default {
             }, 400);
         },
 
+        /** Filterwert setzen (null = „Alle“); Sortierung „Dringlichkeit“ ist die Vorgabe und steht nicht in der Adresse */
+        setFilter(name, value) {
+            const next = { ...this.listQuery, [name]: value || undefined, page: undefined };
+            this.setListQuery(next);
+        },
+
+        onTool(key) {
+            if (key === 'datacheck') {
+                this.setFilter('option', this.listQuery.option === 'check' ? null : 'check');
+            }
+        },
+
         async loadCounts() {
             this.countsLoading = true;
             try {
@@ -414,7 +530,7 @@ export default {
                 // linke Leiste und Hinweise sofort nachziehen (Vorlage 3.0.0)
                 window.ldAdminWorkspaces?.refresh?.();
             } catch (error) {
-                this.loadError = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+                this.loadError = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
             } finally {
                 this.countsLoading = false;
             }
@@ -428,7 +544,7 @@ export default {
                     this.artwork = artwork;
                 }
             } catch (error) {
-                this.fileError = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+                this.fileError = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
             } finally {
                 this.fileLoading = false;
             }
@@ -515,7 +631,7 @@ export default {
                 this.initialAction = null;
                 this.$router.push({ name: FILE_ROUTE, params: { area: this.activeArea, id: nextId }, query });
             } catch (error) {
-                this.createNotificationError({ message: this.$t('ld-proba.workspace.autoNext.error', { detail: apiError(error).detail || this.$tc('ld-proba.workspace.unknownError') }) });
+                this.createNotificationError({ message: this.$t('ld-proba.workspace.autoNext.error', { detail: errorText(error, this.$tc('ld-proba.workspace.unknownError')) }) });
             } finally {
                 this.nextLoading = false;
             }
@@ -561,7 +677,7 @@ export default {
                     this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: ARCHIVE_AREA }, query: { term: artwork.order.orderNumber } });
                 }
             } catch (error) {
-                this.loadError = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+                this.loadError = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 this.leaveJump();
             } finally {
                 this.jumping = false;
@@ -631,7 +747,7 @@ export default {
 
             return this.$t('ld-proba.workspace.stale.version', {
                 number: current.versionNumber,
-                date: Shopware.Utils.format.date(current.createdAt),
+                date: formatDateTime(current.createdAt),
                 source: this.$tc('ld-proba.file.source.' + current.source),
             });
         },
@@ -643,7 +759,8 @@ export default {
         },
 
         setListQuery(query) {
-            this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query });
+            const clean = Object.fromEntries(Object.entries(query || {}).filter(([, value]) => value !== null && value !== undefined && value !== ''));
+            this.$router.replace({ name: WORKSPACE_ROUTE, params: { area: this.activeArea }, query: clean });
         },
 
         /** Zurück zur Liste mit denselben Filtern, Suche und Seite (stehen in der Adresse der Akte) */

@@ -1,11 +1,12 @@
-import { apiError, probaApi } from '../../api';
-import { AREA_STATUSES, CHECK_OPTIONS, PAGE_LIMIT, PAYMENT_HOLD_AREAS, PAYMENT_HOLD_VALUES, SORTS, URGENCIES } from '../../constants';
-import { activeSort, effectiveUrgency, listRequest, pageOf } from '../../workplace';
+import { errorText, probaApi } from '../../api';
+import { formatDate } from '../../../../ld-admin-design/format';
+import { PAGE_LIMIT } from '../../constants';
+import { effectiveUrgency, listRequest, pageOf, paymentHoldFilterShown } from '../../workplace';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 
 /**
- * Liste eines Bereichs (B2, Admin-API POST workspace/{area}): Filterchips für Stand, Daten-Option und Dringlichkeit,
- * Suche, Sortierung und Seiten. Der Zustand steht in der Adresse (query), damit „Zurück“ aus der Akte und Links
+ * Liste eines Bereichs (B2, Admin-API POST workspace/{area}) mit Seiten. Filter, Sortierung und Suche stehen seit Welle 5 in der
+ * Stationsleiste der Seite (ldd-station-bar, DESIGN 7.30); die Liste liest sie aus `query`. Der Zustand steht in der Adresse (query), damit „Zurück“ aus der Akte und Links
  * (z. B. der Kundenservice-Hinweis mit ?urgency=customer_service) genau diese Liste wieder öffnen.
  * Eine Hauptaktion je Zeile: „Akte öffnen“.
  * Q49: Chip „Nachbestellung aus …“ in allen Bereichen (queueItem.reuse); in der Freigabe zusätzlich markierte Zeile
@@ -18,65 +19,6 @@ import { CHECK_STATE, STATUS_STATE } from '../../status';
 export default {
     template: `
 <div class="lp-queue">
-    <div class="lp-queue__tools">
-        <div class="ldd-filters lp-queue__sort" role="group" :aria-label="$tc('ld-proba.queue.sortLabel')">
-            <span class="lp-queue__group-label">{{ $tc('ld-proba.queue.sortLabel') }}</span>
-            <button
-                v-for="sort in sorts"
-                :key="sort"
-                type="button"
-                class="ldd-filter"
-                :class="{ 'is--active': activeSort === sort }"
-                :aria-pressed="activeSort === sort ? 'true' : 'false'"
-                @click="update({ sort: sort === 'urgency' ? null : sort })"
-            >
-                {{ $tc('ld-proba.queue.sort.' + sort) }}
-            </button>
-        </div>
-    </div>
-
-    <div class="lp-queue__filter-bar">
-        <button
-            type="button"
-            class="ldd-filter lp-queue__filter-toggle"
-            :class="{ 'is--active': activeFilterCount > 0 }"
-            :aria-expanded="filtersOpen ? 'true' : 'false'"
-            @click="filtersOpen = !filtersOpen"
-        >
-            {{ filtersOpen ? $tc('ld-proba.queue.filter.hide') : $tc('ld-proba.queue.filter.show') }}
-            <b v-if="activeFilterCount">{{ activeFilterCount }}</b>
-        </button>
-        <button v-if="activeFilterCount" type="button" class="ldd-filter" @click="clearFilters">
-            {{ $tc('ld-proba.queue.filter.clear') }}
-        </button>
-    </div>
-
-    <div v-for="group in (filtersOpen ? filterGroups : [])" :key="group.name" class="ldd-filters" role="group" :aria-label="group.label">
-        <span class="lp-queue__group-label">{{ group.label }}</span>
-        <sw-help-text v-if="group.help" class="lp-queue__group-help" :text="group.help" />
-        <button
-            type="button"
-            class="ldd-filter"
-            :class="{ 'is--active': isAll(group.name) }"
-            :aria-pressed="isAll(group.name) ? 'true' : 'false'"
-            @click="update({ [group.name]: null })"
-        >
-            {{ $tc('ld-proba.queue.all') }}
-        </button>
-        <button
-            v-for="value in group.values"
-            :key="value"
-            type="button"
-            class="ldd-filter"
-            :class="{ 'is--active': activeValue(group.name) === value }"
-            :aria-pressed="activeValue(group.name) === value ? 'true' : 'false'"
-            @click="update({ [group.name]: activeValue(group.name) === value ? null : value })"
-        >
-            {{ $tc(group.snippet + value) }}
-            <b v-if="group.counts && group.counts[value]">{{ group.counts[value] }}</b>
-        </button>
-    </div>
-
     <mt-banner v-if="error" variant="critical" class="lp-queue__error">
         {{ $t('ld-proba.queue.loadError', { detail: error }) }}
     </mt-banner>
@@ -197,15 +139,13 @@ export default {
                             <div class="ldd-muted">{{ waitingLine(item.waitingSince) }}</div>
                         </td>
                         <td class="lp-queue__actions">
-                            <mt-button
-                                v-if="area === 'eingang' && canUpload"
-                                variant="primary"
-                                size="small"
-                                :title="$tc('ld-proba.queue.assignHelp')"
-                                @click="$emit('open', item.artworkId, 'upload')"
-                            >
-                                {{ $tc('ld-proba.queue.assign') }}
-                            </mt-button>
+                            <!-- Aktionsleiste je Eintrag (Welle 5, DESIGN 7.20): Hauptschritt zuerst, nur was die Rolle darf -->
+                            <ldd-station-actions
+                                v-if="rowActions(item).length"
+                                compact
+                                :actions="rowActions(item)"
+                                @action="onRowAction(item, $event)"
+                            />
                             <mt-button variant="secondary" size="small" @click="$emit('open', item.artworkId)">
                                 {{ $tc('ld-proba.queue.openFile') }}
                             </mt-button>
@@ -234,6 +174,8 @@ export default {
     </template>
 </div>`,
 
+    inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
+
     emits: ['open', 'update-query', 'loaded'],
 
     props: {
@@ -255,14 +197,13 @@ export default {
             loading: false,
             error: null,
             requestId: 0,
-            filtersOpen: false,
         };
     },
 
     computed: {
-        /** „Datei zuordnen“ nur mit Bearbeiten-Recht; ob der Stand es zulässt, prüft der Server beim Anmelden */
+        /** „Datei zuordnen“ nur mit Bearbeiten-Recht und nicht bei „Nur ansehen“; ob der Stand es zulässt, prüft der Server */
         canUpload() {
-            return !!Shopware.Service('acl')?.can('ld_proba.editor');
+            return !!Shopware.Service('acl')?.can('ld_proba.editor') && !(this.lddWorkspace && this.lddWorkspace.canEdit === false);
         },
 
         limit() {
@@ -277,57 +218,10 @@ export default {
             return Math.max(1, Math.ceil(this.total / this.limit));
         },
 
-        sorts() {
-            return SORTS;
-        },
-
-        activeSort() {
-            return activeSort(this.query);
-        },
-
-        filterGroups() {
-            const groups = [];
-            const statuses = AREA_STATUSES[this.area] || [];
-            if (statuses.length > 1) {
-                groups.push({ name: 'status', label: this.$tc('ld-proba.queue.filter.status'), values: statuses, snippet: 'ld-proba.status.' });
-            }
-            groups.push({ name: 'option', label: this.$tc('ld-proba.queue.filter.option'), values: CHECK_OPTIONS, snippet: 'ld-proba.queue.checkOption.' });
-            const urgencies = ['due'].concat(this.customerService || this.query.urgency === 'customer_service'
-                ? URGENCIES
-                : URGENCIES.filter((value) => value !== 'customer_service'));
-            groups.push({ name: 'urgency', label: this.$tc('ld-proba.queue.filter.urgency'), values: urgencies, snippet: 'ld-proba.queue.urgency.' });
-            if (this.paymentHoldFilter) {
-                groups.push({
-                    name: 'paymentHold',
-                    label: this.$tc('ld-proba.queue.filter.paymentHold'),
-                    help: this.$tc('ld-proba.queue.filter.paymentHoldHelp'),
-                    values: PAYMENT_HOLD_VALUES,
-                    snippet: 'ld-proba.queue.paymentHold.',
-                    counts: this.area === 'eingang' ? { yes: this.paymentHoldCount } : null,
-                });
-            }
-
-            return groups;
-        },
-
-        /** Filter „Zahlung“ nur, wo er wirkt (Eingang, Archiv); im Eingang nur, wenn gerade etwas wartet oder er gesetzt ist */
-        paymentHoldFilter() {
-            if (!PAYMENT_HOLD_AREAS.includes(this.area)) {
-                return false;
-            }
-
-            return this.area !== 'eingang' || this.paymentHoldCount > 0 || !!this.query.paymentHold;
-        },
-
-        /** Zahl der gesetzten Filter (ohne Suchbegriff und Sortierung) für die eingeklappte Leiste */
-        activeFilterCount() {
-            return [this.query.status, this.query.option, this.effectiveUrgency, this.paymentHoldFilter && this.query.paymentHold]
-                .filter(Boolean).length;
-        },
-
+        /** Filter der Stationsleiste (Seite) bzw. Suchbegriff gesetzt: leerer Zustand „Keine Treffer“ statt „Nichts zu tun“ */
         filtered() {
             return !!(this.query.status || this.query.option || this.effectiveUrgency || this.query.term
-                || (this.paymentHoldFilter && this.query.paymentHold));
+                || (paymentHoldFilterShown(this.area, this.query, this.paymentHoldCount) && this.query.paymentHold));
         },
 
         /** B4: gültige Dringlichkeit (Vorgabe „Heute fällig“ außer im Archiv) */
@@ -406,7 +300,7 @@ export default {
                 }
             } catch (error) {
                 if (id === this.requestId) {
-                    this.error = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+                    this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 }
             } finally {
                 if (id === this.requestId) {
@@ -429,18 +323,26 @@ export default {
             this.$emit('update-query', next);
         },
 
-        /** Alle Filter zurücknehmen (Suchbegriff und Sortierung bleiben) */
-        clearFilters() {
-            this.update({ status: null, option: null, urgency: null, paymentHold: null });
+        /** Aktionen einer Zeile: im Eingang „Datei zuordnen“ als Hauptschritt (öffnet die Akte mit dem Upload) */
+        rowActions(item) {
+            if (this.area !== 'eingang' || !this.canUpload) {
+                return [];
+            }
+
+            return [{
+                key: 'proba:assign',
+                label: this.$tc('ld-proba.queue.assign'),
+                icon: 'regular-upload',
+                main: true,
+                tooltip: this.$tc('ld-proba.queue.assignHelp'),
+                reason: false,
+            }];
         },
 
-        /** Gewählter Wert einer Filtergruppe */
-        activeValue(name) {
-            return name === 'urgency' ? this.effectiveUrgency : this.query[name];
-        },
-
-        isAll(name) {
-            return name === 'urgency' ? !this.effectiveUrgency : !this.query[name];
+        onRowAction(item, { key }) {
+            if (key === 'proba:assign') {
+                this.$emit('open', item.artworkId, 'upload');
+            }
         },
 
         statusState(status) {
@@ -476,12 +378,9 @@ export default {
                 : this.$tc('ld-proba.queue.waitingDays', days, { count: days });
         },
 
+        /** Datum aus der Vorlage (7.26): Zeitpunkte in der Zeitzone des Benutzers, Kalendertage (Fälligkeit) unverändert */
         formatDate(value) {
-            if (!value) {
-                return '';
-            }
-
-            return Shopware.Utils.format.date(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: undefined, minute: undefined });
+            return value ? formatDate(value) : '';
         },
     },
 };

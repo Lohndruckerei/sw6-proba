@@ -1,4 +1,4 @@
-import { apiError, fileBlob } from '../../api';
+import { errorText, fileBlob } from '../../api';
 
 /**
  * Vorschau einer Version im Browser (B3): PDF im eingebauten PDF-Betrachter des Browsers, Bilder als <img>.
@@ -83,7 +83,7 @@ export default {
                 const typed = this.isImage ? blob : new Blob([blob], { type: 'application/pdf' });
                 this.url = URL.createObjectURL(typed);
             } catch (error) {
-                this.error = this.$t('ld-proba.file.preview.loadError', { detail: apiError(error).detail });
+                this.error = this.$t('ld-proba.file.preview.loadError', { detail: errorText(error) });
             } finally {
                 this.loading = false;
             }
@@ -101,7 +101,7 @@ export default {
                 link.remove();
                 window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
             } catch (error) {
-                this.error = this.$t('ld-proba.file.preview.loadError', { detail: apiError(error).detail });
+                this.error = this.$t('ld-proba.file.preview.loadError', { detail: errorText(error) });
             } finally {
                 this.downloading = false;
             }

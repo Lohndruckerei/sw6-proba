@@ -128,3 +128,22 @@ test('Beispiel-Akte ohne 0.13-Felder (ältere Übergaben) bleibt lesbar', async 
         assert.ok(W.handoverArtworkFiles(handover).length >= 1);
     }
 });
+
+test('Welle 5: Filtergruppen der Stationsleiste, gesetzte Filter und Zurücksetzen', () => {
+    const names = (groups) => groups.map((group) => group.name);
+    assert.deepEqual(names(W.filterGroups('pruefung', {})), ['sort', 'status', 'option', 'urgency']);
+    assert.deepEqual(W.activeFilters(W.filterGroups('pruefung', {})), []);
+    const set = W.filterGroups('pruefung', { sort: 'orderDate', option: 'check', urgency: 'overdue', status: 'nonsense' });
+    assert.deepEqual(W.activeFilters(set).map((group) => [group.name, group.value]), [['sort', 'orderDate'], ['option', 'check'], ['urgency', 'overdue']]);
+    // Zahlung nur im Eingang (wenn etwas wartet bzw. gesetzt) und im Archiv
+    assert.ok(!names(W.filterGroups('eingang', {}, { paymentHoldCount: 0 })).includes('paymentHold'));
+    const inbox = W.filterGroups('eingang', {}, { paymentHoldCount: 3 }).find((group) => group.name === 'paymentHold');
+    assert.deepEqual(inbox.counts, { yes: 3 });
+    assert.ok(names(W.filterGroups('archiv', {})).includes('paymentHold'));
+    assert.ok(!names(W.filterGroups('pruefung', { paymentHold: 'yes' })).includes('paymentHold'));
+    // Kundenservice nur, wenn angeboten oder gesetzt
+    const urgency = (options, query = {}) => W.filterGroups('eingang', query, options).find((group) => group.name === 'urgency').values;
+    assert.ok(!urgency({ customerService: false }).includes('customer_service'));
+    assert.ok(urgency({ customerService: false }, { urgency: 'customer_service' }).includes('customer_service'));
+    assert.deepEqual(W.FILTER_RESET, { sort: null, status: null, option: null, urgency: null, paymentHold: null });
+});

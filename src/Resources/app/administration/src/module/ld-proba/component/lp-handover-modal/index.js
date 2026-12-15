@@ -1,4 +1,5 @@
-import { apiError, isConflict, probaApi } from '../../api';
+import { apiError, errorText, isConflict, probaApi } from '../../api';
+import { formatDateTime } from '../../../../ld-admin-design/format';
 
 /**
  * Dialoge der Übergabe (B7, Admin-API 0.2/0.6, Recht ld_proba.release):
@@ -14,10 +15,26 @@ import { apiError, isConflict, probaApi } from '../../api';
 const MODES = ['release', 'resend', 'exchange_decide'];
 
 export default {
+    // Admin-Design 4.4 (7.27): Übergabe und Datentausch über den Dialog mit Grund der Vorlage (Feld = Übergabe-Notiz, optional;
+    // Ziel, Lieferant, Schnittstelle und Entscheidung im Slot). „Erneut senden“ hat am Server keine Notiz und bleibt ein
+    // schlichter Dialog ohne Textfeld.
     template: `
-<sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
-    <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
-
+<ldd-reason-modal
+    v-if="mode !== 'resend'"
+    :title="$tc('ld-proba.action.' + mode + '.title')"
+    :text="$tc('ld-proba.action.' + mode + '.intro')"
+    :label="$tc('ld-proba.action.handoverNote')"
+    :help-text="$tc('ld-proba.action.handoverNoteHelp')"
+    :placeholder="$tc('ld-proba.action.handoverNotePlaceholder')"
+    :confirm-label="submitLabel"
+    :required="false"
+    :maxlength="1000"
+    :busy="saving"
+    :error="error"
+    :can-confirm="canSubmit"
+    @confirm="submit"
+    @close="$emit('close')"
+>
     <template v-if="mode === 'release'">
         <mt-banner v-if="artwork.reuse" :variant="artwork.reuse.sameTarget ? 'info' : 'attention'">
             {{ $t('ld-proba.reorder.releaseHint', { orderNumber: artwork.reuse.sourceOrderNumber, fileName: artwork.reuse.fileName }) }}
@@ -36,24 +53,6 @@ export default {
             :disabled="saving"
             required
             @update:model-value="supplierId = $event"
-        />
-    </template>
-
-    <template v-if="mode === 'resend'">
-        <dl class="lp-handover-modal__target">
-            <dt>{{ $tc('ld-proba.file.destination') }}</dt>
-            <dd>{{ handover.supplierName || '–' }} · {{ $t('ld-proba.queue.version', { number: handover.versionNumber || '–' }) }}</dd>
-        </dl>
-        <mt-number-field
-            :model-value="extendLinkDays"
-            number-type="int"
-            :min="1"
-            :max="365"
-            :label="$tc('ld-proba.action.resend.days')"
-            :help-text="$tc('ld-proba.action.resend.daysHelp')"
-            :placeholder="$tc('ld-proba.action.resend.daysPlaceholder')"
-            :disabled="saving"
-            @update:model-value="extendLinkDays = $event"
         />
     </template>
 
@@ -89,22 +88,38 @@ export default {
             :disabled="saving"
         />
     </template>
+</ldd-reason-modal>
 
-    <mt-textarea
-        v-if="mode !== 'resend'"
-        v-model="note"
-        :label="$tc('ld-proba.action.handoverNote')"
-        :help-text="$tc('ld-proba.action.handoverNoteHelp')"
-        :placeholder="$tc('ld-proba.action.handoverNotePlaceholder')"
-        :maxlength="1000"
+<sw-modal v-else :title="$tc('ld-proba.action.resend.title')" variant="small" @modal-close="$emit('close')">
+    <p>{{ $tc('ld-proba.action.resend.intro') }}</p>
+    <dl class="lp-handover-modal__target">
+        <dt>{{ $tc('ld-proba.file.destination') }}</dt>
+        <dd>{{ handover.supplierName || '–' }} · {{ $t('ld-proba.queue.version', { number: handover.versionNumber || '–' }) }}</dd>
+    </dl>
+    <mt-number-field
+        :model-value="extendLinkDays"
+        number-type="int"
+        :min="1"
+        :max="365"
+        :label="$tc('ld-proba.action.resend.days')"
+        :help-text="$tc('ld-proba.action.resend.daysHelp')"
+        :placeholder="$tc('ld-proba.action.resend.daysPlaceholder')"
         :disabled="saving"
+        @update:model-value="extendLinkDays = $event"
     />
-
+    <mt-select
+        v-if="interfaceOptions.length > 1"
+        :model-value="interfaceId"
+        :label="$tc('ld-proba.action.release.interface')"
+        :help-text="$tc('ld-proba.action.release.interfaceHelp')"
+        :options="interfaceOptions"
+        :disabled="saving"
+        @update:model-value="interfaceId = $event"
+    />
     <mt-banner v-if="error" variant="critical">{{ error }}</mt-banner>
-
     <template #modal-footer>
-        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="primary" size="small" :disabled="!canSubmit || saving" :is-loading="saving" @click="submit">
+        <mt-button variant="secondary" size="small" :disabled="saving" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
+        <mt-button variant="primary" size="small" :disabled="!canSubmit || saving" :is-loading="saving" @click="submit()">
             {{ submitLabel }}
         </mt-button>
     </template>
@@ -132,7 +147,6 @@ export default {
             extendLinkDays: null,
             decision: 'accept',
             text: '',
-            note: '',
             saving: false,
             error: null,
         };
@@ -211,7 +225,7 @@ export default {
 
             return this.$t('ld-proba.file.exchangeLine', {
                 number: exchange.versionNumber,
-                date: Shopware.Utils.format.date(exchange.requestedAt),
+                date: formatDateTime(exchange.requestedAt),
                 source: this.$tc('ld-proba.file.source.' + (exchange.source || 'staff')),
             });
         },
@@ -244,9 +258,9 @@ export default {
     },
 
     methods: {
-        request() {
+        request(reason) {
             const id = this.artwork.artworkId;
-            const note = this.note.trim() || null;
+            const note = reason || null;
 
             if (this.mode === 'release') {
                 const body = { versionId: this.artwork.currentVersionId, note };
@@ -274,11 +288,11 @@ export default {
             });
         },
 
-        async submit() {
+        async submit({ reason = '' } = {}) {
             this.saving = true;
             this.error = null;
             try {
-                this.$emit('done', await this.request());
+                this.$emit('done', await this.request(reason));
             } catch (error) {
                 const failure = apiError(error);
                 if (failure.code === 'PROBA__TARGET_OPEN' && (failure.meta.suppliers || []).length && !this.supplierOptions.length) {
@@ -288,7 +302,7 @@ export default {
                 } else if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
-                    this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');
+                    this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 }
             } finally {
                 this.saving = false;

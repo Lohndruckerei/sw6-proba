@@ -2,40 +2,21 @@
  * Admin-API des Arbeitsplatzes (docs/contract/admin-api.yaml, Controller ProbaWorkspaceController).
  * Fehler kommen im Format { errors: [{ code, detail, meta }] }; bei 409 steht die aktuelle Akte in meta.artwork (W5).
  */
+import { apiClient, authHeaders, apiError as designApiError, apiErrorText } from '../../ld-admin-design/api';
+
 const PREFIX = '/_action/ld-proba';
 
-function client() {
-    return Shopware.Application.getContainer('init').httpClient;
-}
-
 /**
- * Texte vom Server (nächster Schritt, Fehler, Textbausteine) in der Sprache der Oberfläche, nicht in der
- * Inhaltssprache: Shopware hält die Sprache des Benutzers in session.languageId, der Kontext steht sonst auf der
- * Systemsprache (im Shop z. B. Englisch, während der Benutzer Deutsch eingestellt hat).
+ * Header (Token, Sprache der Oberfläche) und Fehlertext kommen aus der Vorlage (DESIGN.md 7.26): Texte vom Server
+ * (nächster Schritt, Fehler, Textbausteine) erscheinen so in der Sprache der Oberfläche, nicht in der Inhaltssprache.
  */
-function languageId() {
-    return Shopware.Store.get('session')?.languageId || Shopware.Context.api.languageId;
-}
+const api = apiClient(PREFIX);
 
-function headers() {
-    return {
-        Authorization: `Bearer ${Shopware.Service('loginService').getToken()}`,
-        'sw-language-id': languageId(),
-    };
-}
+/** Erster Fehler einer Antwort als { status, code, detail, meta } (auch für Netzfehler), aus der Vorlage. */
+export const apiError = designApiError;
 
-/** Erster Fehler einer Antwort als { status, code, detail, meta } (auch für Netzfehler). */
-export function apiError(error) {
-    const response = error?.response;
-    const first = response?.data?.errors?.[0] || {};
-
-    return {
-        status: response?.status ?? 0,
-        code: first.code || null,
-        detail: first.detail || error?.message || '',
-        meta: first.meta || {},
-    };
-}
+/** Fehlertext für den Benutzer (403/offline mit festen Sätzen der Vorlage), sonst Server-Text bzw. `fallback`. */
+export const errorText = apiErrorText;
 
 /**
  * 409, bei dem die Seite die Akte neu zeigen soll: veraltete Version bzw. Stand (meta.artwork, W5) oder Zahlungstor
@@ -45,16 +26,12 @@ export function isConflict(failure) {
     return failure.status === 409 && (!!failure.meta?.artwork || failure.code === 'PROBA__PAYMENT_HOLD');
 }
 
-export async function get(path) {
-    const { data } = await client().get(PREFIX + path, { headers: headers() });
-
-    return data;
+export function get(path) {
+    return api.get(path);
 }
 
-export async function post(path, body = {}) {
-    const { data } = await client().post(PREFIX + path, body, { headers: headers() });
-
-    return data;
+export function post(path, body = {}) {
+    return api.post(path, body);
 }
 
 /**
@@ -64,7 +41,8 @@ export async function post(path, body = {}) {
 export async function fileBlob(fileUrl, download = false) {
     const url = String(fileUrl).replace(/^\/api/, '');
     const path = download ? `${url}${url.includes('?') ? '&' : '?'}download=1` : url;
-    const response = await client().get(path, { headers: headers(), responseType: 'blob' });
+    // Blob braucht die ganze Antwort (Content-Disposition), deshalb der Shopware-Client mit den Headern der Vorlage
+    const response = await Shopware.Application.getContainer('init').httpClient.get(path, { headers: authHeaders(), responseType: 'blob' });
     const disposition = response.headers?.['content-disposition'] || '';
     const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
 
@@ -126,10 +104,8 @@ export const probaApi = {
 
 /** Ein Teilstück hochladen; onProgress(bytes) meldet die schon übertragenen Bytes dieses Teilstücks. */
 export async function uploadChunk(uploadId, index, blob, onProgress) {
-    const { data } = await client().put(`${PREFIX}/upload/${uploadId}/chunk/${index}`, blob, {
-        headers: { ...headers(), 'Content-Type': 'application/octet-stream' },
+    return api.put(`/upload/${uploadId}/chunk/${index}`, blob, {
+        headers: { 'Content-Type': 'application/octet-stream' },
         onUploadProgress: (event) => onProgress?.(event.loaded || 0),
     });
-
-    return data;
 }

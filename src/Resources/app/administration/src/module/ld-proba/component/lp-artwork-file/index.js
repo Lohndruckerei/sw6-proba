@@ -1,4 +1,5 @@
-import { apiError, isConflict, fileBlob, probaApi } from '../../api';
+import { apiError, errorText, fileBlob, isConflict, probaApi } from '../../api';
+import { formatDate, formatDateTime, formatSize } from '../../../../ld-admin-design/format';
 import { CHECK_STATE, STATUS_STATE } from '../../status';
 import { ARCHIVE_AREA, WORKSPACE_ROUTE } from '../../constants';
 import { handoverArtworkFiles, handoverFileMode, partFileUrl, partPages, partsOf } from '../../workplace';
@@ -201,14 +202,6 @@ export default {
         </div>
     </div>
 
-    <lp-artwork-actions
-        class="lp-artwork-file__actions"
-        :artwork="artwork"
-        :initial-action="initialAction"
-        @done="(next, action) => $emit('update', next, action)"
-        @conflict="$emit('conflict', $event)"
-    />
-
     <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
         {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
     </mt-banner>
@@ -300,77 +293,6 @@ export default {
                 </template>
             </mt-card>
 
-            <mt-card :title="$tc('ld-proba.file.versionsTitle')">
-                <p v-if="!artwork.files.length" class="ldd-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
-                <ul class="lp-artwork-file__list">
-                    <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
-                        <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
-                        <ldd-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
-                        <ldd-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
-                        <dl class="lp-artwork-file__names">
-                            <dt>
-                                {{ $tc('ld-proba.file.names.customer') }}
-                                <sw-help-text :text="$tc('ld-proba.file.names.customerHelp')" />
-                            </dt>
-                            <dd>{{ file.fileName }} <span class="ldd-muted">· {{ size(file.size) }}</span></dd>
-                            <template v-if="file.internalName">
-                                <dt>
-                                    {{ $tc('ld-proba.file.names.internal') }}
-                                    <sw-help-text :text="$tc('ld-proba.file.names.internalHelp')" />
-                                </dt>
-                                <dd><code>{{ file.internalName }}</code></dd>
-                            </template>
-                        </dl>
-                        <div v-if="file.checkedAt || file.approvedAt || file.handedOverAt" class="lp-artwork-file__milestones">
-                            <span v-if="file.checkedAt"><mt-icon name="regular-search" size="12px" /> {{ $t('ld-proba.file.milestone.checked', { date: dateTime(file.checkedAt) }) }}</span>
-                            <span v-if="file.approvedAt"><mt-icon name="regular-checkmark-s" size="12px" /> {{ $t('ld-proba.file.milestone.approved', { date: dateTime(file.approvedAt) }) }}</span>
-                            <span v-if="file.handedOverAt"><mt-icon name="regular-truck" size="12px" /> {{ $t('ld-proba.file.milestone.handedOver', { date: dateTime(file.handedOverAt) }) }}</span>
-                        </div>
-                        <div v-if="parts(file).length" class="lp-artwork-file__parts">
-                            <p class="lp-artwork-file__parts-head">
-                                <strong>{{ $tc('ld-proba.file.parts.title', parts(file).length, { count: parts(file).length }) }}</strong>
-                                <sw-help-text :text="$tc('ld-proba.file.parts.help')" />
-                            </p>
-                            <ul>
-                                <li v-for="part in parts(file)" :key="part.key">
-                                    <ldd-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
-                                    <span>{{ part.fileName }}</span>
-                                    <code class="ldd-muted">{{ part.internalName }}</code>
-                                    <span v-if="partPages(part)" class="ldd-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
-                                    <span v-if="part.size" class="ldd-muted">· {{ size(part.size) }}</span>
-                                    <mt-button
-                                        variant="secondary"
-                                        size="x-small"
-                                        :disabled="downloading === file.id + part.key"
-                                        :title="$t('ld-proba.file.parts.downloadHelp', { name: part.internalName })"
-                                        @click="download(partUrl(file, part), part.internalName, file.id + part.key)"
-                                    >
-                                        <mt-icon name="regular-cloud-download" size="12px" />
-                                        {{ $t('ld-proba.file.parts.download', { key: part.key.toUpperCase() }) }}
-                                    </mt-button>
-                                </li>
-                            </ul>
-                            <mt-button
-                                variant="secondary"
-                                size="x-small"
-                                :disabled="downloading === file.id"
-                                :title="$tc('ld-proba.file.parts.mergedHelp')"
-                                @click="download(file.fileUrl, file.internalName || file.fileName, file.id)"
-                            >
-                                <mt-icon name="regular-cloud-download" size="12px" />
-                                {{ $tc('ld-proba.file.parts.merged') }}
-                            </mt-button>
-                        </div>
-                        <div v-if="file.source === 'reorder' && artwork.reuse" class="ldd-muted">
-                            {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
-                        </div>
-                        <div class="ldd-muted">
-                            {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
-                        </div>
-                        <div v-if="file.note" class="ldd-muted">„{{ file.note }}“</div>
-                    </li>
-                </ul>
-            </mt-card>
         </div>
 
         <div class="lp-artwork-file__column">
@@ -406,15 +328,6 @@ export default {
                 <p class="ldd-muted lp-artwork-file__small">
                     {{ canCheck ? $tc('ld-proba.file.checklistHintEdit') : $tc('ld-proba.file.checklistHintRead') }}
                 </p>
-            </mt-card>
-
-            <mt-card v-if="artwork.acknowledgements.length" :title="$tc('ld-proba.file.acknowledgementsTitle')">
-                <ul class="lp-artwork-file__list">
-                    <li v-for="ack in artwork.acknowledgements" :key="ack.versionId + ack.ruleKey">
-                        <strong>{{ ack.ruleKey }}</strong> <span class="ldd-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
-                        <div>„{{ ack.wording }}“</div>
-                    </li>
-                </ul>
             </mt-card>
 
             <mt-card v-if="artwork.approval" :title="$tc('ld-proba.file.approvalTitle')">
@@ -485,7 +398,15 @@ export default {
                 <p v-if="artwork.exchange.note" class="ldd-muted">„{{ artwork.exchange.note }}“</p>
             </mt-card>
 
-            <mt-card :title="$tc('ld-proba.file.messagesTitle')">
+        </div>
+    </div>
+
+    <!-- Weitere Angaben (Welle 5, DESIGN 7.31): eingeklappt, feste Reihenfolge; leere Abschnitte entfallen -->
+    <ldd-sections class="lp-artwork-file__sections">
+        <ldd-section v-if="hasOrderPanel" kind="order" name="proba-akte" :summary="orderSummary">
+            <component :is="'lo-order-panel'" :order-id="artwork.order.id" :line-item-id="artwork.lineItem.id" :station-id="stationId" />
+        </ldd-section>
+        <ldd-section v-if="artwork.messages.length" kind="notes" name="proba-akte" :title="$tc('ld-proba.file.messagesTitle')" :count="artwork.messages.length">
                 <p v-if="!artwork.messages.length" class="ldd-muted">{{ $tc('ld-proba.file.messagesEmpty') }}</p>
                 <ul class="lp-artwork-file__list">
                     <li v-for="message in artwork.messages" :key="message.id">
@@ -499,22 +420,90 @@ export default {
                         </div>
                     </li>
                 </ul>
-            </mt-card>
-
-            <mt-card :title="$tc('ld-proba.file.logTitle')">
-                <details class="lp-artwork-file__log">
-                    <summary>{{ $tc('ld-proba.file.logShow', artwork.log.length, { count: artwork.log.length }) }}</summary>
-                    <ul class="lp-artwork-file__list">
-                        <li v-for="(entry, index) in artwork.log" :key="index">
-                            <strong>{{ logAction(entry) }}</strong>
-                            <span class="ldd-muted"> · {{ entry.actor }} · {{ dateTime(entry.createdAt) }}</span>
-                            <div v-if="entry.reason">{{ known('ld-proba.file.logReason.' + entry.reason, entry.reason) }}</div>
-                        </li>
-                    </ul>
-                </details>
-            </mt-card>
-        </div>
-    </div>
+        </ldd-section>
+        <ldd-section v-if="artwork.files.length" name="proba-akte-versions" icon="regular-copy" :title="$tc('ld-proba.file.versionsTitle')" :count="artwork.files.length">
+                <p v-if="!artwork.files.length" class="ldd-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
+                <ul class="lp-artwork-file__list">
+                    <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
+                        <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
+                        <ldd-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
+                        <ldd-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
+                        <dl class="lp-artwork-file__names">
+                            <dt>
+                                {{ $tc('ld-proba.file.names.customer') }}
+                                <sw-help-text :text="$tc('ld-proba.file.names.customerHelp')" />
+                            </dt>
+                            <dd>{{ file.fileName }} <span class="ldd-muted">· {{ size(file.size) }}</span></dd>
+                            <template v-if="file.internalName">
+                                <dt>
+                                    {{ $tc('ld-proba.file.names.internal') }}
+                                    <sw-help-text :text="$tc('ld-proba.file.names.internalHelp')" />
+                                </dt>
+                                <dd><code>{{ file.internalName }}</code></dd>
+                            </template>
+                        </dl>
+                        <div v-if="file.checkedAt || file.approvedAt || file.handedOverAt" class="lp-artwork-file__milestones">
+                            <span v-if="file.checkedAt"><mt-icon name="regular-search" size="12px" /> {{ $t('ld-proba.file.milestone.checked', { date: dateTime(file.checkedAt) }) }}</span>
+                            <span v-if="file.approvedAt"><mt-icon name="regular-checkmark-s" size="12px" /> {{ $t('ld-proba.file.milestone.approved', { date: dateTime(file.approvedAt) }) }}</span>
+                            <span v-if="file.handedOverAt"><mt-icon name="regular-truck" size="12px" /> {{ $t('ld-proba.file.milestone.handedOver', { date: dateTime(file.handedOverAt) }) }}</span>
+                        </div>
+                        <div v-if="parts(file).length" class="lp-artwork-file__parts">
+                            <p class="lp-artwork-file__parts-head">
+                                <strong>{{ $tc('ld-proba.file.parts.title', parts(file).length, { count: parts(file).length }) }}</strong>
+                                <sw-help-text :text="$tc('ld-proba.file.parts.help')" />
+                            </p>
+                            <ul>
+                                <li v-for="part in parts(file)" :key="part.key">
+                                    <ldd-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
+                                    <span>{{ part.fileName }}</span>
+                                    <code class="ldd-muted">{{ part.internalName }}</code>
+                                    <span v-if="partPages(part)" class="ldd-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
+                                    <span v-if="part.size" class="ldd-muted">· {{ size(part.size) }}</span>
+                                    <mt-button
+                                        variant="secondary"
+                                        size="x-small"
+                                        :disabled="downloading === file.id + part.key"
+                                        :title="$t('ld-proba.file.parts.downloadHelp', { name: part.internalName })"
+                                        @click="download(partUrl(file, part), part.internalName, file.id + part.key)"
+                                    >
+                                        <mt-icon name="regular-cloud-download" size="12px" />
+                                        {{ $t('ld-proba.file.parts.download', { key: part.key.toUpperCase() }) }}
+                                    </mt-button>
+                                </li>
+                            </ul>
+                            <mt-button
+                                variant="secondary"
+                                size="x-small"
+                                :disabled="downloading === file.id"
+                                :title="$tc('ld-proba.file.parts.mergedHelp')"
+                                @click="download(file.fileUrl, file.internalName || file.fileName, file.id)"
+                            >
+                                <mt-icon name="regular-cloud-download" size="12px" />
+                                {{ $tc('ld-proba.file.parts.merged') }}
+                            </mt-button>
+                        </div>
+                        <div v-if="file.source === 'reorder' && artwork.reuse" class="ldd-muted">
+                            {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
+                        </div>
+                        <div class="ldd-muted">
+                            {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
+                        </div>
+                        <div v-if="file.note" class="ldd-muted">„{{ file.note }}“</div>
+                    </li>
+                </ul>
+        </ldd-section>
+        <ldd-section v-if="artwork.acknowledgements.length" name="proba-akte-acks" icon="regular-checkmark-s" :title="$tc('ld-proba.file.acknowledgementsTitle')" :count="artwork.acknowledgements.length">
+                <ul class="lp-artwork-file__list">
+                    <li v-for="ack in artwork.acknowledgements" :key="ack.versionId + ack.ruleKey">
+                        <strong>{{ ack.ruleKey }}</strong> <span class="ldd-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
+                        <div>„{{ ack.wording }}“</div>
+                    </li>
+                </ul>
+        </ldd-section>
+        <ldd-section v-if="artwork.log.length" kind="log" name="proba-akte" :count="artwork.log.length">
+            <ldd-timeline :entries="logEntries" :limit="5" />
+        </ldd-section>
+    </ldd-sections>
 
     <lp-handover-modal
         v-if="resendHandover"
@@ -533,7 +522,6 @@ export default {
 
     props: {
         artwork: { type: Object, required: true },
-        initialAction: { type: String, required: false, default: null },
     },
 
     data() {
@@ -543,6 +531,37 @@ export default {
     inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
 
     computed: {
+        /** Ordos Auftragsdaten (Zahlung, Versand, Sammelhinweis, „Kunde sieht“) eingeklappt unten, nur wenn Ordo da ist (7.31) */
+        hasOrderPanel() {
+            try {
+                return !!(this.artwork.order?.id && Shopware.Component.getComponentRegistry().has('lo-order-panel'));
+            } catch {
+                return false;
+            }
+        },
+
+        stationId() {
+            const value = this.$route?.query?.station;
+
+            return typeof value === 'string' && value !== '' ? value : null;
+        },
+
+        orderSummary() {
+            return [this.artwork.order.orderNumber, this.customerLine].filter(Boolean).join(' · ');
+        },
+
+        /** Protokoll für ldd-timeline (7.28): neueste zuerst, Zeit in der Zeitzone des Benutzers */
+        logEntries() {
+            return [...(this.artwork.log || [])]
+                .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+                .map((entry) => ({
+                    at: entry.createdAt,
+                    who: entry.actor || null,
+                    text: this.logAction(entry),
+                    reason: entry.reason ? this.known('ld-proba.file.logReason.' + entry.reason, entry.reason) : null,
+                }));
+        },
+
         /** Nur ansehen (Vorlage 2.3.0): Abhaken, Erneut senden u. Ä. ausgeblendet */
         readOnly() {
             return !!this.lddWorkspace && this.lddWorkspace.canEdit === false;
@@ -718,7 +737,7 @@ export default {
                 } else {
                     // Kästchen auf den gespeicherten Stand zurück (Vue setzt es nicht neu, weil sich item.done nicht ändert)
                     input.checked = item.done;
-                    this.createNotificationError({ message: failure.detail || this.$tc('ld-proba.workspace.unknownError') });
+                    this.createNotificationError({ message: errorText(error, this.$tc('ld-proba.workspace.unknownError')) });
                 }
             } finally {
                 this.checking = null;
@@ -769,7 +788,7 @@ export default {
                 if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
-                    this.createNotificationError({ message: failure.detail || this.$tc('ld-proba.workspace.unknownError') });
+                    this.createNotificationError({ message: errorText(error, this.$tc('ld-proba.workspace.unknownError')) });
                 }
             } finally {
                 this.requestSaving = false;
@@ -788,7 +807,7 @@ export default {
                 link.remove();
                 window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
             } catch (error) {
-                this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-proba.workspace.unknownError') });
+                this.createNotificationError({ message: errorText(error, this.$tc('ld-proba.workspace.unknownError')) });
             } finally {
                 this.downloading = null;
             }
@@ -853,7 +872,7 @@ export default {
                 setTimeout(() => URL.revokeObjectURL(url), 60000);
             } catch (error) {
                 tab?.close();
-                this.createNotificationError({ message: apiError(error).detail || this.$tc('ld-proba.workspace.unknownError') });
+                this.createNotificationError({ message: errorText(error, this.$tc('ld-proba.workspace.unknownError')) });
             } finally {
                 this.openingSheet = null;
             }
@@ -911,21 +930,17 @@ export default {
             return { name: WORKSPACE_ROUTE, params: { area: ARCHIVE_AREA }, query: { term: orderNumber } };
         },
 
+        // Formate aus der Vorlage (DESIGN.md 7.26): Sprache und Zeitzone des Benutzers, UTC gilt als Europe/Berlin
         size(bytes) {
-            if (!bytes && bytes !== 0) {
-                return '–';
-            }
-            const mb = bytes / 1048576;
-
-            return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+            return formatSize(bytes);
         },
 
         date(value) {
-            return value ? Shopware.Utils.format.date(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: undefined, minute: undefined }) : '–';
+            return formatDate(value);
         },
 
         dateTime(value) {
-            return value ? Shopware.Utils.format.date(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
+            return formatDateTime(value);
         },
     },
 };

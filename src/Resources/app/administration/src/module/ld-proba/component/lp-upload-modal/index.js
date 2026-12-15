@@ -1,4 +1,5 @@
-import { apiError, isConflict, probaApi, uploadChunk } from '../../api';
+import { apiError, errorText, isConflict, probaApi, uploadChunk } from '../../api';
+import { formatSize } from '../../../../ld-admin-design/format';
 
 /**
  * Datei hochladen bzw. zuordnen durch einen Mitarbeiter (B5, Admin-API upload; KONZEPT 2.6 W3).
@@ -166,7 +167,7 @@ export default {
                 if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
-                    this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');
+                    this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 }
             } finally {
                 this.busy = false;
@@ -174,9 +175,7 @@ export default {
         },
 
         size(bytes) {
-            const mb = bytes / 1048576;
-
-            return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+            return formatSize(bytes);
         },
     },
 };

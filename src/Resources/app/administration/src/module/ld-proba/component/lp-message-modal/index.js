@@ -1,4 +1,4 @@
-import { apiError, isConflict, probaApi } from '../../api';
+import { apiError, errorText, isConflict, probaApi } from '../../api';
 
 /**
  * Fehlermeldung bzw. Rückfrage an den Kunden (B4, Admin-API reject / question; KONZEPT 2.7 K1).
@@ -111,7 +111,7 @@ export default {
                 this.selected = this.blocks.filter((block) => block.ruleKey && openRules.includes(block.ruleKey)).map((block) => block.key);
             }
         } catch (error) {
-            this.error = apiError(error).detail;
+            this.error = errorText(error);
         } finally {
             this.loadingBlocks = false;
         }
@@ -150,7 +150,7 @@ export default {
                 } else if (failure.code === 'PROBA__MESSAGE_BLOCK_UNKNOWN') {
                     await this.refreshBlocks();
                 } else {
-                    this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');
+                    this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 }
             } finally {
                 this.saving = false;
@@ -165,7 +165,7 @@ export default {
                 this.selected = this.selected.filter((key) => keys.includes(key));
                 this.blocksChanged = true;
             } catch (error) {
-                this.error = apiError(error).detail || this.$tc('ld-proba.workspace.unknownError');
+                this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
             }
         },
     },

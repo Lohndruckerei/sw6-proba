@@ -45,31 +45,6 @@
 
 // Liste eines Bereichs (B2)
 .lp-queue {
-    &__tools {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 16px 24px;
-        margin-bottom: 8px;
-    }
-
-    &__search {
-        flex: 1 1 320px;
-        max-width: 480px;
-        margin-bottom: 0;
-    }
-
-    &__sort {
-        margin-bottom: 8px;
-    }
-
-    &__group-label {
-        align-self: center;
-        min-width: 96px;
-        color: var(--color-text-secondary-default);
-        font-size: 13px;
-    }
-
     &__error {
         margin-bottom: 16px;
     }
@@ -150,10 +125,6 @@
         font-size: 13px;
     }
 
-    &__group-help {
-        align-self: center;
-    }
-
     // Wartet auf Zahlung (Q51): Status-Pill und „seit …“ unter der Bestellung
     &__hold {
         display: flex;
@@ -191,6 +162,13 @@
     &__actions {
         text-align: right;
         white-space: nowrap;
+
+        // Aktionsleiste (compact) und „Akte öffnen“ nebeneinander
+        .ldd-station-actions {
+            display: inline-flex;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
     }
 
     &__pages {
@@ -212,6 +190,36 @@
 }
 
 // Akte (B3, B4)
+// Stationsleiste (Welle 5, DESIGN 7.30): Filtergruppen untereinander, Bezeichnung links
+.lp-workspace-page__search {
+    min-width: 280px;
+    margin-bottom: 0;
+}
+
+.lp-workspace-page__filter-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+
+    & + & {
+        margin-top: 8px;
+    }
+}
+
+.lp-workspace-page__filter-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 120px;
+    color: var(--color-text-secondary-default);
+    font-size: 13px;
+}
+
+.lp-artwork-file__sections {
+    margin-top: 24px;
+}
+
 .lp-workspace-page__stale {
     margin-bottom: 16px;
 }

@@ -1,4 +1,4 @@
-import { apiError, isConflict, probaApi } from '../../api';
+import { apiError, errorText, isConflict, probaApi } from '../../api';
 
 /**
  * Kleine Aktionsdialoge mit einem Textfeld (B4, B6):
@@ -12,30 +12,29 @@ import { apiError, isConflict, probaApi } from '../../api';
 const MAX = { note: 5000, resume: 1000, approve: 1000, approval_request: 5000, approval_reminders_restart: 1000 };
 
 export default {
+    // Admin-Design 4.4 (7.27): Dialog mit Grund aus der Vorlage; hier bleiben nur Aufruf und Fehlerbehandlung des Servers
     template: `
-<sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
-    <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
-    <mt-textarea
-        v-model="text"
-        :label="$tc('ld-proba.action.' + mode + '.label')"
-        :help-text="$tc('ld-proba.action.' + mode + '.fieldHelp')"
-        :placeholder="$tc('ld-proba.action.' + mode + '.placeholder')"
-        :maxlength="max"
-        :required="mode === 'note'"
-    />
-    <mt-banner v-if="error" variant="critical">
+<ldd-reason-modal
+    :title="$tc('ld-proba.action.' + mode + '.title')"
+    :text="$tc('ld-proba.action.' + mode + '.intro')"
+    :label="$tc('ld-proba.action.' + mode + '.label')"
+    :help-text="$tc('ld-proba.action.' + mode + '.fieldHelp')"
+    :placeholder="$tc('ld-proba.action.' + mode + '.placeholder')"
+    :confirm-label="$tc('ld-proba.action.' + mode + '.submit')"
+    :maxlength="max"
+    :required="mode === 'note'"
+    :busy="saving"
+    :error="openItems.length ? null : error"
+    @confirm="submit"
+    @close="$emit('close')"
+>
+    <mt-banner v-if="openItems.length" variant="critical">
         {{ error }}
-        <ul v-if="openItems.length" class="lp-note-modal__items">
+        <ul class="lp-note-modal__items">
             <li v-for="item in openItems" :key="item.id">{{ itemLabel(item) }}</li>
         </ul>
     </mt-banner>
-    <template #modal-footer>
-        <mt-button variant="secondary" size="small" @click="$emit('close')">{{ $tc('global.default.cancel') }}</mt-button>
-        <mt-button variant="primary" size="small" :disabled="(mode === 'note' && !text.trim()) || saving" :is-loading="saving" @click="submit">
-            {{ $tc('ld-proba.action.' + mode + '.submit') }}
-        </mt-button>
-    </template>
-</sw-modal>`,
+</ldd-reason-modal>`,
 
     emits: ['close', 'done', 'conflict'],
 
@@ -45,7 +44,7 @@ export default {
     },
 
     data() {
-        return { text: '', saving: false, error: null, openItems: [] };
+        return { saving: false, error: null, openItems: [] };
     },
 
     computed: {
@@ -55,13 +54,13 @@ export default {
     },
 
     methods: {
-        request() {
+        request(reason) {
             const id = this.artwork.artworkId;
             const versionId = this.artwork.currentVersionId;
-            const text = this.text.trim() || null;
+            const text = reason || null;
 
             return {
-                note: () => probaApi.note(id, this.text.trim()),
+                note: () => probaApi.note(id, reason),
                 resume: () => probaApi.resume(id, { versionId, note: text }),
                 approve: () => probaApi.approve(id, { versionId, note: text }),
                 approval_request: () => probaApi.approvalRequest(id, { versionId, text }),
@@ -69,12 +68,12 @@ export default {
             }[this.mode]();
         },
 
-        async submit() {
+        async submit({ reason }) {
             this.saving = true;
             this.error = null;
             this.openItems = [];
             try {
-                this.$emit('done', await this.request());
+                this.$emit('done', await this.request(reason));
             } catch (error) {
                 const failure = apiError(error);
                 if (failure.code === 'PROBA__CHECKLIST_OPEN') {
@@ -84,7 +83,7 @@ export default {
                 } else if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
-                    this.error = failure.detail || this.$tc('ld-proba.workspace.unknownError');
+                    this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 }
             } finally {
                 this.saving = false;

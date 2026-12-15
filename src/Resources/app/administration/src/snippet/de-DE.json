@@ -138,10 +138,7 @@
                 "option": "Daten-Option",
                 "urgency": "Dringlichkeit",
                 "paymentHold": "Zahlung",
-                "paymentHoldHelp": "Vorkasse-Bestellungen ohne Zahlungseingang. Die Prüfung beginnt erst, wenn Ordo die Zahlung meldet, z. B. „Wartet auf Zahlung“ für Bestellungen per Überweisung, die noch nicht bezahlt sind.",
-                "show": "Filter zeigen",
-                "hide": "Filter ausblenden",
-                "clear": "Filter zurücksetzen"
+                "paymentHoldHelp": "Vorkasse-Bestellungen ohne Zahlungseingang. Die Prüfung beginnt erst, wenn Ordo die Zahlung meldet, z. B. „Wartet auf Zahlung“ für Bestellungen per Überweisung, die noch nicht bezahlt sind."
             },
             "checkOption": {
                 "none": "Kein Datencheck",
@@ -1010,6 +1007,14 @@
             "overdue": "Überfällig",
             "overdueHint": "Liefertermin der Position überschritten, Druckdaten noch nicht übergeben",
             "dueToday": "Heute fällig"
+        },
+        "stationBar": {
+            "dataCheck": "Datencheck",
+            "dataCheckHelp": "Nur Positionen mit bezahltem Datencheck zeigen (Filter „Daten-Option: Mit Datencheck“), z. B. um sie vor den übrigen zu prüfen.",
+            "dataCheckOff": "Filter „Mit Datencheck“ ist aktiv. Klicken zeigt wieder alle Positionen.",
+            "checkTools": "Prüfwerkzeuge",
+            "checkToolsHelp": "Prüfprofile einrichten: welche Prüfregeln und Prüfpunkte für welche Produkte gelten. Nur für die Einrichtung (Recht „Administrator“).",
+            "messageBlocks": "Textbausteine"
         }
     },
     "sw-flow": {
