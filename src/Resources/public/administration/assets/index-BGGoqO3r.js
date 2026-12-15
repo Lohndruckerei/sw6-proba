@@ -1,4 +1,4 @@
-import{p as o,x as p,g as u,s as c}from"./ld-proba-DIAdR25U.js";const h=["external_received","customer_by_mail","staff_correction"],b={template:`
+import{p as o,x as p,g as u,s as c}from"./ld-proba-DgGywz0_.js";const h=["external_received","customer_by_mail","staff_correction"],b={template:`
 <sw-modal :title="$tc('ld-proba.upload.title')" variant="default" @modal-close="close">
     <p class="lp-upload-modal__intro">{{ introText }}</p>
 
