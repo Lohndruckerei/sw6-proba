@@ -1,4 +1,4 @@
-import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";import{C as v,S as b,h as w,b as g,c as $,d as _,f as y}from"./status-gAFxKjTa.js";const f={ok:"ok",warning:"warn",error:"err",not_checked:"off"},q={queued:"off",done:null,failed:"err",skipped:"off"},S={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},x={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},T={template:`
+import{j as k,k as b,h as p,g as i,p as u,l as m,m as f}from"./ld-proba-BrzvfNEO.js";import{f as v,a as w,b as g}from"./format-CGFYZ1Rd.js";import{C as $,S as _,h as y,b as S,c as q,d as A,f as N}from"./status-BKwXUjXp.js";const h={ok:"ok",warning:"warn",error:"err",not_checked:"off"},x={queued:"off",done:null,failed:"err",skipped:"off"},T={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},O={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},F={template:`
 <div class="lp-artwork-file">
     <div class="ldd-header">
         <div class="ldd-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
@@ -166,14 +166,6 @@ import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";im
         </div>
     </div>
 
-    <lp-artwork-actions
-        class="lp-artwork-file__actions"
-        :artwork="artwork"
-        :initial-action="initialAction"
-        @done="(next, action) => $emit('update', next, action)"
-        @conflict="$emit('conflict', $event)"
-    />
-
     <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
         {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
     </mt-banner>
@@ -265,77 +257,6 @@ import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";im
                 </template>
             </mt-card>
 
-            <mt-card :title="$tc('ld-proba.file.versionsTitle')">
-                <p v-if="!artwork.files.length" class="ldd-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
-                <ul class="lp-artwork-file__list">
-                    <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
-                        <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
-                        <ldd-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
-                        <ldd-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
-                        <dl class="lp-artwork-file__names">
-                            <dt>
-                                {{ $tc('ld-proba.file.names.customer') }}
-                                <sw-help-text :text="$tc('ld-proba.file.names.customerHelp')" />
-                            </dt>
-                            <dd>{{ file.fileName }} <span class="ldd-muted">· {{ size(file.size) }}</span></dd>
-                            <template v-if="file.internalName">
-                                <dt>
-                                    {{ $tc('ld-proba.file.names.internal') }}
-                                    <sw-help-text :text="$tc('ld-proba.file.names.internalHelp')" />
-                                </dt>
-                                <dd><code>{{ file.internalName }}</code></dd>
-                            </template>
-                        </dl>
-                        <div v-if="file.checkedAt || file.approvedAt || file.handedOverAt" class="lp-artwork-file__milestones">
-                            <span v-if="file.checkedAt"><mt-icon name="regular-search" size="12px" /> {{ $t('ld-proba.file.milestone.checked', { date: dateTime(file.checkedAt) }) }}</span>
-                            <span v-if="file.approvedAt"><mt-icon name="regular-checkmark-s" size="12px" /> {{ $t('ld-proba.file.milestone.approved', { date: dateTime(file.approvedAt) }) }}</span>
-                            <span v-if="file.handedOverAt"><mt-icon name="regular-truck" size="12px" /> {{ $t('ld-proba.file.milestone.handedOver', { date: dateTime(file.handedOverAt) }) }}</span>
-                        </div>
-                        <div v-if="parts(file).length" class="lp-artwork-file__parts">
-                            <p class="lp-artwork-file__parts-head">
-                                <strong>{{ $tc('ld-proba.file.parts.title', parts(file).length, { count: parts(file).length }) }}</strong>
-                                <sw-help-text :text="$tc('ld-proba.file.parts.help')" />
-                            </p>
-                            <ul>
-                                <li v-for="part in parts(file)" :key="part.key">
-                                    <ldd-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
-                                    <span>{{ part.fileName }}</span>
-                                    <code class="ldd-muted">{{ part.internalName }}</code>
-                                    <span v-if="partPages(part)" class="ldd-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
-                                    <span v-if="part.size" class="ldd-muted">· {{ size(part.size) }}</span>
-                                    <mt-button
-                                        variant="secondary"
-                                        size="x-small"
-                                        :disabled="downloading === file.id + part.key"
-                                        :title="$t('ld-proba.file.parts.downloadHelp', { name: part.internalName })"
-                                        @click="download(partUrl(file, part), part.internalName, file.id + part.key)"
-                                    >
-                                        <mt-icon name="regular-cloud-download" size="12px" />
-                                        {{ $t('ld-proba.file.parts.download', { key: part.key.toUpperCase() }) }}
-                                    </mt-button>
-                                </li>
-                            </ul>
-                            <mt-button
-                                variant="secondary"
-                                size="x-small"
-                                :disabled="downloading === file.id"
-                                :title="$tc('ld-proba.file.parts.mergedHelp')"
-                                @click="download(file.fileUrl, file.internalName || file.fileName, file.id)"
-                            >
-                                <mt-icon name="regular-cloud-download" size="12px" />
-                                {{ $tc('ld-proba.file.parts.merged') }}
-                            </mt-button>
-                        </div>
-                        <div v-if="file.source === 'reorder' && artwork.reuse" class="ldd-muted">
-                            {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
-                        </div>
-                        <div class="ldd-muted">
-                            {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
-                        </div>
-                        <div v-if="file.note" class="ldd-muted">„{{ file.note }}“</div>
-                    </li>
-                </ul>
-            </mt-card>
         </div>
 
         <div class="lp-artwork-file__column">
@@ -371,15 +292,6 @@ import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";im
                 <p class="ldd-muted lp-artwork-file__small">
                     {{ canCheck ? $tc('ld-proba.file.checklistHintEdit') : $tc('ld-proba.file.checklistHintRead') }}
                 </p>
-            </mt-card>
-
-            <mt-card v-if="artwork.acknowledgements.length" :title="$tc('ld-proba.file.acknowledgementsTitle')">
-                <ul class="lp-artwork-file__list">
-                    <li v-for="ack in artwork.acknowledgements" :key="ack.versionId + ack.ruleKey">
-                        <strong>{{ ack.ruleKey }}</strong> <span class="ldd-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
-                        <div>„{{ ack.wording }}“</div>
-                    </li>
-                </ul>
             </mt-card>
 
             <mt-card v-if="artwork.approval" :title="$tc('ld-proba.file.approvalTitle')">
@@ -450,7 +362,15 @@ import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";im
                 <p v-if="artwork.exchange.note" class="ldd-muted">„{{ artwork.exchange.note }}“</p>
             </mt-card>
 
-            <mt-card :title="$tc('ld-proba.file.messagesTitle')">
+        </div>
+    </div>
+
+    <!-- Weitere Angaben (Welle 5, DESIGN 7.31): eingeklappt, feste Reihenfolge; leere Abschnitte entfallen -->
+    <ldd-sections class="lp-artwork-file__sections">
+        <ldd-section v-if="hasOrderPanel" kind="order" name="proba-akte" :summary="orderSummary">
+            <component :is="'lo-order-panel'" :order-id="artwork.order.id" :line-item-id="artwork.lineItem.id" :station-id="stationId" />
+        </ldd-section>
+        <ldd-section v-if="artwork.messages.length" kind="notes" name="proba-akte" :title="$tc('ld-proba.file.messagesTitle')" :count="artwork.messages.length">
                 <p v-if="!artwork.messages.length" class="ldd-muted">{{ $tc('ld-proba.file.messagesEmpty') }}</p>
                 <ul class="lp-artwork-file__list">
                     <li v-for="message in artwork.messages" :key="message.id">
@@ -464,22 +384,90 @@ import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";im
                         </div>
                     </li>
                 </ul>
-            </mt-card>
-
-            <mt-card :title="$tc('ld-proba.file.logTitle')">
-                <details class="lp-artwork-file__log">
-                    <summary>{{ $tc('ld-proba.file.logShow', artwork.log.length, { count: artwork.log.length }) }}</summary>
-                    <ul class="lp-artwork-file__list">
-                        <li v-for="(entry, index) in artwork.log" :key="index">
-                            <strong>{{ logAction(entry) }}</strong>
-                            <span class="ldd-muted"> · {{ entry.actor }} · {{ dateTime(entry.createdAt) }}</span>
-                            <div v-if="entry.reason">{{ known('ld-proba.file.logReason.' + entry.reason, entry.reason) }}</div>
-                        </li>
-                    </ul>
-                </details>
-            </mt-card>
-        </div>
-    </div>
+        </ldd-section>
+        <ldd-section v-if="artwork.files.length" name="proba-akte-versions" icon="regular-copy" :title="$tc('ld-proba.file.versionsTitle')" :count="artwork.files.length">
+                <p v-if="!artwork.files.length" class="ldd-muted">{{ $tc('ld-proba.workspace.file.noVersion') }}</p>
+                <ul class="lp-artwork-file__list">
+                    <li v-for="file in artwork.files" :key="file.id" :class="{ 'is--current': file.id === artwork.currentVersionId }">
+                        <strong>{{ $t('ld-proba.queue.version', { number: file.versionNumber }) }}</strong>
+                        <ldd-status :state="versionState(file.status)" :label="$tc('ld-proba.file.versionStatus.' + file.status)" />
+                        <ldd-chip v-if="file.source === 'reorder'" class="lp-reorder-chip" color="c3" icon="regular-copy" :label="$tc('ld-proba.file.source.reorder')" />
+                        <dl class="lp-artwork-file__names">
+                            <dt>
+                                {{ $tc('ld-proba.file.names.customer') }}
+                                <sw-help-text :text="$tc('ld-proba.file.names.customerHelp')" />
+                            </dt>
+                            <dd>{{ file.fileName }} <span class="ldd-muted">· {{ size(file.size) }}</span></dd>
+                            <template v-if="file.internalName">
+                                <dt>
+                                    {{ $tc('ld-proba.file.names.internal') }}
+                                    <sw-help-text :text="$tc('ld-proba.file.names.internalHelp')" />
+                                </dt>
+                                <dd><code>{{ file.internalName }}</code></dd>
+                            </template>
+                        </dl>
+                        <div v-if="file.checkedAt || file.approvedAt || file.handedOverAt" class="lp-artwork-file__milestones">
+                            <span v-if="file.checkedAt"><mt-icon name="regular-search" size="12px" /> {{ $t('ld-proba.file.milestone.checked', { date: dateTime(file.checkedAt) }) }}</span>
+                            <span v-if="file.approvedAt"><mt-icon name="regular-checkmark-s" size="12px" /> {{ $t('ld-proba.file.milestone.approved', { date: dateTime(file.approvedAt) }) }}</span>
+                            <span v-if="file.handedOverAt"><mt-icon name="regular-truck" size="12px" /> {{ $t('ld-proba.file.milestone.handedOver', { date: dateTime(file.handedOverAt) }) }}</span>
+                        </div>
+                        <div v-if="parts(file).length" class="lp-artwork-file__parts">
+                            <p class="lp-artwork-file__parts-head">
+                                <strong>{{ $tc('ld-proba.file.parts.title', parts(file).length, { count: parts(file).length }) }}</strong>
+                                <sw-help-text :text="$tc('ld-proba.file.parts.help')" />
+                            </p>
+                            <ul>
+                                <li v-for="part in parts(file)" :key="part.key">
+                                    <ldd-chip color="neutral" icon="regular-file" :label="$t('ld-proba.file.parts.part', { key: part.key.toUpperCase() })" :title="$tc('ld-proba.file.parts.partHelp')" />
+                                    <span>{{ part.fileName }}</span>
+                                    <code class="ldd-muted">{{ part.internalName }}</code>
+                                    <span v-if="partPages(part)" class="ldd-muted">· {{ $t('ld-proba.file.parts.pages', { pages: partPages(part) }) }}</span>
+                                    <span v-if="part.size" class="ldd-muted">· {{ size(part.size) }}</span>
+                                    <mt-button
+                                        variant="secondary"
+                                        size="x-small"
+                                        :disabled="downloading === file.id + part.key"
+                                        :title="$t('ld-proba.file.parts.downloadHelp', { name: part.internalName })"
+                                        @click="download(partUrl(file, part), part.internalName, file.id + part.key)"
+                                    >
+                                        <mt-icon name="regular-cloud-download" size="12px" />
+                                        {{ $t('ld-proba.file.parts.download', { key: part.key.toUpperCase() }) }}
+                                    </mt-button>
+                                </li>
+                            </ul>
+                            <mt-button
+                                variant="secondary"
+                                size="x-small"
+                                :disabled="downloading === file.id"
+                                :title="$tc('ld-proba.file.parts.mergedHelp')"
+                                @click="download(file.fileUrl, file.internalName || file.fileName, file.id)"
+                            >
+                                <mt-icon name="regular-cloud-download" size="12px" />
+                                {{ $tc('ld-proba.file.parts.merged') }}
+                            </mt-button>
+                        </div>
+                        <div v-if="file.source === 'reorder' && artwork.reuse" class="ldd-muted">
+                            {{ $t('ld-proba.reorder.versionFrom', { orderNumber: artwork.reuse.sourceOrderNumber, version: artwork.reuse.sourceVersionNumber }) }}
+                        </div>
+                        <div class="ldd-muted">
+                            {{ $t('ld-proba.file.versionBy', { source: $tc('ld-proba.file.source.' + file.source), who: file.uploadedBy || '–', date: dateTime(file.createdAt) }) }}
+                        </div>
+                        <div v-if="file.note" class="ldd-muted">„{{ file.note }}“</div>
+                    </li>
+                </ul>
+        </ldd-section>
+        <ldd-section v-if="artwork.acknowledgements.length" name="proba-akte-acks" icon="regular-checkmark-s" :title="$tc('ld-proba.file.acknowledgementsTitle')" :count="artwork.acknowledgements.length">
+                <ul class="lp-artwork-file__list">
+                    <li v-for="ack in artwork.acknowledgements" :key="ack.versionId + ack.ruleKey">
+                        <strong>{{ ack.ruleKey }}</strong> <span class="ldd-muted">· {{ dateTime(ack.acknowledgedAt) }} · {{ ack.source }}<span v-if="ack.ipAddress"> · {{ ack.ipAddress }}</span></span>
+                        <div>„{{ ack.wording }}“</div>
+                    </li>
+                </ul>
+        </ldd-section>
+        <ldd-section v-if="artwork.log.length" kind="log" name="proba-akte" :count="artwork.log.length">
+            <ldd-timeline :entries="logEntries" :limit="5" />
+        </ldd-section>
+    </ldd-sections>
 
     <lp-handover-modal
         v-if="resendHandover"
@@ -490,4 +478,4 @@ import{q as h,r as k,n as p,g as o,p as u,s as m}from"./ld-proba-DgGywz0_.js";im
         @done="onResent"
         @conflict="resendHandover = null; $emit('conflict', $event)"
     />
-</div>`,mixins:[Shopware.Mixin.getByName("notification")],emits:["update","conflict"],props:{artwork:{type:Object,required:!0},initialAction:{type:String,required:!1,default:null}},data(){return{checking:null,resendHandover:null,openingSheet:null,downloading:null,requestNote:"",requestSaving:!1}},inject:{lddWorkspace:{from:"lddWorkspace",default:null}},computed:{readOnly(){return!!this.lddWorkspace&&this.lddWorkspace.canEdit===!1},canCheck(){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("check_item")},currentFile(){return this.artwork.files.find(e=>e.id===this.artwork.currentVersionId)||null},summary(){return this.artwork.checklistSummary||{}},customerLine(){const e=this.artwork.customer;return[e.name,e.company,e.email].filter(Boolean).join(" · ")},canOpenOrder(){var e;return!!((e=Shopware.Service("acl"))!=null&&e.can("order.viewer"))},dueWarn(){const e=this.artwork.dueDate;return!!e&&e<=new Date().toISOString().slice(0,10)},deep(){var e;return((e=this.currentFile)==null?void 0:e.deepCheck)||null},deepState(){return this.deep?q[this.deep.status]??f[this.deep.summary]??"off":"off"},deepLabel(){return this.deep.status==="done"?this.$tc("ld-proba.queue.quickCheck."+(this.deep.summary||"not_checked")):this.$tc("ld-proba.file.deepStatus."+this.deep.status)},deepTools(){var t;const e=Object.entries(((t=this.deep)==null?void 0:t.tools)||{}).map(([r,a])=>a.available?`${r} ${a.version||""}`.trim():this.$t("ld-proba.file.toolMissing",{name:r}));return e.length?this.$t("ld-proba.file.deepTools",{tools:e.join(", ")}):""},spotColors(){var e;return(((e=this.currentFile)==null?void 0:e.spotColors)||[]).map(t=>typeof t=="string"?t:t.name).join(", ")},reorderNumber(){var e,t;return((e=this.artwork.reuse)==null?void 0:e.sourceOrderNumber)||((t=this.artwork.reorderWithoutData)==null?void 0:t.sourceOrderNumber)||null},holdLine(){return this.$t("ld-proba.paymentHold.title",{date:this.dateTime(this.artwork.paymentHold.since)})},requestOpen(){var e;return((e=this.artwork.externalRequest)==null?void 0:e.state)==="open"},canDecideRequest(){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("request_decide")},requestMeta(){const e=this.artwork.externalRequest;return this.$t("ld-proba.request.meta",{who:e.actor||this.$tc("ld-proba.request.unknownActor"),date:this.dateTime(e.receivedAt)})},requestDecidedLine(){const e=this.artwork.externalRequest;return this.$t(e.state==="accepted"?"ld-proba.request.accepted":"ld-proba.request.declined",{who:e.decidedBy||this.$tc("ld-proba.request.unknownActor"),date:this.dateTime(e.decidedAt)})},returnOpen(){return!!this.artwork.productionReturn&&!["released","exchange_requested"].includes(this.artwork.status)},returnLine(){const e=this.artwork.productionReturn,t=e.stationName||this.$tc("ld-proba.productionReturn.unknownStation");return e.count>1?this.$t("ld-proba.productionReturn.titleAgain",{station:t,count:e.count}):this.$t("ld-proba.productionReturn.title",{station:t})},returnMeta(){const e=this.artwork.productionReturn;return this.$t("ld-proba.productionReturn.meta",{who:e.actorName||this.$tc("ld-proba.productionReturn.unknownActor"),date:this.dateTime(e.returnedAt),job:e.jobNumber||"–",version:e.versionNumber??"–"})},reuseLine(){const e=this.artwork.reuse;return this.$t("ld-proba.reorder.reused",{orderNumber:e.sourceOrderNumber,position:e.sourcePosition??"–",version:e.sourceVersionNumber,fileName:e.fileName})},changedFields(){var t;const e=((t=this.artwork.reuse)==null?void 0:t.changed)||[];return e.length?e.map(r=>this.known("ld-proba.reorder.field."+r,r)).join(", "):this.$tc("ld-proba.reorder.changedUnknown")},destinationLine(){const e=this.artwork.destination;return e.target?e.target==="opus"||e.internal?this.$tc("ld-proba.file.internal"):e.supplierName||"–":this.$tc("ld-proba.file.destinationOpen."+(e.reason||"no_default"))}},methods:{async toggleItem(e,t){const r=t.checked;this.checking=e.id;try{const a=await u.checkItem(this.artwork.artworkId,e.id,{versionId:this.artwork.currentVersionId,done:r}),i=this.artwork.checklist.map(l=>l.id===e.id?a.item||{...l,done:r}:l);this.$emit("update",{...this.artwork,checklist:i,checklistSummary:a.checklist||this.artwork.checklistSummary})}catch(a){const i=o(a);m(i)?this.$emit("conflict",i):(t.checked=e.done,this.createNotificationError({message:i.detail||this.$tc("ld-proba.workspace.unknownError")}))}finally{this.checking=null}},parts(e){return y(e)},partPages(e){return _(e)},partUrl(e,t){return $(e,t)},fileMode(e){return g(e)},artworkFiles(e){return w(e)},ruleHint(e){const t="ld-proba.file.ruleHint."+String(e||"").replace(/\./g,"_");return e&&this.$te(t)?this.$tc(t):null},async decideRequest(e){if(!(this.requestSaving||e==="declined"&&!this.requestNote.trim())){this.requestSaving=!0;try{const t=await u.decideRequest(this.artwork.artworkId,{decision:e,note:this.requestNote.trim()||null});this.requestNote="",this.createNotificationSuccess({message:this.$tc(`ld-proba.request.success.${e}`)}),this.$emit("update",t,"request_decide")}catch(t){const r=o(t);m(r)?this.$emit("conflict",r):this.createNotificationError({message:r.detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.requestSaving=!1}}},async download(e,t,r){this.downloading=r;try{const{blob:a,fileName:i}=await p(e,!0),l=document.createElement("a");l.href=URL.createObjectURL(a),l.download=i||t,document.body.appendChild(l),l.click(),l.remove(),window.setTimeout(()=>URL.revokeObjectURL(l.href),1e4)}catch(a){this.createNotificationError({message:o(a).detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.downloading=null}},known(e,t){return this.$te(e)?this.$tc(e):t},answerLine(e){const t=this.known(`ld-proba.file.answer.${e.key}.question`,e.key),r=this.known(`ld-proba.file.answer.${e.key}.${e.answer}`,e.answer);return`${t}: ${r}`},statusState(e){return b[e]||"off"},resultState(e){return v[e]||"off"},summaryState(e){return f[e]||"off"},versionState(e){return{current:"ok",requested:"warn",rejected:"err"}[e]||"off"},handoverState(e){return S[e]||"off"},canResend(e){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("resend")&&e.target==="supplier"&&e.status!=="superseded"&&e.versionId===this.artwork.currentVersionId},hasJobSheet(e){return!!(e.jobSheet&&e.jobSheet.documentId&&e.jobSheet.deepLinkCode)},async openJobSheet(e){const t=window.open("","_blank");this.openingSheet=e.id;try{const{blob:r}=await p(`/api/_action/document/${e.jobSheet.documentId}/${e.jobSheet.deepLinkCode}`),a=URL.createObjectURL(r);t?t.location.href=a:window.open(a,"_blank"),setTimeout(()=>URL.revokeObjectURL(a),6e4)}catch(r){t==null||t.close(),this.createNotificationError({message:o(r).detail||this.$tc("ld-proba.workspace.unknownError")})}finally{this.openingSheet=null}},onResent(e){this.resendHandover=null,this.createNotificationSuccess({message:this.$tc("ld-proba.action.resend.success")}),this.$emit("update",e)},approvalState(e){return x[e]||"off"},pageLine(e){const t=[];if(e.trimMm&&t.push(this.$t("ld-proba.file.target.formatValue",{width:Math.round(e.trimMm.width),height:Math.round(e.trimMm.height)})),e.bleedMm){const r=e.bleedMm;t.push(this.$t("ld-proba.file.bleed",{mm:Math.min(r.top,r.right,r.bottom,r.left)}))}return e.effectiveDpi&&t.push(this.$t("ld-proba.file.dpi",{dpi:Math.round(e.effectiveDpi)})),t.join(" · ")||"–"},logAction(e){var r,a,i,l,d,s;if(e.action==="status"&&((r=e.newValue)!=null&&r.status))return this.$t("ld-proba.file.logStatus",{from:(a=e.oldValue)!=null&&a.status?this.$tc("ld-proba.status."+e.oldValue.status):"–",to:this.$tc("ld-proba.status."+e.newValue.status)});const t="ld-proba.file.logAction."+String(e.action).replace(/\./g,"_");if(this.$te(t)){const n=((i=e.newValue)==null?void 0:i.sourceOrderNumber)||((d=(l=e.newValue)==null?void 0:l.reuse)==null?void 0:d.sourceOrderNumber),c=(s=e.newValue)==null?void 0:s.stationName;return(n||c)&&this.$te(t+"From")?this.$t(t+"From",{orderNumber:n,stationName:c}):this.$tc(t)}return e.action},sourceSearch(e){return{name:k,params:{area:h},query:{term:e}}},size(e){if(!e&&e!==0)return"–";const t=e/1048576;return t>=1?`${t.toFixed(1)} MB`:`${Math.max(1,Math.round(e/1024))} KB`},date(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:void 0,minute:void 0}):"–"},dateTime(e){return e?Shopware.Utils.format.date(e,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"–"}}};export{T as default};
+</div>`,mixins:[Shopware.Mixin.getByName("notification")],emits:["update","conflict"],props:{artwork:{type:Object,required:!0}},data(){return{checking:null,resendHandover:null,openingSheet:null,downloading:null,requestNote:"",requestSaving:!1}},inject:{lddWorkspace:{from:"lddWorkspace",default:null}},computed:{hasOrderPanel(){var e;try{return!!((e=this.artwork.order)!=null&&e.id&&Shopware.Component.getComponentRegistry().has("lo-order-panel"))}catch{return!1}},stationId(){var r,t;const e=(t=(r=this.$route)==null?void 0:r.query)==null?void 0:t.station;return typeof e=="string"&&e!==""?e:null},orderSummary(){return[this.artwork.order.orderNumber,this.customerLine].filter(Boolean).join(" · ")},logEntries(){return[...this.artwork.log||[]].sort((e,r)=>String(r.createdAt||"").localeCompare(String(e.createdAt||""))).map(e=>({at:e.createdAt,who:e.actor||null,text:this.logAction(e),reason:e.reason?this.known("ld-proba.file.logReason."+e.reason,e.reason):null}))},readOnly(){return!!this.lddWorkspace&&this.lddWorkspace.canEdit===!1},canCheck(){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("check_item")},currentFile(){return this.artwork.files.find(e=>e.id===this.artwork.currentVersionId)||null},summary(){return this.artwork.checklistSummary||{}},customerLine(){const e=this.artwork.customer;return[e.name,e.company,e.email].filter(Boolean).join(" · ")},canOpenOrder(){var e;return!!((e=Shopware.Service("acl"))!=null&&e.can("order.viewer"))},dueWarn(){const e=this.artwork.dueDate;return!!e&&e<=new Date().toISOString().slice(0,10)},deep(){var e;return((e=this.currentFile)==null?void 0:e.deepCheck)||null},deepState(){return this.deep?x[this.deep.status]??h[this.deep.summary]??"off":"off"},deepLabel(){return this.deep.status==="done"?this.$tc("ld-proba.queue.quickCheck."+(this.deep.summary||"not_checked")):this.$tc("ld-proba.file.deepStatus."+this.deep.status)},deepTools(){var r;const e=Object.entries(((r=this.deep)==null?void 0:r.tools)||{}).map(([t,a])=>a.available?`${t} ${a.version||""}`.trim():this.$t("ld-proba.file.toolMissing",{name:t}));return e.length?this.$t("ld-proba.file.deepTools",{tools:e.join(", ")}):""},spotColors(){var e;return(((e=this.currentFile)==null?void 0:e.spotColors)||[]).map(r=>typeof r=="string"?r:r.name).join(", ")},reorderNumber(){var e,r;return((e=this.artwork.reuse)==null?void 0:e.sourceOrderNumber)||((r=this.artwork.reorderWithoutData)==null?void 0:r.sourceOrderNumber)||null},holdLine(){return this.$t("ld-proba.paymentHold.title",{date:this.dateTime(this.artwork.paymentHold.since)})},requestOpen(){var e;return((e=this.artwork.externalRequest)==null?void 0:e.state)==="open"},canDecideRequest(){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("request_decide")},requestMeta(){const e=this.artwork.externalRequest;return this.$t("ld-proba.request.meta",{who:e.actor||this.$tc("ld-proba.request.unknownActor"),date:this.dateTime(e.receivedAt)})},requestDecidedLine(){const e=this.artwork.externalRequest;return this.$t(e.state==="accepted"?"ld-proba.request.accepted":"ld-proba.request.declined",{who:e.decidedBy||this.$tc("ld-proba.request.unknownActor"),date:this.dateTime(e.decidedAt)})},returnOpen(){return!!this.artwork.productionReturn&&!["released","exchange_requested"].includes(this.artwork.status)},returnLine(){const e=this.artwork.productionReturn,r=e.stationName||this.$tc("ld-proba.productionReturn.unknownStation");return e.count>1?this.$t("ld-proba.productionReturn.titleAgain",{station:r,count:e.count}):this.$t("ld-proba.productionReturn.title",{station:r})},returnMeta(){const e=this.artwork.productionReturn;return this.$t("ld-proba.productionReturn.meta",{who:e.actorName||this.$tc("ld-proba.productionReturn.unknownActor"),date:this.dateTime(e.returnedAt),job:e.jobNumber||"–",version:e.versionNumber??"–"})},reuseLine(){const e=this.artwork.reuse;return this.$t("ld-proba.reorder.reused",{orderNumber:e.sourceOrderNumber,position:e.sourcePosition??"–",version:e.sourceVersionNumber,fileName:e.fileName})},changedFields(){var r;const e=((r=this.artwork.reuse)==null?void 0:r.changed)||[];return e.length?e.map(t=>this.known("ld-proba.reorder.field."+t,t)).join(", "):this.$tc("ld-proba.reorder.changedUnknown")},destinationLine(){const e=this.artwork.destination;return e.target?e.target==="opus"||e.internal?this.$tc("ld-proba.file.internal"):e.supplierName||"–":this.$tc("ld-proba.file.destinationOpen."+(e.reason||"no_default"))}},methods:{async toggleItem(e,r){const t=r.checked;this.checking=e.id;try{const a=await u.checkItem(this.artwork.artworkId,e.id,{versionId:this.artwork.currentVersionId,done:t}),o=this.artwork.checklist.map(l=>l.id===e.id?a.item||{...l,done:t}:l);this.$emit("update",{...this.artwork,checklist:o,checklistSummary:a.checklist||this.artwork.checklistSummary})}catch(a){const o=m(a);f(o)?this.$emit("conflict",o):(r.checked=e.done,this.createNotificationError({message:i(a,this.$tc("ld-proba.workspace.unknownError"))}))}finally{this.checking=null}},parts(e){return N(e)},partPages(e){return A(e)},partUrl(e,r){return q(e,r)},fileMode(e){return S(e)},artworkFiles(e){return y(e)},ruleHint(e){const r="ld-proba.file.ruleHint."+String(e||"").replace(/\./g,"_");return e&&this.$te(r)?this.$tc(r):null},async decideRequest(e){if(!(this.requestSaving||e==="declined"&&!this.requestNote.trim())){this.requestSaving=!0;try{const r=await u.decideRequest(this.artwork.artworkId,{decision:e,note:this.requestNote.trim()||null});this.requestNote="",this.createNotificationSuccess({message:this.$tc(`ld-proba.request.success.${e}`)}),this.$emit("update",r,"request_decide")}catch(r){const t=m(r);f(t)?this.$emit("conflict",t):this.createNotificationError({message:i(r,this.$tc("ld-proba.workspace.unknownError"))})}finally{this.requestSaving=!1}}},async download(e,r,t){this.downloading=t;try{const{blob:a,fileName:o}=await p(e,!0),l=document.createElement("a");l.href=URL.createObjectURL(a),l.download=o||r,document.body.appendChild(l),l.click(),l.remove(),window.setTimeout(()=>URL.revokeObjectURL(l.href),1e4)}catch(a){this.createNotificationError({message:i(a,this.$tc("ld-proba.workspace.unknownError"))})}finally{this.downloading=null}},known(e,r){return this.$te(e)?this.$tc(e):r},answerLine(e){const r=this.known(`ld-proba.file.answer.${e.key}.question`,e.key),t=this.known(`ld-proba.file.answer.${e.key}.${e.answer}`,e.answer);return`${r}: ${t}`},statusState(e){return _[e]||"off"},resultState(e){return $[e]||"off"},summaryState(e){return h[e]||"off"},versionState(e){return{current:"ok",requested:"warn",rejected:"err"}[e]||"off"},handoverState(e){return T[e]||"off"},canResend(e){return!this.readOnly&&(this.artwork.allowedActions||[]).includes("resend")&&e.target==="supplier"&&e.status!=="superseded"&&e.versionId===this.artwork.currentVersionId},hasJobSheet(e){return!!(e.jobSheet&&e.jobSheet.documentId&&e.jobSheet.deepLinkCode)},async openJobSheet(e){const r=window.open("","_blank");this.openingSheet=e.id;try{const{blob:t}=await p(`/api/_action/document/${e.jobSheet.documentId}/${e.jobSheet.deepLinkCode}`),a=URL.createObjectURL(t);r?r.location.href=a:window.open(a,"_blank"),setTimeout(()=>URL.revokeObjectURL(a),6e4)}catch(t){r==null||r.close(),this.createNotificationError({message:i(t,this.$tc("ld-proba.workspace.unknownError"))})}finally{this.openingSheet=null}},onResent(e){this.resendHandover=null,this.createNotificationSuccess({message:this.$tc("ld-proba.action.resend.success")}),this.$emit("update",e)},approvalState(e){return O[e]||"off"},pageLine(e){const r=[];if(e.trimMm&&r.push(this.$t("ld-proba.file.target.formatValue",{width:Math.round(e.trimMm.width),height:Math.round(e.trimMm.height)})),e.bleedMm){const t=e.bleedMm;r.push(this.$t("ld-proba.file.bleed",{mm:Math.min(t.top,t.right,t.bottom,t.left)}))}return e.effectiveDpi&&r.push(this.$t("ld-proba.file.dpi",{dpi:Math.round(e.effectiveDpi)})),r.join(" · ")||"–"},logAction(e){var t,a,o,l,s,d;if(e.action==="status"&&((t=e.newValue)!=null&&t.status))return this.$t("ld-proba.file.logStatus",{from:(a=e.oldValue)!=null&&a.status?this.$tc("ld-proba.status."+e.oldValue.status):"–",to:this.$tc("ld-proba.status."+e.newValue.status)});const r="ld-proba.file.logAction."+String(e.action).replace(/\./g,"_");if(this.$te(r)){const n=((o=e.newValue)==null?void 0:o.sourceOrderNumber)||((s=(l=e.newValue)==null?void 0:l.reuse)==null?void 0:s.sourceOrderNumber),c=(d=e.newValue)==null?void 0:d.stationName;return(n||c)&&this.$te(r+"From")?this.$t(r+"From",{orderNumber:n,stationName:c}):this.$tc(r)}return e.action},sourceSearch(e){return{name:b,params:{area:k},query:{term:e}}},size(e){return g(e)},date(e){return w(e)},dateTime(e){return v(e)}}};export{F as default};
