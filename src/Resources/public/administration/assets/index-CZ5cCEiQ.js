@@ -1,4 +1,4 @@
-import{p as a,g as i,s as r}from"./ld-proba-DDGGoXQ8.js";const o={template:`
+import{p as a,g as i,s as r}from"./ld-proba-DIAdR25U.js";const o={template:`
 <sw-modal :title="$tc('ld-proba.action.data_service.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.data_service.intro') }}</p>
     <mt-number-field

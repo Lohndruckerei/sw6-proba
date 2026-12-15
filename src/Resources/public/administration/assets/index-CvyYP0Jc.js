@@ -1,4 +1,4 @@
-import{g as i,s,p as o}from"./ld-proba-DDGGoXQ8.js";const a={note:5e3,resume:1e3,approve:1e3,approval_request:5e3,approval_reminders_restart:1e3},n={template:`
+import{g as i,s,p as o}from"./ld-proba-DIAdR25U.js";const a={note:5e3,resume:1e3,approve:1e3,approval_request:5e3,approval_reminders_restart:1e3},n={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="small" @modal-close="$emit('close')">
     <p>{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
     <mt-textarea
