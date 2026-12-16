@@ -133,6 +133,7 @@ Neue Daten im Konto je Status (feste Tabelle, auch in `store-api.yaml`):
 | `released`, `exchange_requested` | true (Anfrage zum Datentausch) | true | – | – |
 | `in_work` | false | false | `in_work` | – |
 | `awaiting_approval` | false (neue Datei nur über „Ändern“ in der Freigabe) | false | `awaiting_approval` | `approve` |
+| `cancelled` (Position storniert, ab 0.9.3) | false | false | `order_closed` | – |
 | Bestellung storniert oder abgeschlossen | false | – | `order_closed` | – |
 
 Fehlercodes: 401 ohne Anmeldung, 404 `PROBA__ORDER_NOT_FOUND` (fremd, unbekannt, Gast), 404 `PROBA__LINE_ITEM_NOT_FOUND`

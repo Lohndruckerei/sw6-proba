@@ -998,6 +998,11 @@ class ArtworkQueryService
             $actions[] = 'data_service';
         }
 
+        // storniert (Testtag B19): Akte geschlossen, nur Notizen
+        if ($artwork->getStatus() === ArtworkStatus::CANCELLED) {
+            $actions = ['note'];
+        }
+
         $source = $context->getSource();
         if ($source instanceof AdminApiSource && !$source->isAdmin() && !$source->isAllowed('ld_proba.editor')) {
             $actions = array_values(array_diff($actions, self::EDITOR_ACTIONS));

@@ -32,10 +32,13 @@ final class ArtworkStatus
     /** Datentausch während der Produktion angefragt */
     public const EXCHANGE_REQUESTED = 'exchange_requested';
 
+    /** Position storniert (Bestellung oder Position in Shopware/Ordo storniert, Testtag B19): Akte geschlossen, nur noch im Archiv */
+    public const CANCELLED = 'cancelled';
+
     public const ALL = [
         self::MISSING, self::EXTERNAL_PENDING, self::IN_WORK, self::CHECKING, self::MANUAL_REVIEW,
         self::CUSTOMER_ACTION, self::QUESTION, self::AWAITING_APPROVAL, self::APPROVED, self::RELEASED,
-        self::EXCHANGE_REQUESTED,
+        self::EXCHANGE_REQUESTED, self::CANCELLED,
     ];
 
     /** Neue Daten nimmt der Shop nur noch als Anfrage an (KONZEPT 3.4). */

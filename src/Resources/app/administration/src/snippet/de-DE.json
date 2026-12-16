@@ -120,7 +120,8 @@
             "awaiting_approval": "Wartet auf Druckfreigabe",
             "approved": "Für Produktion frei",
             "released": "Übergeben",
-            "exchange_requested": "Datentausch angefragt"
+            "exchange_requested": "Datentausch angefragt",
+            "cancelled": "Storniert"
         },
         "queue": {
             "search": "Suchen",

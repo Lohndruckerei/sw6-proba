@@ -56,7 +56,7 @@ final class AccountRules
     public static function upload(string $status, bool $orderClosed): array
     {
         $reason = match (true) {
-            $orderClosed => self::BLOCKED_ORDER_CLOSED,
+            $orderClosed || $status === ArtworkStatus::CANCELLED => self::BLOCKED_ORDER_CLOSED,
             $status === ArtworkStatus::IN_WORK => self::BLOCKED_IN_WORK,
             $status === ArtworkStatus::AWAITING_APPROVAL => self::BLOCKED_AWAITING_APPROVAL,
             default => null,

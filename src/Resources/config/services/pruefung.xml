@@ -134,6 +134,12 @@
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\PaymentHoldSubscriber"/>
 
+        <!-- Storno (Testtag B19): Akten schließen, wenn Position (Ordo) oder Bestellung (Shopware) storniert wird -->
+        <service id="Lohndruckerei\Proba\Service\Cancel\ArtworkCancelService">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+        </service>
+        <service id="Lohndruckerei\Proba\Subscriber\CancelSubscriber"/>
+
         <!-- Arbeitsplatz: Aktionen an einer Position (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
         <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService" public="true">
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>

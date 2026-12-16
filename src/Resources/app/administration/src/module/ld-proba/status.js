@@ -14,6 +14,7 @@ export const STATUS_STATE = {
     approved: 'ok',
     released: 'ok',
     exchange_requested: 'warn',
+    cancelled: 'off',
 };
 
 export const STATUSES = Object.keys(STATUS_STATE);

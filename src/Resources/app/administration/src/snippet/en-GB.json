@@ -120,7 +120,8 @@
             "awaiting_approval": "Awaiting proof approval",
             "approved": "Released for production",
             "released": "Handed over",
-            "exchange_requested": "File exchange requested"
+            "exchange_requested": "File exchange requested",
+            "cancelled": "Cancelled"
         },
         "queue": {
             "search": "Search",

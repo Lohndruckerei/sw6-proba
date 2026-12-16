@@ -20,7 +20,7 @@ final class AccountRulesTest extends TestCase
         $expected = [
             'missing' => 'upload', 'external_pending' => 'upload', 'customer_action' => 'upload', 'awaiting_approval' => 'approve',
             'question' => 'answer', 'in_work' => null, 'checking' => null, 'manual_review' => null, 'approved' => null,
-            'released' => null, 'exchange_requested' => null,
+            'released' => null, 'exchange_requested' => null, 'cancelled' => null,
         ];
         foreach (ArtworkStatus::ALL as $status) {
             self::assertArrayHasKey($status, $expected, 'jeder Status ist in der Tabelle');
@@ -35,6 +35,7 @@ final class AccountRulesTest extends TestCase
             $blocked = match ($status) {
                 ArtworkStatus::IN_WORK => 'in_work',
                 ArtworkStatus::AWAITING_APPROVAL => 'awaiting_approval',
+                ArtworkStatus::CANCELLED => 'order_closed',
                 default => null,
             };
             self::assertSame(['canUpload' => $blocked === null, 'uploadBlockedReason' => $blocked], $result, $status);
