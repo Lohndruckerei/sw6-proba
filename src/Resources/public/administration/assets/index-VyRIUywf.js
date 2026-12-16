@@ -1,4 +1,4 @@
-import{a as n,w as d,d as o,e as m}from"./widget-CNSZAiC9.js";import{w as r}from"./ld-proba-CJmrxqd4.js";import"./format-BwsvVuBK.js";const g={template:`
+import{a as n,w as d,d as o,e as m}from"./widget-CNSZAiC9.js";import{w as r}from"./ld-proba-B09vQbGr.js";import"./format-BwsvVuBK.js";const g={template:`
 <sw-modal
     class="ldd-widget-settings"
     :class="lddDesignClass"

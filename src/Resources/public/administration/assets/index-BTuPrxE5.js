@@ -1,4 +1,4 @@
-import{u as k,v as b,t as p,h as i,p as u,x as m,y as f}from"./ld-proba-CJmrxqd4.js";import{f as v,a as w,g}from"./format-BwsvVuBK.js";import{C as $,S as _,h as y,b as S,c as q,d as x,f as A}from"./status-BXbYDbqb.js";const h={ok:"ok",warning:"warn",error:"err",not_checked:"off"},N={queued:"off",done:null,failed:"err",skipped:"off"},T={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},O={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},F={template:`
+import{u as k,v as b,t as p,h as i,p as u,x as m,y as f}from"./ld-proba-B09vQbGr.js";import{f as v,a as w,g}from"./format-BwsvVuBK.js";import{C as $,S as _,h as y,b as S,c as q,d as x,f as A}from"./status-X2eJgrtx.js";const h={ok:"ok",warning:"warn",error:"err",not_checked:"off"},N={queued:"off",done:null,failed:"err",skipped:"off"},T={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},O={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},F={template:`
 <div class="lp-artwork-file">
     <div class="ldd-header">
         <div class="ldd-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>

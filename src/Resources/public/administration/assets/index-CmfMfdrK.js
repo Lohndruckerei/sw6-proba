@@ -1,4 +1,4 @@
-import{x as s,y as l,h as n,p as o}from"./ld-proba-CJmrxqd4.js";const i={note:5e3,resume:1e3,approve:1e3,approval_request:5e3,approval_reminders_restart:1e3},p={template:`
+import{x as s,y as l,h as n,p as o}from"./ld-proba-B09vQbGr.js";const i={note:5e3,resume:1e3,approve:1e3,approval_request:5e3,approval_reminders_restart:1e3},p={template:`
 <ldd-reason-modal
     :title="$tc('ld-proba.action.' + mode + '.title')"
     :text="$tc('ld-proba.action.' + mode + '.intro')"
