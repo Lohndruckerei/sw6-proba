@@ -108,7 +108,6 @@ class ArtworkQueryService
             ['statuses' => array_keys($statusArea)],
             ['statuses' => ArrayParameterType::STRING]
         );
-        $releasedSince = (new \DateTimeImmutable('-' . self::RELEASED_DAYS . ' days'))->format('Y-m-d H:i:s');
         // Zahlungstor (Admin-API 0.12): angehaltene Positionen zählen nur im Eingang
         $areas['eingang']['paymentHold'] = 0;
         // Anfragen von außen (Ordo 1.22, 5.13.5): offene stehen im Eingang, wie das Zahlungstor
@@ -118,7 +117,8 @@ class ArtworkQueryService
             $held = PaymentHoldRules::active(\is_array($hold) ? $hold : null);
             $request = \is_string($row['external_request'] ?? null) ? json_decode($row['external_request'], true) : null;
             $asked = StationRules::openRequest(\is_array($request) ? $request : null) !== null;
-            if (!$held && !$asked && $row['status'] === ArtworkStatus::RELEASED && ($row['updated_at'] ?? $row['created_at']) < $releasedSince) {
+            // Übergebene Positionen sind keine offene Arbeit mehr (Testtag B21): sie zählen nur mit Zahlungstor/Anfrage, die Liste zeigt sie 14 Tage als Verlauf
+            if (!$held && !$asked && $row['status'] === ArtworkStatus::RELEASED) {
                 continue;
             }
             $area = $held || $asked ? 'eingang' : $statusArea[$row['status']];
@@ -566,7 +566,7 @@ class ArtworkQueryService
         try {
             $ids = $this->connection->fetchFirstColumn(
                 'SELECT LOWER(HEX(`id`)) FROM `ld_proba_artwork`
-                  WHERE `external_request` IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(`external_request`, \'$.state\')) = \'open\''
+                  WHERE `status` <> \'cancelled\' AND `external_request` IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(`external_request`, \'$.state\')) = \'open\''
             );
         } catch (\Throwable) {
             return []; // Migration noch nicht gelaufen
@@ -644,7 +644,7 @@ class ArtworkQueryService
     {
         $ids = $this->connection->fetchFirstColumn(
             'SELECT LOWER(HEX(`id`)) FROM `ld_proba_artwork`
-              WHERE `payment_hold` IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(`payment_hold`, \'$.since\')) = \'STRING\''
+              WHERE `status` <> \'cancelled\' AND `payment_hold` IS NOT NULL AND JSON_TYPE(JSON_EXTRACT(`payment_hold`, \'$.since\')) = \'STRING\''
         );
 
         return array_values(array_map('strval', $ids));
