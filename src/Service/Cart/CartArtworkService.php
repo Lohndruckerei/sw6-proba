@@ -419,7 +419,7 @@ class CartArtworkService
 
         // Nachbestellung „Dieselben Druckdaten“: ohne eigene Datei gilt die Position als versorgt (0.8.4)
         $reuseReminder = null;
-        $origin = CartReuseRules::origin($lineItem->getPayload()[CartReuseRules::PAYLOAD_KEY] ?? null);
+        $origin = CartReuseRules::originOf($lineItem->getPayload() ?? []);
         if ($origin !== null) {
             $decision = CartReuseRules::decide($origin, $sources[$origin['sourceLineItemId']] ?? null, $context->getCustomer()?->getId());
             if ($decision['reuse'] !== null && $own === []) {
@@ -598,7 +598,7 @@ class CartArtworkService
     {
         $ids = [];
         foreach ($lineItems as $lineItem) {
-            $origin = CartReuseRules::origin($lineItem->getPayload()[CartReuseRules::PAYLOAD_KEY] ?? null);
+            $origin = CartReuseRules::originOf($lineItem->getPayload() ?? []);
             if ($origin !== null && $origin['artwork'] === ReuseRules::REUSE) {
                 $ids[] = $origin['sourceLineItemId'];
             }

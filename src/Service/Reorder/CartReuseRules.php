@@ -25,7 +25,7 @@ final class CartReuseRules
     /**
      * Herkunft aus dem Payload; null ohne Nachbestellung oder bei ungültigen Werten.
      *
-     * @return array{sourceOrderId: string, sourceLineItemId: string, artwork: string}|null
+     * @return array{sourceOrderId: ?string, sourceLineItemId: string, artwork: string}|null
      */
     public static function origin(mixed $payload): ?array
     {
@@ -44,7 +44,35 @@ final class CartReuseRules
     }
 
     /**
-     * @param array{sourceOrderId: string, sourceLineItemId: string, artwork: string} $origin
+     * Herkunft aus dem ganzen Payload der Position: zuerst das Partnerportal (`ldPartnerportalReorder`), sonst Mensura
+     * `ldMensura.repeatOf` mit `filesReused: true` (F-5, Vertrag „Wiederholauftrag übernimmt alles“, Benutzer 20.12.;
+     * source `configurator` und `reorder`). Mensura prüft Position und Kunde serverseitig; die Bestellung der Quelle
+     * ist hier unbekannt (`sourceOrderId` null), `decide()` prüft stattdessen den Kunden der Quelle.
+     *
+     * @param array<string, mixed> $payload Payload der Warenkorb- bzw. Bestellposition
+     *
+     * @return array{sourceOrderId: ?string, sourceLineItemId: string, artwork: string}|null
+     */
+    public static function originOf(array $payload): ?array
+    {
+        $origin = self::origin($payload[self::PAYLOAD_KEY] ?? null);
+        if ($origin !== null) {
+            return $origin;
+        }
+        $repeat = $payload['ldMensura']['repeatOf'] ?? null;
+        if (!\is_array($repeat) || ($repeat['filesReused'] ?? false) !== true) {
+            return null;
+        }
+        $lineItemId = $repeat['lineItemId'] ?? null;
+        if (!\is_string($lineItemId) || preg_match('/^[0-9a-f]{32}$/', $lineItemId) !== 1) {
+            return null;
+        }
+
+        return ['sourceOrderId' => null, 'sourceLineItemId' => $lineItemId, 'artwork' => ReuseRules::REUSE];
+    }
+
+    /**
+     * @param array{sourceOrderId: ?string, sourceLineItemId: string, artwork: string} $origin
      * @param array{orderId: string, orderNumber: string, customerId: ?string, status: string, fileName: ?string, versionNumber: ?int}|null $source
      *        Druckdaten der Quellposition (null, wenn Proba dazu nichts hat)
      *
@@ -59,7 +87,7 @@ final class CartReuseRules
             return $none;
         }
         // fremde oder unbekannte Quelle: nichts verraten, auch nicht die Bestellnummer
-        if ($source === null || $customerId === null || $source['customerId'] !== $customerId || $source['orderId'] !== $origin['sourceOrderId']) {
+        if ($source === null || $customerId === null || $source['customerId'] !== $customerId || ($origin['sourceOrderId'] !== null && $source['orderId'] !== $origin['sourceOrderId'])) {
             return ['reason' => self::REASON_UNAVAILABLE] + $none;
         }
         $fileName = $source['fileName'];
