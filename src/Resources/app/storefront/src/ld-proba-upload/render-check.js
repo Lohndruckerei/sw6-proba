@@ -52,20 +52,29 @@ export function renderHoleMotifs(upload, { t }) {
  * Entscheidung bei abweichendem Format (Testtag 20.12., Store-API 0.9.4): Endformat aus der Datei übernehmen (nur im
  * Konfigurator; Mensura zeigt den neuen Preis) oder das angegebene Format beibehalten (= „Format falsch“, andere Datei).
  */
-export function renderFormatChoice(entry, suggestion, { t, adoptFormat }) {
+export function renderFormatChoice(entry, suggestion, { t, adoptFormat }, { scalable = false, expected = null } = {}) {
     const w = Number(suggestion.widthMm);
     const h = Number(suggestion.heightMm);
     if (!(w > 0) || !(h > 0)) return '';
     const size = { w: String(w).replace('.', ','), h: String(h).replace('.', ',') };
+    const target = expected && expected.widthMm > 0 && expected.heightMm > 0
+        ? { w: String(expected.widthMm).replace('.', ','), h: String(expected.heightMm).replace('.', ',') } : null;
+    if (entry.formatScaled && scalable && target) {
+        return `<p class="lp-check__fix lp-check__format-scaled">${esc(t('check.format.scaledText', target))}</p>`;
+    }
     if (entry.formatKept) {
         return `<p class="lp-check__fix lp-check__format-wrong"><strong>${esc(t('check.format.wrongTitle'))}</strong> ${esc(t('check.format.wrongText'))}</p>`;
     }
     const adopt = adoptFormat
         ? `<button type="button" class="btn btn-sm btn-primary" data-lp-adopt-format="${esc(entry.id)}" data-lp-w="${esc(w)}" data-lp-h="${esc(h)}">${esc(t('check.format.adopt', size))}</button> `
         : '';
+    // Benutzer 20.12. (F-3): Kunde entscheidet – hochskalieren (nur bei gleichem Seitenverhältnis), Format aus Datei übernehmen, beibehalten
+    const scale = scalable && target
+        ? `<button type="button" class="btn btn-sm btn-primary" data-lp-scale-format="${esc(entry.id)}">${esc(t('check.format.scale', target))}</button> `
+        : '';
     return `<div class="lp-check__format" role="group" aria-label="${esc(t('check.format.title'))}">
                 <p class="lp-check__format-title">${esc(t('check.format.title'))}</p>
-                ${adopt}<button type="button" class="btn btn-sm btn-outline-secondary" data-lp-keep-format="${esc(entry.id)}">${esc(t('check.format.keep'))}</button>
+                ${scale}${adopt}<button type="button" class="btn btn-sm btn-outline-secondary" data-lp-keep-format="${esc(entry.id)}">${esc(t('check.format.keep'))}</button>
             </div>`;
 }
 
@@ -79,7 +88,7 @@ function renderResult(entry, r, idx, { t, adoptFormat }) {
                 <input class="form-check-input" type="checkbox" id="${esc(id)}" data-lp-ack="${esc(entry.id)}" data-lp-ack-key="${esc(r.key)}"${acked ? ' checked' : ''}>
                 <label class="form-check-label" for="${esc(id)}">${esc(t('check.approve'))}</label>
             </div>` : '';
-    const format = r.key === 'format.size' && r.suggestion ? renderFormatChoice(entry, r.suggestion, { t, adoptFormat }) : '';
+    const format = r.key === 'format.size' && r.suggestion ? renderFormatChoice(entry, r.suggestion, { t, adoptFormat }, { scalable: r.status === 'warning', expected: r.expected }) : '';
     return `
         <li class="lp-check__item ${CLS[r.status] || ''}" data-lp-check-key="${esc(r.key)}">
             <span class="lp-check__icon" aria-hidden="true">${ICON[r.status] || ''}</span>

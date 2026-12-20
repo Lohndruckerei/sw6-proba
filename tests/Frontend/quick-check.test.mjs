@@ -131,3 +131,20 @@ test('Formatabweichung: Entscheidung „Endformat übernehmen / beibehalten“ (
     const plain = { ...upload, quickCheck: { status: 'error', results: [{ key: 'format.size', status: 'error', message: 'x' }] } };
     assert.doesNotMatch(RC.renderCheck(entry(plain), { ...ctx, adoptFormat: true }), /data-lp-adopt-format/);
 });
+
+test('Formatabweichung bei gleichem Seitenverhältnis: dritter Knopf „hochskalieren“ (F-3, Benutzer 20.12.)', () => {
+    const upload = { id: 'u1', fileName: 'a.pdf', size: 1, quickCheck: { status: 'warning', results: [
+        { key: 'format.size', status: 'warning', message: 'wird skaliert', suggestion: { widthMm: 250, heightMm: 250 }, expected: { widthMm: 500, heightMm: 500 } },
+    ] } };
+    const html = RC.renderCheck(entry(upload), { ...ctx, adoptFormat: true });
+    assert.match(html, /data-lp-scale-format="e1"/);
+    assert.match(html, /Auf Endformat hochskalieren \(500 × 500 mm\)/);
+    assert.match(html, /data-lp-adopt-format/);
+    assert.match(html, /data-lp-keep-format/);
+    const done = RC.renderCheck(entry(upload, { formatScaled: true }), { ...ctx, adoptFormat: true });
+    assert.match(done, /Wir vergrößern Ihre Datei auf 500 × 500 mm/);
+    assert.doesNotMatch(done, /data-lp-scale-format|data-lp-keep-format/);
+    // anderes Seitenverhältnis (Fehler): kein Hochskalieren
+    const wrong = { ...upload, quickCheck: { status: 'error', results: [{ ...upload.quickCheck.results[0], status: 'error' }] } };
+    assert.doesNotMatch(RC.renderCheck(entry(wrong), { ...ctx, adoptFormat: true }), /data-lp-scale-format/);
+});

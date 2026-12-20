@@ -99,6 +99,9 @@
                     "title": "Das Format der Datei passt nicht zu Ihrer Angabe. Wie möchten Sie fortfahren?",
                     "adopt": "Endformat aus Datei übernehmen (%w% × %h% mm)",
                     "keep": "Angegebenes Format beibehalten",
+                    "scale": "Auf Endformat hochskalieren (%w% × %h% mm) – Auflösung prüfen",
+                    "scaledText": "Wir vergrößern Ihre Datei auf %w% × %h% mm. Die Auflösung nach dem Vergrößern sehen Sie bei „Auflösung“ in der Prüfung; ist sie zu gering, laden Sie besser eine größere Datei hoch.",
+                    "scaledLive": "Die Datei wird auf das Endformat vergrößert.",
                     "wrongTitle": "Format falsch.",
                     "wrongText": "Bitte laden Sie eine andere Datei im angegebenen Format hoch (Endformat plus Beschnitt) oder entfernen Sie diese Datei.",
                     "not": {

@@ -99,6 +99,9 @@
                     "title": "The file format does not match your selection. How would you like to continue?",
                     "adopt": "Use the final size from the file (%w% × %h% mm)",
                     "keep": "Keep the selected format",
+                    "scale": "Scale up to final size (%w% × %h% mm) – check resolution",
+                    "scaledText": "We enlarge your file to %w% × %h% mm. You can see the resolution after enlarging under “Resolution” in the check; if it is too low, please upload a larger file.",
+                    "scaledLive": "The file will be enlarged to the final size.",
                     "wrongTitle": "Wrong format.",
                     "wrongText": "Please upload another file in the selected format (final size plus bleed) or remove this file.",
                     "not": {

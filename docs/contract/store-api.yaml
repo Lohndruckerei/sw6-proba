@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.9.5
+  version: 0.9.7
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -96,6 +96,12 @@ info:
     zeigt den neuen Preis vor der Übernahme, setzt Breite × Höhe, feuert `ldMensura:configurationChange`; Proba prüft danach neu;
     Antwort von Mensura `ldMensura:formatAdoptResult` detail {productId, uploadId, adopted, reason?, widthMm?, heightMm?}, reason = declined | fixedFormat | outOfRange | invalid; Mensura rundet auf ganze mm, `suggestion` bleibt auf 0,1 mm; ohne Format-Änderung im Warenkorb nur „beibehalten“; die Mensura-Seite steht in sw6-mensura docs/INTEGRATION.md §8); „Angegebenes Format beibehalten“ → Datei gilt als
     „Format falsch“, Hinweis „andere Datei hochladen“ (nur Anzeige, kein neuer Serverzustand). Nur ergänzend, keine neuen Fehlercodes.
+    0.9.7 (Entwurf, 2026-12-20, Prüftest, Benutzer F-3 „Kunde entscheidet“): Bei Formatabweichung mit gleichem Seitenverhältnis (`format.size` warning)
+    bietet die Oberfläche einen dritten Knopf „Auf Endformat hochskalieren (Auflösung prüfen)“ (nur Anzeige, kein neuer Serverzustand; die Auflösung
+    nach dem Vergrößern steht im Prüfpunkt `image.resolution`, der bei einer kleineren Datei auf das bestellte Format hochgerechnet wird). Bei PDF
+    liefert die Schnellprüfung `image.resolution` (kleinste Bildauflösung im Endformat, Grenzen aus dem Prüfprofil: `minDpi` mit Kundenfreigabe,
+    `warnDpi` als Hinweis) und `pageList[].effectiveDpi`; die Standardnamen der Schneidlinie sind CutContour, Cut, Kontur, Konturschnitt, Stanzkontur;
+    `cut.count` meldet eine Schneidfarbe ohne Linie (nur Fläche) als Fehler. Nur ergänzend.
     0.9.5 (Entwurf, 2026-12-20, Benutzer, Vorschlag F2): Druckvorlage zum Herunterladen. `POST /ld-proba/template` (Store-API
     `/store-api/ld-proba/template`), Body `{ target }` wie bei der Schnellprüfung (Konfigurator: productId + configuration; auch
     lineItemId, orderLineItemId, linkToken). Antwort: `application/pdf`, Seite = Endformat + 2 × Beschnitt, TrimBox/BleedBox
