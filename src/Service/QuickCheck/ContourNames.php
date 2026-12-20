@@ -9,10 +9,8 @@ namespace Lohndruckerei\Proba\Service\QuickCheck;
  */
 final class ContourNames
 {
-    public const DEFAULT = [
-        'cutcontour', 'cutcontur', 'contour', 'kontur', 'konturschnitt', 'schnitt', 'schneidlinie', 'stanze',
-        'stanzkontur', 'cut', 'thru-cut', 'cutline', 'plotter', 'perfcut', 'kisscut',
-    ];
+    /** Benutzer 20.12. (F-1): CutContour und gängige; bei anderen Namen wählt der Kunde aus. Das Prüfprofil kann erweitern. */
+    public const DEFAULT = ['cutcontour', 'cut', 'kontur', 'konturschnitt', 'stanzkontur'];
 
     private function __construct()
     {

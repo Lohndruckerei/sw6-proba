@@ -40,7 +40,7 @@ final class DeepCheckTest extends TestCase
 
         self::assertSame(PreflightReport::DONE, $report->status);
         self::assertArrayNotHasKey('file.readable', $results, 'ohne qpdf bleibt die Schnellprüfung stehen');
-        self::assertSame(CheckResult::WARNING, $results['color.profile']['status']);
+        self::assertSame(CheckResult::OK, $results['color.profile']['status'], 'fehlendes Ausgabeprofil ist nur Info (F-5)');
         self::assertSame(CheckResult::OK, $results['fonts.embedded']['status']);
         self::assertSame(['fonts' => 0], $results['fonts.embedded']['value']);
         self::assertSame(CheckResult::OK, $results['transparency']['status']);

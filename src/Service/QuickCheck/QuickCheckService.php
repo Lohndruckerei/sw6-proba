@@ -18,6 +18,9 @@ use Lohndruckerei\Proba\Service\Upload\FileTypeDetector;
  */
 class QuickCheckService
 {
+    /** Spielraum beim Beschnitt in mm (Benutzer 20.12., F-8): 4,5 mm bei 5 mm gelten noch als ok */
+    private const BLEED_TOLERANCE = 0.5;
+
     private const FORMAT_TOLERANCE = 1.0; // mm
     private const RATIO_TOLERANCE = 0.01; // 1 %
     private const IMAGE_RATIO_TOLERANCE = 0.02;
@@ -267,7 +270,7 @@ class QuickCheckService
         foreach ($pageList as $page) {
             $pageMin = min($page['bleedMm']);
             $min = $min === null ? $pageMin : min($min, $pageMin);
-            if ($pageMin < $bleed - 0.25) {
+            if ($pageMin < $bleed - self::BLEED_TOLERANCE) {
                 $short[] = $page['page'];
             }
         }
@@ -403,7 +406,10 @@ class QuickCheckService
         }
         $view['cutContour'] = ['status' => 'missing', 'selected' => null, 'candidates' => []];
 
-        return self::result('cut.contour', CheckResult::ERROR, $t('contour.missing'), $t('contour.missing.fix'));
+        // JPG/PNG/TIFF können keine Volltonfarbe tragen (Benutzer 20.12., F-2): anderer Text
+        $raster = $kind !== 'vector' && $kind !== 'eps';
+
+        return self::result('cut.contour', CheckResult::ERROR, $t($raster ? 'contour.missing.raster' : 'contour.missing'), $t($raster ? 'contour.missing.raster.fix' : 'contour.missing.fix'));
     }
 
     /**

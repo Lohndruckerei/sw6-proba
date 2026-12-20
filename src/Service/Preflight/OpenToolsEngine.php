@@ -88,7 +88,8 @@ class OpenToolsEngine implements PreflightEngineInterface
             }
             $severity = $setting['severity'] ?? null;
             if (\in_array($severity, [CheckResult::WARNING, CheckResult::ERROR], true)
-                && \in_array($result['status'], [CheckResult::WARNING, CheckResult::ERROR], true)) {
+                && (\in_array($result['status'], [CheckResult::WARNING, CheckResult::ERROR], true) || ($result['value']['info'] ?? false) === true)) {
+                // `value.info`: Hinweis, der standardmäßig nur Info ist (ok), das Profil aber verschärfen kann
                 $result['status'] = $severity;
             }
             $results[] = $result;
