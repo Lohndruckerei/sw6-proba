@@ -244,10 +244,10 @@ class QuickCheckService
                 $params = ['fw' => self::n($first['width']), 'fh' => self::n($first['height']), 'w' => self::n($width), 'h' => self::n($height),
                     'bw' => self::n($width + 2 * $bleed), 'bh' => self::n($height + 2 * $bleed), 'b' => self::n($bleed)];
                 if (self::sameRatio($first['width'], $first['height'], $width, $height, self::RATIO_TOLERANCE)) {
-                    $results[] = self::result('format.size', CheckResult::WARNING, $t('format.size.scaled', $params), $t('format.size.scaled.fix'), $value, $expected, $pagesField);
+                    $results[] = self::withSuggestion(self::result('format.size', CheckResult::WARNING, $t('format.size.scaled', $params), $t('format.size.scaled.fix'), $value, $expected, $pagesField), $first, $pagesField);
                     $results[] = self::result('format.ratio', CheckResult::OK, $t('format.ratio.ok'));
                 } else {
-                    $results[] = self::result('format.size', CheckResult::ERROR, $t('format.size.error', $params), $t('format.size.error.fix', $params), $value, $expected, $pagesField);
+                    $results[] = self::withSuggestion(self::result('format.size', CheckResult::ERROR, $t('format.size.error', $params), $t('format.size.error.fix', $params), $value, $expected, $pagesField), $first, $pagesField);
                     $results[] = self::result('format.ratio', CheckResult::WARNING, $t('format.ratio.differs', [
                         'fr' => self::ratio($first['width'], $first['height']), 'r' => self::ratio($width, $height),
                     ]));
@@ -430,6 +430,26 @@ class QuickCheckService
      *
      * @return array<string, mixed>
      */
+    /**
+     * Vorschlag „Endformat aus Datei übernehmen“ (Testtag 20.12., Benutzer): das Endformat der Datei ohne Beschnitt, auf 0,1 mm
+     * gerundet. Nur bei einheitlichem Format (alle Seiten gleich, sonst gibt es kein eindeutiges Endformat der Datei).
+     *
+     * @param array<string, mixed> $result
+     * @param array{width: float, height: float}|null $first
+     * @param list<int> $pagesField betroffene Seiten (bei mehreren Seiten und Teilabweichung kein Vorschlag)
+     *
+     * @return array<string, mixed>
+     */
+    private static function withSuggestion(array $result, ?array $first, array $pagesField): array
+    {
+        if ($first === null || $pagesField !== [] || $first['width'] <= 0 || $first['height'] <= 0) {
+            return $result;
+        }
+        $result['suggestion'] = ['widthMm' => round((float) $first['width'], 1), 'heightMm' => round((float) $first['height'], 1)];
+
+        return $result;
+    }
+
     public static function result(string $key, string $status, string $message, ?string $fix = null, mixed $value = null, mixed $expected = null, array $pages = [], bool $approval = false): array
     {
         $result = ['key' => $key, 'status' => $status, 'message' => $message];

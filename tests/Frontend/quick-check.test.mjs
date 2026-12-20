@@ -110,3 +110,24 @@ test('Testbetrieb: Beispielfall nach Dateiname bzw. Endung', () => {
     // Offene Daten hängen an der Daten-Option, nicht am Format: jede Datei ohne automatische Prüfung
     for (const name of ['layout.indd', 'schild.pdf', 'foto.jpg', 'daten.zip']) assert.equal(fakeFixtureFor(name, { takeover: true }), 'zipTakeover', name);
 });
+
+test('Formatabweichung: Entscheidung „Endformat übernehmen / beibehalten“ (Store-API 0.9.4)', () => {
+    const upload = { id: 'u1', fileName: 'a.pdf', size: 1, quickCheck: { status: 'error', results: [
+        { key: 'format.size', status: 'error', message: 'Die Datei ist 500 × 300 mm groß.', suggestion: { widthMm: 500, heightMm: 300.5 } },
+    ] } };
+    const inConfigurator = RC.renderCheck(entry(upload), { ...ctx, adoptFormat: true });
+    assert.match(inConfigurator, /data-lp-adopt-format="e1"[^>]*data-lp-w="500"[^>]*data-lp-h="300.5"/);
+    assert.match(inConfigurator, /Endformat aus Datei übernehmen \(500 × 300,5 mm\)/);
+    assert.match(inConfigurator, /data-lp-keep-format="e1"/);
+    // Warenkorb/Konto: nur „beibehalten“
+    const inCart = RC.renderCheck(entry(upload), { ...ctx, adoptFormat: false });
+    assert.doesNotMatch(inCart, /data-lp-adopt-format/);
+    assert.match(inCart, /data-lp-keep-format/);
+    // nach „beibehalten“: Format falsch, keine Knöpfe mehr
+    const kept = RC.renderCheck(entry(upload, { formatKept: true }), { ...ctx, adoptFormat: true });
+    assert.match(kept, /Format falsch\./);
+    assert.doesNotMatch(kept, /data-lp-adopt-format|data-lp-keep-format/);
+    // ohne Vorschlag keine Entscheidung
+    const plain = { ...upload, quickCheck: { status: 'error', results: [{ key: 'format.size', status: 'error', message: 'x' }] } };
+    assert.doesNotMatch(RC.renderCheck(entry(plain), { ...ctx, adoptFormat: true }), /data-lp-adopt-format/);
+});

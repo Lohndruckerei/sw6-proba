@@ -48,7 +48,28 @@ export function renderHoleMotifs(upload, { t }) {
     return `<div class="lp-check__motifs"><p class="lp-check__motifs-title">${esc(t('check.holes.title'))}</p><ul>${rows}</ul></div>`;
 }
 
-function renderResult(entry, r, idx, { t }) {
+/**
+ * Entscheidung bei abweichendem Format (Testtag 20.12., Store-API 0.9.4): Endformat aus der Datei übernehmen (nur im
+ * Konfigurator; Mensura zeigt den neuen Preis) oder das angegebene Format beibehalten (= „Format falsch“, andere Datei).
+ */
+export function renderFormatChoice(entry, suggestion, { t, adoptFormat }) {
+    const w = Number(suggestion.widthMm);
+    const h = Number(suggestion.heightMm);
+    if (!(w > 0) || !(h > 0)) return '';
+    const size = { w: String(w).replace('.', ','), h: String(h).replace('.', ',') };
+    if (entry.formatKept) {
+        return `<p class="lp-check__fix lp-check__format-wrong"><strong>${esc(t('check.format.wrongTitle'))}</strong> ${esc(t('check.format.wrongText'))}</p>`;
+    }
+    const adopt = adoptFormat
+        ? `<button type="button" class="btn btn-sm btn-primary" data-lp-adopt-format="${esc(entry.id)}" data-lp-w="${esc(w)}" data-lp-h="${esc(h)}">${esc(t('check.format.adopt', size))}</button> `
+        : '';
+    return `<div class="lp-check__format" role="group" aria-label="${esc(t('check.format.title'))}">
+                <p class="lp-check__format-title">${esc(t('check.format.title'))}</p>
+                ${adopt}<button type="button" class="btn btn-sm btn-outline-secondary" data-lp-keep-format="${esc(entry.id)}">${esc(t('check.format.keep'))}</button>
+            </div>`;
+}
+
+function renderResult(entry, r, idx, { t, adoptFormat }) {
     const id = `lp-ack-${entry.id}-${idx}`;
     const acked = (entry.acks || []).includes(r.key);
     const pages = r.pages?.length ? ` <span class="lp-check__pages">(${esc(t('check.pages', { pages: r.pages.join(', ') }))})</span>` : '';
@@ -58,12 +79,13 @@ function renderResult(entry, r, idx, { t }) {
                 <input class="form-check-input" type="checkbox" id="${esc(id)}" data-lp-ack="${esc(entry.id)}" data-lp-ack-key="${esc(r.key)}"${acked ? ' checked' : ''}>
                 <label class="form-check-label" for="${esc(id)}">${esc(t('check.approve'))}</label>
             </div>` : '';
+    const format = r.key === 'format.size' && r.suggestion ? renderFormatChoice(entry, r.suggestion, { t, adoptFormat }) : '';
     return `
         <li class="lp-check__item ${CLS[r.status] || ''}" data-lp-check-key="${esc(r.key)}">
             <span class="lp-check__icon" aria-hidden="true">${ICON[r.status] || ''}</span>
             <div class="lp-check__body">
                 <p class="lp-check__message"><span class="lp-sr">${esc(t(`check.status.${r.status}`))}: </span>${esc(r.message)}${pages}</p>
-                ${fix}${r.key === holeAnchor(entry.upload) ? renderHoleMotifs(entry.upload, { t }) : ''}${approval}
+                ${fix}${format}${r.key === holeAnchor(entry.upload) ? renderHoleMotifs(entry.upload, { t }) : ''}${approval}
             </div>
         </li>`;
 }

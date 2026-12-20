@@ -414,6 +414,15 @@
           },
           "description": "betroffene Seiten, leer = alle"
         },
+        "suggestion": {
+          "type": "object",
+          "description": "nur bei format.size (error/warning): Endformat der Datei ohne Beschnitt, gerundet auf 0,1 mm; der Kunde kann es übernehmen (Ereignis ldProba:adoptFormat) oder das angegebene Format beibehalten (Format falsch). Fehlt bei uneinheitlichem Format mehrerer Seiten. Ab Store-API 0.10",
+          "required": ["widthMm", "heightMm"],
+          "properties": {
+            "widthMm": {"type": "number"},
+            "heightMm": {"type": "number"}
+          }
+        },
         "customerApproval": {
           "type": "boolean",
           "default": false,

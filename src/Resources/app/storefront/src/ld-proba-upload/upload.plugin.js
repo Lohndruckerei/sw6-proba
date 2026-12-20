@@ -42,7 +42,7 @@ import { PROBA_LINK_ARTWORK } from './link.js';
 import { analysisDetail, analysisReply, MENSURA_ANALYSIS_REQUEST, PROBA_ANALYSIS } from './analysis.js';
 import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
 import { renderPdfPage } from './pdf-render.js';
-import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
+import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_ADOPT_FORMAT, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset, renderReuse, renderReuseFallback } from './render-delivery.js';
 import { reuseFallbackReminder, reuseOf } from './reuse.js';
@@ -490,6 +490,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             contourDisabled: this.options.context === 'link',
             linkPage: this.options.context === 'link',
             maxFiles: this.maxFiles || 1,
+            // Format aus der Datei übernehmen geht nur im Konfigurator (Mensura rechnet den Preis neu)
+            adoptFormat: this.options.context === 'configurator',
         };
     }
 
@@ -518,6 +520,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (qty) this.distInput(qty.getAttribute('data-lp-dist-qty'), Number(qty.getAttribute('data-lp-dist-page')), qty.value, qty.getAttribute('data-lp-dist-upload'));
         });
         this.el.addEventListener('click', (e) => {
+            const adopt = e.target.closest?.('[data-lp-adopt-format]');
+            if (adopt) { this.adoptFormat(adopt.getAttribute('data-lp-adopt-format'), +adopt.getAttribute('data-lp-w'), +adopt.getAttribute('data-lp-h')); return; }
+            const keep = e.target.closest?.('[data-lp-keep-format]');
+            if (keep) { this.keepFormat(keep.getAttribute('data-lp-keep-format')); return; }
             const save = e.target.closest?.('[data-lp-dist-save]');
             if (save) this.distSave(save.getAttribute('data-lp-dist-save'));
         });
@@ -820,6 +826,22 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 return;
             }
         }
+        this.changed();
+    }
+
+    /** „Endformat aus Datei übernehmen“: Mensura zeigt den neuen Preis und setzt Breite × Höhe (Store-API 0.9.4). */
+    adoptFormat(id, widthMm, heightMm) {
+        if (!(widthMm > 0) || !(heightMm > 0)) return;
+        document.dispatchEvent(new CustomEvent(PROBA_ADOPT_FORMAT, { detail: { productId: this.options.productId, uploadId: id, widthMm, heightMm } }));
+        this.announce(this.t('live.formatAdopt'));
+    }
+
+    /** „Angegebenes Format beibehalten“: die Datei gilt als „Format falsch“, der Kunde lädt eine andere hoch. */
+    keepFormat(id) {
+        if (!this.entries.some((e) => e.id === id)) return;
+        this.setEntry(id, { formatKept: true });
+        this.updateSummary(id);
+        this.announce(this.t('check.format.wrongTitle'));
         this.changed();
     }
 

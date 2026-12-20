@@ -48,6 +48,7 @@
             "retry": "Erneut versuchen",
             "retryLabel": "%name% erneut hochladen",
             "live": {
+                "formatAdopt": "Format wird übernommen, bitte den neuen Preis prüfen.",
                 "started": "Upload von %name% gestartet.",
                 "done": "%name% hochgeladen.",
                 "failed": "%name%: %reason%",
@@ -88,6 +89,13 @@
                 "okCount": "%count% Punkte in Ordnung",
                 "approve": "Ich habe den Hinweis gelesen und möchte so drucken.",
                 "ackError": "Ihre Bestätigung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+                "format": {
+                    "title": "Das Format der Datei passt nicht zu Ihrer Angabe. Wie möchten Sie fortfahren?",
+                    "adopt": "Endformat aus Datei übernehmen (%w% × %h% mm)",
+                    "keep": "Angegebenes Format beibehalten",
+                    "wrongTitle": "Format falsch.",
+                    "wrongText": "Bitte laden Sie eine andere Datei im angegebenen Format hoch (Endformat plus Beschnitt) oder entfernen Sie diese Datei."
+                },
                 "holes": {
                     "title": "Bohrungen je Motiv",
                     "motif": "Motiv %motif%: %count% Bohrungen je Stück",

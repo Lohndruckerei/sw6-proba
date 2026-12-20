@@ -48,6 +48,7 @@
             "retry": "Try again",
             "retryLabel": "Upload %name% again",
             "live": {
+                "formatAdopt": "Adopting the format, please check the new price.",
                 "started": "Upload of %name% started.",
                 "done": "%name% uploaded.",
                 "failed": "%name%: %reason%",
@@ -88,6 +89,13 @@
                 "okCount": "%count% points fine",
                 "approve": "I have read the note and want it printed like this.",
                 "ackError": "Your confirmation could not be saved. Please try again.",
+                "format": {
+                    "title": "The file format does not match your selection. How would you like to continue?",
+                    "adopt": "Use the final size from the file (%w% × %h% mm)",
+                    "keep": "Keep the selected format",
+                    "wrongTitle": "Wrong format.",
+                    "wrongText": "Please upload another file in the selected format (final size plus bleed) or remove this file."
+                },
                 "holes": {
                     "title": "Holes per design",
                     "motif": "Design %motif%: %count% holes per piece",

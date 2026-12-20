@@ -7,6 +7,8 @@
  *                print ab Store-API 0.9 (m25-1 a) = Druckangaben {sides, white, whiteOrder} wie Payload `ldMensura.print`;
  *                Proba leitet Seiten und Weiß daraus ab, die Farbigkeit gilt nur als Rückfall (im Backend)
  *   von Mensura  `ldMensura:cartAdded`             detail { ok, cart, lineItemId? }    – nach „In den Warenkorb“
+ *   an Mensura   `ldProba:adoptFormat`            detail { productId, uploadId, widthMm, heightMm } – „Endformat aus Datei übernehmen“
+ *                (ab Store-API 0.9.4; Mensura zeigt den neuen Preis, setzt Breite × Höhe und feuert configurationChange)
  *   an Mensura   `ldProba:configuratorArtwork`     detail { productId, uploadIds, acknowledgements, openApprovals }
  *
  * Nach „In den Warenkorb“ hängt Proba die Datei selbst per PATCH an die neue Position (Lieferweg „upload“).
@@ -14,6 +16,7 @@
 
 export const MENSURA_CHANGE = 'ldMensura:configurationChange';
 export const MENSURA_CART_ADDED = 'ldMensura:cartAdded';
+export const PROBA_ADOPT_FORMAT = 'ldProba:adoptFormat';
 export const PROBA_CONFIGURATOR_ARTWORK = 'ldProba:configuratorArtwork';
 
 /**
