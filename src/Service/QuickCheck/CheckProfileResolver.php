@@ -21,7 +21,7 @@ class CheckProfileResolver
     public const DEFAULT_BLEED = 2.0; // Q18
     public const DEFAULT_SAFETY = 3.0; // Store-API 0.4
     public const DEFAULT_MIN_DPI = 72; // Q9
-    public const DEFAULT_WARN_DPI = 150;
+    public const DEFAULT_WARN_DPI = 72; // Benutzer 20.12. (PT-3): nur unter 72 dpi warnen (mit Bestätigung), darüber kein Hinweis
 
     /** @var list<ProbaCheckProfileEntity>|null */
     private ?array $profiles = null;
