@@ -139,6 +139,8 @@
             <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\CancelSubscriber"/>
+        <!-- Druckvorlage als PDF (Store-API 0.9.5, Vorschlag F2) -->
+        <service id="Lohndruckerei\Proba\Service\Template\PrintTemplateService"/>
 
         <!-- Arbeitsplatz: Aktionen an einer Position (Vertrag admin-api 0.1); öffentlich für die Admin-Controller -->
         <service id="Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService" public="true">

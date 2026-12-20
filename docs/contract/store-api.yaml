@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.9.4
+  version: 0.9.5
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -96,6 +96,13 @@ info:
     zeigt den neuen Preis vor der Übernahme, setzt Breite × Höhe, feuert `ldMensura:configurationChange`; Proba prüft danach neu;
     Antwort von Mensura `ldMensura:formatAdoptResult` detail {productId, uploadId, adopted, reason?, widthMm?, heightMm?}, reason = declined | fixedFormat | outOfRange | invalid; Mensura rundet auf ganze mm, `suggestion` bleibt auf 0,1 mm; ohne Format-Änderung im Warenkorb nur „beibehalten“; die Mensura-Seite steht in sw6-mensura docs/INTEGRATION.md §8); „Angegebenes Format beibehalten“ → Datei gilt als
     „Format falsch“, Hinweis „andere Datei hochladen“ (nur Anzeige, kein neuer Serverzustand). Nur ergänzend, keine neuen Fehlercodes.
+    0.9.5 (Entwurf, 2026-12-20, Benutzer, Vorschlag F2): Druckvorlage zum Herunterladen. `POST /ld-proba/template` (Store-API
+    `/store-api/ld-proba/template`), Body `{ target }` wie bei der Schnellprüfung (Konfigurator: productId + configuration; auch
+    lineItemId, orderLineItemId, linkToken). Antwort: `application/pdf`, Seite = Endformat + 2 × Beschnitt, TrimBox/BleedBox
+    gesetzt, Hilfslinien auf der ausblendbaren Ebene „Hilfslinien“ (Beschnittkante rot, Endformat schwarz, Sicherheitsrand grün;
+    Werte aus dem Prüfprofil der Position), bei Schnittart „Kontur“ zusätzlich die Schneidlinie als Volltonfarbe `CutContour`
+    (Separation, Magenta, überdrucken) auf dem Endformat. Fehler 422 `PROBA__TEMPLATE_NO_FORMAT` (Breite/Höhe fehlen). Nur ergänzend;
+    Mensura liefert dafür nichts Neues (Format und Schnittart stehen schon in `configuration`).
     0.9.2 (Nachtrag, 2026-12-09, Benutzer: Freigabe a, Partnerportal Stufe 4c): Kollegen im Firmenkonto. Bestellungen und
     Positionen sind für den Besteller zugänglich. Ist das Partnerportal aktiv und liefert es für den angemeldeten Kunden
     weitere Kunden (Dienst `ld_partnerportal.customer_scope`, Recht „Bestellungen ansehen“), gelten deren Bestellungen

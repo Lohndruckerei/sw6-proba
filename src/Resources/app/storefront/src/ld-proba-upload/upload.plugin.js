@@ -527,6 +527,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (qty) this.distInput(qty.getAttribute('data-lp-dist-qty'), Number(qty.getAttribute('data-lp-dist-page')), qty.value, qty.getAttribute('data-lp-dist-upload'));
         });
         this.el.addEventListener('click', (e) => {
+            if (e.target.closest?.('[data-lp-template]')) { this.downloadTemplate(); return; }
             const adopt = e.target.closest?.('[data-lp-adopt-format]');
             if (adopt) { this.adoptFormat(adopt.getAttribute('data-lp-adopt-format'), +adopt.getAttribute('data-lp-w'), +adopt.getAttribute('data-lp-h')); return; }
             const keep = e.target.closest?.('[data-lp-keep-format]');
@@ -834,6 +835,29 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             }
         }
         this.changed();
+    }
+
+    /** Druckvorlage (PDF) zum gewählten Format herunterladen (Store-API 0.9.5). */
+    async downloadTemplate() {
+        const target = this.currentTarget();
+        if (!target || (!target.configuration && !target.lineItemId && !target.linkToken && !target.orderLineItemId)) {
+            this.notice(this.t('template.noFormat'));
+            return;
+        }
+        try {
+            const { blob, fileName } = await this.client.template({ target });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } catch (err) {
+            console.warn('[LdProbaUpload] Druckvorlage', err);
+            this.notice(err?.code === 'PROBA__TEMPLATE_NO_FORMAT' ? this.t('template.noFormat') : this.t('template.error'));
+        }
     }
 
     /** „Endformat aus Datei übernehmen“: Mensura zeigt den neuen Preis und setzt Breite × Höhe (Store-API 0.9.4). */

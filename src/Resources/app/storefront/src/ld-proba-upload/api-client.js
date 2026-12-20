@@ -15,6 +15,7 @@
  *   updateLineItemArtwork(lineItemId, payload) → Stand der Position (cart-artwork.schema.json#/$defs/item)
  *   cartArtwork() → Druckdaten-Stand aller Warenkorbpositionen (cart-artwork.schema.json)
  *   quickCheck({ uploadIds, target }) → Schnellprüfung gegen neue Sollwerte (quick-check.schema.json)
+ *   template({ target }) → Druckvorlage als PDF-Blob { blob, fileName } (Store-API 0.9.5)
  *   artworkLink(token) → Stand des Links aus der Fehlermeldung (artwork-link.schema.json)
  *   attachArtworkLink(token, { uploadId, acknowledgements }) → neuer Stand (state used)
  *   approval(token) → Korrekturabzug zur Druckfreigabe (approval.schema.json, Vertrag 0.5)
@@ -111,6 +112,22 @@ export class StorefrontClient {
 
     quickCheck({ uploadIds, target }, { signal } = {}) {
         return this.request('POST', '/ld-proba/quick-check', { uploadIds, target }, signal);
+    }
+
+    /** Druckvorlage (PDF) zur Konfiguration bzw. Position; Fehler wie bei den anderen Aufrufen (z. B. PROBA__TEMPLATE_NO_FORMAT). */
+    async template({ target }) {
+        const res = await this.fetch(`${this.baseUrl}/ld-proba/template`, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { Accept: 'application/pdf, application/json', 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target }),
+        });
+        if (!res.ok) {
+            let json = null;
+            try { json = await res.json(); } catch (e) { json = null; }
+            throw new ProbaApiError(res.status, json?.errors || []);
+        }
+        const match = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '');
+        return { blob: await res.blob(), fileName: match ? match[1] : 'Druckvorlage.pdf' };
     }
 
     artworkLink(token) {

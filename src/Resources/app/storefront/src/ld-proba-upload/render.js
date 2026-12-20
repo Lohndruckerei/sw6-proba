@@ -63,6 +63,7 @@ export function renderShell({ formats, options, t, locale, dataOption = null, fa
             ${takeover ? `<br>${esc(t('takeoverNoCheck'))}${extra ? ` ${esc(t('takeoverFormats', { formats: extra }))}` : ''}` : ''}
         </p>
     </div>
+    <p class="lp-upload__template"><button type="button" class="btn btn-link btn-sm" data-lp-template>${esc(t('template.download'))}</button> <span class="lp-upload__hint">${esc(t('template.hint'))}</span></p>
     <div class="alert alert-warning lp-upload__notice" role="alert" data-lp-notice hidden></div>
     <ul class="lp-upload__list" data-lp-list hidden aria-label="${esc(t('listLabel'))}"></ul>
     <div class="lp-parts" data-lp-parts-pages hidden></div>

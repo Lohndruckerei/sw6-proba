@@ -67,6 +67,12 @@
             "chooseAgainLabel": "Choose %name% again and continue the upload",
             "discard": "Discard",
             "discardLabel": "Discard the interrupted upload of %name%",
+            "template": {
+                "download": "Download print template (PDF)",
+                "hint": "Matches the selected format, with bleed, safety margin and, for contour cutting, the cut line.",
+                "noFormat": "Please choose the format first, then we will create the template for you.",
+                "error": "The print template could not be created. Please try again."
+            },
             "check": {
                 "title": "Quick check",
                 "summary": {

@@ -53,6 +53,12 @@ class ProbaStorefrontController
         return $this->private($this->storeApi->quickCheck($request, $context));
     }
 
+    #[Route(path: '/ld-proba/template', name: 'frontend.ld-proba.template', methods: ['POST'])]
+    public function template(Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->template($request, $context));
+    }
+
     #[Route(path: '/ld-proba/cart/artwork', name: 'frontend.ld-proba.cart.artwork', methods: ['GET'])]
     public function cartArtwork(SalesChannelContext $context): Response
     {

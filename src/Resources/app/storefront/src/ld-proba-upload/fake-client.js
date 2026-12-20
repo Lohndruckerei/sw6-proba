@@ -205,6 +205,11 @@ export class FakeClient {
      * Mit `target.holes` (0.8.3, festes Bohrbild) kommt `hole.count_mismatch`, wenn ein Motiv der Datei abweicht.
      * Mehrere Dateien (0.9): `pages` über alle Teile, Seiten je Motiv aus `target.print.sides` vor dem Beispielfall.
      */
+    /** Testbetrieb: kleines Platzhalter-PDF statt der echten Vorlage (Store-API 0.9.5) */
+    async template() {
+        return { blob: new Blob(['%PDF-1.5\n%%EOF\n'], { type: 'application/pdf' }), fileName: 'Druckvorlage.pdf' };
+    }
+
     async quickCheck({ uploadIds, target }) {
         await this.wait(this.delayMs);
         this.load();

@@ -12,6 +12,7 @@ use Lohndruckerei\Proba\Service\Naming\VersionParts;
 use Lohndruckerei\Proba\Service\Upload\UploadException;
 use Lohndruckerei\Proba\Service\Upload\UploadOptions;
 use Lohndruckerei\Proba\Service\Upload\UploadSerializer;
+use Lohndruckerei\Proba\Service\Template\PrintTemplateService;
 use Lohndruckerei\Proba\Service\Upload\UploadService;
 use Lohndruckerei\Proba\Service\Workflow\ApprovalService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkLinkService;
@@ -43,6 +44,7 @@ class ProbaStoreApiController
         private readonly ApprovalService $approvals,
         private readonly ArtworkQueryService $query,
         private readonly ArtworkAccountService $account,
+        private readonly PrintTemplateService $templates,
     ) {
     }
 
@@ -186,6 +188,26 @@ class ProbaStoreApiController
     public function quickCheck(Request $request, SalesChannelContext $context): JsonResponse
     {
         return $this->handle($context, fn () => new JsonResponse($this->uploads->quickCheck($this->body($request), $context)));
+    }
+
+    /** Druckvorlage zur gewählten Konfiguration als PDF (Store-API 0.9.5, Vorschlag F2). */
+    #[Route(path: '/store-api/ld-proba/template', name: 'store-api.ld-proba.template', methods: ['POST'])]
+    public function template(Request $request, SalesChannelContext $context): Response
+    {
+        return $this->handle($context, function () use ($request, $context): Response {
+            $body = $this->body($request);
+            $target = \is_array($body['target'] ?? null) ? $body['target'] : null;
+            if ($target === null) {
+                throw UploadException::invalid('target');
+            }
+            $template = $this->templates->build($target, $context);
+
+            return new Response($template['pdf'], 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $template['fileName'] . '"',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        });
     }
 
     #[Route(path: '/store-api/ld-proba/cart/artwork', name: 'store-api.ld-proba.cart.artwork', methods: ['GET'])]

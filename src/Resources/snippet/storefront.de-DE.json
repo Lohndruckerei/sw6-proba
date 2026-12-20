@@ -67,6 +67,12 @@
             "chooseAgainLabel": "%name% erneut wählen und Upload fortsetzen",
             "discard": "Verwerfen",
             "discardLabel": "Unterbrochenen Upload von %name% verwerfen",
+            "template": {
+                "download": "Druckvorlage herunterladen (PDF)",
+                "hint": "Passend zum gewählten Format, mit Beschnitt, Sicherheitsrand und bei Konturschnitt der Schneidlinie.",
+                "noFormat": "Bitte wählen Sie zuerst das Format, dann erstellen wir Ihnen die Vorlage.",
+                "error": "Die Druckvorlage konnte nicht erstellt werden. Bitte versuchen Sie es erneut."
+            },
             "check": {
                 "title": "Schnellprüfung",
                 "summary": {
