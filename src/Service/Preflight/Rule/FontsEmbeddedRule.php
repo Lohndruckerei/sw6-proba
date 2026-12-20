@@ -31,8 +31,16 @@ final class FontsEmbeddedRule implements DeepRuleInterface
 
         $fonts = [];   // Name → eingebettet
         $missingPages = [];
-        $context->eachResources(function (array $resources, int $page) use ($doc, &$fonts, &$missingPages): void {
-            foreach ($doc->dict($resources['Font'] ?? null) ?? [] as $font) {
+        $context->eachResources(function (array $resources, int $page, string $content) use ($doc, &$fonts, &$missingPages): void {
+            // PT-7: nur Schriften, die im Inhalt wirklich gesetzt werden (`/F1 12 Tf`), nicht jede deklarierte
+            $used = [];
+            if (preg_match_all('~/([^\s/\[\]()<>{}%]+)\s+[-+]?[\d.]+\s+Tf\b~', $content, $m) > 0) {
+                $used = array_flip($m[1]);
+            }
+            foreach ($doc->dict($resources['Font'] ?? null) ?? [] as $key => $font) {
+                if (!isset($used[(string) $key])) {
+                    continue;
+                }
                 $font = $doc->dict($font);
                 if ($font === null) {
                     continue;

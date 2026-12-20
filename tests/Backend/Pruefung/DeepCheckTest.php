@@ -77,6 +77,13 @@ final class DeepCheckTest extends TestCase
         self::assertSame(['opacity' => [1], 'blend' => [1], 'overprint' => [1]], $results['transparency']['value']);
     }
 
+    public function testDeclaredButUnusedFontIsIgnored(): void
+    {
+        $pdf = $this->pdf(fonts: ['/F2 << /Type /Font /Subtype /TrueType /BaseFont /Arial >>'], useFonts: false);
+        $results = self::byKey($this->engine([])->check($this->request($pdf)));
+        self::assertSame(CheckResult::OK, $results['fonts.embedded']['status'], 'nicht gesetzte Schrift (PT-7)');
+    }
+
     public function testFontsInFormXObjectAreFound(): void
     {
         $pdf = $this->pdf(form: true);
@@ -256,7 +263,7 @@ final class DeepCheckTest extends TestCase
      *
      * @param list<string> $fonts
      */
-    private function pdf(bool $outputIntent = false, array $fonts = [], string $extGState = '', bool $form = false, ?string $spot = null): string
+    private function pdf(bool $outputIntent = false, array $fonts = [], string $extGState = '', bool $form = false, ?string $spot = null, bool $useFonts = true): string
     {
         $resources = '';
         if ($fonts !== []) {
@@ -275,6 +282,13 @@ final class DeepCheckTest extends TestCase
             . ($outputIntent ? ' /OutputIntents [<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (FOGRA39) /DestOutputProfile 9 0 R >>]' : '')
             . ' >>';
         $content = '0 0 0 1 k 0 0 100 100 re f';
+        if ($useFonts) {
+            foreach ($fonts as $font) {
+                if (preg_match('~^/(\S+) <<~', $font, $m) === 1) {
+                    $content .= ' BT /' . $m[1] . ' 12 Tf (x) Tj ET'; // nur gesetzte Schriften zählen (PT-7)
+                }
+            }
+        }
         $objects = [
             1 => $catalog,
             2 => '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
