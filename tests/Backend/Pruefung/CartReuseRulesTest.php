@@ -46,6 +46,23 @@ final class CartReuseRulesTest extends TestCase
         self::assertNull(CartReuseRules::origin(['sourceOrderId' => self::ORDER, 'sourceLineItemId' => self::LINE]), 'ohne Wahl');
     }
 
+    public function testWiederholauftragAusDemKonfigurator(): void
+    {
+        // Mensura ldMensura.repeatOf mit filesReused (F-5): Quelle ohne Bestell-ID, Kunde der Quelle zählt
+        $payload = ['ldMensura' => ['repeatOf' => ['lineItemId' => self::LINE, 'source' => 'configurator', 'filesReused' => true]]];
+        $origin = CartReuseRules::originOf($payload);
+        self::assertSame(['sourceOrderId' => null, 'sourceLineItemId' => self::LINE, 'artwork' => 'reuse'], $origin);
+        self::assertSame('reuse', CartReuseRules::decide($origin, self::source(), self::CUSTOMER)['reuse'] === null ? 'none' : 'reuse');
+        self::assertSame(CartReuseRules::REASON_UNAVAILABLE, CartReuseRules::decide($origin, self::source(), self::OTHER)['reason'], 'fremder Kunde');
+        // ohne filesReused, ohne gültige ID oder ohne repeatOf keine Übernahme
+        self::assertNull(CartReuseRules::originOf(['ldMensura' => ['repeatOf' => ['lineItemId' => self::LINE, 'filesReused' => false]]]));
+        self::assertNull(CartReuseRules::originOf(['ldMensura' => ['repeatOf' => ['lineItemId' => 'x', 'filesReused' => true]]]));
+        self::assertNull(CartReuseRules::originOf(['ldMensura' => []]));
+        // das Partnerportal geht vor
+        $both = $payload + [CartReuseRules::PAYLOAD_KEY => ['sourceOrderId' => self::ORDER, 'sourceLineItemId' => self::LINE, 'artwork' => 'new']];
+        self::assertSame('new', CartReuseRules::originOf($both)['artwork']);
+    }
+
     public function testReuseOk(): void
     {
         foreach (['approved', 'released', 'exchange_requested'] as $status) {

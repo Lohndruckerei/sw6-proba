@@ -168,7 +168,7 @@ class OrderArtworkService
 
         // Nachbestellung „Dieselben Druckdaten“ (0.8.4): ohne eigene Datei bleibt die Position `missing`; die Daten
         // übernimmt danach ld_partnerportal.reorder.placed (ReorderService, Q49). Hier nur im Protokoll vermerken.
-        $origin = CartReuseRules::origin($payload[CartReuseRules::PAYLOAD_KEY] ?? null);
+        $origin = CartReuseRules::originOf($payload);
         $reorderReuse = $origin !== null && $origin['artwork'] === ReuseRules::REUSE && $uploads === [];
 
         $artworkId = Uuid::randomHex();
