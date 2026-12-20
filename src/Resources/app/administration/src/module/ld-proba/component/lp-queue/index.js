@@ -46,9 +46,17 @@ export default {
                     </tr>
                 </thead>
                 <tbody>
+                    <template v-for="item in rows" :key="item.divider ? 'history-divider' : item.artworkId">
+                    <tr v-if="item.divider" class="lp-queue__history">
+                        <td colspan="6">
+                            <mt-button variant="secondary" size="small" @click="showHistory = !showHistory">
+                                {{ showHistory ? $tc('ld-proba.queue.historyHide') : $t('ld-proba.queue.historyShow', { count: historyCount }) }}
+                            </mt-button>
+                            <span class="ldd-muted">{{ $tc('ld-proba.queue.historyHint') }}</span>
+                        </td>
+                    </tr>
                     <tr
-                        v-for="item in items"
-                        :key="item.artworkId"
+                        v-else
                         :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold || item.externalRequest }"
                     >
                         <td>
@@ -151,6 +159,7 @@ export default {
                             </mt-button>
                         </td>
                     </tr>
+                    </template>
                 </tbody>
             </table>
         </div>
@@ -193,6 +202,7 @@ export default {
     data() {
         return {
             items: [],
+            showHistory: false,
             total: 0,
             loading: false,
             error: null,
@@ -201,6 +211,21 @@ export default {
     },
 
     computed: {
+        /** Übergabe: Offenes zuerst, der Verlauf (schon übergeben) steht hinter einer eingeklappten Zeile (Umgebung 20.12.) */
+        historyCount() {
+            return this.area === 'freigabe' ? this.items.filter((item) => item.status === 'released').length : 0;
+        },
+
+        rows() {
+            if (this.historyCount === 0) {
+                return this.items;
+            }
+            const open = this.items.filter((item) => item.status !== 'released');
+            const done = this.items.filter((item) => item.status === 'released');
+
+            return [...open, { divider: true }, ...(this.showHistory ? done : [])];
+        },
+
         /** „Datei zuordnen“ nur mit Bearbeiten-Recht und nicht bei „Nur ansehen“; ob der Stand es zulässt, prüft der Server */
         canUpload() {
             return !!Shopware.Service('acl')?.can('ld_proba.editor') && !(this.lddWorkspace && this.lddWorkspace.canEdit === false);
