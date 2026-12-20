@@ -159,8 +159,11 @@ class OrderArtworkService
 
         // Bohrungen aus der Datei gegen die Bestellung (i8-5 a): Abweichung → Sichtung mit Korrekturabzug
         $hole = \is_array($artwork['contours']['hole'] ?? null) ? $artwork['contours']['hole'] : null;
+        // PT-2: das wirksame Prüfprofil (das spezifischste passende) bleibt an der Akte, Dora und der Listenfilter brauchen es
+        $profile = $this->profiles->resolve($target, $context->getContext());
+        $profileId = $profile['profileIds'] !== [] ? end($profile['profileIds']) : null;
         $deviations = $uploads !== [] && $hole !== null
-            ? ContourCheck::deviations($hole, $target, $this->profiles->resolve($target, $context->getContext())['rules'])
+            ? ContourCheck::deviations($hole, $target, $profile['rules'])
             : [];
 
         // Nachbestellung „Dieselben Druckdaten“ (0.8.4): ohne eigene Datei bleibt die Position `missing`; die Daten
@@ -248,6 +251,7 @@ class OrderArtworkService
             'checkOption' => $checkOption,
             'cutContourColor' => \is_string($artwork['cutContourColor']) ? $artwork['cutContourColor'] : null,
             'target' => $target,
+            'checkProfileId' => $profileId,
             'receivedAt' => $uploads !== [] ? $now : null,
             'files' => $files,
             'currentFileId' => null,
