@@ -142,8 +142,12 @@ export default {
             }
             try {
                 const artwork = await probaApi[this.mode](this.artwork.artworkId, body);
+                // erst Zustand zurücksetzen, dann melden: Der Elternteil schließt den Dialog und lädt Akte und Liste neu;
+                // ein späteres Setzen auf der schon abgebauten Komponente löste insertBefore-/emitsOptions-Fehler aus (Testtag 20.12., B2)
+                this.saving = false;
                 this.$emit('done', artwork);
             } catch (error) {
+                this.saving = false;
                 const failure = apiError(error);
                 if (isConflict(failure)) {
                     this.$emit('conflict', failure);
@@ -152,8 +156,6 @@ export default {
                 } else {
                     this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));
                 }
-            } finally {
-                this.saving = false;
             }
         },
 

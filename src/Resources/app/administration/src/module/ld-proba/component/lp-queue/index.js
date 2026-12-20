@@ -136,7 +136,7 @@ export default {
                                 :state="item.urgency === 'overdue' ? 'err' : 'warn'"
                                 :label="$tc('ld-proba.queue.urgency.' + item.urgency)"
                             />
-                            <div class="ldd-muted">{{ waitingLine(item.waitingSince) }}</div>
+                            <div class="ldd-muted">{{ item.status === 'released' && item.waitingSince ? $t('ld-proba.queue.handedOverOn', { date: formatDate(item.waitingSince) }) : waitingLine(item.waitingSince) }}</div>
                         </td>
                         <td class="lp-queue__actions">
                             <!-- Aktionsleiste je Eintrag (Welle 5, DESIGN 7.20): Hauptschritt zuerst, nur was die Rolle darf -->

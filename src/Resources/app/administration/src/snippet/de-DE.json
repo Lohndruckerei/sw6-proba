@@ -186,6 +186,7 @@
             },
             "reminders": "{count} Erinnerung gesendet | {count} Erinnerungen gesendet",
             "noDue": "kein Termin",
+            "handedOverOn": "Übergeben am {date}",
             "waitingToday": "wartet seit heute",
             "waitingDays": "wartet seit {count} Tag | wartet seit {count} Tagen",
             "openFile": "Akte öffnen",

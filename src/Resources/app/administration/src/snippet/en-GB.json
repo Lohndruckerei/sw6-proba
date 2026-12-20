@@ -186,6 +186,7 @@
             },
             "reminders": "{count} reminder sent | {count} reminders sent",
             "noDue": "no due date",
+            "handedOverOn": "Handed over on {date}",
             "waitingToday": "waiting since today",
             "waitingDays": "waiting for {count} day | waiting for {count} days",
             "openFile": "Open file",
