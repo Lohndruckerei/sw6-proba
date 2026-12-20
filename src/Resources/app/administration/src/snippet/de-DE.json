@@ -234,6 +234,8 @@
             },
             "targetTitle": "Sollwerte und Konfiguration",
             "target": {
+                "profile": "Prüfprofil",
+                "profileValue": "{name} (Beschnitt {bleed} mm, Sicherheitsabstand {safety} mm)",
                 "format": "Endformat",
                 "formatValue": "{width} × {height} mm",
                 "quantity": "Motive und Stück",

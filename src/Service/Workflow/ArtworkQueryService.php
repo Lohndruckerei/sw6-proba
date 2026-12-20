@@ -308,6 +308,21 @@ class ArtworkQueryService
      *
      * @return array<string, mixed>
      */
+    /**
+     * Prüfprofil der Akte (PT-2): Name und wirksame Vorgaben; null, wenn die Akte keins festhält (ältere Akten).
+     *
+     * @return array{id: string, name: string, bleedMm: float|null, safetyMm: float|null}|null
+     */
+    private function checkProfile(?string $id): ?array
+    {
+        if ($id === null || preg_match('/^[0-9a-f]{32}$/', $id) !== 1) {
+            return null;
+        }
+        $row = $this->connection->fetchAssociative('SELECT `name`, `bleed_mm`, `safety_mm` FROM `ld_proba_check_profile` WHERE `id` = :id', ['id' => hex2bin($id)]);
+
+        return $row === false ? null : ['id' => $id, 'name' => (string) $row['name'], 'bleedMm' => $row['bleed_mm'] !== null ? (float) $row['bleed_mm'] : null, 'safetyMm' => $row['safety_mm'] !== null ? (float) $row['safety_mm'] : null];
+    }
+
     public function artwork(string $artworkId, Context $context): array
     {
         if (!Uuid::isValid($artworkId)) {
@@ -398,6 +413,8 @@ class ArtworkQueryService
                 'options' => $this->options($artwork),
             ],
             'target' => $artwork->getTarget(),
+            'checkProfile' => $this->checkProfile($artwork->getCheckProfileId()),
+            'checkProfile' => $this->checkProfile($artwork->getCheckProfileId()),
             'reuse' => ReuseRules::view($artwork->getReuse()),
             'productionReturn' => ProductionReturnRules::view($artwork->getProductionReturn()),
             'externalRequest' => StationRules::view($artwork->getExternalRequest()),

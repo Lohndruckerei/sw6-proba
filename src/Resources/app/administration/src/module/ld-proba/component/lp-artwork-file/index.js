@@ -233,6 +233,10 @@ export default {
                         <dt v-if="artwork.target.cutType">{{ $tc('ld-proba.file.target.cut') }}</dt>
                         <dd v-if="artwork.target.cutType">{{ known('ld-proba.file.cutType.' + artwork.target.cutType, artwork.target.cutType) }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
                     </template>
+                    <template v-if="artwork.checkProfile">
+                        <dt>{{ $tc('ld-proba.file.target.profile') }}</dt>
+                        <dd>{{ $t('ld-proba.file.target.profileValue', { name: artwork.checkProfile.name, bleed: artwork.checkProfile.bleedMm ?? '–', safety: artwork.checkProfile.safetyMm ?? '–' }) }}</dd>
+                    </template>
                     <template v-for="option in artwork.lineItem.options || []" :key="option.group">
                         <dt>{{ option.group }}</dt>
                         <dd>{{ option.value }}</dd>

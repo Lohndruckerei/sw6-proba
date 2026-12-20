@@ -50,6 +50,7 @@ final class ContourScanner
     private int $formCalls = 0;
     private bool $truncated = false;
     private bool $cyanOff = false;
+    private ?float $minImageDpi = null;
     private bool $keepLines = true;
     private float $started;
 
@@ -79,6 +80,16 @@ final class ContourScanner
         $this->started = microtime(true);
     }
 
+    /**
+     * Kleinste effektive Auflösung der Bilder der zuletzt gelesenen Seite (dpi im Endformat, aus Pixeln und gesetzter
+     * Größe); null ohne Bild. Eingebettete Bilder mit Maske, unter 16 px oder unter 3 mm Kantenlänge zählen nicht
+     * (Verläufe, Linien).
+     */
+    public function minImageDpi(): ?float
+    {
+        return $this->minImageDpi;
+    }
+
     /** Stützpunkte der Linien für die Vorschau sammeln (nur die ersten Seiten, Größe der Analyse). */
     public function keepLines(bool $keep): void
     {
@@ -99,6 +110,7 @@ final class ContourScanner
     public function page(array $page, array $resources): array
     {
         $this->result = [];
+        $this->minImageDpi = null;
         $this->lines = [];
         $this->reset();
         $contents = $page['Contents'] ?? null;
@@ -711,7 +723,13 @@ final class ContourScanner
         }
         $ref = ($this->doc->dict($resources['XObject'] ?? null) ?? [])[$name->name] ?? null;
         $dict = $this->doc->dict($ref);
-        if ($dict === null || $this->doc->name($dict['Subtype'] ?? null) !== 'Form') {
+        $subtype = $dict === null ? null : $this->doc->name($dict['Subtype'] ?? null);
+        if ($dict !== null && $subtype === 'Image') {
+            $this->image($dict);
+
+            return;
+        }
+        if ($dict === null || $subtype !== 'Form') {
             return;
         }
         $data = $this->doc->stream($ref);
@@ -732,6 +750,31 @@ final class ContourScanner
         $this->fill = $saved['fill'];
         $this->stack = $saved['stack'];
         $this->path = $saved['path'];
+    }
+
+    /**
+     * Auflösung eines gesetzten Bildes: Pixel durch Größe auf der Seite (Einheitsquadrat × aktuelle Matrix).
+     *
+     * @param array<string, mixed> $dict
+     */
+    private function image(array $dict): void
+    {
+        if ($this->doc->resolve($dict['ImageMask'] ?? false) === true) {
+            return;
+        }
+        $px = $this->doc->resolve($dict['Width'] ?? null);
+        $py = $this->doc->resolve($dict['Height'] ?? null);
+        if (!\is_int($px) && !\is_float($px) || !\is_int($py) && !\is_float($py) || $px < 16 || $py < 16) {
+            return;
+        }
+        $m = $this->ctm;
+        $w = hypot($m[0], $m[1]) / 72; // Zoll
+        $h = hypot($m[2], $m[3]) / 72;
+        if ($w * 25.4 < 3 || $h * 25.4 < 3) {
+            return;
+        }
+        $dpi = min($px / $w, $py / $h);
+        $this->minImageDpi = $this->minImageDpi === null ? $dpi : min($this->minImageDpi, $dpi);
     }
 
     /**

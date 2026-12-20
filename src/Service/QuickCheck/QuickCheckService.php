@@ -18,6 +18,9 @@ use Lohndruckerei\Proba\Service\Upload\FileTypeDetector;
  */
 class QuickCheckService
 {
+    /** Spielraum beim Beschnitt in mm (Benutzer 20.12., F-8): 4,5 mm bei 5 mm gelten noch als ok */
+    private const BLEED_TOLERANCE = 0.5;
+
     private const FORMAT_TOLERANCE = 1.0; // mm
     private const RATIO_TOLERANCE = 0.01; // 1 %
     private const IMAGE_RATIO_TOLERANCE = 0.02;
@@ -225,7 +228,7 @@ class QuickCheckService
                     }
                 }
             }
-            $pageList[] = ['page' => $page['page'], 'trimMm' => $trim, 'bleedMm' => $sides, 'effectiveDpi' => null, 'safetyMm' => (float) ($profile['safetyMm'] ?? 3.0)];
+            $pageList[] = ['page' => $page['page'], 'trimMm' => $trim, 'bleedMm' => $sides, 'effectiveDpi' => $page['effectiveDpi'] ?? null, 'safetyMm' => (float) ($profile['safetyMm'] ?? 3.0)];
             if ($width !== null && $height !== null && !self::fits($trim['width'], $trim['height'], $width, $height)) {
                 $wrong[] = $page['page'];
                 $first ??= $trim;
@@ -268,7 +271,7 @@ class QuickCheckService
         foreach ($pageList as $page) {
             $pageMin = min($page['bleedMm']);
             $min = $min === null ? $pageMin : min($min, $pageMin);
-            if ($pageMin < $bleed - 0.25) {
+            if ($pageMin < $bleed - self::BLEED_TOLERANCE) {
                 $short[] = $page['page'];
             }
         }
@@ -286,6 +289,29 @@ class QuickCheckService
         } else {
             $results[] = self::result('bleed.present', CheckResult::ERROR, $t($min <= 0.25 ? 'bleed.missing' : 'bleed.short', $params), $t('bleed.fix', $params), $min, $bleed,
                 \count($pageList) > 1 ? $short : []);
+        }
+
+        // PT-4 (Benutzer 20.12.): Text zu nah an der Schnittkante – Warnung mit Bestätigung, die Vorschau markiert die Stellen
+        $safety = (float) ($profile['safetyMm'] ?? 3.0);
+        $near = array_values(array_filter(\is_array($raw['textNearEdge'] ?? null) ? $raw['textNearEdge'] : [], static fn ($s): bool => \is_array($s) && $s['distanceMm'] < $safety - 0.2));
+        if ($near !== [] && ($profile['rules']['safety.margin']['enabled'] ?? true) !== false) {
+            $result = self::result('safety.margin', CheckResult::WARNING,
+                $t('safety.near', ['min' => self::n(max(0.0, (float) $near[0]['distanceMm'])), 'safety' => self::n($safety), 'page' => $near[0]['page']]),
+                $t('safety.near.fix', ['safety' => self::n($safety)]), (float) $near[0]['distanceMm'], $safety,
+                array_values(array_unique(array_column($near, 'page'))), true);
+            $result['regions'] = array_map(static fn (array $s): array => ['page' => $s['page'], 'x' => $s['x'], 'y' => $s['y'], 'width' => $s['width'], 'height' => $s['height']], \array_slice($near, 0, 20));
+            $results[] = $result;
+        }
+
+        // PT-3: Bilder im PDF – kleinste Auflösung im Endformat; eine zu kleine Datei (gleiches Seitenverhältnis) wird
+        // auf das bestellte Format hochgerechnet, denn so würde sie gedruckt (F-3)
+        $dpis = array_filter(array_column($pageList, 'effectiveDpi'), static fn ($d): bool => $d !== null);
+        if ($dpis !== []) {
+            $dpi = (float) min($dpis);
+            if ($wrong !== [] && $first !== null && $width !== null && $height !== null && self::sameRatio($first['width'], $first['height'], $width, $height, self::RATIO_TOLERANCE) && $first['width'] < $width) {
+                $dpi *= $first['width'] / $width;
+            }
+            $results[] = self::resolutionResult($dpi, $width, $height, ['width' => $width ?? $pageList[0]['trimMm']['width'], 'height' => $height ?? $pageList[0]['trimMm']['height']], $profile, $t);
         }
 
         return $results;
@@ -337,26 +363,41 @@ class QuickCheckService
         }
 
         if ($dpi !== null) {
-            $withTarget = $width !== null && $height !== null;
-            $min = (int) $profile['minDpi'];
-            $warn = (int) $profile['warnDpi'];
-            if ($dpi < $min) {
-                $params = ['dpi' => self::n(floor($dpi)), 'min' => $min, 'w' => self::n((float) $width), 'h' => self::n((float) $height)];
-                if ($withTarget) {
-                    $params['mx'] = (int) ceil($trim['width'] / 25.4 * $min);
-                    $params['my'] = (int) ceil($trim['height'] / 25.4 * $min);
-                }
-                $results[] = self::result('image.resolution', CheckResult::WARNING,
-                    $t($withTarget ? 'resolution.too_low' : 'resolution.too_low_file', $params),
-                    $t($withTarget ? 'resolution.too_low.fix' : 'resolution.too_low_file.fix', $params), $dpi, $min, [], true);
-            } elseif ($dpi < $warn) {
-                $results[] = self::result('image.resolution', CheckResult::WARNING, $t('resolution.low', ['dpi' => self::n(floor($dpi))]), $t('resolution.low.fix', ['warn' => $warn]), $dpi, $warn);
-            } else {
-                $results[] = self::result('image.resolution', CheckResult::OK, $t($withTarget ? 'resolution.ok' : 'resolution.ok_file', ['dpi' => self::n(floor($dpi))]), null, $dpi);
-            }
+            $results[] = self::resolutionResult((float) $dpi, $width, $height, $trim, $profile, $t);
         }
 
         return $results;
+    }
+
+    /**
+     * Auflösung im Endformat gegen die Grenzen des Prüfprofils (minDpi: mit Kundenfreigabe, warnDpi: Hinweis).
+     *
+     * @param array{width: float, height: float} $trim
+     * @param array<string, mixed>               $profile
+     *
+     * @return array<string, mixed>
+     */
+    private static function resolutionResult(float $dpi, ?float $width, ?float $height, array $trim, array $profile, callable $t): array
+    {
+        $withTarget = $width !== null && $height !== null;
+        $min = (int) $profile['minDpi'];
+        $warn = (int) $profile['warnDpi'];
+        if ($dpi < $min) {
+            $params = ['dpi' => self::n(floor($dpi)), 'min' => $min, 'w' => self::n((float) $width), 'h' => self::n((float) $height)];
+            if ($withTarget) {
+                $params['mx'] = (int) ceil($trim['width'] / 25.4 * $min);
+                $params['my'] = (int) ceil($trim['height'] / 25.4 * $min);
+            }
+
+            return self::result('image.resolution', CheckResult::WARNING,
+                $t($withTarget ? 'resolution.too_low' : 'resolution.too_low_file', $params),
+                $t($withTarget ? 'resolution.too_low.fix' : 'resolution.too_low_file.fix', $params), $dpi, $min, [], true);
+        }
+        if ($dpi < $warn) {
+            return self::result('image.resolution', CheckResult::WARNING, $t('resolution.low', ['dpi' => self::n(floor($dpi))]), $t('resolution.low.fix', ['warn' => $warn]), $dpi, $warn);
+        }
+
+        return self::result('image.resolution', CheckResult::OK, $t($withTarget ? 'resolution.ok' : 'resolution.ok_file', ['dpi' => self::n(floor($dpi))]), null, $dpi);
     }
 
     /**
@@ -404,7 +445,10 @@ class QuickCheckService
         }
         $view['cutContour'] = ['status' => 'missing', 'selected' => null, 'candidates' => []];
 
-        return self::result('cut.contour', CheckResult::ERROR, $t('contour.missing'), $t('contour.missing.fix'));
+        // JPG/PNG/TIFF können keine Volltonfarbe tragen (Benutzer 20.12., F-2): anderer Text
+        $raster = $kind !== 'vector' && $kind !== 'eps';
+
+        return self::result('cut.contour', CheckResult::ERROR, $t($raster ? 'contour.missing.raster' : 'contour.missing'), $t($raster ? 'contour.missing.raster.fix' : 'contour.missing.fix'));
     }
 
     /**

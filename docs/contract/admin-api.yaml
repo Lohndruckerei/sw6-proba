@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Admin-API (Arbeitsplatz)
-  version: 0.14.0
+  version: 0.14.1
   description: |
     Vertrag zwischen Prüfung (Daten, Regeln, Statuswechsel) und Arbeitsplatz (Vollbild-Oberfläche #/proba/<bereich>,
     Controller unter src/Controller/Admin/, Rechte ld_proba.*). Stand 2026-11-30, **0.1 für Stufe 3**
@@ -78,6 +78,8 @@ info:
     Grundnummer mit und ohne Leerzeichen, mit und ohne Präfix/Version („270001-1“, „FG_270001 - 1-2“, „270001 1“);
     Listeneintrag mit `baseNumber`. Nur Ergänzungen; die Namensänderung des Downloads ist gewollt (p24-1 b, o25-1 b).
 
+    **0.14.1 (Entwurf, 2026-12-20, Prüftest PT-2)**: Akte `checkProfile` {id, name, bleedMm, safetyMm}: das bei der Bestellung wirksame
+    Prüfprofil (das spezifischste passende), null bei älteren Akten. Nur ergänzend; der Listenfilter `checkProfileIds` gilt jetzt auch für neue Akten.
     **0.14 (Nachtrag, 2026-12-14, Stationen Stufe 6, Ordo-Vertrag 1.26 admin-api.md 5.17.4, E20)**: Route
     `POST /_action/ld-proba/artwork/{id}/data-service` {note (Pflicht, ≤ 1000), minutes? (ganze Zahl 1–1440)}, Recht
     `ld_proba.editor`; Aktion `data_service` in `allowedActions` (nur mit Druckdaten und Bestellung, nicht während des

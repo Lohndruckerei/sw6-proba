@@ -123,6 +123,10 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
     const cut = contourCut ? cutLinesOf(upload, info.page, contour) : { name: null, lines: [] };
     const cutPath = cut.lines.map((l) => `M${l.points.map(([x, y]) => `${n(bx.trim.x + x)} ${n(bx.trim.y + y)}`).join('L')}${l.closed ? 'Z' : ''}`).join('');
     const cutSvg = cutPath ? `<path class="lp-preview__cut" d="${cutPath}" fill="none" stroke-width="${stroke}"/>` : '';
+    // PT-4: Text zu nah an der Schnittkante (safety.margin, regions in mm ab Endformat) rot umrandet
+    const near = ((upload.quickCheck?.results || []).find((r) => r.key === 'safety.margin')?.regions || []).filter((g) => g.page === info.page);
+    const nearSvg = near.map((g) => `<rect class="lp-preview__near" x="${n(bx.trim.x + g.x)}" y="${n(bx.trim.y + g.y)}" width="${n(Math.max(g.width, 1))}" height="${n(Math.max(g.height, 1))}" fill="none" stroke-width="${stroke}"/>`).join('');
+    const nearLegend = near.length ? `<li><span class="lp-preview__key lp-preview__key--near" aria-hidden="true"></span>${esc(t('preview.near'))}</li>` : '';
     let cutLegend = '';
     let cutNote = '';
     if (contourCut) {
@@ -134,6 +138,7 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
     const legend = [
         `<li><span class="lp-preview__key lp-preview__key--trim" aria-hidden="true"></span>${esc(t(contourCut ? 'preview.trimContour' : 'preview.trim', { size }))}</li>`,
         cutLegend,
+        nearLegend,
         bx.hasBleed ? `<li><span class="lp-preview__key lp-preview__key--bleed" aria-hidden="true"></span>${esc(t('preview.bleed'))}</li>` : '',
         bx.safety ? `<li><span class="lp-preview__key lp-preview__key--safety" aria-hidden="true"></span>${esc(t('preview.safety', { mm: fmt(safetyMm, locale) }))}</li>` : '',
     ].join('');
@@ -143,7 +148,7 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
             <svg class="lp-preview__svg" viewBox="0 0 ${n(W)} ${n(H)}" role="img" aria-label="${esc(alt)}" preserveAspectRatio="xMidYMid meet">
                 ${image}${bleedMask}
                 <rect class="lp-preview__trim" x="${n(bx.trim.x)}" y="${n(bx.trim.y)}" width="${n(bx.trim.width)}" height="${n(bx.trim.height)}" fill="none" stroke-width="${stroke}"/>
-                ${safety}${cutSvg}
+                ${safety}${cutSvg}${nearSvg}
             </svg>
             <figcaption><ul class="lp-preview__legend">${legend}</ul>${cutNote}${note}</figcaption>
         </figure>`;

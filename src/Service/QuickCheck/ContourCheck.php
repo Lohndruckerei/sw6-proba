@@ -138,7 +138,14 @@ final class ContourCheck
         if ($cutColor !== null && \in_array($cutColor, array_column($raw['spotColors'] ?? [], 'name'), true)) {
             [$cut] = self::count($cutColor, $byPage, $pageCount, $sides, false);
             $cut['warnings'] = [];
-            $results[] = self::rule($rules, 'cut.count', CheckResult::OK, $cut['count'] !== null
+            $cutFilled = self::filled($cutColor, $byPage);
+            if ($cut['closed'] === 0 && $cut['open'] === 0) {
+                // PT-5: die Farbe ist da, aber ohne Linie (z. B. als Fläche angelegt): der Plotter hätte nichts zu fahren
+                $results[] = self::rule($rules, 'cut.count', CheckResult::ERROR, $t($cutFilled > 0 ? 'cut.filled' : 'cut.none', ['name' => $cutColor]), $t('cut.none.fix', ['name' => $cutColor]), 0);
+            } elseif ($cutFilled > 0) {
+                $results[] = self::rule($rules, 'cut.filled', CheckResult::WARNING, $t('cut.filled.some', ['name' => $cutColor]), $t('cut.none.fix', ['name' => $cutColor]), $cutFilled);
+            }
+            $results[] = $cut['closed'] + $cut['open'] === 0 ? null : self::rule($rules, 'cut.count', CheckResult::OK, $cut['count'] !== null
                 ? $t('cut.count', ['count' => $cut['count'], 'name' => $cutColor])
                 : $t('cut.count.open', ['closed' => $cut['closed'], 'open' => $cut['open'], 'name' => $cutColor]), null, $cut['count']);
         }

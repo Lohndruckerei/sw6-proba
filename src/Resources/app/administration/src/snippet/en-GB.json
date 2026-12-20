@@ -234,6 +234,8 @@
             },
             "targetTitle": "Targets and configuration",
             "target": {
+                "profile": "Check profile",
+                "profileValue": "{name} (bleed {bleed} mm, safety margin {safety} mm)",
                 "format": "Final size",
                 "formatValue": "{width} × {height} mm",
                 "quantity": "Motifs and quantity",

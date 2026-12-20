@@ -530,6 +530,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (e.target.closest?.('[data-lp-template]')) { this.downloadTemplate(); return; }
             const adopt = e.target.closest?.('[data-lp-adopt-format]');
             if (adopt) { this.adoptFormat(adopt.getAttribute('data-lp-adopt-format'), +adopt.getAttribute('data-lp-w'), +adopt.getAttribute('data-lp-h')); return; }
+            const scale = e.target.closest?.('[data-lp-scale-format]');
+            if (scale) { this.scaleFormat(scale.getAttribute('data-lp-scale-format')); return; }
             const keep = e.target.closest?.('[data-lp-keep-format]');
             if (keep) { this.keepFormat(keep.getAttribute('data-lp-keep-format')); return; }
             const save = e.target.closest?.('[data-lp-dist-save]');
@@ -867,10 +869,19 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.announce(this.t('live.formatAdopt'));
     }
 
+    /** „Auf Endformat hochskalieren“: wir drucken die Datei vergrößert; die Auflösung danach steht in der Prüfung (nur Anzeige). */
+    scaleFormat(id) {
+        if (!this.entries.some((e) => e.id === id)) return;
+        this.setEntry(id, { formatScaled: true, formatKept: false });
+        this.updateSummary(id);
+        this.announce(this.t('check.format.scaledLive'));
+        this.changed();
+    }
+
     /** „Angegebenes Format beibehalten“: die Datei gilt als „Format falsch“, der Kunde lädt eine andere hoch. */
     keepFormat(id) {
         if (!this.entries.some((e) => e.id === id)) return;
-        this.setEntry(id, { formatKept: true });
+        this.setEntry(id, { formatKept: true, formatScaled: false });
         this.updateSummary(id);
         this.announce(this.t('check.format.wrongTitle'));
         this.changed();

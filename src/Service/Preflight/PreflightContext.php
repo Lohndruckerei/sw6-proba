@@ -57,7 +57,7 @@ final class PreflightContext
      * Ruft $visit für die Ressourcen jeder Seite und jedes darin benutzten Form-XObjects auf (Tiefe ≤ 8, jedes
      * Form nur einmal).
      *
-     * @param callable(array<string, mixed>, int): void $visit Ressourcen, Seite (1-basiert)
+     * @param callable(array<string, mixed>, int, string): void $visit Ressourcen, Seite (1-basiert), Inhaltsstrom der Seite bzw. des Forms (bei Fehler leer)
      */
     public function eachResources(callable $visit): void
     {
@@ -66,11 +66,11 @@ final class PreflightContext
             return;
         }
         $seen = [];
-        $walk = function (array $resources, int $page, int $depth) use (&$walk, &$seen, $doc, $visit): void {
+        $walk = function (array $resources, int $page, int $depth, string $content) use (&$walk, &$seen, $doc, $visit): void {
             if ($depth > 8) {
                 return;
             }
-            $visit($resources, $page);
+            $visit($resources, $page, $content);
             foreach ($doc->dict($resources['XObject'] ?? null) ?? [] as $xobject) {
                 if (!$xobject instanceof PdfRef || isset($seen[$xobject->num])) {
                     continue;
@@ -78,12 +78,17 @@ final class PreflightContext
                 $seen[$xobject->num] = true;
                 $dict = $doc->dict($xobject) ?? [];
                 if ($doc->name($dict['Subtype'] ?? null) === 'Form') {
-                    $walk($doc->dict($dict['Resources'] ?? null) ?? [], $page, $depth + 1);
+                    $walk($doc->dict($dict['Resources'] ?? null) ?? [], $page, $depth + 1, (string) ($doc->stream($xobject) ?? ''));
                 }
             }
         };
         foreach ($doc->pages() as $index => $page) {
-            $walk($doc->dict($page['Resources'] ?? null) ?? [], $index + 1, 0);
+            $content = '';
+            $contents = $page['Contents'] ?? null;
+            foreach ($contents instanceof PdfRef ? [$contents] : (\is_array($doc->resolve($contents)) ? $doc->resolve($contents) : []) as $ref) {
+                $content .= ($ref instanceof PdfRef ? (string) ($doc->stream($ref) ?? '') : '') . "\n";
+            }
+            $walk($doc->dict($page['Resources'] ?? null) ?? [], $index + 1, 0, $content);
         }
     }
 

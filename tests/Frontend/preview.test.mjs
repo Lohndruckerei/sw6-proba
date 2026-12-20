@@ -142,3 +142,14 @@ test('Konturschnitt: Schneidlinie aus der Datei als Overlay, Endformat ohne „h
     // ohne Konturschnitt keine Schneidlinie, Legende wie bisher
     assert.match(P.renderPreview(fx.uploads.pdfOk, ctx), /hier wird geschnitten/);
 });
+
+test('Sicherheitsabstand: Stellen aus safety.margin.regions werden markiert (PT-4)', () => {
+    const upload = { ...fx.uploads.pdfOk, id: 's1', quickCheck: { status: 'warning', results: [
+        { key: 'safety.margin', status: 'warning', message: 'x', regions: [{ page: 1, x: 1.2, y: 5, width: 20, height: 3 }, { page: 2, x: 0, y: 0, width: 1, height: 1 }] },
+    ] } };
+    const html = P.renderPreview(upload, ctx);
+    assert.match(html, /class="lp-preview__near" x="6.2" y="10" width="20" height="3"/);
+    assert.equal((html.match(/lp-preview__near"/g) || []).length, 1, 'nur Seite 1');
+    assert.match(html, /Zu nah an der Schnittkante/);
+    assert.doesNotMatch(P.renderPreview(fx.uploads.pdfOk, ctx), /lp-preview__near/);
+});

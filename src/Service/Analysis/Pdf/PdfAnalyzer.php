@@ -41,6 +41,7 @@ final class PdfAnalyzer
 
     /** Inhalt der aktuellen Seite enthält eine Strichfarbe 100 % Cyan (Kandidat für Konturen ohne Volltonfarbe) */
     private bool $cyan = false;
+    private bool $images = false;
 
     /**
      * `contours`: je Seite mit Volltonfarbe (oder Cyan) die Konturen je Farbe (ContourScanner::page()); `truncated`,
@@ -64,6 +65,7 @@ final class PdfAnalyzer
             $this->page = $index + 1;
             $this->forms = [];
             $this->cyan = false;
+            $this->images = false;
             [$entry, $box] = $this->boxes($page);
             $pageList[] = ['page' => $this->page] + $entry + ['effectiveDpi' => null];
             $boxes[] = ['page' => $this->page] + $box;
@@ -72,9 +74,14 @@ final class PdfAnalyzer
             $this->resources($resources, 0);
             $this->contents($page['Contents'] ?? null, $resources);
 
-            if ($this->cyan || $this->pageHasSpot()) {
+            if ($this->cyan || $this->images || $this->pageHasSpot()) {
                 $scanner->keepLines($this->page <= self::LINE_PAGES);
                 $colors = $scanner->page($page, $resources);
+                // PT-3: Auflösung der Bilder im Endformat (kleinster Wert der Seite), Vorgabe laut Prüfprofil
+                $dpi = $scanner->minImageDpi();
+                if ($dpi !== null) {
+                    $pageList[\count($pageList) - 1]['effectiveDpi'] = round($dpi, 1);
+                }
                 $frame = $this->trimFrame($page);
                 foreach ($colors as $i => $color) {
                     $colors[$i]['lines'] = self::linesMm($color['lines'], $frame);
@@ -267,6 +274,7 @@ final class PdfAnalyzer
             $subtype = $this->doc->name($dict['Subtype'] ?? null);
             if ($subtype === 'Image') {
                 if (($this->doc->resolve($dict['ImageMask'] ?? false)) !== true) {
+                    $this->images = true;
                     $this->colorSpace($dict['ColorSpace'] ?? null, 0);
                 }
             } elseif ($subtype === 'Form' && $xobject instanceof PdfRef && !isset($this->forms[$xobject->num])) {

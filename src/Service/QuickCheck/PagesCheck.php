@@ -93,6 +93,11 @@ class PagesCheck
         }
 
         $pages['mode'] = 'manual';
+        if ($quantity === 1) {
+            // 1 Stück kann man nicht verteilen (Benutzer 20.12., F-4): anderer Text, sonst gleich
+            return [$pages, QuickCheckService::result('pages.count', CheckResult::WARNING,
+                $t('pages.one_piece', ['pages' => $pagesText]), $t('pages.one_piece.fix'), $total, $expected)];
+        }
 
         return [$pages, QuickCheckService::result('pages.count', CheckResult::WARNING,
             $t('pages.manual', ['pages' => $pagesText, 'q' => $quantity]), $t('pages.manual.fix'), $total, $expected)];

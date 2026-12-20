@@ -220,6 +220,8 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-preview__bleed { fill: var(--bs-danger); fill-opacity: .18; }
 .lp-preview__trim { stroke: var(--bs-body-color); }
 .lp-preview__safety { stroke: var(--bs-primary); }
+.lp-preview__near { stroke: var(--bs-danger); stroke-dasharray: 4 2; }
+.lp-preview__key--near { border: 2px dashed var(--bs-danger); }
 .lp-preview__cut { stroke: #d6008f; stroke-linejoin: round; }
 .lp-preview__legend { list-style: none; margin: 0; padding: 0; display: grid; gap: .125rem; font-size: .8125rem; }
 .lp-preview__legend li { display: flex; align-items: center; gap: .5rem; }

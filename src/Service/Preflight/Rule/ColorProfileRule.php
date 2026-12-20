@@ -44,7 +44,8 @@ final class ColorProfileRule implements DeepRuleInterface
             return PreflightReport::result(self::KEY, CheckResult::OK, $context->text('deep.profile.ok', ['condition' => $condition ?? '–']), $value);
         }
 
-        return PreflightReport::result(self::KEY, CheckResult::WARNING, $context->text('deep.profile.missing'));
+        // nur Info (Benutzer 20.12., F-5): ohne PDF/X ist kein Fehler, Dora soll nicht jede Datei abhaken
+        return PreflightReport::result(self::KEY, CheckResult::OK, $context->text('deep.profile.missing'), ['info' => true]);
     }
 
     private static function text(mixed $value): ?string

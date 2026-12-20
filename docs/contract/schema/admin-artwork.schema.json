@@ -116,6 +116,16 @@
     "target": {
       "description": "Sollwerte zum Bestellzeitpunkt (widthMm, heightMm, motifs, perMotif, quantity, sides, cutType, checkOption, materialId)"
     },
+    "checkProfile": {
+      "type": ["object", "null"],
+      "description": "Ergänzung 20.12.: das bei der Bestellung wirksame Prüfprofil (das spezifischste passende); null bei älteren Akten",
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "bleedMm": {"type": ["number", "null"]},
+        "safetyMm": {"type": ["number", "null"]}
+      }
+    },
     "reuse": {
       "$ref": "#/$defs/reuse"
     },
