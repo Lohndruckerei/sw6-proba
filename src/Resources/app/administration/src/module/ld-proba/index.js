@@ -1,5 +1,6 @@
 import './acl';
 import { registerWorkspace, workspaceRoutes } from '../../ld-admin-design/workspace';
+import { mainMenuEntry } from '../../ld-admin-design/mainmenu';
 import { probaApi } from './api';
 import { AREAS, WORKSPACE_ROUTE, FILE_ROUTE, JUMP_ROUTE } from './constants';
 import { registerProbaStationTypes } from './stations';
@@ -66,18 +67,8 @@ Shopware.Module.register('ld-proba', {
         },
     },
 
-    navigation: [
-        {
-            id: 'ld-proba',
-            parent: 'sw-order',
-            label: 'ld-proba.general.mainMenuItem',
-            color: '#0B6E79',
-            icon: 'regular-file-text',
-            path: 'ld.proba.index',
-            privilege: 'ld_proba.viewer',
-            position: 60,
-        },
-    ],
+    // Gemeinsamer Hauptpunkt „Lohndruckerei“ (DESIGN 7.44): ein Unterpunkt je Plugin, eigene Hauptpunkte entfallen
+    navigation: [mainMenuEntry({ path: 'ld.proba.index', privilege: 'ld_proba.viewer', icon: 'regular-file-text', color: '#0B6E79' })],
 });
 
 registerWorkspace({
