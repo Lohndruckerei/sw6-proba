@@ -1,4 +1,4 @@
-import{x as k,y as b,v as p,k as i,p as u,z as m,E as f}from"./ld-proba-BvafB91T.js";import{f as v,a as w,g}from"./format-BwsvVuBK.js";import{C as $,S as _,h as y,b as S,c as q,d as x,f as A}from"./status-kwmmBluQ.js";const h={ok:"ok",warning:"warn",error:"err",not_checked:"off"},N={queued:"off",done:null,failed:"err",skipped:"off"},T={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},O={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},F={template:`
+import{x as k,y as b,v as p,k as i,p as u,z as m,E as f}from"./ld-proba-5h84Dw2U.js";import{f as v,a as w,g}from"./format-BwsvVuBK.js";import{C as $,S as _,h as y,b as S,c as q,d as x,f as A}from"./status-Dixh5BoI.js";const h={ok:"ok",warning:"warn",error:"err",not_checked:"off"},N={queued:"off",done:null,failed:"err",skipped:"off"},T={sent:"ok",downloaded:"ok",prepared:"warn",failed:"err",superseded:"off"},O={open:"warn",approved:"ok",rejected:"err",expired:"err",superseded:"off"},F={template:`
 <div class="lp-artwork-file">
     <div class="ldd-header">
         <div class="ldd-header__icon"><mt-icon name="regular-file-text" size="24px" /></div>
@@ -196,6 +196,10 @@ import{x as k,y as b,v as p,k as i,p as u,z as m,E as f}from"./ld-proba-BvafB91T
                         <dd v-if="artwork.target.sides">{{ artwork.target.sides === 2 ? '4/4' : '4/0' }}</dd>
                         <dt v-if="artwork.target.cutType">{{ $tc('ld-proba.file.target.cut') }}</dt>
                         <dd v-if="artwork.target.cutType">{{ known('ld-proba.file.cutType.' + artwork.target.cutType, artwork.target.cutType) }}<span v-if="artwork.cutContourColor"> · {{ $t('ld-proba.file.target.contour', { color: artwork.cutContourColor }) }}</span></dd>
+                    </template>
+                    <template v-if="artwork.checkProfile">
+                        <dt>{{ $tc('ld-proba.file.target.profile') }}</dt>
+                        <dd>{{ $t('ld-proba.file.target.profileValue', { name: artwork.checkProfile.name, bleed: artwork.checkProfile.bleedMm ?? '–', safety: artwork.checkProfile.safetyMm ?? '–' }) }}</dd>
                     </template>
                     <template v-for="option in artwork.lineItem.options || []" :key="option.group">
                         <dt>{{ option.group }}</dt>

@@ -1,4 +1,4 @@
-import{v as t,k as r}from"./ld-proba-BvafB91T.js";const a=["jpg","png"],s={template:`
+import{v as t,k as r}from"./ld-proba-5h84Dw2U.js";const a=["jpg","png"],s={template:`
 <div class="lp-file-preview">
     <mt-loader v-if="loading" />
     <mt-banner v-else-if="error" variant="critical">{{ error }}</mt-banner>

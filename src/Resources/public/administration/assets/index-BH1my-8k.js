@@ -1,4 +1,4 @@
-const e={template:`
+const t={template:`
 <header class="ldd-station-head" :class="lddDesignClass">
     <div class="ldd-station-head__title-row">
         <h1 class="ldd-station-head__title">{{ title }}</h1>
@@ -8,8 +8,11 @@ const e={template:`
             :class="{ 'is--info': countInfo }"
         >{{ count }}</span>
         <slot name="title-extra" />
+        <span v-if="$slots.chips" class="ldd-station-head__chips"><slot name="chips" /></span>
     </div>
     <p v-if="subtitle" class="ldd-station-head__sub">{{ subtitle }}</p>
+    <p v-if="$slots.meta" class="ldd-station-head__meta"><slot name="meta" /></p>
+    <div v-if="$slots.notice" class="ldd-station-head__notice" role="status"><slot name="notice" /></div>
 
     <ldd-station-bar
         v-if="$slots.filters || $slots.search || tools.length"
@@ -28,4 +31,4 @@ const e={template:`
     <ldd-info-card v-if="info" :name="'station-head-' + name" :title="title" start-closed>
         {{ info }}
     </ldd-info-card>
-</header>`,mixins:[Shopware.Mixin.getByName("ldd-design")],emits:["tool","reset-filters"],props:{name:{type:String,required:!0},title:{type:String,required:!0},count:{type:[Number,String],required:!1,default:null},countInfo:{type:Boolean,required:!1,default:!1},subtitle:{type:String,required:!1,default:""},info:{type:String,required:!1,default:""},activeFilters:{type:Number,required:!1,default:0},filterSummary:{type:String,required:!1,default:""},tools:{type:Array,required:!1,default:()=>[]}}};export{e as default};
+</header>`,mixins:[Shopware.Mixin.getByName("ldd-design")],emits:["tool","reset-filters"],props:{name:{type:String,required:!0},title:{type:String,required:!0},count:{type:[Number,String],required:!1,default:null},countInfo:{type:Boolean,required:!1,default:!1},subtitle:{type:String,required:!1,default:""},info:{type:String,required:!1,default:""},activeFilters:{type:Number,required:!1,default:0},filterSummary:{type:String,required:!1,default:""},tools:{type:Array,required:!1,default:()=>[]}}};export{t as default};

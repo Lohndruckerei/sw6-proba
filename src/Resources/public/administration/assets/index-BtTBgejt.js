@@ -1,4 +1,4 @@
-import{f as A}from"./format-BwsvVuBK.js";/* empty css              */import{y as s,G as d,p as i,H as m,x as f,k as n,I as S,J as I,Q as x,K as _,L as w}from"./ld-proba-BvafB91T.js";import{S as N,j as k,g as E,l as v,n as y,a as C,w as T,A as q,r as H,F as L,i as F,k as O}from"./status-kwmmBluQ.js";const b=["upload"],{Criteria:h}=Shopware.Data;function g(){try{return window.localStorage}catch{return null}}const B={template:`
+import{f as A}from"./format-BwsvVuBK.js";/* empty css              */import{y as s,G as d,p as i,H as m,x as f,k as n,I as S,J as I,Q as x,K as _,L as w}from"./ld-proba-5h84Dw2U.js";import{S as N,j as k,g as E,l as v,n as y,a as C,w as T,A as q,r as H,F as L,i as F,k as O}from"./status-Dixh5BoI.js";const b=["upload"],{Criteria:h}=Shopware.Data;function g(){try{return window.localStorage}catch{return null}}const B={template:`
 <ldd-workspace-frame
     class="lp-workspace-page"
     route="${s}"
