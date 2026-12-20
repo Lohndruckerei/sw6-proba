@@ -227,7 +227,7 @@ class QuickCheckService
                     }
                 }
             }
-            $pageList[] = ['page' => $page['page'], 'trimMm' => $trim, 'bleedMm' => $sides, 'effectiveDpi' => null, 'safetyMm' => (float) ($profile['safetyMm'] ?? 3.0)];
+            $pageList[] = ['page' => $page['page'], 'trimMm' => $trim, 'bleedMm' => $sides, 'effectiveDpi' => $page['effectiveDpi'] ?? null, 'safetyMm' => (float) ($profile['safetyMm'] ?? 3.0)];
             if ($width !== null && $height !== null && !self::fits($trim['width'], $trim['height'], $width, $height)) {
                 $wrong[] = $page['page'];
                 $first ??= $trim;
@@ -290,6 +290,17 @@ class QuickCheckService
                 \count($pageList) > 1 ? $short : []);
         }
 
+        // PT-3: Bilder im PDF – kleinste Auflösung im Endformat; eine zu kleine Datei (gleiches Seitenverhältnis) wird
+        // auf das bestellte Format hochgerechnet, denn so würde sie gedruckt (F-3)
+        $dpis = array_filter(array_column($pageList, 'effectiveDpi'), static fn ($d): bool => $d !== null);
+        if ($dpis !== []) {
+            $dpi = (float) min($dpis);
+            if ($wrong !== [] && $first !== null && $width !== null && $height !== null && self::sameRatio($first['width'], $first['height'], $width, $height, self::RATIO_TOLERANCE) && $first['width'] < $width) {
+                $dpi *= $first['width'] / $width;
+            }
+            $results[] = self::resolutionResult($dpi, $width, $height, ['width' => $width ?? $pageList[0]['trimMm']['width'], 'height' => $height ?? $pageList[0]['trimMm']['height']], $profile, $t);
+        }
+
         return $results;
     }
 
@@ -339,26 +350,41 @@ class QuickCheckService
         }
 
         if ($dpi !== null) {
-            $withTarget = $width !== null && $height !== null;
-            $min = (int) $profile['minDpi'];
-            $warn = (int) $profile['warnDpi'];
-            if ($dpi < $min) {
-                $params = ['dpi' => self::n(floor($dpi)), 'min' => $min, 'w' => self::n((float) $width), 'h' => self::n((float) $height)];
-                if ($withTarget) {
-                    $params['mx'] = (int) ceil($trim['width'] / 25.4 * $min);
-                    $params['my'] = (int) ceil($trim['height'] / 25.4 * $min);
-                }
-                $results[] = self::result('image.resolution', CheckResult::WARNING,
-                    $t($withTarget ? 'resolution.too_low' : 'resolution.too_low_file', $params),
-                    $t($withTarget ? 'resolution.too_low.fix' : 'resolution.too_low_file.fix', $params), $dpi, $min, [], true);
-            } elseif ($dpi < $warn) {
-                $results[] = self::result('image.resolution', CheckResult::WARNING, $t('resolution.low', ['dpi' => self::n(floor($dpi))]), $t('resolution.low.fix', ['warn' => $warn]), $dpi, $warn);
-            } else {
-                $results[] = self::result('image.resolution', CheckResult::OK, $t($withTarget ? 'resolution.ok' : 'resolution.ok_file', ['dpi' => self::n(floor($dpi))]), null, $dpi);
-            }
+            $results[] = self::resolutionResult((float) $dpi, $width, $height, $trim, $profile, $t);
         }
 
         return $results;
+    }
+
+    /**
+     * Auflösung im Endformat gegen die Grenzen des Prüfprofils (minDpi: mit Kundenfreigabe, warnDpi: Hinweis).
+     *
+     * @param array{width: float, height: float} $trim
+     * @param array<string, mixed>               $profile
+     *
+     * @return array<string, mixed>
+     */
+    private static function resolutionResult(float $dpi, ?float $width, ?float $height, array $trim, array $profile, callable $t): array
+    {
+        $withTarget = $width !== null && $height !== null;
+        $min = (int) $profile['minDpi'];
+        $warn = (int) $profile['warnDpi'];
+        if ($dpi < $min) {
+            $params = ['dpi' => self::n(floor($dpi)), 'min' => $min, 'w' => self::n((float) $width), 'h' => self::n((float) $height)];
+            if ($withTarget) {
+                $params['mx'] = (int) ceil($trim['width'] / 25.4 * $min);
+                $params['my'] = (int) ceil($trim['height'] / 25.4 * $min);
+            }
+
+            return self::result('image.resolution', CheckResult::WARNING,
+                $t($withTarget ? 'resolution.too_low' : 'resolution.too_low_file', $params),
+                $t($withTarget ? 'resolution.too_low.fix' : 'resolution.too_low_file.fix', $params), $dpi, $min, [], true);
+        }
+        if ($dpi < $warn) {
+            return self::result('image.resolution', CheckResult::WARNING, $t('resolution.low', ['dpi' => self::n(floor($dpi))]), $t('resolution.low.fix', ['warn' => $warn]), $dpi, $warn);
+        }
+
+        return self::result('image.resolution', CheckResult::OK, $t($withTarget ? 'resolution.ok' : 'resolution.ok_file', ['dpi' => self::n(floor($dpi))]), null, $dpi);
     }
 
     /**

@@ -54,6 +54,7 @@ class FileAnalyzer
                 'page' => $page['page'],
                 'trimMm' => $page['trimMm'],
                 'bleedMm' => $page['bleedMm'],
+                'effectiveDpi' => $page['effectiveDpi'] ?? null,
                 'hasTrimBox' => $result['boxes'][$i]['hasTrimBox'],
                 'mediaMm' => $result['boxes'][$i]['mediaMm'],
             ];
