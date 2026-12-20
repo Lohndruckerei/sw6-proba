@@ -64,7 +64,7 @@ test('Kundenkonto: Grundnummer, Teile der aktuellen Datei, Versionen neueste zue
     assert.match(html, /freigegeben am 6\. Dezember 2026 von Ihnen/);
     assert.match(html, /nicht freigegeben/);
     assert.match(html, /abgelöst/);
-    assert.match(html, /href="\/shop\/account\/line-item\/[0-9a-f]+\/approval\/file"/);
+    assert.match(html, /href="\/shop\/store-api\/ld-proba\/account\/line-item\/[0-9a-f]+\/approval\/file"/);
     assert.doesNotMatch(html, /270001 - 1-2|270001 - 1_|_a\b|internalName/, 'p24-1 b: kein interner Name im Shop');
 });
 
