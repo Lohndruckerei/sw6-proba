@@ -5,34 +5,38 @@ declare(strict_types=1);
 namespace Lohndruckerei\Proba\Service\Preflight;
 
 /**
- * Sicherheitsabstand (PRUEFREGELN 3, `safety.margin`, Prüftest PT-4): Ghostscript `txtwrite` liefert zu jeder Seite die
- * Textzeilen mit Rahmen (pt, Ursprung links oben, Grundlinie). Hier wird gerechnet, wie nah Text an die Schnittkante
- * (Endformat) kommt. Nur Text: Bilder und Flächen dürfen bis in den Beschnitt laufen, Texte in Pfaden sieht txtwrite nicht.
- * Rein funktional, damit sie ohne Ghostscript getestet werden kann.
+ * Sicherheitsabstand (PRUEFREGELN 2, `safety.margin`, Prüftest PT-4, Benutzer 20.12.: Warnung mit Bestätigung, in der
+ * Vorschau markiert). Ghostscript `txtwrite` liefert je Seite die Textzeilen mit Rahmen (pt, Ursprung links oben,
+ * Grundlinie). Hier wird gerechnet, wie nah Text an die Schnittkante (Endformat) kommt. Nur Text: Bilder und Flächen
+ * dürfen bis in den Beschnitt laufen, Texte in Pfaden sieht txtwrite nicht. Rein funktional, ohne Ghostscript testbar.
  */
 final class SafetyMargin
 {
     private const PT_TO_MM = 25.4 / 72;
-    /** Schriftgröße → Höhe über der Grundlinie (Versalhöhe etwa 0,72) */
+    /** Höhe über der Grundlinie (Versalhöhe etwa 0,72 der Schriftgröße) und Gesamthöhe der Zeile */
     private const ASCENT = 0.75;
+    private const HEIGHT = 0.95;
+    /** Nur Zeilen, die näher als so viele mm an der Schnittkante liegen, werden festgehalten (Größe der Analyse) */
+    public const KEEP_MM = 15.0;
+    private const MAX_SPANS = 200;
 
     private function __construct()
     {
     }
 
     /**
-     * @param string                          $xml      Ausgabe von `-sDEVICE=txtwrite -dTextFormat=0`
-     * @param list<array<string, mixed>>      $pageList analysis.pageList (trimMm, bleedMm je Seite)
+     * Textzeilen nahe der Schnittkante, nach Abstand aufsteigend.
      *
-     * @return array{minMm: float|null, page: int|null, pages: list<int>} kleinster Abstand zur Schnittkante; pages = Seiten unter safetyMm
+     * @param string                     $xml      Ausgabe von `-sDEVICE=txtwrite -dTextFormat=0`
+     * @param list<array<string, mixed>> $pageList Seiten mit trimMm und bleedMm
+     *
+     * @return list<array{page: int, distanceMm: float, x: float, y: float, width: float, height: float}> Rahmen in mm, Ursprung links oben am Endformat
      */
-    public static function nearest(string $xml, array $pageList, float $safetyMm): array
+    public static function nearSpans(string $xml, array $pageList): array
     {
-        $min = null;
-        $minPage = null;
-        $short = [];
+        $found = [];
         if (preg_match_all('~<page>(.*?)</page>~s', $xml, $pages) === 0) {
-            return ['minMm' => null, 'page' => null, 'pages' => []];
+            return [];
         }
         foreach ($pages[1] as $index => $body) {
             $info = self::info($pageList, $index);
@@ -40,29 +44,22 @@ final class SafetyMargin
                 continue;
             }
             [$width, $height, $bleed] = $info;
-            $pageMin = null;
             foreach ($spans as $s) {
                 $x0 = (float) $s[1] * self::PT_TO_MM;
                 $x1 = (float) $s[3] * self::PT_TO_MM;
-                $y = (float) $s[4] * self::PT_TO_MM; // Grundlinie
+                $baseline = (float) $s[4] * self::PT_TO_MM;
                 $size = (float) $s[5] * self::PT_TO_MM;
-                $top = $y - $size * self::ASCENT;
-                $distance = min($x0 - $bleed['left'], $width - $x1 - $bleed['right'], $top - $bleed['top'], $height - $y - $bleed['bottom']);
-                $pageMin = $pageMin === null ? $distance : min($pageMin, $distance);
-            }
-            if ($pageMin === null) {
-                continue;
-            }
-            if ($pageMin < $safetyMm - 0.2) {
-                $short[] = $index + 1;
-            }
-            if ($min === null || $pageMin < $min) {
-                $min = $pageMin;
-                $minPage = $index + 1;
+                $top = $baseline - $size * self::ASCENT;
+                $distance = min($x0 - $bleed['left'], $width - $x1 - $bleed['right'], $top - $bleed['top'], $height - $baseline - $bleed['bottom']);
+                if ($distance < self::KEEP_MM) {
+                    $found[] = ['page' => $index + 1, 'distanceMm' => round($distance, 1), 'x' => round($x0 - $bleed['left'], 1), 'y' => round($top - $bleed['top'], 1),
+                        'width' => round($x1 - $x0, 1), 'height' => round($size * self::HEIGHT, 1)];
+                }
             }
         }
+        usort($found, static fn (array $a, array $b): int => $a['distanceMm'] <=> $b['distanceMm']);
 
-        return ['minMm' => $min === null ? null : round($min, 1), 'page' => $minPage, 'pages' => $short];
+        return \array_slice($found, 0, self::MAX_SPANS);
     }
 
     /**

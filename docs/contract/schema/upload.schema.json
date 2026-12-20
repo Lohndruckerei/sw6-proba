@@ -423,6 +423,21 @@
             "heightMm": {"type": "number"}
           }
         },
+        "regions": {
+          "type": "array",
+          "description": "ab 0.9.7, nur bei safety.margin: Stellen, die die Vorschau markiert (mm, Ursprung links oben am Endformat), höchstens 20",
+          "items": {
+            "type": "object",
+            "required": ["page", "x", "y", "width", "height"],
+            "properties": {
+              "page": {"type": "integer", "minimum": 1},
+              "x": {"type": "number"},
+              "y": {"type": "number"},
+              "width": {"type": "number"},
+              "height": {"type": "number"}
+            }
+          }
+        },
         "customerApproval": {
           "type": "boolean",
           "default": false,

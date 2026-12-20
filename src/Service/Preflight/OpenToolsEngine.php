@@ -6,7 +6,6 @@ namespace Lohndruckerei\Proba\Service\Preflight;
 
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Service\Preflight\Rule\ColorProfileRule;
-use Lohndruckerei\Proba\Service\Preflight\Rule\SafetyMarginRule;
 use Lohndruckerei\Proba\Service\Preflight\Rule\DeepRuleInterface;
 use Lohndruckerei\Proba\Service\Preflight\Rule\FileReadableRule;
 use Lohndruckerei\Proba\Service\Preflight\Rule\FontsEmbeddedRule;
@@ -55,7 +54,6 @@ class OpenToolsEngine implements PreflightEngineInterface
             new TransparencyRule(),
             new SpotUnexpectedRule(),
             new TotalInkRule(),
-            new SafetyMarginRule(),
         ];
     }
 

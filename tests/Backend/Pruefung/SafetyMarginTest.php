@@ -8,35 +8,33 @@ use Lohndruckerei\Proba\Service\Preflight\SafetyMargin;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Sicherheitsabstand (PT-4): Abstand der Textrahmen aus Ghostscript txtwrite zur Schnittkante.
+ * Sicherheitsabstand (PT-4): Textrahmen aus Ghostscript txtwrite nahe der Schnittkante.
  */
 final class SafetyMarginTest extends TestCase
 {
-    /** 100 × 60 mm Endformat mit 2 mm Beschnitt = 104 × 64 mm (294,8 × 181,4 pt) */
+    /** 100 × 60 mm Endformat mit 2 mm Beschnitt = 104 × 64 mm */
     private const PAGES = [['trimMm' => ['width' => 100, 'height' => 60], 'bleedMm' => ['top' => 2, 'right' => 2, 'bottom' => 2, 'left' => 2]]];
 
-    public function testTextNearTheEdgeIsFound(): void
+    public function testTextNearTheEdgeIsFoundWithItsBox(): void
     {
         // linke Kante 9 pt = 3,2 mm vom Rand der Datei = 1,2 mm vom Endformat
         $xml = '<page><span bbox="9 100 60 100" font="Arial" size="10.0"><char bbox="9 100 20 100" c="T"/></span></page>';
-        $near = SafetyMargin::nearest($xml, self::PAGES, 4.0);
-        self::assertSame(1.2, $near['minMm']);
-        self::assertSame([1], $near['pages']);
-        self::assertSame(1, $near['page']);
+        $spans = SafetyMargin::nearSpans($xml, self::PAGES);
+        self::assertCount(1, $spans);
+        self::assertSame(1, $spans[0]['page']);
+        self::assertSame(1.2, $spans[0]['distanceMm']);
+        self::assertSame(1.2, $spans[0]['x'], 'Rahmen relativ zum Endformat');
     }
 
-    public function testTextInsideIsOk(): void
+    public function testTextInsideTheMarginIsNotKept(): void
     {
-        // 50 pt = 17,6 mm vom linken Rand, Grundlinie bei 90 pt (31,8 mm von oben): innen
-        $xml = '<page><span bbox="50 90 120 90" font="Arial" size="10.0"/></page>';
-        $near = SafetyMargin::nearest($xml, self::PAGES, 4.0);
-        self::assertSame([], $near['pages']);
-        self::assertGreaterThan(10, $near['minMm']);
+        // 50 pt = 17,6 mm vom linken Rand, Grundlinie 90 pt: weit innen, über 15 mm
+        self::assertSame([], SafetyMargin::nearSpans('<page><span bbox="90 90 120 90" font="Arial" size="10.0"/></page>', self::PAGES));
     }
 
     public function testNoTextAndUnknownPages(): void
     {
-        self::assertSame(['minMm' => null, 'page' => null, 'pages' => []], SafetyMargin::nearest('<page></page>', self::PAGES, 4.0));
-        self::assertSame(['minMm' => null, 'page' => null, 'pages' => []], SafetyMargin::nearest('<page><span bbox="1 1 2 1" size="5"/></page>', [], 4.0));
+        self::assertSame([], SafetyMargin::nearSpans('<page></page>', self::PAGES));
+        self::assertSame([], SafetyMargin::nearSpans('<page><span bbox="1 1 2 1" size="5"/></page>', []));
     }
 }

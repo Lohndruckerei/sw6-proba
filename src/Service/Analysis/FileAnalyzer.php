@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Lohndruckerei\Proba\Service\Analysis;
 
 use Lohndruckerei\Proba\Service\Analysis\Pdf\PdfAnalyzer;
+use Lohndruckerei\Proba\Service\Preflight\ProcessRunner;
+use Lohndruckerei\Proba\Service\Preflight\SafetyMargin;
+use Lohndruckerei\Proba\Service\Preflight\ToolLocator;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -19,6 +22,8 @@ class FileAnalyzer
     public function __construct(
         private readonly ImageAnalyzer $images,
         private readonly LoggerInterface $logger,
+        private readonly ?ToolLocator $tools = null,
+        private readonly ?ProcessRunner $runner = null,
     ) {
     }
 
@@ -62,6 +67,7 @@ class FileAnalyzer
 
         return [
             'kind' => 'vector',
+            'textNearEdge' => $this->textNearEdge($path, $pages),
             'pageCount' => $result['pageCount'],
             'pages' => $pages,
             'colorSpace' => $result['colorSpace'],
@@ -69,6 +75,35 @@ class FileAnalyzer
             'contours' => $result['contours'],
             'failed' => $result['pageCount'] === 0,
         ];
+    }
+
+    /**
+     * Textzeilen nahe der Schnittkante für den Sicherheitsabstand (PT-4): Ghostscript txtwrite, nur die ersten Seiten.
+     * Ohne Ghostscript, bei Fehler oder Zeitüberschreitung null (dann wird der Sicherheitsabstand nicht geprüft).
+     *
+     * @param list<array<string, mixed>> $pages
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private function textNearEdge(string $path, array $pages): ?array
+    {
+        if ($this->tools === null || $this->runner === null || $pages === []) {
+            return null;
+        }
+        try {
+            $gs = $this->tools->find(ToolLocator::GHOSTSCRIPT);
+            if ($gs === null) {
+                return null;
+            }
+            $run = $this->runner->run([$gs, '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=txtwrite', '-dTextFormat=0', '-dFirstPage=1', '-dLastPage=8', '-sOutputFile=-', '--', $path], 25);
+            if ($run['timedOut'] || $run['stdout'] === '') {
+                return null;
+            }
+
+            return SafetyMargin::nearSpans($run['stdout'], $pages);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

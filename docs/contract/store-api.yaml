@@ -101,7 +101,7 @@ info:
     nach dem Vergrößern steht im Prüfpunkt `image.resolution`, der bei einer kleineren Datei auf das bestellte Format hochgerechnet wird). Bei PDF
     liefert die Schnellprüfung `image.resolution` (kleinste Bildauflösung im Endformat, Grenzen aus dem Prüfprofil: `minDpi` mit Kundenfreigabe,
     `warnDpi` als Hinweis) und `pageList[].effectiveDpi`; die Standardnamen der Schneidlinie sind CutContour, Cut, Kontur, Konturschnitt, Stanzkontur;
-    `cut.count` meldet eine Schneidfarbe ohne Linie (nur Fläche) als Fehler. Nur ergänzend.
+    `cut.count` meldet eine Schneidfarbe ohne Linie (nur Fläche) als Fehler. Neuer Prüfpunkt `safety.margin` (warning, customerApproval): Text näher als der Sicherheitsabstand des Prüfprofils an der Schnittkante, mit `regions` (mm, Ursprung links oben am Endformat) für die Markierung in der Vorschau; Auflösung warnt nur unter `minDpi` (Standard 72). Nur ergänzend.
     0.9.5 (Entwurf, 2026-12-20, Benutzer, Vorschlag F2): Druckvorlage zum Herunterladen. `POST /ld-proba/template` (Store-API
     `/store-api/ld-proba/template`), Body `{ target }` wie bei der Schnellprüfung (Konfigurator: productId + configuration; auch
     lineItemId, orderLineItemId, linkToken). Antwort: `application/pdf`, Seite = Endformat + 2 × Beschnitt, TrimBox/BleedBox

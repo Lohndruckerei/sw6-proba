@@ -290,6 +290,18 @@ class QuickCheckService
                 \count($pageList) > 1 ? $short : []);
         }
 
+        // PT-4 (Benutzer 20.12.): Text zu nah an der Schnittkante – Warnung mit Bestätigung, die Vorschau markiert die Stellen
+        $safety = (float) ($profile['safetyMm'] ?? 3.0);
+        $near = array_values(array_filter(\is_array($raw['textNearEdge'] ?? null) ? $raw['textNearEdge'] : [], static fn ($s): bool => \is_array($s) && $s['distanceMm'] < $safety - 0.2));
+        if ($near !== [] && ($profile['rules']['safety.margin']['enabled'] ?? true) !== false) {
+            $result = self::result('safety.margin', CheckResult::WARNING,
+                $t('safety.near', ['min' => self::n(max(0.0, (float) $near[0]['distanceMm'])), 'safety' => self::n($safety), 'page' => $near[0]['page']]),
+                $t('safety.near.fix', ['safety' => self::n($safety)]), (float) $near[0]['distanceMm'], $safety,
+                array_values(array_unique(array_column($near, 'page'))), true);
+            $result['regions'] = array_map(static fn (array $s): array => ['page' => $s['page'], 'x' => $s['x'], 'y' => $s['y'], 'width' => $s['width'], 'height' => $s['height']], \array_slice($near, 0, 20));
+            $results[] = $result;
+        }
+
         // PT-3: Bilder im PDF – kleinste Auflösung im Endformat; eine zu kleine Datei (gleiches Seitenverhältnis) wird
         // auf das bestellte Format hochgerechnet, denn so würde sie gedruckt (F-3)
         $dpis = array_filter(array_column($pageList, 'effectiveDpi'), static fn ($d): bool => $d !== null);
