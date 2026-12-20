@@ -42,7 +42,7 @@ import { PROBA_LINK_ARTWORK } from './link.js';
 import { analysisDetail, analysisReply, MENSURA_ANALYSIS_REQUEST, PROBA_ANALYSIS } from './analysis.js';
 import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
 import { renderPdfPage } from './pdf-render.js';
-import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, PROBA_ADOPT_FORMAT, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
+import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, MENSURA_FORMAT_RESULT, PROBA_ADOPT_FORMAT, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset, renderReuse, renderReuseFallback } from './render-delivery.js';
 import { reuseFallbackReminder, reuseOf } from './reuse.js';
@@ -193,6 +193,13 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     /** Konfigurator: auf Mensura hören (Konfiguration geändert, in den Warenkorb gelegt). */
     bindConfigurator() {
         let timer = null;
+        // Antwort auf „Endformat aus Datei übernehmen“: bei Ablehnung des Kunden still, sonst Hinweis, warum nicht übernommen wurde
+        document.addEventListener(MENSURA_FORMAT_RESULT, (e) => {
+            const d = e.detail || {};
+            if (d.productId && d.productId !== this.options.productId) return;
+            if (d.adopted || !d.reason || d.reason === 'declined') return;
+            this.notice(this.t(`check.format.not.${['fixedFormat', 'outOfRange'].includes(d.reason) ? d.reason : 'invalid'}`));
+        });
         document.addEventListener(MENSURA_CHANGE, (e) => {
             const d = e.detail || {};
             if (d.productId && d.productId !== this.options.productId) return;

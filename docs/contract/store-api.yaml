@@ -94,7 +94,7 @@ info:
     Beschnitt (0,1 mm; fehlt bei uneinheitlichem Format der Seiten). Der Upload-Block bietet zwei Knöpfe: „Endformat aus Datei
     übernehmen“ → DOM-Ereignis `ldProba:adoptFormat` detail {productId, uploadId, widthMm, heightMm} an Mensura (Konfigurator
     zeigt den neuen Preis vor der Übernahme, setzt Breite × Höhe, feuert `ldMensura:configurationChange`; Proba prüft danach neu;
-    optional Antwort `ldMensura:formatAdoptResult` {uploadId, adopted}); „Angegebenes Format beibehalten“ → Datei gilt als
+    Antwort von Mensura `ldMensura:formatAdoptResult` detail {productId, uploadId, adopted, reason?, widthMm?, heightMm?}, reason = declined | fixedFormat | outOfRange | invalid; Mensura rundet auf ganze mm, `suggestion` bleibt auf 0,1 mm; ohne Format-Änderung im Warenkorb nur „beibehalten“; die Mensura-Seite steht in sw6-mensura docs/INTEGRATION.md §8); „Angegebenes Format beibehalten“ → Datei gilt als
     „Format falsch“, Hinweis „andere Datei hochladen“ (nur Anzeige, kein neuer Serverzustand). Nur ergänzend, keine neuen Fehlercodes.
     0.9.2 (Nachtrag, 2026-12-09, Benutzer: Freigabe a, Partnerportal Stufe 4c): Kollegen im Firmenkonto. Bestellungen und
     Positionen sind für den Besteller zugänglich. Ist das Partnerportal aktiv und liefert es für den angemeldeten Kunden

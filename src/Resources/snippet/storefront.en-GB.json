@@ -94,7 +94,12 @@
                     "adopt": "Use the final size from the file (%w% × %h% mm)",
                     "keep": "Keep the selected format",
                     "wrongTitle": "Wrong format.",
-                    "wrongText": "Please upload another file in the selected format (final size plus bleed) or remove this file."
+                    "wrongText": "Please upload another file in the selected format (final size plus bleed) or remove this file.",
+                    "not": {
+                        "fixedFormat": "The format cannot be freely chosen for this product. Please upload a file in the selected format.",
+                        "outOfRange": "The file format is outside the possible sizes of this product. Please upload another file.",
+                        "invalid": "The new format could not be adopted. Please upload a file in the selected format."
+                    }
                 },
                 "holes": {
                     "title": "Holes per design",
