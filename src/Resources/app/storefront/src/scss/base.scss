@@ -220,13 +220,16 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-preview__bleed { fill: var(--bs-danger); fill-opacity: .18; }
 .lp-preview__trim { stroke: var(--bs-body-color); }
 .lp-preview__safety { stroke: var(--bs-primary); }
+.lp-preview__cut { stroke: #d6008f; stroke-linejoin: round; }
 .lp-preview__legend { list-style: none; margin: 0; padding: 0; display: grid; gap: .125rem; font-size: .8125rem; }
 .lp-preview__legend li { display: flex; align-items: center; gap: .5rem; }
 .lp-preview__key { display: inline-block; width: 1.5rem; height: .75rem; flex: none; }
 .lp-preview__key--trim { border: 2px solid var(--bs-body-color); }
 .lp-preview__key--bleed { background: var(--bs-danger); opacity: .35; }
 .lp-preview__key--safety { border: 2px dashed var(--bs-primary); }
+.lp-preview__key--cut { border-top: 3px solid #d6008f; height: 0; }
 .lp-preview__note { margin: 0; font-size: .8125rem; color: var(--bs-secondary-color); }
+.lp-preview__note--warn { color: var(--bs-danger-text-emphasis); font-weight: 600; }
 
 /* Aufteilung und Frage zu den Seiten (F7) */
 .lp-pages { margin: .75rem 0 0; padding: .625rem .75rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); min-width: 0; }

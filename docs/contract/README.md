@@ -21,6 +21,8 @@ Druckdaten im Kundenkonto (U8, U9, Stufe 6), siehe Abschnitt „Kundenkonto“ u
 
 **Entwurf 2026-12-20: Store-API 0.9.4** (Benutzer, Testtag) – `suggestion` am Prüfpunkt `format.size` und DOM-Ereignis `ldProba:adoptFormat` (Endformat aus Datei übernehmen), siehe store-api.yaml 0.9.4; wartet auf Zustimmung Mensura und Freigabe.
 
+**Entwurf 2026-12-20: Store-API 0.9.6** (Benutzer „Ja, vor dem Test“, F1) – Upload-Antwort `cutLines`: Linien der Schneidlinienfarbe für die Vorschau (mm, Ursprung links oben am Endformat), siehe store-api.yaml 0.9.6; wartet auf Freigabe.
+
 **Entwurf 2026-12-20: Store-API 0.9.5** (Benutzer, Vorschlag F2) – `POST /ld-proba/template` liefert die Druckvorlage als PDF (Endformat, Beschnitt, Sicherheitsrand, CutContour bei Kontur), siehe store-api.yaml 0.9.5; wartet auf Freigabe.
 
 **Nachtrag 2026-12-08: Store-API 0.9.1** (p32-1 a) – Fehlerliste um `PROBA__ARTWORK_NOT_REQUIRED` ergänzt (422 beim

@@ -120,7 +120,7 @@ function renderProgress(entry, ctx) {
 
 /** Vorschau unter einer fertigen Datei, im Warenkorb eingeklappt (ctx.previewOpen im Konfigurator/auf der Link-Seite). */
 function renderPreviewToggle(entry, ctx) {
-    const html = renderPreview(entry.upload, ctx);
+    const html = renderPreview(entry.upload, { ...ctx, contour: entry.contour });
     if (!html) return '';
     return `<details class="lp-preview-toggle"${ctx.previewOpen ? ' open' : ''}><summary>${esc(ctx.t('preview.show'))}</summary>${html}</details>`;
 }

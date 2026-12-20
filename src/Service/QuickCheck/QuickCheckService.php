@@ -152,6 +152,7 @@ class QuickCheckService
         // Konturen zählen (Bohrungen, Schneidlinie; Vertrag 0.8): nur PDF, sonst contours null
         $contours = ContourCheck::evaluate($raw, $target, $profile, $view['cutContour']['selected'] ?? null, $t);
         $view['contours'] = $contours['contours'];
+        $view['cutLines'] = $contours['cutLines'];
         $results = array_merge($results, $contours['results']);
 
         $pageCount = $kind === 'raster' ? 1 : (int) ($raw['pageCount'] ?? 0);

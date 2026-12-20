@@ -11,6 +11,9 @@ namespace Lohndruckerei\Proba\Service\Analysis\Pdf;
  */
 final class PdfAnalyzer
 {
+    /** Linien der Schneidlinie für die Vorschau nur von den ersten Seiten */
+    private const LINE_PAGES = 8;
+
     private const PT_TO_MM = 25.4 / 72;
     private const MAX_CONTENT = 33554432; // 32 MiB Inhalt je Seite
 
@@ -70,7 +73,12 @@ final class PdfAnalyzer
             $this->contents($page['Contents'] ?? null, $resources);
 
             if ($this->cyan || $this->pageHasSpot()) {
+                $scanner->keepLines($this->page <= self::LINE_PAGES);
                 $colors = $scanner->page($page, $resources);
+                $frame = $this->trimFrame($page);
+                foreach ($colors as $i => $color) {
+                    $colors[$i]['lines'] = self::linesMm($color['lines'], $frame);
+                }
                 if ($colors !== []) {
                     $contours[] = ['page' => $this->page, 'colors' => $colors];
                 }
@@ -121,6 +129,60 @@ final class PdfAnalyzer
         }
 
         return isset($spaces['gray']) ? 'gray' : 'unknown';
+    }
+
+    /**
+     * Rahmen der Seite für die Linien der Vorschau: Ursprung (links oben des Endformats nach der Drehung) und Drehung.
+     *
+     * @param array<string, mixed> $page
+     *
+     * @return array{trim: array{0: float, 1: float, 2: float, 3: float}, rotate: int}
+     */
+    private function trimFrame(array $page): array
+    {
+        $media = $this->rect($page['MediaBox'] ?? null) ?? [0.0, 0.0, 595.276, 841.89];
+        $crop = $this->intersect($this->rect($page['CropBox'] ?? null), $media) ?? $media;
+        $trim = $this->intersect($this->rect($page['TrimBox'] ?? null), $crop) ?? $crop;
+        $rotate = ((int) ($this->doc->resolve($page['Rotate'] ?? 0) ?? 0) % 360 + 360) % 360;
+
+        return ['trim' => $trim, 'rotate' => $rotate];
+    }
+
+    /**
+     * Linien in mm, Ursprung links oben am Endformat (negativ = im Beschnitt), y nach unten, mit der Drehung der Seite.
+     * Stützpunkte näher als 0,15 mm am Vorgänger entfallen (Größe), Werte auf 0,1 mm.
+     *
+     * @param list<array{closed: bool, points: list<array{0: float, 1: float}>}> $lines Benutzerraum in pt
+     * @param array{trim: array{0: float, 1: float, 2: float, 3: float}, rotate: int}  $frame
+     *
+     * @return list<array{closed: bool, points: list<array{0: float, 1: float}>}>
+     */
+    private static function linesMm(array $lines, array $frame): array
+    {
+        [$x0, $y0, $x1, $y1] = $frame['trim'];
+        $out = [];
+        foreach ($lines as $line) {
+            $points = [];
+            $last = null;
+            foreach ($line['points'] as [$x, $y]) {
+                [$u, $v] = match ($frame['rotate']) {
+                    90 => [$y - $y0, $x - $x0],
+                    180 => [$x1 - $x, $y - $y0],
+                    270 => [$y1 - $y, $x1 - $x],
+                    default => [$x - $x0, $y1 - $y],
+                };
+                $p = [round($u * 25.4 / 72, 1), round($v * 25.4 / 72, 1)];
+                if ($last === null || abs($p[0] - $last[0]) + abs($p[1] - $last[1]) >= 0.15) {
+                    $points[] = $p;
+                    $last = $p;
+                }
+            }
+            if (\count($points) >= 2) {
+                $out[] = ['closed' => $line['closed'], 'points' => $points];
+            }
+        }
+
+        return $out;
     }
 
     /**

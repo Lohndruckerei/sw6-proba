@@ -117,3 +117,28 @@ test('Nachfrage ldMensura:previewRequest: letzter Stand, fremdes Produkt ignorie
     assert.deepEqual(P.previewReply({}, { productId: 'p1', last }), last, 'ohne productId: antworten');
     assert.deepEqual(P.previewReply({ productId: 'p1' }, { productId: 'p1' }), { uploadId: null, productId: 'p1', lineItemId: null });
 });
+
+test('Konturschnitt: Schneidlinie aus der Datei als Overlay, Endformat ohne „hier wird geschnitten“ (Vertrag 0.9.6)', () => {
+    const base = { ...fx.uploads.pdfOk, id: 'c1', cutContour: { status: 'found', selected: 'CutContour', candidates: ['CutContour'] } };
+    const upload = { ...base, cutLines: { truncated: false, colors: { CutContour: [
+        { page: 1, closed: true, points: [[10, 10], [60, 10], [60, 40]] },
+        { page: 2, closed: false, points: [[0, 0], [5, 5]] },
+    ] } } };
+    const html = P.renderPreview(upload, ctx);
+    assert.match(html, /class="lp-preview__cut" d="M15 15L65 15L65 45Z"/, 'Seite 1, Ursprung am Endformat (Beschnitt 5 mm)');
+    assert.doesNotMatch(html, /d="M5 5L/, 'Seite 2 bleibt weg');
+    assert.match(html, /Schneidlinie aus Ihrer Datei \(Sonderfarbe „CutContour“\)/);
+    assert.doesNotMatch(html, /hier wird geschnitten\)/, 'Endformat ist bei Kontur nicht die Schneidlinie');
+    // ohne Linien, aber erkannt: der feste Hinweis
+    assert.match(P.renderPreview({ ...base }, ctx), /wird aus Ihrer Datei \(Sonderfarbe CutContour\) gelesen und bei der Prüfung kontrolliert/);
+    // Linie fehlt ganz: klarer Hinweis passend zur Prüfung
+    const missing = P.renderPreview({ ...fx.uploads.pdfOk, id: 'c2', cutContour: { status: 'missing', selected: null, candidates: [] } }, ctx);
+    assert.match(missing, /data-lp-preview-cut[^>]*>In Ihrer Datei haben wir keine Schneidlinie gefunden/);
+    // mehrere Farben: gewählte zählt, sonst Hinweis zur Wahl
+    const two = { ...fx.uploads.pdfOk, id: 'c3', cutContour: { status: 'choose', selected: null, candidates: ['A', 'B'] },
+        cutLines: { colors: { A: [{ page: 1, closed: false, points: [[0, 0], [9, 9]] }], B: [{ page: 1, closed: false, points: [[1, 1], [8, 8]] }] } } };
+    assert.match(P.renderPreview(two, ctx), /bitte wählen|Bitte wählen Sie unten die Schneidlinie/i);
+    assert.match(P.renderPreview(two, { ...ctx, contour: 'B' }), /d="M6 6L13 13"/);
+    // ohne Konturschnitt keine Schneidlinie, Legende wie bisher
+    assert.match(P.renderPreview(fx.uploads.pdfOk, ctx), /hier wird geschnitten/);
+});

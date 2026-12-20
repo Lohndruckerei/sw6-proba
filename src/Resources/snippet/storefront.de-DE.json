@@ -205,7 +205,12 @@
                 "safety": "Sicherheitsabstand %mm% mm – wichtige Inhalte bitte innerhalb",
                 "none": "Für dieses Format zeigen wir keine Vorschau, nur die Maße.",
                 "pdfLoading": "Die Vorschau der PDF wird erstellt …",
-                "pdfError": "Die Vorschau der PDF konnte nicht erstellt werden; hier sehen Sie die Maße."
+                "pdfError": "Die Vorschau der PDF konnte nicht erstellt werden; hier sehen Sie die Maße.",
+                "trimContour": "Endformat %size%",
+                "cut": "Schneidlinie aus Ihrer Datei (Sonderfarbe „%name%“) – hier wird geschnitten",
+                "cutRead": "Schneidlinie: wird aus Ihrer Datei (Sonderfarbe CutContour) gelesen und bei der Prüfung kontrolliert",
+                "cutMissing": "In Ihrer Datei haben wir keine Schneidlinie gefunden (Sonderfarbe „CutContour“). Ohne sie kann nicht in Kontur geschnitten werden – bitte laden Sie eine Datei mit Schneidlinie hoch.",
+                "cutChoose": "Bitte wählen Sie unten die Schneidlinie, dann sehen Sie sie hier in der Vorschau."
             },
             "pages": {
                 "title": "Aufteilung auf die Stückzahl",

@@ -36,6 +36,8 @@ final class ContourScanner
     private const MAX_PIECES = 4000; // offene Stücke je Farbe und Seite
     private const MAX_SIZES = 500; // Maße je Farbe und Seite
     private const DELIMITERS = " \t\r\n\f\0()<>[]{}/%";
+    private const MAX_LINE_POINTS = 20000; // Stützpunkte der Linien je Farbe und Seite (Vorschau, nicht für die Zählung)
+    private const CURVE_STEPS = 8;
     private const CHUNK = 1048576; // Regex-Vorlauf in Stücken von 1 MiB (Speicher)
 
     /** Operatoren, die Zustand oder Farbe ändern, Formen aufrufen oder malen */
@@ -48,6 +50,7 @@ final class ContourScanner
     private int $formCalls = 0;
     private bool $truncated = false;
     private bool $cyanOff = false;
+    private bool $keepLines = true;
     private float $started;
 
     /** @var array{0: float, 1: float, 2: float, 3: float, 4: float, 5: float} */
@@ -62,8 +65,11 @@ final class ContourScanner
     /** @var list<array<string, mixed>> */
     private array $stack = [];
 
-    /** @var list<array{start: array{0: float, 1: float}, end: array{0: float, 1: float}, box: array{0: float, 1: float, 2: float, 3: float}, closed: bool, segments: int}> */
+    /** @var list<array{start: array{0: float, 1: float}, end: array{0: float, 1: float}, box: array{0: float, 1: float, 2: float, 3: float}, closed: bool, segments: int, pts: list<array{0: float, 1: float}>|null}> */
     private array $path = [];
+
+    /** @var array<string, array{points: int, lines: list<array{closed: bool, points: list<array{0: float, 1: float}>}>}> */
+    private array $lines = [];
 
     /** @var array<string, array{closed: int, sizes: list<array{0: float, 1: float}>, pieces: list<array{start: array{0: float, 1: float}, end: array{0: float, 1: float}, box: array{0: float, 1: float, 2: float, 3: float}}>, open: int, filled: int}> */
     private array $result = [];
@@ -71,6 +77,12 @@ final class ContourScanner
     public function __construct(private readonly PdfDocument $doc)
     {
         $this->started = microtime(true);
+    }
+
+    /** Stützpunkte der Linien für die Vorschau sammeln (nur die ersten Seiten, Größe der Analyse). */
+    public function keepLines(bool $keep): void
+    {
+        $this->keepLines = $keep;
     }
 
     public function truncated(): bool
@@ -82,11 +94,12 @@ final class ContourScanner
      * @param array<string, mixed> $page      Seite aus PdfDocument::pages()
      * @param array<string, mixed> $resources Ressourcen der Seite
      *
-     * @return list<array{color: string, closed: int, open: int, filled: int, sizes: list<array{0: float, 1: float}>}>
+     * @return list<array{color: string, closed: int, open: int, filled: int, sizes: list<array{0: float, 1: float}>, lines: list<array{closed: bool, points: list<array{0: float, 1: float}>}>}> `lines`: Stützpunkte der gezogenen Pfade in pt (Benutzerraum der Seite), nur Volltonfarben
      */
     public function page(array $page, array $resources): array
     {
         $this->result = [];
+        $this->lines = [];
         $this->reset();
         $contents = $page['Contents'] ?? null;
         $refs = $contents instanceof PdfRef ? [$contents] : (\is_array($this->doc->resolve($contents)) ? $this->doc->resolve($contents) : []);
@@ -117,6 +130,7 @@ final class ContourScanner
                 'open' => $entry['open'] + $open,
                 'filled' => $entry['filled'],
                 'sizes' => $sizes,
+                'lines' => $this->lines[$color]['lines'] ?? [],
             ];
         }
 
@@ -473,7 +487,7 @@ final class ContourScanner
                 $pt = self::numbers($o, 2);
                 if ($pt !== null) {
                     $xy = $this->apply($pt[0], $pt[1]);
-                    $this->path[] = ['start' => $xy, 'end' => $xy, 'box' => [$xy[0], $xy[1], $xy[0], $xy[1]], 'closed' => false, 'segments' => 0];
+                    $this->path[] = ['start' => $xy, 'end' => $xy, 'box' => [$xy[0], $xy[1], $xy[0], $xy[1]], 'closed' => false, 'segments' => 0, 'pts' => $this->collecting() ? [$xy] : null];
                 }
                 break;
             case 'l':
@@ -498,7 +512,7 @@ final class ContourScanner
                 $r = self::numbers($o, 4);
                 if ($r !== null) {
                     $a = $this->apply($r[0], $r[1]);
-                    $this->path[] = ['start' => $a, 'end' => $a, 'box' => [$a[0], $a[1], $a[0], $a[1]], 'closed' => false, 'segments' => 0];
+                    $this->path[] = ['start' => $a, 'end' => $a, 'box' => [$a[0], $a[1], $a[0], $a[1]], 'closed' => false, 'segments' => 0, 'pts' => $this->collecting() ? [$a] : null];
                     $this->lineTo($this->apply($r[0] + $r[2], $r[1]));
                     $this->lineTo($this->apply($r[0] + $r[2], $r[1] + $r[3]));
                     $this->lineTo($this->apply($r[0], $r[1] + $r[3]));
@@ -518,6 +532,9 @@ final class ContourScanner
         $last = \count($this->path) - 1;
         $this->path[$last]['end'] = $xy;
         $this->path[$last]['segments']++;
+        if ($this->path[$last]['pts'] !== null && \count($this->path[$last]['pts']) < self::MAX_LINE_POINTS) {
+            $this->path[$last]['pts'][] = $xy;
+        }
         $box = &$this->path[$last]['box'];
         $box = [min($box[0], $xy[0]), min($box[1], $xy[1]), max($box[2], $xy[0]), max($box[3], $xy[1])];
     }
@@ -556,6 +573,17 @@ final class ContourScanner
             }
         }
         unset($box);
+        if ($this->path[$last]['pts'] !== null) {
+            // Kurve für die Vorschau in kurze Strecken zerlegen
+            for ($i = 1; $i < self::CURVE_STEPS; ++$i) {
+                $t = $i / self::CURVE_STEPS;
+                $u = 1 - $t;
+                $this->path[$last]['pts'][] = [
+                    $u * $u * $u * $p0[0] + 3 * $u * $u * $t * $p1[0] + 3 * $u * $t * $t * $p2[0] + $t * $t * $t * $p3[0],
+                    $u * $u * $u * $p0[1] + 3 * $u * $u * $t * $p1[1] + 3 * $u * $t * $t * $p2[1] + $t * $t * $t * $p3[1],
+                ];
+            }
+        }
         $this->lineTo($p3);
     }
 
@@ -599,6 +627,7 @@ final class ContourScanner
                 if ($box[2] - $box[0] < self::JOIN_TOLERANCE && $box[3] - $box[1] < self::JOIN_TOLERANCE) {
                     continue; // Punkt, keine Kontur
                 }
+                $this->keepLine($key, $sub);
                 $entry = &$this->entry($key);
                 if ($sub['closed'] || self::near($sub['start'], $sub['end'])) {
                     ++$entry['closed'];
@@ -614,6 +643,37 @@ final class ContourScanner
             }
         }
         $this->path = [];
+    }
+
+    /** Sammelt die Stützpunkte nur für Pfade in einer Volltonfarbe (nicht Cyan): sie brauchen nur Schnitt- und Bohrlinien. */
+    private function collecting(): bool
+    {
+        $key = $this->stroke['key'];
+
+        return $this->keepLines && $key !== null && $key !== self::CYAN && $this->lineBudget() > 0;
+    }
+
+    private function lineBudget(): int
+    {
+        $used = 0;
+        foreach ($this->lines as $entry) {
+            $used += $entry['points'];
+        }
+
+        return self::MAX_LINE_POINTS - $used;
+    }
+
+    /**
+     * @param array{pts: list<array{0: float, 1: float}>|null, closed: bool} $sub
+     */
+    private function keepLine(string $key, array $sub): void
+    {
+        if ($key === self::CYAN || $sub['pts'] === null || \count($sub['pts']) < 2) {
+            return;
+        }
+        $this->lines[$key] ??= ['points' => 0, 'lines' => []];
+        $this->lines[$key]['points'] += \count($sub['pts']);
+        $this->lines[$key]['lines'][] = ['closed' => $sub['closed'], 'points' => $sub['pts']];
     }
 
     private function filled(?string $key): void

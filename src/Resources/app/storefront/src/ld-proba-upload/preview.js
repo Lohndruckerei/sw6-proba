@@ -75,11 +75,27 @@ export function boxes(info, safetyMm = DEFAULT_SAFETY_MM) {
     return { media: { x: 0, y: 0, width: m.width, height: m.height }, trim, safety, hasBleed: b.top + b.right + b.bottom + b.left > 0 };
 }
 
+/**
+ * Linien der Schneidlinie auf einer Seite (upload.cutLines, Vertrag 0.9.6) mit dem Namen der Farbe.
+ * Farbe: die gewählte (`chosen`, nur wenn es eine der Linienfarben ist), sonst cutContour.selected, sonst die einzige.
+ * Ohne Treffer { name: null, lines: [] }.
+ */
+export function cutLinesOf(upload, page = 1, chosen = null) {
+    const colors = upload?.cutLines?.colors;
+    if (!colors || typeof colors !== 'object') return { name: null, lines: [] };
+    const names = Object.keys(colors);
+    const name = [chosen, upload?.cutContour?.selected].find((c) => c && names.includes(c))
+        || (names.length === 1 && upload?.cutContour?.status !== 'choose' ? names[0] : null);
+    const lines = name ? (colors[name] || []).filter((l) => (l.page || 1) === page && Array.isArray(l.points) && l.points.length > 1) : [];
+
+    return { name, lines };
+}
+
 const n = (v) => Math.round(v * 100) / 100;
 const fmt = (v, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v);
 
 /** Vorschau als HTML: Bild bzw. Platzhalter, SVG-Linien darüber, Legende (Linienart + Text, nie nur Farbe). */
-export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '', safetyMm = DEFAULT_SAFETY_MM, page = 1 } = {}) {
+export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '', safetyMm = DEFAULT_SAFETY_MM, page = 1, contour = null } = {}) {
     const info = pageInfo(upload, page);
     if (!info) return '';
     // Wert der Seite (Prüfprofil, Vertrag 0.4) vor dem Standard
@@ -102,8 +118,22 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
         ? `<path class="lp-preview__bleed" fill-rule="evenodd" d="M0 0H${n(W)}V${n(H)}H0Z M${n(bx.trim.x)} ${n(bx.trim.y)}h${n(bx.trim.width)}v${n(bx.trim.height)}h-${n(bx.trim.width)}Z"/>` : '';
     const safety = bx.safety
         ? `<rect class="lp-preview__safety" x="${n(bx.safety.x)}" y="${n(bx.safety.y)}" width="${n(bx.safety.width)}" height="${n(bx.safety.height)}" fill="none" stroke-width="${stroke}" stroke-dasharray="${n(stroke * 2)} ${n(stroke * 2)}"/>` : '';
+    // Konturschnitt (cutContour vorhanden): das Endformat ist nicht die Schneidlinie, die steht in der Datei
+    const contourCut = !!upload.cutContour;
+    const cut = contourCut ? cutLinesOf(upload, info.page, contour) : { name: null, lines: [] };
+    const cutPath = cut.lines.map((l) => `M${l.points.map(([x, y]) => `${n(bx.trim.x + x)} ${n(bx.trim.y + y)}`).join('L')}${l.closed ? 'Z' : ''}`).join('');
+    const cutSvg = cutPath ? `<path class="lp-preview__cut" d="${cutPath}" fill="none" stroke-width="${stroke}"/>` : '';
+    let cutLegend = '';
+    let cutNote = '';
+    if (contourCut) {
+        if (cutPath) cutLegend = `<li><span class="lp-preview__key lp-preview__key--cut" aria-hidden="true"></span>${esc(t('preview.cut', { name: cut.name }))}</li>`;
+        else if (upload.cutContour.status === 'missing') cutNote = `<p class="lp-preview__note lp-preview__note--warn" data-lp-preview-cut>${esc(t('preview.cutMissing'))}</p>`;
+        else if (upload.cutContour.status === 'choose' && !cut.name) cutNote = `<p class="lp-preview__note" data-lp-preview-cut>${esc(t('preview.cutChoose'))}</p>`;
+        else cutLegend = `<li><span class="lp-preview__key lp-preview__key--cut" aria-hidden="true"></span>${esc(t('preview.cutRead'))}</li>`;
+    }
     const legend = [
-        `<li><span class="lp-preview__key lp-preview__key--trim" aria-hidden="true"></span>${esc(t('preview.trim', { size }))}</li>`,
+        `<li><span class="lp-preview__key lp-preview__key--trim" aria-hidden="true"></span>${esc(t(contourCut ? 'preview.trimContour' : 'preview.trim', { size }))}</li>`,
+        cutLegend,
         bx.hasBleed ? `<li><span class="lp-preview__key lp-preview__key--bleed" aria-hidden="true"></span>${esc(t('preview.bleed'))}</li>` : '',
         bx.safety ? `<li><span class="lp-preview__key lp-preview__key--safety" aria-hidden="true"></span>${esc(t('preview.safety', { mm: fmt(safetyMm, locale) }))}</li>` : '',
     ].join('');
@@ -113,9 +143,9 @@ export function renderPreview(upload, { t, locale = 'de-DE', storefrontUrl = '',
             <svg class="lp-preview__svg" viewBox="0 0 ${n(W)} ${n(H)}" role="img" aria-label="${esc(alt)}" preserveAspectRatio="xMidYMid meet">
                 ${image}${bleedMask}
                 <rect class="lp-preview__trim" x="${n(bx.trim.x)}" y="${n(bx.trim.y)}" width="${n(bx.trim.width)}" height="${n(bx.trim.height)}" fill="none" stroke-width="${stroke}"/>
-                ${safety}
+                ${safety}${cutSvg}
             </svg>
-            <figcaption><ul class="lp-preview__legend">${legend}</ul>${note}</figcaption>
+            <figcaption><ul class="lp-preview__legend">${legend}</ul>${cutNote}${note}</figcaption>
         </figure>`;
 }
 

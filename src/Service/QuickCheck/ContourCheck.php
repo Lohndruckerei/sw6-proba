@@ -47,7 +47,7 @@ final class ContourCheck
      * @param string|null               $cutColor gewählte Schneidlinie (cutContourColor bzw. erkannte Farbe)
      * @param callable(string, array<string, mixed>=): string $t Texte
      *
-     * @return array{contours: array{hole: array<string, mixed>|null, cut: array<string, mixed>|null}|null, results: list<array<string, mixed>>}
+     * @return array{contours: array{hole: array<string, mixed>|null, cut: array<string, mixed>|null}|null, cutLines: array<string, mixed>|null, results: list<array<string, mixed>>}
      */
     public static function evaluate(array $raw, ?array $target, array $profile, ?string $cutColor, callable $t): array
     {
@@ -62,7 +62,7 @@ final class ContourCheck
                     $t($readable ? 'hole.contour.too_complex' : 'hole.contour.no_pdf'), $t('hole.contour.count.fix'));
             }
 
-            return ['contours' => null, 'results' => array_values(array_filter($results))];
+            return ['contours' => null, 'cutLines' => null, 'results' => array_values(array_filter($results))];
         }
 
         $byPage = self::byPage($raw['contours']['pages'] ?? []);
@@ -143,7 +143,41 @@ final class ContourCheck
                 : $t('cut.count.open', ['closed' => $cut['closed'], 'open' => $cut['open'], 'name' => $cutColor]), null, $cut['count']);
         }
 
-        return ['contours' => ['hole' => $hole, 'cut' => $cut], 'results' => array_values(array_filter($results))];
+        return ['contours' => ['hole' => $hole, 'cut' => $cut], 'cutLines' => self::cutLines($raw, $profile, $cutColor), 'results' => array_values(array_filter($results))];
+    }
+
+    /**
+     * Linien der Schneidlinie für die Vorschau (Vertrag 0.9.6): je Volltonfarbe, die als Schneidlinie in Frage kommt
+     * (gewählte bzw. erkannte Farbe zuerst, dazu bis zu vier Volltonfarben ohne Bohrfarbe), die Linien in mm, Ursprung links oben
+     * am Endformat. Nur Anzeige, nie für Zählung oder Preis. null ohne Linien.
+     *
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $profile
+     *
+     * @return array{truncated: bool, colors: array<string, list<array{page: int, closed: bool, points: list<array{0: float, 1: float}>}>>}|null
+     */
+    private static function cutLines(array $raw, array $profile, ?string $cutColor): ?array
+    {
+        if (($raw['kind'] ?? null) !== 'vector' || !\is_array($raw['contours']['pages'] ?? null)) {
+            return null;
+        }
+        $spots = array_values(array_filter(array_column($raw['spotColors'] ?? [], 'name'), static fn ($n): bool => \is_string($n) && !self::isHoleName($n, $profile)));
+        $cutColor ??= self::cutColor($raw, $profile);
+        // die Schneidlinie zuerst; die Vorschau wählt je nach gewählter Farbe (cutContour.selected)
+        $wanted = \array_slice(array_values(array_unique(array_merge($cutColor !== null ? [$cutColor] : [], $spots))), 0, 4);
+        $colors = [];
+        foreach ($raw['contours']['pages'] as $page) {
+            foreach ((array) ($page['colors'] ?? []) as $entry) {
+                if (!\is_array($entry) || !\in_array($entry['color'] ?? null, $wanted, true)) {
+                    continue;
+                }
+                foreach ((array) ($entry['lines'] ?? []) as $line) {
+                    $colors[(string) $entry['color']][] = ['page' => (int) ($page['page'] ?? 1), 'closed' => (bool) ($line['closed'] ?? false), 'points' => $line['points']];
+                }
+            }
+        }
+
+        return $colors === [] ? null : ['truncated' => (bool) ($raw['contours']['truncated'] ?? false), 'colors' => $colors];
     }
 
     /**

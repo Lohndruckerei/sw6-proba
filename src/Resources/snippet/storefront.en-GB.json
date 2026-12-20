@@ -205,7 +205,12 @@
                 "safety": "Safety margin %mm% mm – keep important content inside",
                 "none": "We show no preview for this format, only the dimensions.",
                 "pdfLoading": "Creating the PDF preview …",
-                "pdfError": "The PDF preview could not be created; here you see the dimensions."
+                "pdfError": "The PDF preview could not be created; here you see the dimensions.",
+                "trimContour": "Final size %size%",
+                "cut": "Cut line from your file (spot colour “%name%”) – cut here",
+                "cutRead": "Cut line: read from your file (spot colour CutContour) and checked during the file check",
+                "cutMissing": "We found no cut line in your file (spot colour “CutContour”). Without it we cannot cut along the contour – please upload a file with a cut line.",
+                "cutChoose": "Please choose the cut line below, then you will see it here in the preview."
             },
             "pages": {
                 "title": "Splitting the quantity",

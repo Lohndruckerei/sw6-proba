@@ -182,6 +182,55 @@
         }
       }
     },
+    "cutLines": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "ab 0.9.6, nur Anzeige (Vorschau): Linien der Volltonfarben, die als Schneidlinie in Frage kommen (gewählte bzw. erkannte Farbe zuerst, höchstens vier, ohne Bohrfarbe), nur von den ersten acht Seiten. Koordinaten in mm, Ursprung links oben am Endformat, y nach unten, negativ = im Beschnitt; die Seitendrehung ist schon berücksichtigt. Nie für Zählung oder Preis; null bei Bildern, nicht lesbaren Dateien oder ohne solche Linien. Die Vorschau zeigt die Farbe aus cutContour.selected bzw. die einzige.",
+      "properties": {
+        "truncated": {
+          "type": "boolean",
+          "description": "die Datei war zu komplex, die Linien sind unvollständig"
+        },
+        "colors": {
+          "type": "object",
+          "description": "Name der Volltonfarbe → Linien",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "page",
+                "closed",
+                "points"
+              ],
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "points": {
+                  "type": "array",
+                  "description": "Stützpunkte [x, y] in mm; Kurven sind in kurze Strecken zerlegt",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "contours": {
       "type": [
         "object",
