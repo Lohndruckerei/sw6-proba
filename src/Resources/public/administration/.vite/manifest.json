@@ -19,9 +19,16 @@
     "file": "assets/proba-crn6qrr1.css",
     "src": "_proba-crn6qrr1.css"
   },
-  "_status-X2eJgrtx.js": {
-    "file": "assets/status-X2eJgrtx.js",
+  "_status-C--uycAp.js": {
+    "file": "assets/status-C--uycAp.js",
     "name": "status",
+    "imports": [
+      "main.js"
+    ]
+  },
+  "_urgency-_IA0N64J.js": {
+    "file": "assets/urgency-_IA0N64J.js",
+    "name": "urgency",
     "imports": [
       "main.js"
     ]
@@ -34,7 +41,7 @@
     ]
   },
   "ld-admin-design/component/chip/index.js": {
-    "file": "assets/index-UH7sm1Lw.js",
+    "file": "assets/index-6mnyA17m.js",
     "name": "index",
     "src": "ld-admin-design/component/chip/index.js",
     "isDynamicEntry": true,
@@ -91,7 +98,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/page-frame/index.js": {
-    "file": "assets/index-C9jwg4XN.js",
+    "file": "assets/index-DKKibvab.js",
     "name": "index",
     "src": "ld-admin-design/component/page-frame/index.js",
     "isDynamicEntry": true,
@@ -118,7 +125,7 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/section/index.js": {
-    "file": "assets/index-35gTm0Mf.js",
+    "file": "assets/index-BAj7rRfU.js",
     "name": "index",
     "src": "ld-admin-design/component/section/index.js",
     "isDynamicEntry": true,
@@ -133,8 +140,17 @@
     "src": "ld-admin-design/component/sections/index.js",
     "isDynamicEntry": true
   },
+  "ld-admin-design/component/shopware-order-button/index.js": {
+    "file": "assets/index-AMwDU5OG.js",
+    "name": "index",
+    "src": "ld-admin-design/component/shopware-order-button/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "main.js"
+    ]
+  },
   "ld-admin-design/component/station-actions/index.js": {
-    "file": "assets/index-DlOS2Wq5.js",
+    "file": "assets/index-BFd72GZX.js",
     "name": "index",
     "src": "ld-admin-design/component/station-actions/index.js",
     "isDynamicEntry": true,
@@ -148,8 +164,14 @@
     "src": "ld-admin-design/component/station-bar/index.js",
     "isDynamicEntry": true
   },
+  "ld-admin-design/component/station-head/index.js": {
+    "file": "assets/index-xURiYVp7.js",
+    "name": "index",
+    "src": "ld-admin-design/component/station-head/index.js",
+    "isDynamicEntry": true
+  },
   "ld-admin-design/component/status/index.js": {
-    "file": "assets/index-BrforCqM.js",
+    "file": "assets/index-BXRtlwc1.js",
     "name": "index",
     "src": "ld-admin-design/component/status/index.js",
     "isDynamicEntry": true,
@@ -185,11 +207,21 @@
     "isDynamicEntry": true
   },
   "ld-admin-design/component/transport-chip/index.js": {
-    "file": "assets/index-DWCP0l65.js",
+    "file": "assets/index-BMT_vD-v.js",
     "name": "index",
     "src": "ld-admin-design/component/transport-chip/index.js",
     "isDynamicEntry": true,
     "imports": [
+      "main.js"
+    ]
+  },
+  "ld-admin-design/component/urgency-chip/index.js": {
+    "file": "assets/index-RTSPVYHD.js",
+    "name": "index",
+    "src": "ld-admin-design/component/urgency-chip/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_urgency-_IA0N64J.js",
       "main.js"
     ]
   },
@@ -214,7 +246,7 @@
     ]
   },
   "ld-admin-design/component/widget-settings/index.js": {
-    "file": "assets/index-VyRIUywf.js",
+    "file": "assets/index-Dcy4-NUL.js",
     "name": "index",
     "src": "ld-admin-design/component/widget-settings/index.js",
     "isDynamicEntry": true,
@@ -235,7 +267,7 @@
     ]
   },
   "ld-admin-design/component/workplace-jump/index.js": {
-    "file": "assets/index-s1CNbfY4.js",
+    "file": "assets/index-CmGUMlge.js",
     "name": "index",
     "src": "ld-admin-design/component/workplace-jump/index.js",
     "isDynamicEntry": true,
@@ -244,17 +276,18 @@
     ]
   },
   "ld-admin-design/component/workspace-clock/index.js": {
-    "file": "assets/index-C8zCiSBB.js",
+    "file": "assets/index-CowNLu-1.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-clock/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "main.js",
-      "_format-BwsvVuBK.js"
+      "_urgency-_IA0N64J.js",
+      "_format-BwsvVuBK.js",
+      "main.js"
     ]
   },
   "ld-admin-design/component/workspace-frame/index.js": {
-    "file": "assets/index-BZOKKB_j.js",
+    "file": "assets/index-VLlkGEsL.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-frame/index.js",
     "isDynamicEntry": true,
@@ -264,7 +297,7 @@
     ]
   },
   "ld-admin-design/component/workspace-home/index.js": {
-    "file": "assets/index-C9HkESAI.js",
+    "file": "assets/index-BMx3vdih.js",
     "name": "index",
     "src": "ld-admin-design/component/workspace-home/index.js",
     "isDynamicEntry": true,
@@ -282,7 +315,7 @@
     ]
   },
   "main.js": {
-    "file": "assets/ld-proba-B09vQbGr.js",
+    "file": "assets/ld-proba-BtlQ0yEv.js",
     "name": "ld-proba",
     "src": "main.js",
     "isEntry": true,
@@ -314,6 +347,9 @@
       "ld-admin-design/component/section/index.js",
       "ld-admin-design/component/sections/index.js",
       "ld-admin-design/component/workspace-clock/index.js",
+      "ld-admin-design/component/urgency-chip/index.js",
+      "ld-admin-design/component/shopware-order-button/index.js",
+      "ld-admin-design/component/station-head/index.js",
       "ld-admin-design/component/widget/index.js",
       "ld-admin-design/component/widget-grid/index.js",
       "ld-admin-design/component/widget-catalog/index.js",
@@ -344,14 +380,14 @@
     "isDynamicEntry": true
   },
   "module/ld-proba/component/lp-artwork-file/index.js": {
-    "file": "assets/index-BTuPrxE5.js",
+    "file": "assets/index-BqliciMj.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-artwork-file/index.js",
     "isDynamicEntry": true,
     "imports": [
       "main.js",
       "_format-BwsvVuBK.js",
-      "_status-X2eJgrtx.js"
+      "_status-C--uycAp.js"
     ]
   },
   "module/ld-proba/component/lp-check-profile-items/index.js": {
@@ -364,7 +400,7 @@
     ]
   },
   "module/ld-proba/component/lp-check-profile-modal/index.js": {
-    "file": "assets/index-DrcuhvTk.js",
+    "file": "assets/index-CPP4XTpk.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-check-profile-modal/index.js",
     "isDynamicEntry": true,
@@ -383,7 +419,7 @@
     ]
   },
   "module/ld-proba/component/lp-data-service-modal/index.js": {
-    "file": "assets/index-DqvGckPh.js",
+    "file": "assets/index-Cvgkoevt.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-data-service-modal/index.js",
     "isDynamicEntry": true,
@@ -392,7 +428,7 @@
     ]
   },
   "module/ld-proba/component/lp-file-preview/index.js": {
-    "file": "assets/index-DTJs0zCh.js",
+    "file": "assets/index-Cz8S10Na.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-file-preview/index.js",
     "isDynamicEntry": true,
@@ -401,7 +437,7 @@
     ]
   },
   "module/ld-proba/component/lp-handover-modal/index.js": {
-    "file": "assets/index-UwG8u6js.js",
+    "file": "assets/index-BqAvT1ET.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-handover-modal/index.js",
     "isDynamicEntry": true,
@@ -411,7 +447,7 @@
     ]
   },
   "module/ld-proba/component/lp-message-block-modal/index.js": {
-    "file": "assets/index-681vz6eV.js",
+    "file": "assets/index-Dksrk4kn.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-message-block-modal/index.js",
     "isDynamicEntry": true,
@@ -421,7 +457,7 @@
     ]
   },
   "module/ld-proba/component/lp-message-modal/index.js": {
-    "file": "assets/index-CWcB4s3Z.js",
+    "file": "assets/index-DNFI67Lw.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-message-modal/index.js",
     "isDynamicEntry": true,
@@ -430,7 +466,7 @@
     ]
   },
   "module/ld-proba/component/lp-note-modal/index.js": {
-    "file": "assets/index-CmfMfdrK.js",
+    "file": "assets/index-Cy3VWdx3.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-note-modal/index.js",
     "isDynamicEntry": true,
@@ -439,18 +475,18 @@
     ]
   },
   "module/ld-proba/component/lp-queue/index.js": {
-    "file": "assets/index-B1Wax4ff.js",
+    "file": "assets/index-BtHGKL7D.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-queue/index.js",
     "isDynamicEntry": true,
     "imports": [
       "main.js",
       "_format-BwsvVuBK.js",
-      "_status-X2eJgrtx.js"
+      "_status-C--uycAp.js"
     ]
   },
   "module/ld-proba/component/lp-upload-modal/index.js": {
-    "file": "assets/index-DENcjX_S.js",
+    "file": "assets/index-BFGi7bzc.js",
     "name": "index",
     "src": "module/ld-proba/component/lp-upload-modal/index.js",
     "isDynamicEntry": true,
@@ -472,7 +508,7 @@
     ]
   },
   "module/ld-proba/page/lp-index-page/index.js": {
-    "file": "assets/index-B_H_BXtC.js",
+    "file": "assets/index-JwpYC4Dg.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-index-page/index.js",
     "isDynamicEntry": true,
@@ -496,14 +532,14 @@
     ]
   },
   "module/ld-proba/page/lp-workspace-page/index.js": {
-    "file": "assets/index-DxvJLtge.js",
+    "file": "assets/index-C4Z4YHCU.js",
     "name": "index",
     "src": "module/ld-proba/page/lp-workspace-page/index.js",
     "isDynamicEntry": true,
     "imports": [
       "_format-BwsvVuBK.js",
       "main.js",
-      "_status-X2eJgrtx.js"
+      "_status-C--uycAp.js"
     ],
     "css": [
       "assets/proba-crn6qrr1.css"

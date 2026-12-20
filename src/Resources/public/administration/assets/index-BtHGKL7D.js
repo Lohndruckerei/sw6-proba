@@ -1,4 +1,4 @@
-import{p as a,h as i,P as s}from"./ld-proba-B09vQbGr.js";import{a as l}from"./format-BwsvVuBK.js";import{C as o,S as d,l as u,e as n,p as c,a as p}from"./status-X2eJgrtx.js";const f={template:`
+import{p as a,k as i,P as s}from"./ld-proba-BtlQ0yEv.js";import{a as l}from"./format-BwsvVuBK.js";import{C as o,S as d,l as u,e as n,p as c,a as p}from"./status-C--uycAp.js";const f={template:`
 <div class="lp-queue">
     <mt-banner v-if="error" variant="critical" class="lp-queue__error">
         {{ $t('ld-proba.queue.loadError', { detail: error }) }}
@@ -117,7 +117,7 @@ import{p as a,h as i,P as s}from"./ld-proba-B09vQbGr.js";import{a as l}from"./fo
                                 :state="item.urgency === 'overdue' ? 'err' : 'warn'"
                                 :label="$tc('ld-proba.queue.urgency.' + item.urgency)"
                             />
-                            <div class="ldd-muted">{{ waitingLine(item.waitingSince) }}</div>
+                            <div class="ldd-muted">{{ item.status === 'released' && item.waitingSince ? $t('ld-proba.queue.handedOverOn', { date: formatDate(item.waitingSince) }) : waitingLine(item.waitingSince) }}</div>
                         </td>
                         <td class="lp-queue__actions">
                             <!-- Aktionsleiste je Eintrag (Welle 5, DESIGN 7.20): Hauptschritt zuerst, nur was die Rolle darf -->
