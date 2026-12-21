@@ -59,7 +59,10 @@ final class JobSheetData
         // G-12: lesbare Optionen (Gruppe: Wert)
         $shown = [];
         foreach ((array) ($lineItem['optionRows'] ?? []) as $row) {
-            if (\is_array($row) && !self::confidential((string) ($row['group'] ?? $row['label'] ?? ''))) {
+            $group = (string) ($row['group'] ?? '');
+            // Schnitt und Datencheck stehen schon in eigener Zeile (aus der Sollwerten der Akte)
+            $duplicate = ($group === 'schnitt' && isset($target['cutType'])) || ($group === 'datencheck' && isset($target['checkOption']));
+            if (\is_array($row) && !$duplicate && !self::confidential((string) ($row['group'] ?? $row['label'] ?? ''))) {
                 $add((string) $row['label'], $row['value']);
             }
             $shown[(string) ($row['group'] ?? '')] = true;
