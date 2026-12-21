@@ -47,6 +47,9 @@ export function errorOutcome(error) {
         return first.meta?.item ? { item: first.meta.item, notice: `account.error.${code === 'PROBA__VERSION_OUTDATED' ? 'outdated' : 'notAllowed'}` }
             : { reload: true, notice: `account.error.${code === 'PROBA__VERSION_OUTDATED' ? 'outdated' : 'notAllowed'}` };
     }
+    if (code === 'PROBA__NO_QUESTION_OPEN') {
+        return first.meta?.item ? { item: first.meta.item, notice: 'account.error.noQuestion' } : { reload: true, notice: 'account.error.noQuestion' };
+    }
     if (code === 'PROBA__ORDER_NOT_FOUND' || code === 'PROBA__LINE_ITEM_NOT_FOUND') return { gone: true };
     return { message: first.detail || null };
 }
@@ -71,9 +74,17 @@ export function renderMessage(item, { t, locale }) {
     const from = m.author ? t('account.messageFrom', { name: m.author, date: fmtDate(m.createdAt, locale) }) : t('account.messageDate', { date: fmtDate(m.createdAt, locale) });
     let answer = '';
     if (m.kind === 'question') {
+        // V-5 (Store-API 0.9.9): Antwort direkt im Konto; die E-Mail bleibt als Ausweg
         const subject = encodeURIComponent(t('account.answerSubject', { position: item.position || '', label: item.label }));
         const link = `<a href="mailto:${esc(item.contactEmail)}?subject=${esc(subject)}">${esc(item.contactEmail)}</a>`;
-        answer = `<p class="lp-account__answer">${esc(t('account.answerByMail', { mail: '%LP_MAIL%' })).replace('%LP_MAIL%', link)}</p>`;
+        const id = `lp-reply-${esc(item.orderLineItemId)}`;
+        answer = `<div class="lp-account__reply">
+            <label class="form-label" for="${id}">${esc(t('account.replyLabel'))}</label>
+            <textarea class="form-control" id="${id}" rows="4" maxlength="5000" data-lp-reply-text aria-describedby="${id}-hint"></textarea>
+            <p class="lp-account__hint" id="${id}-hint">${esc(t('account.replyHint'))}</p>
+            <button type="button" class="btn btn-primary btn-sm" data-lp-account-reply>${esc(t('account.replySend'))}</button>
+            <p class="lp-account__answer">${esc(t('account.answerByMailAlt', { mail: '%LP_MAIL%' })).replace('%LP_MAIL%', link)}</p>
+        </div>`;
     }
     return `
         <div class="lp-account__message is-${m.kind}">
@@ -227,6 +238,11 @@ export function renderSend(item, artwork, { t }) {
             ${reason}
             <p class="lp-account__hint">${esc(t(hint))}</p>
         </div>`;
+}
+
+/** Antwort auf eine Rückfrage: Text und Stand, auf den der Kunde antwortet (Store-API 0.9.9). */
+export function replyPayload(item, text) {
+    return { text: String(text || '').trim(), currentVersionId: item.currentFile?.versionId ?? null };
 }
 
 /** Bestätigung nach dem Senden. */

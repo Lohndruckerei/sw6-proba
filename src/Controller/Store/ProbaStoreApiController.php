@@ -78,6 +78,12 @@ class ProbaStoreApiController
         return $this->handle($context, fn () => new JsonResponse($this->account->attach($orderLineItemId, $this->body($request), $context, $prefix, $request->getClientIp())));
     }
 
+    #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/reply', name: 'store-api.ld-proba.account.line-item.reply', methods: ['POST'])]
+    public function accountLineItemReply(string $orderLineItemId, Request $request, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
+    {
+        return $this->handle($context, fn () => new JsonResponse($this->account->reply($orderLineItemId, $this->body($request), $context, $prefix)));
+    }
+
     #[Route(path: '/store-api/ld-proba/account/line-item/{orderLineItemId}/approval', name: 'store-api.ld-proba.account.line-item.approval', methods: ['GET'])]
     public function accountApproval(string $orderLineItemId, SalesChannelContext $context, string $prefix = self::PREFIX): JsonResponse
     {

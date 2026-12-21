@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Proba Store-API
-  version: 0.9.8
+  version: 0.9.9
   description: |
     Vertrag zwischen Proba-Backend (Sitzung „Proba Prüfung“) und -Frontend (Sitzung „Proba Frontend“),
     später auch Partnerportal. Stand 2026-11-29, Entwurf Stufe 1–2 (KONZEPT.md Abschnitt 5).
@@ -575,6 +575,38 @@ paths:
         '404': { description: 'unbekannte, fremde oder Gastbestellung (PROBA__ORDER_NOT_FOUND), Position unbekannt oder ohne Druck (PROBA__LINE_ITEM_NOT_FOUND), Upload unbekannt' }
         '409': { description: 'canUpload false (PROBA__UPLOAD_NOT_ALLOWED, meta.uploadBlockedReason) oder currentVersionId veraltet (PROBA__VERSION_OUTDATED); meta.item enthält den aktuellen Stand', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
         '422': { description: 'wie attach: PROBA__APPROVAL_MISSING, PROBA__ANSWER_MISSING, PROBA__DISTRIBUTION_SUM, Upload nicht geprüft', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+  /ld-proba/account/line-item/{orderLineItemId}/reply:
+    post:
+      summary: Antwort auf eine Rückfrage aus dem Kundenkonto (ab 0.9.9, Volltest 2 V-5)
+      description: |
+        Nur bei Status `question` (`nextAction: answer`). Der Text wird als eingehende Nachricht (Art `answer`) in der Akte
+        gespeichert, der Status geht zurück in die Prüfung (`manual_review`, bei Übernahme offener Daten `in_work`), im Verlauf
+        steht „Kunde hat geantwortet“. Die Rückfrage-Mail nennt weiter `contactEmail` als Ausweg (Gäste haben kein Konto).
+        Gleiche Zugriffsregeln wie `attach` (Besteller bzw. Portal-Nutzer mit Recht zum Hochladen).
+        Die Antwort ist der neue Stand der Position.
+      operationId: probaAccountLineItemReply
+      parameters:
+        - { name: orderLineItemId, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, currentVersionId]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 5000, description: 'Antwort des Kunden (ohne Leerzeichen am Rand mindestens 1 Zeichen)' }
+                currentVersionId: { type: [string, 'null'], pattern: '^[0-9a-f]{32}$', description: 'currentFile.versionId, die der Kunde gesehen hat' }
+      responses:
+        '200':
+          description: neuer Stand der Position
+          content:
+            application/json:
+              schema: { $ref: 'schema/account-artwork.schema.json#/$defs/item' }
+        '401': { description: 'nicht angemeldet' }
+        '404': { description: 'unbekannte, fremde oder Gastbestellung (PROBA__ORDER_NOT_FOUND), Position unbekannt oder ohne Druck (PROBA__LINE_ITEM_NOT_FOUND)' }
+        '409': { description: 'keine offene Rückfrage (PROBA__NO_QUESTION_OPEN) oder currentVersionId veraltet (PROBA__VERSION_OUTDATED); meta.item enthält den aktuellen Stand', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
+        '400': { description: 'Text fehlt oder ist zu lang (wie die übrigen Konto-Routen)', content: { application/json: { schema: { $ref: '#/components/schemas/Errors' } } } }
   /ld-proba/account/line-item/{orderLineItemId}/approval:
     get:
       summary: Offenen Korrekturabzug der Position im Kundenkonto lesen (K2 ohne Mail-Link, ab 0.7, Q37)

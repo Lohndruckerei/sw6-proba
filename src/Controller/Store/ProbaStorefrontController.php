@@ -133,6 +133,12 @@ class ProbaStorefrontController
         return $this->private($this->storeApi->accountLineItemAttach($orderLineItemId, $request, $context, self::PREFIX));
     }
 
+    #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/reply', name: 'frontend.ld-proba.account.line-item.reply', methods: ['POST'])]
+    public function accountLineItemReply(string $orderLineItemId, Request $request, SalesChannelContext $context): Response
+    {
+        return $this->private($this->storeApi->accountLineItemReply($orderLineItemId, $request, $context, self::PREFIX));
+    }
+
     #[Route(path: '/ld-proba/account/line-item/{orderLineItemId}/approval', name: 'frontend.ld-proba.account.line-item.approval', methods: ['GET'])]
     public function accountApproval(string $orderLineItemId, SalesChannelContext $context): Response
     {

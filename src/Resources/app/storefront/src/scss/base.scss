@@ -199,6 +199,8 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
 .lp-account__message p { margin: 0 0 .375rem; }
 .lp-account__date, .lp-account__meta, .lp-account__note, .lp-account__hint, .lp-account__reason { margin: 0; font-size: .875rem; color: var(--bs-secondary-color); }
 .lp-account__file, .lp-account__answer { margin: 0; }
+.lp-account__reply { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
+.lp-account__reply textarea { width: 100%; }
 .lp-account__exchange { padding: .375rem .75rem; border-radius: var(--bs-border-radius); background: var(--bs-secondary-bg); }
 .lp-account__exchange p { margin: 0; }
 .lp-account__actions { display: flex; flex-wrap: wrap; gap: .5rem; }

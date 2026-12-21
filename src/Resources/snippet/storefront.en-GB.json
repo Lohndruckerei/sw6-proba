@@ -354,6 +354,12 @@
             "rejectionTitle": "What we need to change in your file",
             "questionTitle": "Our question",
             "answerByMail": "Please reply by email to %mail%.",
+            "answerByMailAlt": "Or write to us at %mail%.",
+            "replyLabel": "Your reply",
+            "replyHint": "We receive your reply right away and will continue checking your print files.",
+            "replySend": "Send reply",
+            "replyEmpty": "Please write your reply first.",
+            "replySent": "Thank you, we have received your reply and will continue checking your print files.",
             "answerSubject": "Question about item %position%: %label%",
             "noFile": "No print data yet.",
             "currentFile": "Current file (version %version%)",
@@ -389,6 +395,7 @@
             "sentExchange": "Thank you! Your exchange request has arrived. We will get back to you as soon as we have decided.",
             "error": {
                 "outdated": "There is a newer status for this item. Please check it and then send the data again.",
+                "noQuestion": "There is no open question for this item any more. Please reload the page.",
                 "notAllowed": "New data is currently not possible for this item. Here is the current status."
             },
             "badge": {

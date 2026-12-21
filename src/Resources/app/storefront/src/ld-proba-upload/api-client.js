@@ -21,6 +21,7 @@
  *   approval(token) → Korrekturabzug zur Druckfreigabe (approval.schema.json, Vertrag 0.5)
  *   decideApproval(token, { decision, versionId, … }) → neuer Stand (state approved/rejected)
  *   accountSummary(orderIds) / accountOrder(orderId) / attachAccount(orderLineItemId, body) → Kundenkonto (0.7)
+ *   replyAccount(orderLineItemId, { text, currentVersionId }) → neuer Stand der Position (0.9.9, Antwort auf eine Rückfrage)
  *   accountApproval(orderLineItemId) / decideAccountApproval(orderLineItemId, body) → Freigabe im Konto (0.7)
  * Fehler: ProbaApiError (status, errors aus dem Vertrag), Abbruch: DOMException 'AbortError'.
  */
@@ -154,6 +155,10 @@ export class StorefrontClient {
 
     accountOrder(orderId) {
         return this.request('GET', `/ld-proba/account/order/${enc(orderId)}/artwork`);
+    }
+
+    replyAccount(orderLineItemId, payload) {
+        return this.request('POST', `/ld-proba/account/line-item/${enc(orderLineItemId)}/reply`, payload);
     }
 
     attachAccount(orderLineItemId, payload) {

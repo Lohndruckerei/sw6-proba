@@ -373,7 +373,7 @@ Ordo, LieferLotse und Opus):
 | Q35 | Kundenkonto für Gäste | **nein**, Gäste nur über die Mail-Links (Store-API 0.7, `docs/contract/README.md` „Kundenkonto“) |
 | Q36 | Welche Bestellungen im Konto | **alle**; Upload nur, solange die Bestellung nicht storniert oder abgeschlossen ist |
 | Q37 | Freigabe im Konto | über `decideForLineItem`; der Mail-Link steht danach auf „entschieden“ |
-| Q38 | Rückfrage im Konto beantworten | **noch nicht**, Antwort per Mail |
+| Q38 | Rückfrage im Konto beantworten | **ja, seit 21.12.** (Benutzer: „Feld jetzt bauen“): Antwortfeld im Konto, Store-API 0.9.9 `POST …/account/line-item/{id}/reply`; Akte zurück in die Prüfung; E-Mail an daten@ bleibt Ausweg |
 | Q39 | Dringendste Aktion je Position | Freigabe vor Upload vor Rückfrage |
 | Q40 | Dateien zum Herunterladen | **nur die aktuelle** Datei |
 

@@ -171,6 +171,38 @@ class ArtworkAccountService
     }
 
     /**
+     * Antwort auf eine Rückfrage (Store-API 0.9.9): Text an die Akte, Status zurück in die Prüfung.
+     *
+     * @param array<string, mixed> $body {text, currentVersionId}
+     *
+     * @return array<string, mixed> neuer Stand der Position ($defs/item)
+     */
+    public function reply(string $lineItemId, array $body, SalesChannelContext $context, string $routePrefix): array
+    {
+        [$artwork, $order] = $this->artwork($lineItemId, $context, false, CompanyScope::UPLOAD);
+        $text = \is_string($body['text'] ?? null) ? trim($body['text']) : '';
+        if ($text === '' || mb_strlen($text) > 5000) {
+            throw UploadException::invalid('text');
+        }
+        if (!\array_key_exists('currentVersionId', $body) || ($body['currentVersionId'] !== null && !\is_string($body['currentVersionId']))) {
+            throw UploadException::invalid('currentVersionId');
+        }
+        if ($artwork->getStatus() !== ArtworkStatus::QUESTION) {
+            throw new UploadException(409, 'PROBA__NO_QUESTION_OPEN', 'account.no_question_open', [], ['item' => $this->item($artwork, $order, $context, $routePrefix)]);
+        }
+        if ($body['currentVersionId'] !== $artwork->getCurrentFileId()) {
+            throw new UploadException(409, 'PROBA__VERSION_OUTDATED', 'account.version_outdated', [], ['item' => $this->item($artwork, $order, $context, $routePrefix)]);
+        }
+        $customer = $context->getCustomer();
+        $name = $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : null;
+        $this->workflow->answer($artwork->getId(), $artwork->getCurrentFileId(), $text, $customer?->getId(), $name !== '' ? $name : null, $context->getContext());
+
+        [$artwork, $order] = $this->artwork($lineItemId, $context, false, CompanyScope::UPLOAD);
+
+        return $this->item($artwork, $order, $context, $routePrefix);
+    }
+
+    /**
      * Aktuelle Version der eigenen Position (Datei herunterladen bzw. im Browser zeigen, Q40).
      */
     public function currentFileId(string $lineItemId, SalesChannelContext $context): string

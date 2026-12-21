@@ -354,6 +354,12 @@
             "rejectionTitle": "Das müssen wir an Ihrer Datei ändern",
             "questionTitle": "Unsere Rückfrage",
             "answerByMail": "Bitte antworten Sie per E-Mail an %mail%.",
+            "answerByMailAlt": "Oder schreiben Sie uns an %mail%.",
+            "replyLabel": "Ihre Antwort",
+            "replyHint": "Wir bekommen Ihre Antwort sofort und prüfen Ihre Druckdaten danach weiter.",
+            "replySend": "Antwort senden",
+            "replyEmpty": "Bitte schreiben Sie zuerst Ihre Antwort.",
+            "replySent": "Danke, Ihre Antwort ist bei uns angekommen. Wir prüfen Ihre Druckdaten jetzt weiter.",
             "answerSubject": "Rückfrage zu Position %position%: %label%",
             "noFile": "Noch keine Druckdaten.",
             "currentFile": "Aktuelle Datei (Version %version%)",
@@ -389,6 +395,7 @@
             "sentExchange": "Vielen Dank! Ihre Anfrage zum Datentausch ist angekommen. Wir melden uns, sobald wir entschieden haben.",
             "error": {
                 "outdated": "Zu dieser Position gibt es inzwischen einen neueren Stand. Bitte prüfen Sie ihn und senden Sie die Daten dann erneut.",
+                "noQuestion": "Zu dieser Position gibt es gerade keine offene Rückfrage mehr. Bitte laden Sie die Seite neu.",
                 "notAllowed": "Neue Daten sind für diese Position gerade nicht möglich. Hier sehen Sie den aktuellen Stand."
             },
             "badge": {

@@ -23,6 +23,8 @@ Druckdaten im Kundenkonto (U8, U9, Stufe 6), siehe Abschnitt „Kundenkonto“ u
 
 **Entwurf 2026-12-20: Store-API 0.9.6** (Benutzer „Ja, vor dem Test“, F1) – Upload-Antwort `cutLines`: Linien der Schneidlinienfarbe für die Vorschau (mm, Ursprung links oben am Endformat), siehe store-api.yaml 0.9.6; wartet auf Freigabe.
 
+**Entwurf 2026-12-21 (2): Store-API 0.9.9** (Volltest 2, V-5, Entscheidung des Benutzers „Feld jetzt bauen“, nur ergänzend). Neue Route `POST /ld-proba/account/line-item/{orderLineItemId}/reply` (Body `text`, `currentVersionId`; Antwort wie `attach` der neue Stand der Position) und Fehlercode `PROBA__NO_QUESTION_OPEN` (409). Der Kunde antwortet auf eine Rückfrage (`nextAction: answer`) im Konto; die Akte geht zurück in die Prüfung, `contactEmail` bleibt als Ausweg. Im Portal gilt dieselbe Route über dessen Präfix (Recht zum Hochladen); neue Felder gibt es nicht. Betroffen: Partnerportal (optional, Antwortfeld), Theme nicht.
+
 **Entwurf 2026-12-21: Store-API 0.9.8 / Admin-API 0.14.2** (Gesamttest 20.12., G-24/G-25, nur ergänzend). Store-API: `PATCH …/cart/line-item/{id}/artwork` nimmt in `acknowledgements` auch den Schlüssel `format.size` an (der Kunde hat „Angegebenes Format beibehalten“ gewählt); Proba hält das als Kundenbestätigung fest und zeigt es in der Akte. Admin-API: `approval` der Akte trägt zusätzlich `comment` (Wunschtext bzw. Anmerkung des Kunden) und `decidedBy` (Name), damit der Änderungswunsch auf der Karte Korrekturabzug steht.
 
 **Entwurf 2026-12-20: Store-API 0.9.7 / Admin-API 0.14.1** (Prüftest) – dritter Knopf „hochskalieren“, `image.resolution` bei PDF, Standardnamen der Schneidlinie, `cut.count` bei Fläche; Akte `checkProfile`; siehe store-api.yaml 0.9.7, admin-api.yaml 0.14.1; wartet auf Freigabe.

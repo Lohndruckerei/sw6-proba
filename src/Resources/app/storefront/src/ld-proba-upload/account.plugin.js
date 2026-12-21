@@ -9,7 +9,7 @@
  * erst beim Klick eingesetzt (LdProbaApproval mit orderLineItemId).
  */
 import { StorefrontClient } from './api-client.js';
-import { attachBlocker, attachPayload, errorOutcome, PROBA_ACCOUNT_APPROVAL_DECIDED, renderLine, renderSend, renderSent } from './account.js';
+import { attachBlocker, attachPayload, errorOutcome, PROBA_ACCOUNT_APPROVAL_DECIDED, renderLine, replyPayload, renderSend, renderSent } from './account.js';
 import { PROBA_LINK_ARTWORK, sameTarget } from './link.js';
 import { esc, translator } from './render.js';
 
@@ -62,6 +62,7 @@ export default class LdProbaAccountLinePlugin extends window.PluginBaseClass {
             if (e.target.closest('[data-lp-account-toggle]')) this.toggle();
             if (e.target.closest('[data-lp-account-approve]')) this.openApproval();
             if (e.target.closest('[data-lp-account-send]')) this.send();
+            if (e.target.closest('[data-lp-account-reply]')) this.reply();
         });
         this.el.hidden = false;
         this.render();
@@ -121,6 +122,38 @@ export default class LdProbaAccountLinePlugin extends window.PluginBaseClass {
         this.dom.approval.hidden = false;
         window.PluginManager?.initializePlugins?.();
         this.dom.approval.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+
+    /** V-5: Antwort auf die Rückfrage direkt im Konto senden. */
+    async reply() {
+        const field = this.el.querySelector('[data-lp-reply-text]');
+        const button = this.el.querySelector('[data-lp-account-reply]');
+        const text = (field?.value || '').trim();
+        this.dom.notice.innerHTML = '';
+        if (!text) {
+            this.dom.notice.innerHTML = `<div class="alert alert-warning" role="alert"><div class="alert-content-container">${esc(this.t('account.replyEmpty'))}</div></div>`;
+            field?.focus();
+            return;
+        }
+        if (button) { button.disabled = true; button.textContent = this.t('account.sending'); }
+        try {
+            this.item = await this.client.replyAccount(this.options.orderLineItemId, replyPayload(this.item, text));
+            orders.delete(this.options.orderId);
+            this.render();
+            this.dom.notice.innerHTML = `<div class="alert alert-success" role="status" tabindex="-1"><div class="alert-content-container">${esc(this.t('account.replySent'))}</div></div>`;
+            this.dom.notice.querySelector('.alert')?.focus();
+        } catch (e) {
+            const out = errorOutcome(e);
+            if (out.gone) { this.item = null; this.render(); return; }
+            if (out.item || out.reload) {
+                if (out.item) this.item = out.item; else await this.load(true);
+                this.render();
+                this.dom.notice.innerHTML = `<div class="alert alert-warning" role="alert"><div class="alert-content-container">${esc(this.t(out.notice))}</div></div>`;
+                return;
+            }
+            if (button) { button.disabled = false; button.textContent = this.t('account.replySend'); }
+            this.dom.notice.innerHTML = `<div class="alert alert-danger" role="alert"><div class="alert-content-container">${esc(out.message || this.t('account.sendError'))}</div></div>`;
+        }
     }
 
     async send() {

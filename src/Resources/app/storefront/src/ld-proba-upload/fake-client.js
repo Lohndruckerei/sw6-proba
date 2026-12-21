@@ -379,6 +379,20 @@ export class FakeClient {
         return structuredClone(this.accountItems?.get(orderLineItemId) || base || null);
     }
 
+    async replyAccount(orderLineItemId, { text = '', currentVersionId = null } = {}) {
+        await this.wait(this.delayMs);
+        this.load();
+        this.accountItems = this.accountItems || new Map();
+        const item = this.accountItem(orderLineItemId);
+        if (!item) throw new ProbaApiError(404, [{ code: 'PROBA__LINE_ITEM_NOT_FOUND', detail: 'Position nicht gefunden' }]);
+        if (item.status !== 'question') throw new ProbaApiError(409, [{ code: 'PROBA__NO_QUESTION_OPEN', detail: 'Keine offene Rückfrage', meta: { item } }]);
+        if ((item.currentFile?.versionId ?? null) !== currentVersionId) throw new ProbaApiError(409, [{ code: 'PROBA__VERSION_OUTDATED', detail: 'Es gibt eine neuere Version', meta: { item } }]);
+        if (!String(text).trim()) throw new ProbaApiError(422, [{ code: 'PROBA__INVALID_REQUEST', detail: 'Text fehlt' }]);
+        Object.assign(item, { status: 'manual_review', nextAction: null, message: null });
+
+        return item;
+    }
+
     async attachAccount(orderLineItemId, { uploadId, uploadIds = null, currentVersionId = null, acknowledgements = [], answers = [] } = {}) {
         await this.wait(this.delayMs);
         this.load();

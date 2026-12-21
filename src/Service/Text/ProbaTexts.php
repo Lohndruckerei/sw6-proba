@@ -206,6 +206,7 @@ final class ProbaTexts
             'account.line_item_not_found' => 'Diese Position gibt es in Ihrem Kundenkonto nicht oder sie braucht keine Druckdaten.',
             'account.file_not_found' => 'Zu dieser Position liegt noch keine Datei vor.',
             'account.upload_not_allowed' => 'Neue Druckdaten sind für diese Position gerade nicht möglich.',
+            'account.no_question_open' => 'Zu dieser Position gibt es gerade keine offene Rückfrage.',
             'account.version_outdated' => 'Inzwischen gibt es einen neueren Stand. Bitte laden Sie die Seite neu und prüfen Sie ihn.',
             'handover.order_attached' => 'Mit der Lieferantenbestellung %number% gesendet.',
             // Auftragsblatt (Dokumenttyp ld_proba_job_sheet)
@@ -487,6 +488,7 @@ final class ProbaTexts
             'account.line_item_not_found' => 'This position does not exist in your customer account or needs no print files.',
             'account.file_not_found' => 'There is no file for this position yet.',
             'account.upload_not_allowed' => 'New print files are not possible for this position at the moment.',
+            'account.no_question_open' => 'There is no open question for this position at the moment.',
             'account.version_outdated' => 'There is a newer state in the meantime. Please reload the page and check it.',
             'handover.order_attached' => 'Sent with supplier order %number%.',
             'sheet.title' => 'Job sheet artwork',

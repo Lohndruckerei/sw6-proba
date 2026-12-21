@@ -35,7 +35,13 @@ test('Fehlermeldung und Rückfrage: Text, Absender, Antwort per Mail mit Betreff
     const q = A.renderMessage(byPos(6), ctx);
     assert.match(q, /Unsere Rückfrage/);
     assert.match(q, /Unsere Nachricht vom 1\. Dezember 2026/);
-    assert.match(q, /Bitte antworten Sie per E-Mail an <a href="mailto:daten@lohndruckerei\.eu\?subject=R%C3%BCckfrage%20zu%20Position%206/);
+    // V-5: Antwortfeld im Konto, E-Mail bleibt als Ausweg (Q38, seit 0.9.9)
+    assert.match(q, /<textarea[^>]*data-lp-reply-text/);
+    assert.match(q, /<button[^>]*data-lp-account-reply>Antwort senden<\/button>/);
+    assert.match(q, /Oder schreiben Sie uns an <a href="mailto:daten@lohndruckerei\.eu\?subject=R%C3%BCckfrage%20zu%20Position%206/);
+    assert.doesNotMatch(rej, /data-lp-account-reply/);
+    assert.deepEqual(A.replyPayload(byPos(6), '  Ja, bitte so drucken.  '), { text: 'Ja, bitte so drucken.', currentVersionId: byPos(6).currentFile?.versionId ?? null });
+    assert.deepEqual(A.errorOutcome({ errors: [{ code: 'PROBA__NO_QUESTION_OPEN', meta: { item: { x: 1 } } }] }), { item: { x: 1 }, notice: 'account.error.noQuestion' });
     assert.equal(A.renderMessage(byPos(1), ctx), '');
     assert.doesNotMatch(A.renderMessage({ ...byPos(6), message: { ...byPos(6).message, text: '<script>x</script>' } }, ctx), /<script>/);
 });

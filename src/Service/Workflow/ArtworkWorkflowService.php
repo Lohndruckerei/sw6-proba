@@ -55,6 +55,8 @@ class ArtworkWorkflowService
         'reject' => [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK, ArtworkStatus::QUESTION],
         'question' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
         'resume' => [ArtworkStatus::QUESTION, ArtworkStatus::CUSTOMER_ACTION],
+        // Volltest 2, V-5: Antwort des Kunden auf eine Rückfrage (Konto, Portal)
+        'answer' => [ArtworkStatus::QUESTION],
         // Übergabe 1.4: Freigeben (ld_proba.editor) und Übergeben (ld_proba.release, HandoverService)
         'approve' => [ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW, ArtworkStatus::IN_WORK],
         'release' => [ArtworkStatus::APPROVED],
@@ -205,6 +207,27 @@ class ArtworkWorkflowService
         }
 
         return $messageId;
+    }
+
+    /**
+     * Antwort des Kunden auf eine Rückfrage (Volltest 2, V-5, Store-API 0.9.9): wird als eingehende Nachricht gespeichert, die
+     * Akte geht zurück in die Prüfung (`manual_review`, bei Übernahme `in_work`) und trägt „Kunde hat geantwortet“ im Verlauf.
+     */
+    public function answer(string $artworkId, ?string $versionId, string $text, ?string $customerId, ?string $authorName, Context $context): string
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $scoped) use ($artworkId, $versionId, $text, $customerId, $authorName): string {
+            $artwork = $this->guard($artworkId, $versionId, 'answer', $scoped);
+            $messageId = Uuid::randomHex();
+            $this->messageRepository->create([[
+                'id' => $messageId, 'artworkId' => $artworkId, 'artworkFileId' => $artwork->getCurrentFileId(),
+                'direction' => MessageKind::DIRECTION_IN, 'kind' => MessageKind::ANSWER, 'text' => $text,
+                'notifyCustomer' => false, 'customerId' => $customerId, 'authorName' => $authorName,
+            ]], $scoped);
+            $target = $artwork->getCheckOption() === CheckOption::TAKEOVER ? ArtworkStatus::IN_WORK : ArtworkStatus::MANUAL_REVIEW;
+            $this->setStatus($artwork, $target, 'Kunde hat geantwortet', $scoped, $customerId);
+
+            return $messageId;
+        });
     }
 
     /**
