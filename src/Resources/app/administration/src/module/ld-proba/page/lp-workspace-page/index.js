@@ -590,7 +590,8 @@ export default {
             this.loadCounts();
             this.refreshKey += 1;
             if (action && this.autoNext && AUTO_NEXT_ACTIONS.includes(action)) {
-                this.openNext(artwork.artworkId);
+                // G-19: erst die Akte mit der neuen Fassung fertig zeichnen lassen, dann zur nächsten springen
+                this.$nextTick(() => this.openNext(artwork.artworkId));
             }
         },
 

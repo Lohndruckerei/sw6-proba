@@ -197,6 +197,9 @@ export default {
         async finish(artwork) {
             const action = this.open;
             this.open = null;
+            // G-19: Dialog erst abbauen lassen, bevor der Elternteil die Akte tauscht bzw. zur nächsten Akte springt;
+            // sonst bricht Vue beim gleichzeitigen Umbau mit insertBefore-/emitsOptions-Fehlern ab
+            await this.$nextTick();
             if (action === 'approve' && artwork.status === 'approved' && (artwork.allowedActions || []).includes('release')) {
                 if (!this.directRelease(artwork)) {
                     this.createNotificationSuccess({ message: this.$tc('ld-proba.action.approve.success') });
