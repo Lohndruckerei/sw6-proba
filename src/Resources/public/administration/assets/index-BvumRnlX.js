@@ -1,4 +1,4 @@
-import{g as s,u as l}from"./urgency-DihFEHMO.js";import"./ld-proba-B_0GdFP0.js";const n={template:`
+import{g as s,u as l}from"./urgency-D-VP97Vm.js";import"./ld-proba-CHomyfFQ.js";const n={template:`
 <span
     v-if="show"
     class="ldd-urgency-chip"

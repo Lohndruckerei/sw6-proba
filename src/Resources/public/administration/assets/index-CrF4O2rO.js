@@ -1,4 +1,4 @@
-import{O as s,R as n}from"./ld-proba-B_0GdFP0.js";import{k as c,b as r,o as d,a as b}from"./message-blocks-DZiVZvrC.js";const p={template:`
+import{O as s,R as n}from"./ld-proba-CHomyfFQ.js";import{k as c,b as r,o as d,a as b}from"./message-blocks-DZiVZvrC.js";const p={template:`
 <sw-modal
     class="lp-message-block-modal"
     :class="lddDesignClass"

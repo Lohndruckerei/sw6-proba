@@ -200,6 +200,8 @@ export default {
             // G-19: Dialog erst abbauen lassen, bevor der Elternteil die Akte tauscht bzw. zur nächsten Akte springt;
             // sonst bricht Vue beim gleichzeitigen Umbau mit insertBefore-/emitsOptions-Fehlern ab
             await this.$nextTick();
+            // sw-modal baut sich über einen Teleport ab; erst nach dem nächsten Zeichnen die Akte tauschen (G-19, Rest: insertBefore)
+            await new Promise((resolve) => { window.requestAnimationFrame(() => window.setTimeout(resolve, 0)); });
             if (action === 'approve' && artwork.status === 'approved' && (artwork.allowedActions || []).includes('release')) {
                 if (!this.directRelease(artwork)) {
                     this.createNotificationSuccess({ message: this.$tc('ld-proba.action.approve.success') });

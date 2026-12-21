@@ -1,4 +1,4 @@
-import{C as l}from"./ld-proba-B_0GdFP0.js";const i={template:`
+import{C as l}from"./ld-proba-CHomyfFQ.js";const i={template:`
 <span
     class="ldd-chip"
     :style="{ '--ldd-t': 'var(--ldd-' + color + ')' }"

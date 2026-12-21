@@ -51,7 +51,7 @@ ld_proba_job_sheet_* überschreiben. Daten stehen in `ldProba` (Labels in der Sp
         {% block ld_proba_job_sheet_file %}
             <h2>{{ l.file }}</h2>
             <table>
-                <tr><th>{{ l.version }}</th><td>V{{ ldProba.version.number }} · {{ ldProba.version.fileName }} · {{ ldProba.version.pageCount }} {{ l.pages }}</td></tr>
+                <tr><th>{{ l.version }}</th><td>V{{ ldProba.version.number }} · {{ ldProba.version.fileName }} · {{ ldProba.version.pageCount }} {{ ldProba.version.pageCount == 1 ? l.page : l.pages }}</td></tr>
                 {% if ldProba.cutContourColor %}
                     <tr><th>{{ l.contour }}</th><td>{{ ldProba.cutContourColor }}</td></tr>
                 {% endif %}
