@@ -1,4 +1,20 @@
 {
+    "global": {
+        "entities": {
+            "ld_proba_acknowledgement": "Bestätigung | Bestätigungen",
+            "ld_proba_approval": "Freigabe | Freigaben",
+            "ld_proba_artwork": "Druckdaten-Akte | Druckdaten-Akten",
+            "ld_proba_artwork_file": "Druckdatei | Druckdateien",
+            "ld_proba_check_item": "Prüfpunkt | Prüfpunkte",
+            "ld_proba_check_profile": "Prüfprofil | Prüfprofile",
+            "ld_proba_handover": "Übergabe | Übergaben",
+            "ld_proba_log": "Protokolleintrag | Protokolleinträge",
+            "ld_proba_message": "Nachricht | Nachrichten",
+            "ld_proba_message_block": "Textbaustein | Textbausteine",
+            "ld_proba_message_block_translation": "Übersetzung Textbaustein | Übersetzungen Textbaustein",
+            "ld_proba_upload": "Upload | Uploads"
+        }
+    },
     "ld-proba": {
         "general": {
             "name": "Proba",

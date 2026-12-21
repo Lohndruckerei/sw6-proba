@@ -1,4 +1,20 @@
 {
+    "global": {
+        "entities": {
+            "ld_proba_acknowledgement": "Acknowledgement | Acknowledgements",
+            "ld_proba_approval": "Approval | Approvals",
+            "ld_proba_artwork": "Artwork file | Artwork files",
+            "ld_proba_artwork_file": "Print file | Print files",
+            "ld_proba_check_item": "Check item | Check items",
+            "ld_proba_check_profile": "Check profile | Check profiles",
+            "ld_proba_handover": "Handover | Handovers",
+            "ld_proba_log": "Log entry | Log entries",
+            "ld_proba_message": "Message | Messages",
+            "ld_proba_message_block": "Text block | Text blocks",
+            "ld_proba_message_block_translation": "Text block translation | Text block translations",
+            "ld_proba_upload": "Upload | Uploads"
+        }
+    },
     "ld-proba": {
         "general": {
             "name": "Proba",
