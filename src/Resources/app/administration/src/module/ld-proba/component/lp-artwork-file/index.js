@@ -205,6 +205,9 @@ export default {
     <mt-banner v-if="artwork.external" variant="info" class="lp-artwork-file__banner">
         {{ $t('ld-proba.queue.external', { channel: $tc('ld-proba.queue.channel.' + artwork.external.channel) }) }}<span v-if="artwork.external.note"> – „{{ artwork.external.note }}“</span>
     </mt-banner>
+    <mt-banner v-if="formatKeptAck" variant="info" class="lp-artwork-file__banner">
+        {{ $tc('ld-proba.file.formatKept') }}
+    </mt-banner>
     <mt-banner v-if="artwork.reminders && artwork.reminders.stoppedAt" variant="attention" class="lp-artwork-file__banner">
         {{ $t('ld-proba.file.remindersStopped', { count: artwork.reminders.count, date: date(artwork.reminders.stoppedAt) }) }}
     </mt-banner>
@@ -343,8 +346,13 @@ export default {
                     <dt>{{ $tc('ld-proba.file.approval.reminders') }}</dt>
                     <dd>{{ artwork.approval.reminderCount }} / 3<span v-if="artwork.approval.remindersStoppedAt"> · {{ $t('ld-proba.file.approval.stopped', { date: date(artwork.approval.remindersStoppedAt) }) }}</span></dd>
                     <dt v-if="artwork.approval.decidedAt">{{ $tc('ld-proba.file.approval.decided') }}</dt>
-                    <dd v-if="artwork.approval.decidedAt">{{ dateTime(artwork.approval.decidedAt) }}</dd>
+                    <dd v-if="artwork.approval.decidedAt">{{ dateTime(artwork.approval.decidedAt) }}<span v-if="artwork.approval.decidedBy"> · {{ artwork.approval.decidedBy }}</span></dd>
                 </dl>
+                <!-- G-25: Änderungswunsch bzw. Anmerkung des Kunden sichtbar auf der Karte, nicht nur in der Kommunikation -->
+                <blockquote v-if="artwork.approval.comment" class="lp-artwork-file__wish">
+                    <strong>{{ $tc('ld-proba.file.approval.wish') }}</strong>
+                    <span>„{{ artwork.approval.comment }}“</span>
+                </blockquote>
             </mt-card>
 
             <mt-card v-if="artwork.destination || (artwork.handovers && artwork.handovers.length)" :title="$tc('ld-proba.file.handoverTitle')">
@@ -535,6 +543,11 @@ export default {
     inject: { lddWorkspace: { from: 'lddWorkspace', default: null } },
 
     computed: {
+        /** G-24: Der Kunde hat „Angegebenes Format beibehalten“ gewählt (Bestätigung format.size) */
+        formatKeptAck() {
+            return (this.artwork.acknowledgements || []).some((ack) => ack.ruleKey === 'format.size');
+        },
+
         /** Ordos Auftragsdaten (Zahlung, Versand, Sammelhinweis, „Kunde sieht“) eingeklappt unten, nur wenn Ordo da ist (7.31) */
         hasOrderPanel() {
             try {

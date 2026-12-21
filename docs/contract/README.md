@@ -23,6 +23,8 @@ Druckdaten im Kundenkonto (U8, U9, Stufe 6), siehe Abschnitt „Kundenkonto“ u
 
 **Entwurf 2026-12-20: Store-API 0.9.6** (Benutzer „Ja, vor dem Test“, F1) – Upload-Antwort `cutLines`: Linien der Schneidlinienfarbe für die Vorschau (mm, Ursprung links oben am Endformat), siehe store-api.yaml 0.9.6; wartet auf Freigabe.
 
+**Entwurf 2026-12-21: Store-API 0.9.8 / Admin-API 0.14.2** (Gesamttest 20.12., G-24/G-25, nur ergänzend). Store-API: `PATCH …/cart/line-item/{id}/artwork` nimmt in `acknowledgements` auch den Schlüssel `format.size` an (der Kunde hat „Angegebenes Format beibehalten“ gewählt); Proba hält das als Kundenbestätigung fest und zeigt es in der Akte. Admin-API: `approval` der Akte trägt zusätzlich `comment` (Wunschtext bzw. Anmerkung des Kunden) und `decidedBy` (Name), damit der Änderungswunsch auf der Karte Korrekturabzug steht.
+
 **Entwurf 2026-12-20: Store-API 0.9.7 / Admin-API 0.14.1** (Prüftest) – dritter Knopf „hochskalieren“, `image.resolution` bei PDF, Standardnamen der Schneidlinie, `cut.count` bei Fläche; Akte `checkProfile`; siehe store-api.yaml 0.9.7, admin-api.yaml 0.14.1; wartet auf Freigabe.
 
 **Entwurf 2026-12-20: Store-API 0.9.5** (Benutzer, Vorschlag F2) – `POST /ld-proba/template` liefert die Druckvorlage als PDF (Endformat, Beschnitt, Sicherheitsrand, CutContour bei Kontur), siehe store-api.yaml 0.9.5; wartet auf Freigabe.

@@ -74,7 +74,7 @@ export function attachPayload(artwork) {
 }
 
 const fmtDate = (iso, locale) => {
-    try { return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso)); } catch (e) { return iso; }
+    try { return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'Europe/Berlin' }).format(new Date(iso)); } catch (e) { return iso; }
 };
 const fmtNum = (n, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);
 

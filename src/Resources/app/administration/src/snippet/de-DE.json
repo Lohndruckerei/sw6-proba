@@ -305,6 +305,7 @@
             "doneBy": "erledigt von {who}, {date}",
             "acknowledgementsTitle": "Freigaben des Kunden",
             "approvalTitle": "Korrekturabzug",
+            "formatKept": "Der Kunde hat bewusst das angegebene Format beibehalten: Die Datei weicht vom bestellten Format ab, und das ist so gewollt. Eine Fehlermeldung wegen des Formats ist nicht nötig.",
             "approvalState": {
                 "open": "wartet auf den Kunden",
                 "approved": "vom Kunden freigegeben",
@@ -313,6 +314,7 @@
                 "superseded": "ersetzt"
             },
             "approval": {
+                "wish": "Wunsch des Kunden:",
                 "version": "Version",
                 "sent": "gesendet",
                 "expires": "gültig bis",
@@ -522,11 +524,12 @@
                 "button": "Für Produktion freigeben …",
                 "help": "Die Druckdaten sind in Ordnung und für die Produktion frei; danach können sie an die Produktion übergeben werden.",
                 "title": "Druckdaten für die Produktion freigeben",
-                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Die Position steht danach als „Für Produktion frei“ im Bereich „Übergabe“ und wartet auf die Übergabe.",
+                "intro": "Bitte nur freigeben, wenn alle Fehler der Checkliste geklärt und abgehakt sind. Ist das Ziel eindeutig, geht die Position mit demselben Klick an die Produktion bzw. den Lieferanten; sonst öffnet sich danach der Übergabe-Dialog.",
                 "label": "Notiz (optional)",
                 "fieldHelp": "Erscheint in Kommunikation und Protokoll, z. B. „Farben mit Kunde am Telefon abgestimmt“.",
                 "placeholder": "z. B. alles geprüft, Beschnitt ergänzt",
                 "submit": "Für Produktion freigeben",
+                "successReleased": "Druckdaten freigegeben und an die Produktion übergeben.",
                 "success": "Druckdaten sind für die Produktion frei.",
                 "blocked": "Freigeben geht noch nicht: In der Checkliste sind diese Fehler offen. Hake sie ab, wenn sie geklärt sind, oder sende eine Fehlermeldung."
             },

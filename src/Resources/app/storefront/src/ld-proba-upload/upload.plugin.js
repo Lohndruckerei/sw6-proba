@@ -876,6 +876,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.updateSummary(id);
         this.announce(this.t('check.format.scaledLive'));
         this.changed();
+        if ((this.entries.find((e) => e.id === id)?.acks || []).includes('format.size')) this.acknowledge(id, 'format.size', false, null);
     }
 
     /** „Angegebenes Format beibehalten“: die Datei gilt als „Format falsch“, der Kunde lädt eine andere hoch. */
@@ -885,6 +886,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.updateSummary(id);
         this.announce(this.t('check.format.wrongTitle'));
         this.changed();
+        // G-24: bewusste Entscheidung an der Position festhalten, damit die Druckvorstufe sie in der Akte sieht
+        this.acknowledge(id, 'format.size', true, null);
     }
 
     /** Hinweis bestätigen bzw. Bestätigung zurücknehmen (S9) und an der Position speichern. */

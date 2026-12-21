@@ -144,6 +144,14 @@ class JobSheetRenderer extends AbstractDocumentRenderer
         $payload = $lineItem?->getPayload() ?? [];
         $mensura = \is_array($payload['ldMensura'] ?? null) ? $payload['ldMensura'] : [];
         $options = \is_array($mensura['configuration']['options'] ?? null) ? $mensura['configuration']['options'] : [];
+        // G-12: lesbare Optionen (Gruppenname + Wertname wie im Warenkorb) und Material aus dem eingefrorenen Mensura-Payload
+        $optionRows = [];
+        foreach (\is_array($mensura['options'] ?? null) ? $mensura['options'] : [] as $row) {
+            if (\is_array($row) && isset($row['groupName'], $row['valueName']) && \is_string($row['groupName']) && \is_string($row['valueName'])) {
+                $optionRows[] = ['label' => $row['groupName'], 'value' => $row['valueName'], 'group' => (string) ($row['group'] ?? '')];
+            }
+        }
+        $material = \is_string($mensura['material']['name'] ?? null) ? $mensura['material']['name'] : null;
 
         $delivery = $order->getDeliveries()?->first();
         $customer = $order->getOrderCustomer();
@@ -169,7 +177,8 @@ class JobSheetRenderer extends AbstractDocumentRenderer
                 'date' => $order->getOrderDateTime()->format(\DATE_ATOM),
                 'customerName' => $customer !== null ? trim($customer->getFirstName() . ' ' . $customer->getLastName()) : '',
                 'company' => (string) $customer?->getCompany(),
-                'deliveryDate' => $delivery?->getShippingDateLatest()?->format(\DATE_ATOM) ?? (\is_string($mensura['deliveryDate'] ?? null) ? $mensura['deliveryDate'] : null),
+                // G-12: der im Shop genannte Liefertermin (mit Betriebsferien) vor dem Versandfenster der Lieferung
+                'deliveryDate' => (\is_string($payload['ldDeliveryDate'] ?? null) ? $payload['ldDeliveryDate'] : null) ?? $delivery?->getShippingDateLatest()?->format(\DATE_ATOM) ?? (\is_string($mensura['deliveryDate'] ?? null) ? $mensura['deliveryDate'] : null),
                 'shippingMethod' => $delivery?->getShippingMethod()?->getTranslation('name') ?? $delivery?->getShippingMethod()?->getName(),
             ],
             [
@@ -177,6 +186,8 @@ class JobSheetRenderer extends AbstractDocumentRenderer
                 'label' => $lineItem?->getLabel(),
                 'quantity' => $lineItem?->getQuantity(),
                 'options' => $options,
+                'optionRows' => $optionRows,
+                'material' => $material,
             ],
             ['target' => $artwork->getTarget() ?? [], 'cutContourColor' => $artwork->getCutContourColor()],
             [

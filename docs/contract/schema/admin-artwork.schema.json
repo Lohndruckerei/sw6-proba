@@ -386,7 +386,9 @@
             "null"
           ],
           "format": "date-time"
-        }
+        },
+        "comment": {"type": ["string", "null"], "description": "ab 0.14.2: Wunschtext bzw. Anmerkung des Kunden zur Entscheidung (z. B. Änderungswunsch)"},
+        "decidedBy": {"type": ["string", "null"], "description": "ab 0.14.2: Name, den der Kunde bei der Entscheidung angegeben hat"}
       }
     },
     "exchange": {

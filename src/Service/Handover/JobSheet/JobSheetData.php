@@ -50,12 +50,24 @@ final class JobSheetData
         if (isset($target['widthMm'], $target['heightMm'])) {
             $add($t('sheet.format'), self::number($target['widthMm']) . ' × ' . self::number($target['heightMm']) . ' mm');
         }
+        $add($t('sheet.material'), $lineItem['material'] ?? null);
         $add($t('sheet.motifs'), $target['motifs'] ?? null);
         $add($t('sheet.per_motif'), $target['perMotif'] ?? null);
         $add($t('sheet.sides'), isset($target['sides']) ? $t((int) $target['sides'] === 2 ? 'sheet.sides.double' : 'sheet.sides.single') : null);
         $add($t('sheet.cut'), isset(self::CUT[$target['cutType'] ?? '']) ? $t(self::CUT[$target['cutType']]) : ($target['cutType'] ?? null));
         $add($t('sheet.check_option'), isset(self::CHECK[$target['checkOption'] ?? '']) ? $t(self::CHECK[$target['checkOption']]) : null);
+        // G-12: lesbare Optionen (Gruppe: Wert)
+        $shown = [];
+        foreach ((array) ($lineItem['optionRows'] ?? []) as $row) {
+            if (\is_array($row) && !self::confidential((string) ($row['group'] ?? $row['label'] ?? ''))) {
+                $add((string) $row['label'], $row['value']);
+            }
+            $shown[(string) ($row['group'] ?? '')] = true;
+        }
         foreach ((array) ($lineItem['options'] ?? []) as $key => $value) {
+            if (isset($shown[(string) $key])) {
+                continue; // schon lesbar aufgeführt
+            }
             // Das Blatt geht an Lieferanten: nie Preise, Einkauf, Marge oder Kosten (EK/Marge nur mit ld_mensura.purchase)
             if (\is_scalar($value) && !self::confidential((string) $key)) {
                 $add((string) $key, \is_bool($value) ? ($value ? '✓' : '–') : $value);

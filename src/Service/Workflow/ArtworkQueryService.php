@@ -774,6 +774,9 @@ class ArtworkQueryService
             'lastReminderAt' => $latest->getLastReminderAt()?->format(\DATE_ATOM),
             'remindersStoppedAt' => $latest->getRemindersStoppedAt()?->format(\DATE_ATOM),
             'decidedAt' => $latest->getDecidedAt()?->format(\DATE_ATOM),
+            // G-25: Wunschtext bzw. Anmerkung des Kunden und sein Name direkt auf der Karte (Admin-API 0.14.2)
+            'comment' => $latest->getComment(),
+            'decidedBy' => $latest->getName(),
         ];
     }
 

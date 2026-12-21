@@ -1,3 +1,5 @@
+import { probaApi } from '../../api';
+
 /**
  * Aktionen der Akte (B4): nur was der Server in `allowedActions` erlaubt (Stand und Recht ld_proba.editor).
  * Eine Hauptaktion je Stand (primär, `main` in ldd-station-actions), die übrigen als Fachaktionen dahinter (Welle 5). B5: Datei hochladen bzw. zuordnen.
@@ -180,9 +182,45 @@ export default {
             }
         },
 
-        finish(artwork) {
+        /**
+         * A1 „ein Schritt Weiter an Produktion“: Nach der Freigabe geht die Position gleich an die Produktion, wenn das Ziel
+         * eindeutig ist (Ziel bestimmt, keine Lieferantenwahl, höchstens eine aktive Schnittstelle, keine Nachbestellung
+         * mit Hinweis) und das Recht zum Übergeben da ist. Sonst öffnet sich der Übergabe-Dialog sofort von selbst.
+         */
+        directRelease(artwork) {
+            const d = artwork.destination;
+            const interfaces = (d?.interfaces || []).filter((entry) => entry.active);
+
+            return !!d && d.target !== null && !d.chooseable && interfaces.length <= 1 && !artwork.reuse;
+        },
+
+        async finish(artwork) {
             const action = this.open;
             this.open = null;
+            if (action === 'approve' && artwork.status === 'approved' && (artwork.allowedActions || []).includes('release')) {
+                if (!this.directRelease(artwork)) {
+                    this.createNotificationSuccess({ message: this.$tc('ld-proba.action.approve.success') });
+                    this.open = 'release';
+                    this.$emit('done', artwork, null);
+
+                    return;
+                }
+                try {
+                    const interfaceId = ((artwork.destination.interfaces || []).filter((entry) => entry.active)[0] || {}).id;
+                    const released = await probaApi.release(artwork.artworkId, { versionId: artwork.currentVersionId, note: null, ...(interfaceId ? { interfaceId } : {}) });
+                    this.createNotificationSuccess({ message: this.$tc('ld-proba.action.approve.successReleased') });
+                    this.$emit('done', released, action);
+
+                    return;
+                } catch (error) {
+                    // Übergabe nicht möglich (z. B. Ziel inzwischen offen): Freigabe steht, Dialog zur Übergabe öffnen
+                    this.createNotificationSuccess({ message: this.$tc('ld-proba.action.approve.success') });
+                    this.open = 'release';
+                    this.$emit('done', artwork, null);
+
+                    return;
+                }
+            }
             if (action === 'exchange_decide') {
                 this.createNotificationSuccess({ message: this.$tc(artwork.status === 'released' ? 'ld-proba.action.exchange_decide.successDecline' : 'ld-proba.action.exchange_decide.successAccept') });
                 this.$emit('done', artwork, action);

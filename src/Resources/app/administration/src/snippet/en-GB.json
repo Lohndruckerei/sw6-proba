@@ -305,6 +305,7 @@
             "doneBy": "done by {who}, {date}",
             "acknowledgementsTitle": "Customer acknowledgements",
             "approvalTitle": "Proof",
+            "formatKept": "The customer deliberately kept the specified format: the file differs from the ordered format and that is intended. No error message about the format is needed.",
             "approvalState": {
                 "open": "waiting for customer",
                 "approved": "approved by customer",
@@ -313,6 +314,7 @@
                 "superseded": "replaced"
             },
             "approval": {
+                "wish": "Customer’s request:",
                 "version": "Version",
                 "sent": "sent",
                 "expires": "valid until",
@@ -522,11 +524,12 @@
                 "button": "Release for production …",
                 "help": "The files are fine and released for production; then they can be handed over to production.",
                 "title": "Release print files for production",
-                "intro": "Only release when all checklist errors are settled and ticked. The item then shows as “Released for production” in “Handover” and waits for the handover.",
+                "intro": "Only release when all checklist errors are settled and ticked. If the destination is clear, the item goes to production or the supplier with the same click; otherwise the handover dialog opens next.",
                 "label": "Note (optional)",
                 "fieldHelp": "Appears in communication and log, e.g. “colours agreed with customer by phone”.",
                 "placeholder": "e.g. all checked, bleed added",
                 "submit": "Release for production",
+                "successReleased": "Print data approved and handed over.",
                 "success": "Print files released for production.",
                 "blocked": "Cannot release yet: these checklist errors are open. Tick them once settled, or send a rejection."
             },

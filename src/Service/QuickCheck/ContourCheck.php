@@ -146,7 +146,7 @@ final class ContourCheck
                 $results[] = self::rule($rules, 'cut.filled', CheckResult::WARNING, $t('cut.filled.some', ['name' => $cutColor]), $t('cut.none.fix', ['name' => $cutColor]), $cutFilled);
             }
             $results[] = $cut['closed'] + $cut['open'] === 0 ? null : self::rule($rules, 'cut.count', CheckResult::OK, $cut['count'] !== null
-                ? $t('cut.count', ['count' => $cut['count'], 'name' => $cutColor])
+                ? $t($cut['count'] === 1 ? 'cut.count.one' : 'cut.count', ['count' => $cut['count'], 'name' => $cutColor])
                 : $t('cut.count.open', ['closed' => $cut['closed'], 'open' => $cut['open'], 'name' => $cutColor]), null, $cut['count']);
         }
 

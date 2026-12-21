@@ -52,7 +52,7 @@ export function errorOutcome(error) {
 }
 
 const fmtDate = (iso, locale) => {
-    try { return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso)); } catch (e) { return iso; }
+    try { return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'Europe/Berlin' }).format(new Date(iso)); } catch (e) { return iso; }
 };
 const paragraphs = (text) => String(text || '').split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
 const withBase = (url, base) => (!url ? null : /^https?:\/\//.test(url) ? url : `${String(base || '').replace(/\/$/, '')}${url}`);

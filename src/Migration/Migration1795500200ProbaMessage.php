@@ -36,6 +36,12 @@ class Migration1795500200ProbaMessage extends MigrationStep
         ['contour.missing', 'cut.contour', 50,
             ['Schneidlinie fehlt', 'Für den Konturschnitt fehlt die Schneidlinie. Bitte legen Sie sie als Volltonfarbe „CutContour“ an (Linie, 100 % Magenta, überdruckend).'],
             ['Cut line missing', 'The cut line for contour cutting is missing. Please create it as spot colour “CutContour” (line, 100 % magenta, overprint).']],
+        ['contour.filled', 'cut.count', 55,
+            ['Schneidlinie als Fläche', 'Die Schneidlinie ist als Fläche angelegt. Bitte legen Sie sie als Kontur (Linie) ohne Füllung in der Volltonfarbe „CutContour“ an.'],
+            ['Cut line as filled area', 'The cut line is set up as a filled area. Please draw it as a contour (line) without fill in the spot colour “CutContour”.']],
+        ['safety.near', 'safety.margin', 65,
+            ['Text zu nah am Rand', 'Texte liegen zu nah an der Schnittkante und könnten angeschnitten werden. Bitte rücken Sie sie mindestens den angegebenen Sicherheitsabstand nach innen.'],
+            ['Text too close to the edge', 'Text is too close to the trim edge and may be cut off. Please move it inwards by at least the stated safety margin.']],
         ['fonts.missing', 'fonts.embedded', 60,
             ['Schriften nicht eingebettet', 'Nicht alle Schriften sind eingebettet. Bitte betten Sie die Schriften ein oder wandeln Sie sie in Pfade um.'],
             ['Fonts not embedded', 'Not all fonts are embedded. Please embed the fonts or convert them to outlines.']],
@@ -115,7 +121,8 @@ SQL);
     {
     }
 
-    private function insertDefaultBlocks(Connection $connection): void
+    /** Auch von späteren Migrationen genutzt (legt nur fehlende Standardbausteine an). */
+    public function insertDefaultBlocks(Connection $connection): void
     {
         $languages = $connection->fetchAllKeyValue(
             'SELECT LOWER(HEX(l.id)), lo.code FROM `language` l JOIN `locale` lo ON lo.id = l.locale_id'

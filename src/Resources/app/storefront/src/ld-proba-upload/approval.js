@@ -125,7 +125,7 @@ export function errorOutcome(error) {
 
 const fmtDate = (iso, locale, withTime = false) => {
     try {
-        return new Intl.DateTimeFormat(locale, withTime ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long' }).format(new Date(iso));
+        return new Intl.DateTimeFormat(locale, withTime ? { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin' } : { dateStyle: 'long', timeZone: 'Europe/Berlin' }).format(new Date(iso));
     } catch (e) { return iso; }
 };
 const fmtNum = (n, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);

@@ -530,7 +530,8 @@ class CartArtworkService
             $match = null;
             if (\is_string($id) && isset($uploads[$id])) {
                 foreach ($uploads[$id]->getQuickCheck()['results'] ?? [] as $r) {
-                    if ($r['key'] === $key && ($r['customerApproval'] ?? false)) {
+                    // G-24: auch „Angegebenes Format beibehalten“ (format.size) wird als bewusste Entscheidung des Kunden festgehalten
+                    if ($r['key'] === $key && (($r['customerApproval'] ?? false) || $key === 'format.size')) {
                         $match = $r;
                     }
                 }
@@ -543,7 +544,9 @@ class CartArtworkService
                 $writes[] = [
                     'uploadId' => $id,
                     'ruleKey' => $key,
-                    'wording' => $match['message'] . (isset($match['fix']) ? ' ' . $match['fix'] : ''),
+                    'wording' => $key === 'format.size'
+                        ? ProbaTexts::get('format.kept', $context->getLanguageInfo()->localeCode) . ' ' . $match['message']
+                        : $match['message'] . (isset($match['fix']) ? ' ' . $match['fix'] : ''),
                     'source' => $source,
                     'customerId' => $context->getCustomer()?->getId(),
                     'ipAddress' => $ip,

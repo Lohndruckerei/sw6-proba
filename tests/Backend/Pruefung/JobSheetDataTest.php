@@ -79,6 +79,25 @@ final class JobSheetDataTest extends TestCase
     /**
      * @return array<string, mixed>
      */
+    /** G-12: Material und lesbare Optionen statt technischer Schlüssel; Preise bleiben draußen */
+    public function testMaterialAndReadableOptions(): void
+    {
+        $d = JobSheetData::build([], [
+            'material' => 'Aluverbund 3 mm',
+            'options' => ['farbigkeit' => '4-0', 'bohrung' => 'nein'],
+            'optionRows' => [
+                ['label' => 'Farbigkeit', 'value' => '4/0 einseitig', 'group' => 'farbigkeit'],
+                ['label' => 'Lochbohrungen', 'value' => 'keine Bohrung', 'group' => 'bohrung'],
+            ],
+        ], [], [], [], [], ['target' => 'supplier'], 'de-DE');
+
+        self::assertSame([
+            ['label' => 'Material', 'value' => 'Aluverbund 3 mm'],
+            ['label' => 'Farbigkeit', 'value' => '4/0 einseitig'],
+            ['label' => 'Lochbohrungen', 'value' => 'keine Bohrung'],
+        ], $d['configuration'], 'keine doppelten technischen Schlüssel');
+    }
+
     private function build(string $target, string $locale): array
     {
         return JobSheetData::build(
