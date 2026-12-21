@@ -124,7 +124,7 @@
                 "upload": "Upload now",
                 "later": "Upload later",
                 "external": "Send another way",
-                "laterText": "You can upload the print files after ordering in your account or via the link in our e-mail. We will remind you daily until they arrive.",
+                "laterText": "You can upload the print files after ordering in your account or via the link in our e-mail. We will remind you up to three times by e-mail until they arrive.",
                 "dateNote": "The delivery date counts from the day we receive the print files.",
                 "channel": "How will you send the files?",
                 "channelChoose": "Please choose …",
