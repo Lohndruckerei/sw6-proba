@@ -27,7 +27,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Erinnerungen bei fehlenden Druckdaten (KONZEPT 3.9, U6, Q1, Q16): Positionen mit Lieferweg „später“ (missing) oder
- * „anderer Weg“ (external_pending) bekommen an Werktagen (Mo–Fr) einmal täglich ab 8 Uhr eine Erinnerung, die
+ * „anderer Weg“ (external_pending) bzw. mit offener Fehlermeldung (customer_action, G-21; ab dem Werktag nach der
+ * Fehlermeldung) bekommen an Werktagen (Mo–Fr) einmal täglich ab 8 Uhr eine Erinnerung, die
  * erste am Werktag nach der Bestellung. Jede Erinnerung ist eine Nachricht mit eigenem Link „Neue Daten hochladen“
  * und sendet proba.artwork.reminded (Mailvorlage über den Flow Builder). Nach der dritten Erinnerung ist Schluss:
  * proba.artwork.reminders_exhausted → Ordo legt für den Kundenservice eine Aufgabe an. Der Kundenservice kann die
@@ -41,7 +42,8 @@ class ArtworkReminderService
     public const START_HOUR = 8;
     public const TIMEZONE = 'Europe/Berlin';
     public const LINK_VALID_DAYS = 14;
-    public const STATUSES = [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING];
+    /** G-21: auch nach einer Fehlermeldung (customer_action) erinnern: Der Auftrag darf nicht unbemerkt liegen bleiben */
+    public const STATUSES = [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::CUSTOMER_ACTION];
 
     /**
      * @param EntityRepository<ProbaArtworkCollection> $artworkRepository
@@ -81,7 +83,17 @@ class ArtworkReminderService
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('status', self::STATUSES));
         $criteria->addFilter(new EqualsFilter('remindersStoppedAt', null));
-        $criteria->addFilter(new RangeFilter('createdAt', [RangeFilter::LT => $todayStart]));
+        // fehlende Daten: ab dem Werktag nach der Bestellung; Fehlermeldung: ab dem Werktag nach der Meldung (updatedAt)
+        $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
+            new MultiFilter(MultiFilter::CONNECTION_AND, [
+                new EqualsAnyFilter('status', [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING]),
+                new RangeFilter('createdAt', [RangeFilter::LT => $todayStart]),
+            ]),
+            new MultiFilter(MultiFilter::CONNECTION_AND, [
+                new EqualsFilter('status', ArtworkStatus::CUSTOMER_ACTION),
+                new RangeFilter('updatedAt', [RangeFilter::LT => $todayStart]),
+            ]),
+        ]));
         $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
             new EqualsFilter('lastReminderAt', null),
             new RangeFilter('lastReminderAt', [RangeFilter::LT => $todayStart]),
@@ -138,7 +150,11 @@ class ArtworkReminderService
         $number = $artwork->getReminderCount() + 1;
         $last = $number >= self::MAX_REMINDERS;
         $locale = $this->locale($order->getLanguageId(), $context);
-        $text = ProbaTexts::get($artwork->getStatus() === ArtworkStatus::EXTERNAL_PENDING ? 'reminder.external' : 'reminder.missing', $locale, [
+        $text = ProbaTexts::get(match ($artwork->getStatus()) {
+            ArtworkStatus::EXTERNAL_PENDING => 'reminder.external',
+            ArtworkStatus::CUSTOMER_ACTION => 'reminder.customer_action',
+            default => 'reminder.missing',
+        }, $locale, [
             'order' => (string) $order->getOrderNumber(),
             'label' => (string) $artwork->getOrderLineItem()?->getLabel(),
         ]);

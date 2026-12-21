@@ -164,6 +164,8 @@ class ArtworkWorkflowService
             $this->artworkFileRepository->update([['id' => $artwork->getCurrentFileId(), 'status' => ArtworkFileStatus::REJECTED]], $context);
         }
         $this->setStatus($artwork, ArtworkStatus::CUSTOMER_ACTION, 'Fehlermeldung' . ($notifyCustomer ? ' an den Kunden' : ' (Kunde nicht per Mail informiert)'), $context);
+        // G-21: Die Erinnerungen (1–3, dann Aufgabe für den Kundenservice) beginnen mit jeder Fehlermeldung neu
+        $this->artworkRepository->update([['id' => $artworkId, 'reminderCount' => 0, 'lastReminderAt' => null, 'remindersStoppedAt' => null]], $context);
 
         $uploadUrl = $order !== null ? $this->uploadUrl($order, $token, $context) : null;
         if ($notifyCustomer && $order !== null) {
