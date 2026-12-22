@@ -1041,6 +1041,11 @@
             "checkTools": "Check tools",
             "checkToolsHelp": "Set up check profiles: which check rules and checkpoints apply to which products. Setup only (“Administrator” permission).",
             "messageBlocks": "Text blocks"
+        },
+        "viewNote": {
+            "admins": "administrators",
+            "profiles": "view and change the check profiles",
+            "blocks": "view and change the text blocks"
         }
     },
     "sw-flow": {
@@ -1097,6 +1102,7 @@
             "ld_proba": {
                 "label": "Proba – print file check",
                 "release": "Release to production, decide on file exchange",
+                "setup_view": "View setup (check profiles, text blocks)",
                 "admin": "Text blocks, check profiles and settings"
             }
         }

@@ -42,6 +42,8 @@ export default {
     </template>
 
     <template #content>
+        <ldd-view-note v-if="!canView" :who="$tc('ld-proba.viewNote.admins')" :action="$tc('ld-proba.viewNote.profiles')" />
+        <template v-else>
         <div class="lp-check-profile-list__content">
             <ldd-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
                 {{ $tc('ld-proba.profiles.info') }}
@@ -189,6 +191,7 @@ export default {
                 </template>
             </sw-modal>
         </div>
+        </template>
     </template>
 </sw-page>`,
 
@@ -227,6 +230,11 @@ export default {
             return this.acl.can('ld_proba.admin');
         },
 
+        /** F3: ohne „Einrichtung ansehen“ nur die Hinweiszeile (kein Laden) */
+        canView() {
+            return this.acl.can('ld_proba.setup_view');
+        },
+
         /** Spalten in Prozent (Tabelle mit table-layout: fixed): passt sich jeder Kartenbreite an, Texte kürzen sich */
         columns() {
             return [
@@ -247,7 +255,9 @@ export default {
     },
 
     created() {
-        this.load();
+        if (this.canView) {
+            this.load();
+        }
     },
 
     methods: {

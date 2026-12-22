@@ -31,7 +31,7 @@ final class ProbaAclTest extends TestCase
         $result = [];
         self::assertSame(1, preg_match('/const READ = \[(.*?)\];/s', $js, $read), 'READ-Liste in acl/index.js');
         $result[ProbaAcl::VIEWER] = $list($read[1]);
-        foreach (['editor' => ProbaAcl::EDITOR, 'release' => ProbaAcl::RELEASE, 'admin' => ProbaAcl::ADMIN] as $role => $key) {
+        foreach (['editor' => ProbaAcl::EDITOR, 'release' => ProbaAcl::RELEASE, 'setup_view' => ProbaAcl::SETUP_VIEW, 'admin' => ProbaAcl::ADMIN] as $role => $key) {
             self::assertSame(1, preg_match('/\b' . $role . ':\s*\{\s*privileges:\s*\[(.*?)\]/s', $js, $m), "Rolle {$role} in acl/index.js");
             $result[$key] = $list($m[1]);
         }

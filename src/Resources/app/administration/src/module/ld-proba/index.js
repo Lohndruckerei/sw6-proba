@@ -47,13 +47,14 @@ Shopware.Module.register('ld-proba', {
         messageBlocks: {
             component: 'lp-message-block-list',
             path: 'message-blocks',
-            meta: { privilege: 'ld_proba.viewer', parentPath: 'ld.proba.index' },
+            meta: { parentPath: 'ld.proba.index' },
         },
-        // Prüfprofile pflegen (B9a): nur mit ld_proba.admin (check_profile:read gehört zu admin)
+        // Prüfprofile pflegen (B9a): lesen mit ld_proba.setup_view, ändern mit ld_proba.admin; ohne setup_view zeigt die Seite
+        // eine Hinweiszeile statt der Fehlerseite (DESIGN 7.46, Abschlusstest F3), darum hier kein privilege in der Route
         checkProfiles: {
             component: 'lp-check-profile-list',
             path: 'check-profiles',
-            meta: { privilege: 'ld_proba.admin', parentPath: 'ld.proba.index' },
+            meta: { parentPath: 'ld.proba.index' },
         },
         ...workspaceRoutes({ component: 'lp-workspace-page', path: '/proba', privilege: 'ld_proba.viewer' }),
         // Ü1 (DESIGN 7.15): Einsprung der gemeinsamen Vorlage `#/ld-proba/proba?order=<orderId>&lineItem=<lineItemId>`;
@@ -68,7 +69,7 @@ Shopware.Module.register('ld-proba', {
     },
 
     // Gemeinsamer Hauptpunkt „Lohndruckerei“ (DESIGN 7.44): ein Unterpunkt je Plugin, eigene Hauptpunkte entfallen
-    navigation: [mainMenuEntry({ path: 'ld.proba.index', privilege: 'ld_proba.viewer', icon: 'regular-file-text', color: '#0B6E79' })],
+    navigation: [mainMenuEntry({ path: 'ld.proba.index', privilege: 'ld_proba.setup_view', icon: 'regular-file-text', color: '#0B6E79' })],
 });
 
 registerWorkspace({

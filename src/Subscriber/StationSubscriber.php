@@ -8,6 +8,7 @@ use Lohndruckerei\Proba\Service\Station\HomeTileRules;
 use Lohndruckerei\Proba\Service\Station\HomeTileService;
 use Lohndruckerei\Proba\Service\Station\StationRules;
 use Lohndruckerei\Proba\Service\Station\StationService;
+use Lohndruckerei\Proba\Service\Workflow\ArtworkQueryService;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Context;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -23,6 +24,7 @@ class StationSubscriber implements EventSubscriberInterface
         private readonly StationService $service,
         private readonly LoggerInterface $logger,
         private readonly HomeTileService $homeTiles,
+        private readonly ArtworkQueryService $query,
     ) {
     }
 
@@ -30,6 +32,7 @@ class StationSubscriber implements EventSubscriberInterface
     {
         return [
             'ordo.station_types.collect' => 'onStationTypes',
+            'ordo.station_counts.collect' => 'onStationCounts',
             'ordo.position_path.collect' => 'onCollect',
             'ordo.position_path.execute' => 'onExecute',
             StationRules::EVENT_REQUEST => 'onRequest',
@@ -44,6 +47,29 @@ class StationSubscriber implements EventSubscriberInterface
             $this->homeTiles->collect($event);
         } catch (\Throwable $e) {
             $this->logger->error('Proba: Kacheln der Startseite nicht geliefert', ['exception' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Zählvertrag „zu tun“/„Info“ (Ordo-Vertrag 1.44, 5.27): nur eigene Stationen (`plugin` = proba), eine Abfrage für alle; ohne Leserecht
+     * oder bei Fehlern keine Antwort (Ordo zeigt dann „wird geladen“, nie 0).
+     */
+    public function onStationCounts(object $event): void
+    {
+        try {
+            if (!method_exists($event, 'getStations') || !method_exists($event, 'setCount') || !method_exists($event, 'getContext')) {
+                return;
+            }
+            $mine = array_values(array_filter((array) $event->getStations(), static fn ($s): bool => \is_array($s) && ($s['plugin'] ?? null) === StationRules::PLUGIN));
+            $context = $event->getContext();
+            if ($mine === [] || !$context instanceof Context || !$context->isAllowed('ld_proba.viewer')) {
+                return;
+            }
+            foreach ($this->query->stationCounts($mine, $context) as $id => $row) {
+                $event->setCount((string) $id, $row['todo'], $row['info'], $row['warn']);
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Zahlen der Stationen nicht geliefert', ['exception' => $e->getMessage()]);
         }
     }
 

@@ -15,6 +15,8 @@ final class ProbaAcl
     public const VIEWER = 'ld_proba.viewer';
     public const EDITOR = 'ld_proba.editor';
     public const RELEASE = 'ld_proba.release';
+    /** Einrichtung ansehen (F3, Ordo-Vertrag 1.46, 5.29.2): nur lesende Rechte der Einrichtung; Ordo vergibt es an jede Rolle mit Arbeitsplatz */
+    public const SETUP_VIEW = 'ld_proba.setup_view';
     public const ADMIN = 'ld_proba.admin';
 
     /** Entity-Rechte je Schlüssel, wie die Administration sie beim Speichern einer Rolle einträgt */
@@ -29,12 +31,15 @@ final class ProbaAcl
             'ld_proba_log:create', 'ld_proba_upload:create', 'ld_proba_approval:create', 'ld_proba_approval:update',
         ],
         self::RELEASE => ['ld_proba_handover:create', 'ld_proba_handover:update'],
+        self::SETUP_VIEW => [
+            'ld_proba_check_profile:read',
+            // Zuordnung der Prüfprofile (B9a): nur Name/Nummer; EK schützt Mensura (PurchaseFieldGuard), lose
+            'ld_mensura_calculation:read', 'ld_mensura_material:read',
+        ],
         self::ADMIN => [
             'ld_proba_message_block:create', 'ld_proba_message_block:update', 'ld_proba_message_block:delete',
             'ld_proba_message_block_translation:create', 'ld_proba_message_block_translation:update', 'ld_proba_message_block_translation:delete',
-            'ld_proba_check_profile:read', 'ld_proba_check_profile:create', 'ld_proba_check_profile:update', 'ld_proba_check_profile:delete',
-            // Zuordnung der Prüfprofile (B9a): nur Name/Nummer; EK schützt Mensura (PurchaseFieldGuard), lose
-            'ld_mensura_calculation:read', 'ld_mensura_material:read',
+            'ld_proba_check_profile:create', 'ld_proba_check_profile:update', 'ld_proba_check_profile:delete',
         ],
     ];
 

@@ -49,6 +49,8 @@ export default {
     </template>
 
     <template #content>
+        <ldd-view-note v-if="!canView" :who="$tc('ld-proba.viewNote.admins')" :action="$tc('ld-proba.viewNote.blocks')" />
+        <template v-else>
         <div class="lp-message-block-list__content">
             <ldd-info-card name="message-blocks" :title="$tc('ld-proba.blocks.infoTitle')">
                 {{ $tc('ld-proba.blocks.info') }}
@@ -208,6 +210,7 @@ export default {
                 </template>
             </sw-modal>
         </div>
+        </template>
     </template>
 </sw-page>`,
 
@@ -247,6 +250,11 @@ export default {
             return this.acl.can('ld_proba.admin');
         },
 
+        /** F3: ohne „Einrichtung ansehen“ nur die Hinweiszeile (kein Laden) */
+        canView() {
+            return this.acl.can('ld_proba.setup_view');
+        },
+
         isSystemLanguage() {
             return Shopware.Context.api.languageId === Shopware.Context.api.systemLanguageId;
         },
@@ -279,7 +287,9 @@ export default {
     },
 
     created() {
-        this.load();
+        if (this.canView) {
+            this.load();
+        }
     },
 
     methods: {

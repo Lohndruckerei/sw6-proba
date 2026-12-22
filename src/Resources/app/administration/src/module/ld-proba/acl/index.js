@@ -52,7 +52,17 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     roles: {
         // An die Produktion freigeben, Datentausch entscheiden (Stufe 5)
         release: { privileges: ['ld_proba_handover:create', 'ld_proba_handover:update'], dependencies: ['ld_proba.viewer', 'ld_proba.editor'] },
-        // Textbausteine, Prüfprofile, Einstellungen
+        // Einrichtung ansehen (F3, Ordo-Vertrag 1.46, 5.29.2): nur lesen; Ordo vergibt es an jede Rolle mit Arbeitsplatz
+        setup_view: {
+            privileges: [
+                'ld_proba_check_profile:read',
+                // Zuordnung der Prüfprofile (B9a): nur Name/Nummer, EK schützt Mensura (PurchaseFieldGuard)
+                'ld_mensura_calculation:read',
+                'ld_mensura_material:read',
+            ],
+            dependencies: ['ld_proba.viewer'],
+        },
+        // Textbausteine, Prüfprofile ändern und Einstellungen
         admin: {
             privileges: [
                 'ld_proba_message_block:create',
@@ -61,15 +71,11 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'ld_proba_message_block_translation:create',
                 'ld_proba_message_block_translation:update',
                 'ld_proba_message_block_translation:delete',
-                'ld_proba_check_profile:read',
                 'ld_proba_check_profile:create',
                 'ld_proba_check_profile:update',
                 'ld_proba_check_profile:delete',
-                // Zuordnung der Prüfprofile (B9a): nur Name/Nummer, EK schützt Mensura (PurchaseFieldGuard)
-                'ld_mensura_calculation:read',
-                'ld_mensura_material:read',
             ],
-            dependencies: ['ld_proba.viewer'],
+            dependencies: ['ld_proba.viewer', 'ld_proba.setup_view'],
         },
     },
 });

@@ -1041,6 +1041,11 @@
             "checkTools": "Prüfwerkzeuge",
             "checkToolsHelp": "Prüfprofile einrichten: welche Prüfregeln und Prüfpunkte für welche Produkte gelten. Nur für die Einrichtung (Recht „Administrator“).",
             "messageBlocks": "Textbausteine"
+        },
+        "viewNote": {
+            "admins": "die Administration",
+            "profiles": "die Prüfprofile ansehen und ändern",
+            "blocks": "die Textbausteine ansehen und ändern"
         }
     },
     "sw-flow": {
@@ -1097,6 +1102,7 @@
             "ld_proba": {
                 "label": "Proba – Datenprüfung",
                 "release": "An die Produktion freigeben, Datentausch entscheiden",
+                "setup_view": "Einrichtung ansehen (Prüfprofile, Textbausteine)",
                 "admin": "Textbausteine, Prüfprofile und Einstellungen"
             }
         }

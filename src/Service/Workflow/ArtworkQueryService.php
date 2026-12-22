@@ -657,6 +657,61 @@ class ArtworkQueryService
         return $result;
     }
 
+    /**
+     * Zählvertrag „zu tun“ und „Info“ (Ordo-Vertrag 1.44, admin-api.md 5.27): je Station des Plugins Proba `todo` (Handlung steht an),
+     * `info` (übrige Zeilen der ungefilterten Liste, z. B. übergebene Positionen im Verlauf, Archiv) und `warn` (überfällige `todo`).
+     * Eine Abfrage je Typ für alle Stationen, nicht je Station. Prüfstationen (`proba.check`) zählen wie checkStationCounts.
+     *
+     * @param list<array<string, mixed>> $stations `{id, typeKey, config}`
+     *
+     * @return array<string, array{todo: int, info: int, warn: int}>
+     */
+    public function stationCounts(array $stations, Context $context): array
+    {
+        $result = [];
+        $checks = array_values(array_filter($stations, static fn (array $s): bool => ($s['typeKey'] ?? '') === 'proba.check'));
+        foreach ($this->checkStationCounts($checks) as $id => $row) {
+            $result[$id] = ['todo' => $row['count'], 'info' => 0, 'warn' => $row['warn'] ? 1 : 0];
+        }
+        $areaOf = static function (string $typeKey): ?string {
+            $map = ['proba.inbox' => 'eingang', 'proba.customer' => 'ausgang', 'proba.release' => 'freigabe'];
+            if (isset($map[$typeKey])) {
+                return $map[$typeKey];
+            }
+
+            return str_starts_with($typeKey, 'list:ld.proba.workspace/') ? substr($typeKey, \strlen('list:ld.proba.workspace/')) : null;
+        };
+        $counts = null;
+        $lists = [];
+        foreach ($stations as $station) {
+            $id = (string) ($station['id'] ?? '');
+            $area = $areaOf((string) ($station['typeKey'] ?? ''));
+            if ($id === '' || $area === null || isset($result[$id])) {
+                continue;
+            }
+            if ($area === 'archiv') {
+                $lists['archiv'] ??= (int) ($this->list('archiv', ['limit' => 1], $context)['total'] ?? 0);
+                $result[$id] = ['todo' => 0, 'info' => $lists['archiv'], 'warn' => 0];
+
+                continue;
+            }
+            if (!isset(self::AREAS[$area])) {
+                continue;
+            }
+            $counts ??= $this->counts($context)['areas'];
+            $todo = (int) ($counts[$area]['total'] ?? 0);
+            $info = 0;
+            if ($area === 'freigabe') {
+                // der Verlauf (übergeben, 14 Tage) steht in der Liste, ist aber keine offene Arbeit
+                $lists['freigabe'] ??= (int) ($this->list('freigabe', ['limit' => 1], $context)['total'] ?? 0);
+                $info = max(0, $lists['freigabe'] - $todo);
+            }
+            $result[$id] = ['todo' => $todo, 'info' => $info, 'warn' => (int) ($counts[$area]['overdue'] ?? 0)];
+        }
+
+        return $result;
+    }
+
     private function heldIds(): array
     {
         $ids = $this->connection->fetchFirstColumn(
