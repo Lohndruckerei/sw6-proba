@@ -224,7 +224,7 @@ final class ProbaTexts
             'sheet.motifs' => 'Motive', 'sheet.per_motif' => 'Stück je Motiv', 'sheet.sides' => 'Seiten je Motiv',
             'sheet.sides.single' => 'einseitig', 'sheet.sides.double' => 'beidseitig', 'sheet.cut' => 'Schnitt',
             'sheet.cut.rectangular' => 'rechteckig', 'sheet.cut.freeform' => 'Konturschnitt', 'sheet.cut.trim' => 'Zuschnitt aufs Endformat', 'sheet.cut.roll' => 'Etiketten auf Rolle',
-            'sheet.check_option' => 'Daten', 'sheet.check.none' => 'Kein Datencheck', 'sheet.check.check' => 'Mit Datencheck', 'sheet.check.takeover' => 'Übernahme offener Daten',
+            'sheet.check_option' => 'Daten', 'sheet.check.none' => 'Keine Datenprüfung', 'sheet.check.check' => 'Mit Datenprüfung', 'sheet.check.takeover' => 'Übernahme offener Daten',
             'sheet.result.ok' => 'in Ordnung', 'sheet.result.warning' => 'Hinweis', 'sheet.result.error' => 'Fehler', 'sheet.result.not_checked' => 'nicht geprüft', 'sheet.result.skipped' => 'ausgeschaltet',
             'sheet.source.shop' => 'Shop', 'sheet.source.link' => 'Link', 'sheet.source.portal' => 'Partnerportal',
             'sheet.destination.internal' => 'Interne Produktion', 'sheet.destination.supplier' => 'Lieferant: %name%',

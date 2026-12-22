@@ -26,7 +26,7 @@ final class JobSheetDataTest extends TestCase
             ['label' => 'Stück je Motiv', 'value' => '10'],
             ['label' => 'Seiten je Motiv', 'value' => 'beidseitig'],
             ['label' => 'Schnitt', 'value' => 'Konturschnitt'],
-            ['label' => 'Daten', 'value' => 'Mit Datencheck'],
+            ['label' => 'Daten', 'value' => 'Mit Datenprüfung'],
             ['label' => 'farbigkeit', 'value' => '4-4'],
         ], $d['configuration']);
         self::assertSame([['page' => 1, 'trim' => '148 × 210 mm', 'bleed' => '2 mm'], ['page' => 2, 'trim' => '148 × 210 mm', 'bleed' => '1,5 mm']], $d['pages']);

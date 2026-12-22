@@ -18,7 +18,7 @@
     "ld-proba": {
         "general": {
             "name": "Proba",
-            "mainMenuItem": "Druckdaten (Proba)",
+            "mainMenuItem": "Druckdaten",
             "description": "Druckdaten prüfen, Fehlermeldungen, Korrekturabzug und Freigabe"
         },
         "index": {
@@ -80,9 +80,9 @@
                 },
                 "pruefung": {
                     "title": "Prüfung",
-                    "info": "Warteschlange der manuellen Prüfung, dringendste zuerst. Beispiel: Bei „Mit Datencheck“ sichtest du Datei und Prüfbericht, hakst die Checkliste ab und gibst frei oder sendest eine Fehlermeldung.",
+                    "info": "Warteschlange der manuellen Prüfung, dringendste zuerst. Beispiel: Bei „Mit Datenprüfung“ sichtest du Datei und Prüfbericht, hakst die Checkliste ab und gibst frei oder sendest eine Fehlermeldung.",
                     "emptyTitle": "Nichts zu prüfen",
-                    "emptyText": "Neue Uploads mit Datencheck oder mit Fehlern in der Schnellprüfung landen hier."
+                    "emptyText": "Neue Uploads mit Datenprüfung oder mit Fehlern in der Schnellprüfung landen hier."
                 },
                 "ausgang": {
                     "title": "Kundenfreigabe",
@@ -111,7 +111,7 @@
                 "generic": "Inzwischen gibt es eine neue Version. Bitte prüfe sie."
             },
             "jump": {
-                "missingTitle": "Keine Druckdaten zu diesem Auftrag",
+                "missingTitle": "Keine Druckdaten zu dieser Bestellung",
                 "missingText": "Zu dieser Bestellung bzw. Position gibt es in Proba keine Akte, z. B. weil das Produkt keine Druckdaten braucht.",
                 "toList": "Zur Liste"
             },
@@ -158,8 +158,8 @@
                 "paymentHoldHelp": "Vorkasse-Bestellungen ohne Zahlungseingang. Die Prüfung beginnt erst, wenn Ordo die Zahlung meldet, z. B. „Wartet auf Zahlung“ für Bestellungen per Überweisung, die noch nicht bezahlt sind."
             },
             "checkOption": {
-                "none": "Kein Datencheck",
-                "check": "Mit Datencheck",
+                "none": "Keine Datenprüfung",
+                "check": "Mit Datenprüfung",
                 "takeover": "Übernahme offener Daten"
             },
             "urgency": {
@@ -238,7 +238,7 @@
             },
             "remindersStopped": "Nach {count} Erinnerungen an den Kundenservice übergeben ({date}). Proba erinnert nicht mehr automatisch.",
             "previewTitle": "Vorschau · Version {number}: {name}",
-            "orderPanel": "Auftrag (Ordo)",
+            "orderPanel": "Bestellung (Ordo)",
             "previewTitleEmpty": "Vorschau",
             "noVersionText": "Für diese Position ist noch keine Datei da. Sie erscheint hier, sobald der Kunde hochlädt oder ein Mitarbeiter eine Datei zuordnet.",
             "preview": {
@@ -280,7 +280,7 @@
             "bleed": "Beschnitt {mm} mm",
             "dpi": "{dpi} dpi",
             "deepCheck": "Tiefenprüfung",
-            "deepNone": "Für diese Version läuft keine Tiefenprüfung (z. B. „Kein Datencheck“).",
+            "deepNone": "Für diese Version läuft keine Tiefenprüfung (z. B. „Keine Datenprüfung“).",
             "deepStatus": {
                 "queued": "wartet auf die Prüfung",
                 "failed": "Prüfung fehlgeschlagen",
@@ -436,7 +436,7 @@
                 "file_parts_merge_failed": "Teile nicht zusammengeführt",
                 "artwork_request_received": "Anfrage von außen erhalten",
                 "artwork_request_decided": "Anfrage von außen entschieden",
-                "artwork_path_action": "Aktion aus dem Auftragsweg (Ordo)",
+                "artwork_path_action": "Aktion aus dem Weg (Ordo)",
                 "artwork_data_service_suggested": "Datenservice zum Nachberechnen vorgeschlagen"
             },
             "logReason": {
@@ -616,7 +616,7 @@
                 "decline": "Ablehnen – bisherige Version behalten",
                 "text": "Nachricht an den Kunden (optional)",
                 "textHelp": "Geht per E-Mail an den Kunden, z. B. warum der Tausch nicht mehr möglich ist.",
-                "textPlaceholder": "z. B. Ihr Auftrag ist bereits im Druck.",
+                "textPlaceholder": "z. B. Ihre Bestellung ist bereits im Druck.",
                 "submit_accept": "Annehmen",
                 "submit_decline": "Ablehnen",
                 "successAccept": "Neue Version angenommen – bitte erneut prüfen und übergeben.",
@@ -817,8 +817,8 @@
                 "valuesIntro": "Leere Felder übernehmen den Wert des Standardprofils (siehe Platzhalter).",
                 "valuesDefault": "Leere Felder nutzen die Vorgabe von Proba (siehe Platzhalter).",
                 "sectionRules": "Regeln der Tiefenprüfung",
-                "rulesIntro": "Gilt für die Tiefenprüfung bei „Mit Datencheck“; die Schnellprüfung nach dem Upload bleibt unverändert. Jede Regel erbt, solange hier nichts eingestellt ist.",
-                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datencheck“. „Vorgabe“ heißt: wie Proba es vorgibt, also prüfen, Schwere wie die Regel.",
+                "rulesIntro": "Gilt für die Tiefenprüfung bei „Mit Datenprüfung“; die Schnellprüfung nach dem Upload bleibt unverändert. Jede Regel erbt, solange hier nichts eingestellt ist.",
+                "rulesDefault": "Grundeinstellung aller Profile für die Tiefenprüfung bei „Mit Datenprüfung“. „Vorgabe“ heißt: wie Proba es vorgibt, also prüfen, Schwere wie die Regel.",
                 "sectionItems": "Feste Punkte der Checkliste",
                 "itemsIntro": "Diese Punkte kommen in die Checkliste jeder neuen Version, auf die das Profil passt, und werden immer von einem Mitarbeiter abgehakt. Sie kommen zu den Punkten des Standardprofils dazu. Beispiele: „Roll-up: Kassette prüfen“, „Folie: Wickelrichtung prüfen“.",
                 "itemsDefault": "Diese Punkte kommen in die Checkliste jeder neuen Version, egal welches Profil passt, und werden immer von einem Mitarbeiter abgehakt. Beispiel: „Motiv entspricht Bestellung“.",
@@ -943,7 +943,7 @@
             "chipHelp": "Die Produktion hat die Druckdaten als fehlerhaft zurückgemeldet. Bitte sichten: Fehlermeldung an den Kunden, selbst korrigieren oder wieder freigeben. Der Kunde wurde nicht automatisch informiert.",
             "title": "Zurück aus der Produktion ({station}): Daten fehlerhaft",
             "titleAgain": "Zurück aus der Produktion ({station}): Daten fehlerhaft – bereits {count}-mal",
-            "meta": "Gemeldet von {who} am {date} · Job {job} · Version {version}",
+            "meta": "Gemeldet von {who} am {date} · Arbeitsgang {job} · Version {version}",
             "todo": "Bitte sichten: Fehlermeldung an den Kunden, selbst korrigieren oder wieder freigeben und übergeben. Der Kunde wurde nicht automatisch informiert.",
             "done": "Erledigt: Die Position wurde danach wieder an die Produktion übergeben.",
             "unknownStation": "Produktion",
@@ -1035,9 +1035,9 @@
             "dueToday": "Heute fällig"
         },
         "stationBar": {
-            "dataCheck": "Datencheck",
-            "dataCheckHelp": "Nur Positionen mit bezahltem Datencheck zeigen (Filter „Daten-Option: Mit Datencheck“), z. B. um sie vor den übrigen zu prüfen.",
-            "dataCheckOff": "Filter „Mit Datencheck“ ist aktiv. Klicken zeigt wieder alle Positionen.",
+            "dataCheck": "Datenprüfung",
+            "dataCheckHelp": "Nur Positionen mit bezahlter Datenprüfung zeigen (Filter „Daten-Option: Mit Datenprüfung“), z. B. um sie vor den übrigen zu prüfen.",
+            "dataCheckOff": "Filter „Mit Datenprüfung“ ist aktiv. Klicken zeigt wieder alle Positionen.",
             "checkTools": "Prüfwerkzeuge",
             "checkToolsHelp": "Prüfprofile einrichten: welche Prüfregeln und Prüfpunkte für welche Produkte gelten. Nur für die Einrichtung (Recht „Administrator“).",
             "messageBlocks": "Textbausteine"

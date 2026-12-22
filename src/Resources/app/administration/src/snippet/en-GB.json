@@ -18,7 +18,7 @@
     "ld-proba": {
         "general": {
             "name": "Proba",
-            "mainMenuItem": "Print files (Proba)",
+            "mainMenuItem": "Print files",
             "description": "Check print files, rejections, proofs and approval"
         },
         "index": {
