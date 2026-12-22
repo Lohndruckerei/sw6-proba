@@ -190,3 +190,12 @@ test('Nachbestellung (0.7.2, Q49): Hinweis mit Quelle und Dateiname, Quelle der 
     assert.match(A.renderReuse({ ...item, reuse: { ...item.reuse, sameTarget: false } }, ctx), /noch einmal durch/);
     assert.equal(A.renderReuse(byPos(1), ctx), '', 'ohne Nachbestellung nichts');
 });
+
+test('W-6: mit Ordos Auftragsstand kein eigener Stand nach der Übergabe', () => {
+    const ctx = { t: (key) => key };
+    assert.equal(A.renderBadge({ status: 'released' }, { ...ctx, ordo: true }), '');
+    assert.match(A.renderBadge({ status: 'released' }, ctx), /status\.released/);
+    assert.match(A.renderBadge({ status: 'in_work' }, { ...ctx, ordo: true }), /status\.in_work/);
+    assert.equal(A.hidesStatus('released', { ordo: true }), true);
+    assert.equal(A.hidesStatus('question', { ordo: true }), false);
+});

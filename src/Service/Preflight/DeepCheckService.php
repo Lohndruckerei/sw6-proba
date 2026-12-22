@@ -226,7 +226,11 @@ class DeepCheckService
                 'doneByUserId' => $item->getDoneByUserId(), 'position' => $item->getPosition(),
             ];
         }
-        $merge = CheckItemMerger::merge($existing, $results);
+        $acknowledged = [];
+        foreach ($file->getAcknowledgements() ?? [] as $ack) {
+            $acknowledged[] = $ack->getRuleKey();
+        }
+        $merge = CheckItemMerger::merge($existing, $results, $acknowledged);
         $create = array_map(static fn (array $row): array => $row + ['artworkFileId' => $file->getId()], $merge['create']);
         if ($create !== []) {
             $this->checkItemRepository->create($create, $context);
@@ -273,7 +277,7 @@ class DeepCheckService
 
     private function loadFile(string $fileId, Context $context): ?ProbaArtworkFileEntity
     {
-        $criteria = (new Criteria([$fileId]))->addAssociation('artwork')->addAssociation('checkItems');
+        $criteria = (new Criteria([$fileId]))->addAssociation('artwork')->addAssociation('checkItems')->addAssociation('acknowledgements');
 
         return $this->artworkFileRepository->search($criteria, $context)->getEntities()->first();
     }

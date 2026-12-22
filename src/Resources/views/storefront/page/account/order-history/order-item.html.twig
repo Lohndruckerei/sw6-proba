@@ -19,6 +19,7 @@
                   storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
                   orderId: order.id,
                   texts: lpBadgeTexts,
+                  ordo: (order.extensions.ldOrdoProgress.tracked ?? false) ? true : false,
                   fake: lpFake ?? false
               }|json_encode }}" hidden></span>
     {% endblock %}

@@ -209,12 +209,18 @@ export function renderActions(item, { t }, open = false) {
     return buttons.length ? `<div class="lp-account__actions">${buttons.join('')}</div>` : '';
 }
 
+/**
+ * W-6 (Volltest 3): Führt Ordo den Auftragsstand (ctx.ordo), zeigt Proba nach der Übergabe keinen eigenen Stand mehr –
+ * „In der Produktion“ bliebe sonst auch an versendeten und abgeschlossenen Bestellungen stehen.
+ */
+export const hidesStatus = (status, ctx) => !!ctx.ordo && status === 'released';
+
 /** Ganze Position (ohne Upload-Baustein, der steht im Twig darunter). */
 export function renderLine(item, ctx, open = false) {
     return `
         <div class="lp-account__head">
             <p class="lp-account__title">${esc(ctx.t('account.title'))}</p>
-            ${renderStatus(item, ctx)}
+            ${hidesStatus(item.status, ctx) ? '' : renderStatus(item, ctx)}
         </div>
         ${renderBaseNumber(item, ctx)}
         ${renderReuse(item, ctx)}
@@ -258,13 +264,13 @@ const BADGE_STAGE = { in_work: 'info', checking: 'info', manual_review: 'info', 
  * Kurzstand in der Bestellübersicht: Handlungsbedarf mit „!“; sonst der Stand der Bestellung (sichtbar, nicht grau),
  * leer ohne Stand (Server vor 0.7.1).
  */
-export function renderBadge(summary, { t }) {
+export function renderBadge(summary, { t, ordo = false }) {
     if (!summary) return '';
     if (summary.open && summary.nextAction) {
         const text = t(`account.badge.${summary.nextAction}`) + (summary.open > 1 ? ` ${t('account.badgeMore', { count: summary.open - 1 })}` : '');
         return `<span class="lp-account-badge"><span aria-hidden="true">!</span> ${esc(text)}</span>`;
     }
     const tone = BADGE_STAGE[summary.status];
-    if (!tone) return '';
+    if (!tone || hidesStatus(summary.status, { ordo })) return '';
     return `<span class="lp-account-badge lp-account-badge--${tone}"><span class="lp-sr">${esc(t('account.statusLabel'))}: </span>${esc(t(`account.status.${summary.status}`))}</span>`;
 }

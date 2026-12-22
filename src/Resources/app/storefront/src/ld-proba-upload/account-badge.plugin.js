@@ -26,6 +26,7 @@ export default class LdProbaAccountBadgePlugin extends window.PluginBaseClass {
         storefrontUrl: '',
         orderId: '',
         texts: {},
+        ordo: false,
         fake: false,
     };
 
@@ -44,7 +45,7 @@ export default class LdProbaAccountBadgePlugin extends window.PluginBaseClass {
         const client = await this.createClient();
         const res = await collect(client, this.options.orderId);
         const summary = (res?.orders || []).find((o) => o.orderId === this.options.orderId);
-        this.el.innerHTML = renderBadge(summary, { t: this.t });
+        this.el.innerHTML = renderBadge(summary, { t: this.t, ordo: this.options.ordo });
         this.el.hidden = !this.el.innerHTML;
     }
 }

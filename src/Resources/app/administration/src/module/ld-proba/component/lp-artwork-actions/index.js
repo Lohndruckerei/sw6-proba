@@ -47,44 +47,51 @@ export default {
     </span>
     <span v-else-if="!actions.length && canEdit" class="ldd-muted">{{ $tc('ld-proba.action.none') }}</span>
 
-    <lp-message-modal
-        v-if="open === 'reject' || open === 'question'"
-        :artwork="artwork"
-        :mode="open"
-        @close="open = null"
-        @done="finish"
-        @conflict="fail"
-    />
-    <lp-note-modal
-        v-if="noteModes.includes(open)"
-        :artwork="artwork"
-        :mode="open"
-        @close="open = null"
-        @done="finish"
-        @conflict="fail"
-    />
-    <lp-handover-modal
-        v-if="handoverModes.includes(open)"
-        :artwork="artwork"
-        :mode="open"
-        @close="open = null"
-        @done="finish"
-        @conflict="fail"
-    />
-    <lp-data-service-modal
-        v-if="open === 'data_service'"
-        :artwork="artwork"
-        @close="open = null"
-        @done="finish"
-        @conflict="fail"
-    />
-    <lp-upload-modal
-        v-if="open === 'upload'"
-        :artwork="artwork"
-        @close="open = null"
-        @done="finish"
-        @conflict="fail"
-    />
+    <!-- G-19: sw-modal hängt sich an body; die v-if-Hülle hält den Platzhalter hier, sonst fügt Vue beim Umbau der Leiste
+         Elemente vor dem weggehängten Dialog ein (NotFoundError: insertBefore) -->
+    <div v-if="open === 'reject' || open === 'question'">
+        <lp-message-modal
+            :artwork="artwork"
+            :mode="open"
+            @close="open = null"
+            @done="finish"
+            @conflict="fail"
+        />
+    </div>
+    <div v-if="noteModes.includes(open)">
+        <lp-note-modal
+            :artwork="artwork"
+            :mode="open"
+            @close="open = null"
+            @done="finish"
+            @conflict="fail"
+        />
+    </div>
+    <div v-if="handoverModes.includes(open)">
+        <lp-handover-modal
+            :artwork="artwork"
+            :mode="open"
+            @close="open = null"
+            @done="finish"
+            @conflict="fail"
+        />
+    </div>
+    <div v-if="open === 'data_service'">
+        <lp-data-service-modal
+            :artwork="artwork"
+            @close="open = null"
+            @done="finish"
+            @conflict="fail"
+        />
+    </div>
+    <div v-if="open === 'upload'">
+        <lp-upload-modal
+            :artwork="artwork"
+            @close="open = null"
+            @done="finish"
+            @conflict="fail"
+        />
+    </div>
 </div>`,
 
     mixins: [Shopware.Mixin.getByName('notification')],

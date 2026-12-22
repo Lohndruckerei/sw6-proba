@@ -12,6 +12,7 @@ use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileSource;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileStatus;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckOrigin;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
+use Lohndruckerei\Proba\Service\Preflight\KeptFormat;
 use Lohndruckerei\Proba\Core\Content\Log\LogActor;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
@@ -199,7 +200,7 @@ class OrderArtworkService
                 'storagePath' => $filePath,
                 'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && \in_array($row['uploadId'] ?? null, $ids, true))),
                 'answers' => PartsPages::keep((array) ($artwork['answers'] ?? []), $ids), // Seitenfrage: nur die Antwort an Teil a zählt
-                'checkItems' => self::checkItems($combined['quickCheck'], $combined['analysis']['manualItems'] ?? [], $deviations),
+                'checkItems' => self::checkItems($combined['quickCheck'], $combined['analysis']['manualItems'] ?? [], $deviations, self::acknowledged($artwork, $ids)),
             ] + array_intersect_key($combined, array_flip(['fileName', 'size', 'mimeType', 'sha256', 'type', 'pageCount', 'colorSpace', 'analysis', 'quickCheck', 'quickCheckStatus', 'parts']));
         }
         foreach ($merge === null ? $uploads : [] as $index => $upload) {
@@ -227,7 +228,7 @@ class OrderArtworkService
                 'quickCheckStatus' => $upload->getQuickCheckStatus(),
                 'distribution' => array_values(array_filter((array) $artwork['distribution'], static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
                 'answers' => array_values(array_filter((array) ($artwork['answers'] ?? []), static fn ($row): bool => \is_array($row) && ($row['uploadId'] ?? null) === $upload->getId())),
-                'checkItems' => self::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? [], $index === 0 ? $deviations : []),
+                'checkItems' => self::checkItems($quickCheck, $upload->getAnalysis()['manualItems'] ?? [], $index === 0 ? $deviations : [], self::acknowledged($artwork, [$upload->getId()])),
             ];
         }
 
@@ -389,6 +390,26 @@ class OrderArtworkService
     }
 
     /**
+     * Bestätigte Regelschlüssel der Uploads aus dem Warenkorb-Stand der Position.
+     *
+     * @param array<string, mixed> $artwork
+     * @param list<string>         $uploadIds
+     *
+     * @return list<string>
+     */
+    private static function acknowledged(array $artwork, array $uploadIds): array
+    {
+        $keys = [];
+        foreach ((array) ($artwork['acknowledgements'] ?? []) as $ack) {
+            if (\is_array($ack) && \in_array($ack['uploadId'] ?? null, $uploadIds, true)) {
+                $keys[] = (string) ($ack['key'] ?? '');
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
      * Checkliste der Version aus der Schnellprüfung; positive Punkte sind schon abgehakt (PRUEFREGELN 4).
      * Danach die festen Punkte des Prüfprofils (Q48), die immer der Mitarbeiter abhakt.
      *
@@ -398,7 +419,7 @@ class OrderArtworkService
      *
      * @return list<array<string, mixed>>
      */
-    public static function checkItems(array $quickCheck, mixed $manualItems = [], array $deviations = []): array
+    public static function checkItems(array $quickCheck, mixed $manualItems = [], array $deviations = [], array $acknowledged = []): array
     {
         $items = [];
         $seen = [];
@@ -417,7 +438,7 @@ class OrderArtworkService
                 'message' => isset($result['message']) ? mb_substr((string) $result['message'], 0, 1000) : null,
                 'value' => self::wrap($result['value'] ?? null),
                 'expected' => self::wrap($result['expected'] ?? null),
-                'done' => $status === CheckResult::OK || $status === CheckResult::SKIPPED,
+                'done' => $status === CheckResult::OK || $status === CheckResult::SKIPPED || KeptFormat::covers($key, $status, $acknowledged),
                 'position' => (int) $position,
             ];
         }

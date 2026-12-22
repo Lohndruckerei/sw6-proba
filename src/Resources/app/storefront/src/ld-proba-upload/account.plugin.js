@@ -89,7 +89,17 @@ export default class LdProbaAccountLinePlugin extends window.PluginBaseClass {
     }
 
     ctx() {
-        return { t: this.t, locale: this.options.locale, storefrontUrl: this.options.storefrontUrl };
+        // Ordos Auftragsstand steht in derselben Bestellung (W-6)
+        return { t: this.t, locale: this.options.locale, storefrontUrl: this.options.storefrontUrl, ordo: !!this.ordoProgress('') };
+    }
+
+    /** Nächstgelegener Ordo-Auftragsstand (Markierung bleibt laut Ordo stabil); filter z. B. '[data-ld-ordo-stage="question"]'. */
+    ordoProgress(filter) {
+        for (let node = this.el.parentElement; node; node = node.parentElement) {
+            const found = node.querySelector(`li.ld-ordo-progress${filter}`);
+            if (found) return found;
+        }
+        return null;
     }
 
     render() {
@@ -140,6 +150,9 @@ export default class LdProbaAccountLinePlugin extends window.PluginBaseClass {
             this.item = await this.client.replyAccount(this.options.orderLineItemId, replyPayload(this.item, text));
             orders.delete(this.options.orderId);
             this.render();
+            // W-11: Ordos „Bitte antworten Sie uns“ ist serverseitig schon erledigt, steht aber bis zum Neuladen da
+            const stale = this.ordoProgress('[data-ld-ordo-stage="question"]');
+            if (stale) stale.hidden = true;
             this.dom.notice.innerHTML = `<div class="alert alert-success" role="status" tabindex="-1"><div class="alert-content-container">${esc(this.t('account.replySent'))}</div></div>`;
             this.dom.notice.querySelector('.alert')?.focus();
         } catch (e) {

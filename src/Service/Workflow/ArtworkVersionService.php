@@ -36,6 +36,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -167,7 +168,14 @@ class ArtworkVersionService
         $quickCheck = $combined['quickCheck'] ?? [];
         $userId = self::userId($context);
 
-        $checkItems = OrderArtworkService::checkItems($quickCheck, $combined['analysis']['manualItems'] ?? []);
+        // W-15: Bestätigungen stehen schon am Upload (Link, Konto, Portal), bevor die Version entsteht
+        $ackCriteria = (new Criteria())->addFilter(new EqualsAnyFilter('uploadId', array_values(array_map(static fn ($u): string => $u->getId(), $uploads))));
+        $acknowledged = [];
+        foreach ($this->acknowledgementRepository->search($ackCriteria, $context)->getEntities() as $ack) {
+            $acknowledged[] = $ack->getRuleKey();
+        }
+
+        $checkItems = OrderArtworkService::checkItems($quickCheck, $combined['analysis']['manualItems'] ?? [], [], $acknowledged);
         if ($keepDoneManualItems && $previous instanceof ProbaArtworkFileEntity) {
             foreach ($previous->getCheckItems() ?? [] as $item) {
                 /** @var ProbaCheckItemEntity $item */

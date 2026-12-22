@@ -256,3 +256,10 @@ Vorhanden im LieferLotse:
 | Vorgaben je Lieferant (Q14) | Benennung, PDF/X, Beschnitt, Kontur separat, Aufteilung in Dateien | Felder am Lieferanten bzw. an der Schnittstelle `artwork_out` (`config`) |
 | Bestellung mit Druckdaten | Ist die Position bei Bestellversand schon freigegeben, hängt Proba die Links über `SupplierOrderBuiltEvent` gleich an die Bestellung (`addArtworkFile`) | nichts, besteht |
 | Lieferanten je Material (Q19) | Je Material (Mensura-ID, lose) mehrere mögliche Lieferanten mit einem Standard; interne Produktion als Lieferant „INTERN“ (Kennzeichen intern) | **umgesetzt** in sw6-lieferlotse 0.13.0 (52fce29): `ld_supplier_material`, `MaterialSupplierProvider`, Feld `ld_supplier.internal`, fester Lieferant „INTERN“. **Umgesetzt** in 0.14.0 (7ffef2f): `artwork_mode`, `SupplierArtworkService::interfacesFor()` und `send()` mit `lieferlotse.artwork.sent/.failed` (`uebergabe.md` 2. und 5.) |
+
+## Kundenkonto neben Ordos Auftragsstand (Volltest 3, W-6 und W-11)
+
+- Führt Ordo den Auftrag (`order.extensions.ldOrdoProgress.tracked`), zeigt Proba den Stand `released` („In der Produktion“) weder in der
+  Bestellübersicht noch an der Position; der Stand kommt dann allein von Ordo.
+- Nach der Antwort auf eine Rückfrage blendet Proba Ordos veraltete Zeile `li.ld-ordo-progress[data-ld-ordo-stage="question"]` derselben
+  Bestellung aus (Markierung laut Ordo stabil), bis die Seite neu geladen wird.

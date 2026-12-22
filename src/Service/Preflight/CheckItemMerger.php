@@ -22,10 +22,11 @@ final class CheckItemMerger
     /**
      * @param list<array{id: string, ruleKey: string, manual?: bool, doneByUserId?: string|null, position?: int}> $existing
      * @param list<array<string, mixed>>                                                                          $results
+     * @param list<string>                                                                                        $acknowledged Bestätigungen der Datei (W-15)
      *
      * @return array{create: list<array<string, mixed>>, update: list<array<string, mixed>>, kept: list<string>}
      */
-    public static function merge(array $existing, array $results): array
+    public static function merge(array $existing, array $results, array $acknowledged = []): array
     {
         $byKey = [];
         $position = -1;
@@ -49,7 +50,7 @@ final class CheckItemMerger
                 'message' => isset($result['message']) ? mb_substr((string) $result['message'], 0, 1000) : null,
                 'value' => self::wrap($result['value'] ?? null),
                 'expected' => self::wrap($result['expected'] ?? null),
-                'done' => $status === CheckResult::OK || $status === CheckResult::SKIPPED,
+                'done' => $status === CheckResult::OK || $status === CheckResult::SKIPPED || KeptFormat::covers($key, $status, $acknowledged),
             ];
             $item = $byKey[$key] ?? null;
             if ($item === null) {
