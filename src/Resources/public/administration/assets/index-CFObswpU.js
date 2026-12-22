@@ -1,4 +1,4 @@
-import{p as c}from"./ld-proba-DiIH2k1S.js";const r={question:"resume",customer_action:"resume",missing:"upload",external_pending:"upload",manual_review:"approve",in_work:"approve",approved:"release",exchange_requested:"exchange_decide"},a="proba:",l=["release","exchange_decide"],d=["note","resume","approve","approval_request","approval_reminders_restart"],u={template:`
+import{p as c}from"./ld-proba-GDH4PtYi.js";const r={question:"resume",customer_action:"resume",missing:"upload",external_pending:"upload",manual_review:"approve",in_work:"approve",approved:"release",exchange_requested:"exchange_decide"},a="proba:",l=["release","exchange_decide"],d=["note","resume","approve","approval_request","approval_reminders_restart"],u={template:`
 <div class="lp-artwork-actions">
     <!-- Welle 5 (DESIGN 7.20/7.30): gemeinsame Aktionsleiste, Hauptschritt zuerst (main), Fachaktionen danach -->
     <ldd-station-actions v-if="stationActions.length" :actions="stationActions" @action="onAction" />
