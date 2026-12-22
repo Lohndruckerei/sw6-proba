@@ -12,5 +12,8 @@
             <argument key="$handoverRepository" type="service" id="ld_proba_handover.repository"/>
             <tag name="controller.service_arguments"/>
         </service>
+
+        <!-- Leserechte hinter ld_proba.setup_view (Ordo-Vertrag 1.50.1, 5.29.2 Punkt 6) -->
+        <service id="Lohndruckerei\Proba\Subscriber\SetupViewPrivilegeSubscriber"/>
     </services>
 </container>

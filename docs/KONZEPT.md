@@ -231,6 +231,9 @@ steuern, gehört also nicht in die automatische Prüfung. Proba bindet es in die
   `ld_proba.release` (an Produktion freigeben, Datentausch entscheiden), `ld_proba.admin` (Prüfprofile,
   Textbausteine, Einstellungen). Rollenvorschlag „Proba – Datenprüfung“ (viewer + editor + release) legt die
   Migration an, wenn der Name fehlt.
+  `ld_proba.setup_view` (Einrichtung ansehen) vergibt Ordo an jede Rolle mit Arbeitsplatz, nur als Schlüssel; die
+  Leserechte dahinter ergänzt Proba selbst beim Speichern der Rolle und einmal per Migration (auch für Rollen mit
+  `ld_proba.admin`; nur hinzufügen, Ordo-Vertrag 5.29.2 Punkt 6).
 - Benutzer mit nur Proba-Rechten leitet die Administration von jeder anderen Seite auf den Arbeitsplatz
   (Workspace-Guard wie Ordo); Daten schützt der Server.
 - Bedienregeln wie Ordo (`sw6-ordo/docs/KONZEPT.md` Abschnitt 7): Aufgabenliste statt Menüs, eine Hauptaktion je
