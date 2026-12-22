@@ -8,19 +8,22 @@
 {% block page_account_order_item_status %}
     {{ parent() }}
     {% block ld_proba_account_order_badge %}
-        {% set lpBadgeTexts = {} %}
-        {% for key in ['badge.upload', 'badge.approve', 'badge.answer', 'badgeMore', 'statusLabel', 'status.in_work', 'status.checking',
-            'status.manual_review', 'status.approved', 'status.exchange_requested', 'status.released'] %}
-            {% set lpBadgeTexts = lpBadgeTexts|merge({ ('account.' ~ key): ('ldProba.account.' ~ key)|trans }) %}
-        {% endfor %}
-        <span class="lp-account-badge-host"
-              data-ld-proba-account-badge
-              data-ld-proba-account-badge-options="{{ {
-                  storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
-                  orderId: order.id,
-                  texts: lpBadgeTexts,
-                  ordo: (order.extensions.ldOrdoProgress.tracked ?? false) ? true : false,
-                  fake: lpFake ?? false
-              }|json_encode }}" hidden></span>
+        {# Nur mit Anmeldung (W-7): Gäste mit Bestell-Link haben keinen Store-API-Zugriff #}
+        {% if context.customer %}
+            {% set lpBadgeTexts = {} %}
+            {% for key in ['badge.upload', 'badge.approve', 'badge.answer', 'badgeMore', 'statusLabel', 'status.in_work', 'status.checking',
+                'status.manual_review', 'status.approved', 'status.exchange_requested', 'status.released'] %}
+                {% set lpBadgeTexts = lpBadgeTexts|merge({ ('account.' ~ key): ('ldProba.account.' ~ key)|trans }) %}
+            {% endfor %}
+            <span class="lp-account-badge-host"
+                  data-ld-proba-account-badge
+                  data-ld-proba-account-badge-options="{{ {
+                      storefrontUrl: app.request.attributes.get('sw-storefront-url') ?? app.request.basePath,
+                      orderId: order.id,
+                      texts: lpBadgeTexts,
+                      ordo: (order.extensions.ldOrdoProgress.tracked ?? false) ? true : false,
+                      fake: lpFake ?? false
+                  }|json_encode }}" hidden></span>
+        {% endif %}
     {% endblock %}
 {% endblock %}
