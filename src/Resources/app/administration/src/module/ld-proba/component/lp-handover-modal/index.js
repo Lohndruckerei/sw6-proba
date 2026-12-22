@@ -4,9 +4,8 @@ import { formatDateTime } from '../../../../ld-admin-design/format';
 /**
  * Dialoge der Übergabe (B7, Admin-API 0.2/0.6, Recht ld_proba.release):
  * - release: freigegebene Druckdaten an die Produktion (intern) bzw. den Lieferanten übergeben. Das Ziel kommt aus
- *   `destination` der Akte; einen Lieferanten wählen nur bei `destination.chooseable` (ohne Ordo), eine
- *   Schnittstelle nur, wenn der Lieferant welche hat. Ohne Ziel (Ordo offen bzw. keine Lieferanten) bleibt der
- *   Knopf gesperrt. 409 PROBA__TARGET_OPEN mit `meta.suppliers`: Wahl im Dialog nachholen.
+ *   `destination` der Akte; eine Schnittstelle nur, wenn der Lieferant welche hat. Ohne Ziel (Ordo hat es
+ *   noch nicht festgelegt) bleibt der Knopf gesperrt. 409 PROBA__TARGET_OPEN: das Ziel legt allein Ordo fest.
  * - resend: eine Übergabe an den Lieferanten erneut senden bzw. den Link verlängern (prop handover)
  * - exchange_decide: Datentausch nach der Übergabe annehmen oder ablehnen (offene Anfrage in `exchange`)
  * Q49: Bei einer Nachbestellung (`artwork.reuse`) erinnert der Dialog, dass die Daten übernommen und nicht neu
@@ -44,16 +43,6 @@ export default {
             <dt>{{ $tc('ld-proba.file.destination') }}</dt>
             <dd>{{ targetLine }}</dd>
         </dl>
-        <mt-select
-            v-if="supplierOptions.length"
-            :model-value="supplierId"
-            :label="$tc('ld-proba.action.release.supplier')"
-            :help-text="$tc('ld-proba.action.release.supplierHelp')"
-            :options="supplierOptions"
-            :disabled="saving"
-            required
-            @update:model-value="supplierId = $event"
-        />
     </template>
 
     <mt-select
@@ -135,14 +124,7 @@ export default {
     },
 
     data() {
-        const destination = this.artwork.destination;
-        const suppliers = destination?.chooseable ? destination.suppliers || [] : [];
-        const preset = destination?.supplierId || suppliers.find((supplier) => supplier.isDefault)?.id || null;
-
         return {
-            supplierId: suppliers.some((supplier) => supplier.id === preset) ? preset : null,
-            /** Lieferanten aus 409 PROBA__TARGET_OPEN (meta.suppliers), falls die Akte keine mitbrachte */
-            extraSuppliers: [],
             interfaceId: null,
             extendLinkDays: null,
             decision: 'accept',
@@ -157,26 +139,10 @@ export default {
             return this.artwork.destination || null;
         },
 
-        suppliers() {
-            const listed = this.destination?.chooseable ? this.destination.suppliers || [] : [];
-
-            return listed.length ? listed : this.extraSuppliers;
-        },
-
-        supplierOptions() {
-            return this.suppliers.map((supplier) => ({
-                value: supplier.id,
-                label: supplier.name + (supplier.internal ? ` (${this.$tc('ld-proba.file.internal')})` : '')
-                    + (supplier.isDefault ? ` · ${this.$tc('ld-proba.action.release.default')}` : ''),
-            }));
-        },
-
         /** Schnittstellen nur, wenn der Lieferant der Akte gilt (bei einer anderen Wahl nimmt der Server die erste aktive) */
         interfaces() {
             if (this.mode === 'release') {
-                const sameSupplier = !this.supplierOptions.length || this.supplierId === this.destination?.supplierId;
-
-                return sameSupplier ? (this.destination?.interfaces || []).filter((entry) => entry.active) : [];
+                return (this.destination?.interfaces || []).filter((entry) => entry.active);
             }
             if (this.mode === 'resend' && this.handover?.supplierId && this.handover.supplierId === this.destination?.supplierId) {
                 return (this.destination.interfaces || []).filter((entry) => entry.active);
@@ -200,11 +166,8 @@ export default {
             if (!this.destination) {
                 return this.$tc('ld-proba.action.release.ordoOpen');
             }
-            if (this.destination.target === null && this.destination.reason === 'no_supplier') {
-                return this.$tc('ld-proba.file.destinationOpen.no_supplier');
-            }
-            if (this.destination.target === null && !this.supplierOptions.length) {
-                return this.$tc('ld-proba.file.destinationOpen.no_default');
+            if (this.destination.target === null) {
+                return this.$tc('ld-proba.action.release.ordoOpen');
             }
 
             return null;
@@ -236,7 +199,7 @@ export default {
 
         canSubmit() {
             if (this.mode === 'release') {
-                return !this.blockedText && (!this.supplierOptions.length || !!this.supplierId);
+                return !this.blockedText;
             }
             if (this.mode === 'exchange_decide') {
                 return !!this.decision;
@@ -264,9 +227,6 @@ export default {
 
             if (this.mode === 'release') {
                 const body = { versionId: this.artwork.currentVersionId, note };
-                if (this.supplierOptions.length) {
-                    body.supplierId = this.supplierId;
-                }
                 if (this.interfaceId && this.interfaces.some((entry) => entry.id === this.interfaceId)) {
                     body.interfaceId = this.interfaceId;
                 }
@@ -295,11 +255,7 @@ export default {
                 this.$emit('done', await this.request(reason));
             } catch (error) {
                 const failure = apiError(error);
-                if (failure.code === 'PROBA__TARGET_OPEN' && (failure.meta.suppliers || []).length && !this.supplierOptions.length) {
-                    // Ziel offen: Lieferanten zur Wahl nachreichen und im Dialog bleiben
-                    this.extraSuppliers = failure.meta.suppliers;
-                    this.error = this.$tc('ld-proba.action.release.chooseNow');
-                } else if (isConflict(failure)) {
+                if (isConflict(failure)) {
                     this.$emit('conflict', failure);
                 } else {
                     this.error = errorText(error, this.$tc('ld-proba.workspace.unknownError'));

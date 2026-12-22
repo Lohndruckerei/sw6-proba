@@ -727,8 +727,8 @@ export default {
 
         destinationLine() {
             const d = this.artwork.destination;
-            if (!d.target) {
-                return this.$tc('ld-proba.file.destinationOpen.' + (d.reason || 'no_default'));
+            if (!d || !d.target) {
+                return this.$tc('ld-proba.file.destinationOpen.ordo');
             }
 
             return d.target === 'opus' || d.internal ? this.$tc('ld-proba.file.internal') : (d.supplierName || '–');

@@ -347,8 +347,7 @@
                 "fallback": "without LieferLotse: internal"
             },
             "destinationOpen": {
-                "no_default": "open – no default supplier, choose when handing over",
-                "no_supplier": "open – no supplier assigned to this material"
+                "ordo": "open – Ordo has not set the target yet"
             },
             "internal": "Internal production (Opus)",
             "handoverStatus": {
@@ -579,9 +578,6 @@
                 "help": "Passes the files released for production on to production (internal) or to the supplier.",
                 "title": "Hand over artwork",
                 "intro": "The current version goes to the destination below. For a supplier, Proba sends the files via LieferLotse or creates a download link.",
-                "supplier": "Supplier",
-                "supplierHelp": "Only selectable without Ordo. The material's default supplier is preselected, e.g. “INTERN” for in-house production.",
-                "default": "default",
                 "interface": "Interface",
                 "interfaceHelp": "How the files reach the supplier, e.g. as a link by e-mail or as files via SFTP. The default interface is preselected.",
                 "transport": {
@@ -589,7 +585,6 @@
                     "link": "link"
                 },
                 "choose": "Please choose a supplier",
-                "chooseNow": "The destination is open – please choose a supplier and hand over again.",
                 "ordoOpen": "Ordo has not set the destination of this item yet. Handing over is possible afterwards.",
                 "submit": "Hand over",
                 "success": "Artwork handed over."

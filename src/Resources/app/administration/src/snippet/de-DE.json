@@ -347,8 +347,7 @@
                 "fallback": "ohne LieferLotse: intern"
             },
             "destinationOpen": {
-                "no_default": "offen – kein Standard-Lieferant, beim Übergeben wählen",
-                "no_supplier": "offen – für dieses Material ist kein Lieferant hinterlegt"
+                "ordo": "offen – Ordo legt das Ziel noch fest"
             },
             "internal": "Interne Produktion (Opus)",
             "handoverStatus": {
@@ -579,9 +578,6 @@
                 "help": "Gibt die Druckdaten, die für die Produktion frei sind, an die Produktion (intern) bzw. an den Lieferanten weiter.",
                 "title": "Druckdaten übergeben",
                 "intro": "Die aktuelle Version geht an das Ziel unten. Bei einem Lieferanten sendet Proba die Daten über den LieferLotse bzw. legt einen Download-Link an.",
-                "supplier": "Lieferant",
-                "supplierHelp": "Nur ohne Ordo wählbar. Vorausgewählt ist der Standard-Lieferant des Materials, z. B. „INTERN“ für die eigene Produktion.",
-                "default": "Standard",
                 "interface": "Schnittstelle",
                 "interfaceHelp": "Wie die Daten zum Lieferanten kommen, z. B. als Link per E-Mail oder als Datei per SFTP. Vorausgewählt ist die Standard-Schnittstelle.",
                 "transport": {
@@ -589,7 +585,6 @@
                     "link": "Link"
                 },
                 "choose": "Bitte einen Lieferanten wählen",
-                "chooseNow": "Das Ziel ist offen – bitte einen Lieferanten wählen und erneut übergeben.",
                 "ordoOpen": "Ordo hat das Ziel dieser Position noch nicht festgelegt. Übergeben geht erst danach.",
                 "submit": "Übergeben",
                 "success": "Druckdaten übergeben."

@@ -511,7 +511,7 @@
             "manual",
             "fallback"
           ],
-          "description": "ordo = PositionTargetProvider, lieferlotse = Standard des Materials, manual = Wahl des Mitarbeiters ohne Ordo, fallback = intern ohne beides"
+          "description": "ordo = PositionTargetProvider (seit 22.12.2026 die einzige Quelle; lieferlotse, manual und fallback werden nicht mehr geliefert)"
         },
         "redirected": {
           "type": "boolean",
@@ -523,11 +523,11 @@
         },
         "chooseable": {
           "type": "boolean",
-          "description": "true nur ohne Ordo: der Mitarbeiter darf den Lieferanten bei release wählen"
+          "description": "seit 22.12.2026 immer false (keine Wahl des Mitarbeiters, das Ziel legt Ordo fest)"
         },
         "suppliers": {
           "type": "array",
-          "description": "nur wenn chooseable: mögliche Lieferanten des Materials (MaterialSupplierProvider)",
+          "description": "wird nicht mehr geliefert (früher nur bei chooseable)",
           "items": {
             "type": "object",
             "required": [

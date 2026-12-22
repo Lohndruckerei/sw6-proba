@@ -41,8 +41,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Übergabe an die Produktion (Opus) bzw. an Lieferanten (uebergabe.md 1.4, KONZEPT 2.8, 3.7):
- * - Ziel je Position: Ordo (PositionTargetProvider), sonst Standard-Lieferant des Materials (LieferLotse
- *   MaterialSupplierProvider), sonst intern; ohne Ordo darf der Mitarbeiter wählen
+ * - Ziel je Position: allein Ordo (PositionTargetProvider); offen = keine Übergabe (keine Wahl des Mitarbeiters, kein Standard)
  * - Paket: Datei der freigegebenen Version einheitlich benannt unter `ld-proba/handover/{id}/`
  * - Opus: Ereignis proba.artwork.released (target opus), Opus legt den Job an
  * - Lieferant: Download-Link (signiert, Gültigkeit einstellbar) und Versand über den LieferLotse
@@ -70,7 +69,6 @@ class HandoverService
         private readonly TokenVault $vault,
         private readonly BaseNumberService $numbers,
         private readonly ?object $positionTargetProvider = null,
-        private readonly ?object $materialSupplierProvider = null,
         private readonly ?object $supplierArtworkService = null,
         private readonly ?JobSheetService $jobSheets = null,
         private readonly ?object $jobStatusProvider = null,
@@ -116,18 +114,15 @@ class HandoverService
     /**
      * Ziel der Position für Akte und Übergabe, bei Lieferanten mit den Schnittstellen „Druckdaten senden“.
      *
-     * @param array<string, mixed>|null $manual Wahl des Mitarbeiters ohne Ordo ({supplierId} bzw. {target: opus})
-     *
      * @return array<string, mixed>
      */
-    public function target(string $artworkId, Context $context, ?array $manual = null): array
+    public function target(string $artworkId, Context $context): array
     {
         $artwork = $this->workflow->load($artworkId, $context);
-        $target = $this->resolveTarget($artwork, $context, $manual);
+        $target = $this->resolveTarget($artwork, $context);
         $target['interfaces'] = $target['available'] && $target['target'] === HandoverRules::TARGET_SUPPLIER && $target['supplierId'] !== null
             ? $this->interfaces($target['supplierId'], $context)
             : [];
-        $target['canChoose'] = $this->positionTargetProvider === null;
 
         return $target;
     }
@@ -141,29 +136,29 @@ class HandoverService
     {
         $target = $this->target($artworkId, $context);
 
-        return HandoverRules::destination($target, $target['canChoose'], $target['interfaces']);
+        return HandoverRules::destination($target, $target['interfaces']);
     }
 
     /**
      * Übergeben (Klick, Q22): `approved` → `released`, Paket bilden, an Opus bzw. Lieferant.
      *
-     * @param string|null $supplierId Wahl des Mitarbeiters, nur ohne Ordo (destination.chooseable)
+     * @param string|null $supplierId nur zur Abwehr: Das Ziel bestimmt allein Ordo, jede Angabe wird mit 409 PROBA__TARGET_FROM_ORDO abgewiesen
      *
      * @return array<string, mixed> Übergabe (wie in der Akte)
      */
     public function release(string $artworkId, ?string $versionId, ?string $supplierId, ?string $interfaceId, ?string $note, Context $context): array
     {
         $userId = self::userId($context);
-        $manual = $supplierId !== null && $supplierId !== '' ? ['supplierId' => $supplierId] : null;
+        $manual = $supplierId !== null && $supplierId !== '';
 
         return $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId, $versionId, $interfaceId, $manual, $note, $userId, $context): array {
             $artwork = $this->workflow->guard($artworkId, $versionId, 'release', $c);
-            if ($manual !== null && $this->positionTargetProvider !== null) {
+            if ($manual) {
                 throw new WorkflowException(409, 'PROBA__TARGET_FROM_ORDO', 'handover.target_ordo', [], ['artworkId' => $artworkId]);
             }
-            $target = $this->resolveTarget($artwork, $c, $manual);
+            $target = $this->resolveTarget($artwork, $c);
             if (!$target['available']) {
-                throw new WorkflowException(409, 'PROBA__TARGET_OPEN', $target['reason'] === 'no_supplier' ? 'handover.no_supplier' : 'handover.target_missing', [], ['artworkId' => $artworkId, 'reason' => $target['reason'], 'suppliers' => $target['choices']]);
+                throw new WorkflowException(409, 'PROBA__TARGET_OPEN', 'handover.target_missing', [], ['artworkId' => $artworkId, 'reason' => $target['reason']]);
             }
             if ($note !== null && trim($note) !== '') {
                 $this->workflow->note($artworkId, $note, $context);
@@ -681,11 +676,9 @@ class HandoverService
     }
 
     /**
-     * @param array<string, mixed>|null $manual
-     *
      * @return array<string, mixed>
      */
-    private function resolveTarget(ProbaArtworkEntity $artwork, Context $context, ?array $manual): array
+    private function resolveTarget(ProbaArtworkEntity $artwork, Context $context): array
     {
         $ordo = null;
         if ($this->positionTargetProvider !== null && method_exists($this->positionTargetProvider, 'forLineItem')) {
@@ -696,18 +689,8 @@ class HandoverService
                 $this->logger->warning('Proba: Ziel aus Ordo nicht lesbar', ['artworkId' => $artwork->getId(), 'error' => $e->getMessage()]);
             }
         }
-        $materialId = $artwork->getTarget()['materialId'] ?? null;
-        $suppliers = null;
-        $hasSuppliers = $this->materialSupplierProvider !== null && method_exists($this->materialSupplierProvider, 'forMaterial');
-        if ($hasSuppliers && \is_string($materialId) && $materialId !== '') {
-            try {
-                $suppliers = $this->materialSupplierProvider->forMaterial($materialId);
-            } catch (\Throwable $e) {
-                $this->logger->warning('Proba: Lieferanten des Materials nicht lesbar', ['materialId' => $materialId, 'error' => $e->getMessage()]);
-            }
-        }
 
-        return HandoverRules::target($this->positionTargetProvider !== null, $ordo, $hasSuppliers, \is_array($suppliers) ? $suppliers : null, $manual);
+        return HandoverRules::target($ordo);
     }
 
     /**

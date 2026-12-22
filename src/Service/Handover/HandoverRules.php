@@ -25,9 +25,6 @@ final class HandoverRules
     public const CHANNEL_MANUAL = 'manual';
 
     public const SOURCE_ORDO = 'ordo';
-    public const SOURCE_LIEFERLOTSE = 'lieferlotse';
-    public const SOURCE_STAFF = 'manual'; // Wahl des Mitarbeiters ohne Ordo (Admin-API 0.2: source manual)
-    public const SOURCE_FALLBACK = 'fallback';
 
     public const LINK_DAYS = 14; // Q21, Vorgabe
 
@@ -36,72 +33,30 @@ final class HandoverRules
     }
 
     /**
-     * Ziel der Position (uebergabe.md 2.):
-     * - Ordo vorhanden: dessen Ziel; null = Ziel noch offen → keine Übergabe
-     * - ohne Ordo: Wahl des Mitarbeiters, sonst Standard-Lieferant des Materials aus dem LieferLotse
-     *   (kein Standard gepflegt → keine Übergabe, kein stilles Ausweichen)
-     * - ohne LieferLotse bzw. ohne Material (Proba ohne Mensura): interne Produktion
+     * Ziel der Position (uebergabe.md 2., Abschlusstest U-2): Das Ziel legt allein Ordo fest (PositionTargetProvider). Ist es offen
+     * (kein Ordo, kein Ziel), gibt es keine Übergabe. Es gibt keine Wahl des Mitarbeiters und keinen Standard-Lieferanten aus dem
+     * LieferLotse mehr: Ordo, Proba, Opus und Pecunia laufen als festes Paket.
      *
-     * @param bool                      $hasOrdo     Dienst PositionTargetProvider vorhanden
-     * @param array<string, mixed>|null $ordo        PositionTargetProvider::forLineItem()
-     * @param bool                      $hasSuppliers Dienst MaterialSupplierProvider vorhanden
-     * @param array<string, mixed>|null $suppliers   MaterialSupplierProvider::forMaterial() (null ohne Material)
-     * @param array<string, mixed>|null $manual      Wahl des Mitarbeiters ohne Ordo: {supplierId} bzw. {target: opus}
+     * @param array<string, mixed>|null $ordo PositionTargetProvider::forLineItem()
      *
-     * @return array{available: bool, target: string|null, supplierId: string|null, supplierName: string|null, internal: bool|null, source: string|null, locked: bool, redirected: bool, reason: string|null, choices: list<array<string, mixed>>}
+     * @return array{available: bool, target: string|null, supplierId: string|null, supplierName: string|null, internal: bool|null, source: string|null, locked: bool, redirected: bool, reason: string|null}
      */
-    public static function target(bool $hasOrdo, ?array $ordo, bool $hasSuppliers, ?array $suppliers, ?array $manual = null): array
+    public static function target(?array $ordo): array
     {
-        $choices = [];
-        foreach ((array) ($suppliers['suppliers'] ?? []) as $row) {
-            if (\is_array($row) && \is_string($row['id'] ?? null)) {
-                $choices[] = ['id' => $row['id'], 'name' => (string) ($row['name'] ?? ''), 'internal' => (bool) ($row['internal'] ?? false), 'isDefault' => (bool) ($row['isDefault'] ?? false)];
-            }
+        if ($ordo === null || !\is_string($ordo['supplierId'] ?? null)) {
+            return [
+                'available' => false, 'target' => null, 'supplierId' => null, 'supplierName' => null, 'internal' => null,
+                'source' => null, 'locked' => false, 'redirected' => false, 'reason' => 'ordo_open',
+            ];
         }
-        $none = static fn (string $reason): array => [
-            'available' => false, 'target' => null, 'supplierId' => null, 'supplierName' => null, 'internal' => null,
-            'source' => null, 'locked' => false, 'redirected' => false, 'reason' => $reason, 'choices' => $choices,
+        $internal = (bool) ($ordo['internal'] ?? false);
+
+        return [
+            'available' => true, 'target' => $internal ? self::TARGET_OPUS : self::TARGET_SUPPLIER, 'supplierId' => $ordo['supplierId'],
+            'supplierName' => isset($ordo['supplierName']) ? (string) $ordo['supplierName'] : null, 'internal' => $internal,
+            'source' => self::SOURCE_ORDO, 'locked' => (bool) ($ordo['locked'] ?? false), 'redirected' => (bool) ($ordo['redirected'] ?? false),
+            'reason' => null,
         ];
-        $make = static fn (?string $id, ?string $name, bool $internal, string $source, bool $locked = false, bool $redirected = false): array => [
-            'available' => true, 'target' => $internal ? self::TARGET_OPUS : self::TARGET_SUPPLIER, 'supplierId' => $id,
-            'supplierName' => $name, 'internal' => $internal, 'source' => $source, 'locked' => $locked, 'redirected' => $redirected,
-            'reason' => null, 'choices' => $choices,
-        ];
-
-        if ($hasOrdo) {
-            if ($ordo === null || !\is_string($ordo['supplierId'] ?? null)) {
-                return $none('ordo_open');
-            }
-
-            return $make($ordo['supplierId'], isset($ordo['supplierName']) ? (string) $ordo['supplierName'] : null, (bool) ($ordo['internal'] ?? false),
-                self::SOURCE_ORDO, (bool) ($ordo['locked'] ?? false), (bool) ($ordo['redirected'] ?? false));
-        }
-
-        if ($manual !== null) {
-            if (($manual['target'] ?? null) === self::TARGET_OPUS && !isset($manual['supplierId'])) {
-                return $make(null, null, true, self::SOURCE_STAFF);
-            }
-            $id = \is_string($manual['supplierId'] ?? null) ? strtolower($manual['supplierId']) : null;
-            foreach ($choices as $choice) {
-                if ($choice['id'] === $id) {
-                    return $make($choice['id'], $choice['name'], $choice['internal'], self::SOURCE_STAFF);
-                }
-            }
-
-            return $none('supplier_unknown');
-        }
-
-        if (!$hasSuppliers || $suppliers === null) {
-            return $make(null, null, true, self::SOURCE_FALLBACK);
-        }
-        $default = $suppliers['defaultSupplierId'] ?? null;
-        foreach ($choices as $choice) {
-            if ($choice['id'] === $default) {
-                return $make($choice['id'], $choice['name'], $choice['internal'], self::SOURCE_LIEFERLOTSE);
-            }
-        }
-
-        return $none($choices === [] ? 'no_supplier' : 'no_default');
     }
 
     public const FILE_MODE_MERGED = 'merged';
@@ -213,37 +168,30 @@ final class HandoverRules
     }
 
     /**
-     * Ziel für die Akte (Admin-API 0.2 `destination`): null nur, solange Ordo das Ziel noch nicht festgelegt hat.
-     * Ohne Ordo und ohne Standard ist `target` null mit `reason` (no_default: Wahl aus `suppliers`; no_supplier: keine
-     * Übergabe möglich, auch nicht an INTERN, Q33 – Lieferanten am Material im LieferLotse pflegen).
+     * Ziel für die Akte (Admin-API `destination`): null, solange Ordo das Ziel nicht festgelegt hat.
      *
      * @param array<string, mixed>       $target     self::target()
      * @param list<array<string, mixed>> $interfaces SupplierArtworkService::interfacesFor()
      *
      * @return array<string, mixed>|null
      */
-    public static function destination(array $target, bool $chooseable, array $interfaces): ?array
+    public static function destination(array $target, array $interfaces): ?array
     {
-        $available = (bool) ($target['available'] ?? false);
-        if (!$available && ($target['reason'] ?? null) === 'ordo_open') {
+        if (!($target['available'] ?? false)) {
             return null;
         }
-        $destination = [
-            'target' => $available ? $target['target'] : null,
-            'supplierId' => $available ? $target['supplierId'] : null,
-            'supplierName' => $available ? $target['supplierName'] : null,
-            'internal' => $available && (bool) $target['internal'],
-            'source' => $available ? $target['source'] : self::SOURCE_LIEFERLOTSE,
-            'reason' => $available ? null : (\in_array($target['reason'] ?? null, ['no_default', 'no_supplier'], true) ? $target['reason'] : 'no_default'),
+
+        return [
+            'target' => $target['target'],
+            'supplierId' => $target['supplierId'],
+            'supplierName' => $target['supplierName'],
+            'internal' => (bool) $target['internal'],
+            'source' => $target['source'],
+            'reason' => null,
             'redirected' => (bool) ($target['redirected'] ?? false),
             'locked' => (bool) ($target['locked'] ?? false),
-            'chooseable' => $chooseable,
-            'interfaces' => $available && $target['target'] === self::TARGET_SUPPLIER ? array_values($interfaces) : [],
+            'chooseable' => false,
+            'interfaces' => $target['target'] === self::TARGET_SUPPLIER ? array_values($interfaces) : [],
         ];
-        if ($chooseable) {
-            $destination['suppliers'] = $target['choices'];
-        }
-
-        return $destination;
     }
 }

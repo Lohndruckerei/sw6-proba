@@ -210,7 +210,6 @@
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>
             <argument key="$userRepository" type="service" id="user.repository"/>
             <argument key="$positionTargetProvider" type="service" id="Lohndruckerei\Ordo\Service\PositionTargetProvider" on-invalid="null"/>
-            <argument key="$materialSupplierProvider" type="service" id="Lohndruckerei\LieferLotse\Service\Resolver\MaterialSupplierProvider" on-invalid="null"/>
             <argument key="$supplierArtworkService" type="service" id="Lohndruckerei\LieferLotse\Service\Artwork\SupplierArtworkService" on-invalid="null"/>
             <argument key="$jobStatusProvider" type="service" id="Lohndruckerei\Opus\Service\JobStatusProvider" on-invalid="null"/>
         </service>

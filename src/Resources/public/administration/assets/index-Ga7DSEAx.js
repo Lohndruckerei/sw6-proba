@@ -1,4 +1,4 @@
-import{l as h,a as u,s as i,o as f,b as g,c as m,d as y,i as c,e as w,f as k}from"./urgency-CXwMGMYz.js";import{l as o}from"./format-BwsvVuBK.js";import"./ld-proba-DejiMTew.js";const p=3600*1e3,_={template:`
+import{l as h,a as u,s as i,o as f,b as g,c as m,d as y,i as c,e as w,f as k}from"./urgency-Byw7YY5j.js";import{l as o}from"./format-BwsvVuBK.js";import"./ld-proba-DiIH2k1S.js";const p=3600*1e3,_={template:`
 <div class="ldd-clock" :class="{ 'is--open': open }">
     <button
         type="button"

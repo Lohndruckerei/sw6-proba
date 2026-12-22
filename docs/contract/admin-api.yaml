@@ -397,10 +397,9 @@ paths:
     post:
       summary: An Produktion bzw. Lieferant übergeben (0.2, Q15, Q22 per Klick)
       description: |
-        `approved` → `released`. Ziel aus `destination` der Akte (Ordo, sonst Standard des Materials, sonst intern;
-        Wahl über `supplierId` nur bei `destination.chooseable`). Ist das Ziel offen (`destination` null oder
-        `destination.target` null) und kein `supplierId` gewählt, antwortet der Server 409 `PROBA__TARGET_OPEN`
-        (bei chooseable mit `meta.suppliers`). `supplierId`, obwohl Ordo das Ziel bestimmt: 409 `PROBA__TARGET_FROM_ORDO`. Intern: Ereignis `proba.artwork.released` (target opus). Lieferant: Versand über den
+        `approved` → `released`. Ziel aus `destination` der Akte; das Ziel legt allein Ordo fest (seit 22.12.2026, U-2: keine Wahl
+        des Mitarbeiters, kein Standard des Materials). Ist es offen (`destination` null), antwortet der Server 409
+        `PROBA__TARGET_OPEN`. Jede Angabe von `supplierId` (Rückwärtsverträglichkeit, wird nicht mehr gebraucht): 409 `PROBA__TARGET_FROM_ORDO`. Intern: Ereignis `proba.artwork.released` (target opus). Lieferant: Versand über den
         LieferLotse (`SupplierArtworkService::send`, Schnittstelle `interfaceId` bzw. die erste aktive); ohne LieferLotse
         oder bei `failure` Übergabe `manual` bzw. `failed` mit Text, die Freigabe bleibt bestehen. Legt
         `ld_proba_handover` an, Download-Link nach Einstellung `supplierLinkDays`.

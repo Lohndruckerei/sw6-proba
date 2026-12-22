@@ -12,66 +12,29 @@ use PHPUnit\Framework\TestCase;
  */
 final class HandoverRulesTest extends TestCase
 {
-    private const SUPPLIERS = [
-        'materialId' => 'm1',
-        'defaultSupplierId' => 's-intern',
-        'suppliers' => [
-            ['id' => 's-intern', 'supplierNumber' => 'INTERN', 'name' => 'INTERN', 'internal' => true, 'isDefault' => true, 'priority' => 0, 'code' => null],
-            ['id' => 's-druck', 'supplierNumber' => 'L-1', 'name' => 'Druckerei Beispiel', 'internal' => false, 'isDefault' => false, 'priority' => 1, 'code' => 'DB'],
-        ],
-    ];
-
-    public function testOrdoDecidesWhenPresent(): void
+    public function testOrdoDecides(): void
     {
-        $t = HandoverRules::target(true, ['supplierId' => 's-druck', 'supplierName' => 'Druckerei Beispiel', 'internal' => false, 'redirected' => true, 'locked' => true], true, self::SUPPLIERS);
+        $t = HandoverRules::target(['supplierId' => 's-druck', 'supplierName' => 'Druckerei Beispiel', 'internal' => false, 'redirected' => true, 'locked' => true]);
         self::assertSame([true, 'supplier', 's-druck', 'ordo', true, true], [$t['available'], $t['target'], $t['supplierId'], $t['source'], $t['locked'], $t['redirected']]);
 
-        $open = HandoverRules::target(true, null, true, self::SUPPLIERS);
+        $open = HandoverRules::target(null);
         self::assertFalse($open['available']);
-        self::assertSame('ordo_open', $open['reason'], 'Ordo hat noch kein Ziel: keine Übergabe');
-    }
-
-    public function testWithoutOrdoDefaultSupplierOfMaterial(): void
-    {
-        $t = HandoverRules::target(false, null, true, self::SUPPLIERS);
-        self::assertSame([true, 'opus', 's-intern', true, 'lieferlotse'], [$t['available'], $t['target'], $t['supplierId'], $t['internal'], $t['source']]);
-        self::assertCount(2, $t['choices']);
-
-        $noDefault = HandoverRules::target(false, null, true, ['defaultSupplierId' => null] + self::SUPPLIERS);
-        self::assertSame([false, 'no_default'], [$noDefault['available'], $noDefault['reason']], 'kein stilles Ausweichen');
-
-        $unknown = HandoverRules::target(false, null, true, ['materialId' => 'x', 'defaultSupplierId' => null, 'suppliers' => []]);
-        self::assertSame('no_supplier', $unknown['reason']);
-    }
-
-    public function testStaffChoiceWithoutOrdo(): void
-    {
-        $t = HandoverRules::target(false, null, true, self::SUPPLIERS, ['supplierId' => 'S-DRUCK']);
-        self::assertSame(['supplier', 's-druck', 'manual'], [$t['target'], $t['supplierId'], $t['source']]);
-        self::assertSame('supplier_unknown', HandoverRules::target(false, null, true, self::SUPPLIERS, ['supplierId' => 'fremd'])['reason']);
-        self::assertSame(['opus', 'manual'], [HandoverRules::target(false, null, false, null, ['target' => 'opus'])['target'], HandoverRules::target(false, null, false, null, ['target' => 'opus'])['source']]);
+        self::assertSame('ordo_open', $open['reason'], 'Ordo hat noch kein Ziel (oder fehlt): keine Übergabe, keine Wahl, kein Standard (U-2)');
+        self::assertSame('ordo_open', HandoverRules::target(['internal' => true])['reason'], 'ohne Lieferanten-ID kein Ziel');
     }
 
     public function testDestinationForTheFile(): void
     {
         $iface = [['id' => 'i1', 'name' => 'Mail', 'transport' => 'email', 'artworkMode' => 'link', 'active' => true, 'isDefault' => true]];
-        $d = HandoverRules::destination(HandoverRules::target(false, null, true, self::SUPPLIERS, ['supplierId' => 's-druck']), true, $iface);
-        self::assertSame(['supplier', 's-druck', 'manual', true, $iface], [$d['target'], $d['supplierId'], $d['source'], $d['chooseable'], $d['interfaces']]);
-        self::assertCount(2, $d['suppliers']);
-
-        $ordo = HandoverRules::destination(HandoverRules::target(true, ['supplierId' => 's-intern', 'internal' => true], true, self::SUPPLIERS), false, $iface);
-        self::assertSame(['opus', [], false], [$ordo['target'], $ordo['interfaces'], $ordo['chooseable']]);
-        self::assertArrayNotHasKey('suppliers', $ordo);
-
-        self::assertNull(HandoverRules::destination(HandoverRules::target(true, null, true, self::SUPPLIERS), false, []), 'Ordo offen = null');
-
-        $noDefault = HandoverRules::destination(HandoverRules::target(false, null, true, ['defaultSupplierId' => null] + self::SUPPLIERS), true, $iface);
-        self::assertSame([null, 'no_default', false, 'lieferlotse', [], true], [$noDefault['target'], $noDefault['reason'], $noDefault['internal'], $noDefault['source'], $noDefault['interfaces'], $noDefault['chooseable']]);
-        self::assertCount(2, $noDefault['suppliers'], 'Wahl aus den Lieferanten des Materials');
-
-        $noSupplier = HandoverRules::destination(HandoverRules::target(false, null, true, ['materialId' => 'x', 'defaultSupplierId' => null, 'suppliers' => []]), true, []);
-        self::assertSame([null, 'no_supplier', []], [$noSupplier['target'], $noSupplier['reason'], $noSupplier['suppliers']], 'Q33: auch INTERN nicht');
+        $d = HandoverRules::destination(HandoverRules::target(['supplierId' => 's-druck', 'internal' => false]), $iface);
+        self::assertSame(['supplier', 's-druck', 'ordo', false, $iface], [$d['target'], $d['supplierId'], $d['source'], $d['chooseable'], $d['interfaces']]);
+        self::assertArrayNotHasKey('suppliers', $d);
         self::assertNull($d['reason']);
+
+        $intern = HandoverRules::destination(HandoverRules::target(['supplierId' => 's-intern', 'internal' => true]), $iface);
+        self::assertSame(['opus', [], false], [$intern['target'], $intern['interfaces'], $intern['chooseable']]);
+
+        self::assertNull(HandoverRules::destination(HandoverRules::target(null), []), 'Ordo offen = null');
     }
 
     public function testChannelNames(): void
@@ -91,14 +54,6 @@ final class HandoverRulesTest extends TestCase
         self::assertNull((new \Lohndruckerei\Proba\Service\Handover\TokenVault('anderes'))->decrypt($stored), 'anderer Schlüssel');
         self::assertNull($vault->decrypt('kaputt'));
         self::assertNull((new \Lohndruckerei\Proba\Service\Handover\TokenVault(''))->encrypt('x'), 'ohne Schlüssel nichts speichern');
-    }
-
-    public function testFallbackInternalWithoutLieferLotseOrMaterial(): void
-    {
-        foreach ([[false, self::SUPPLIERS], [true, null]] as [$has, $suppliers]) {
-            $t = HandoverRules::target(false, null, $has, $suppliers);
-            self::assertSame([true, 'opus', null, 'fallback'], [$t['available'], $t['target'], $t['supplierId'], $t['source']]);
-        }
     }
 
     public function testFileName(): void
