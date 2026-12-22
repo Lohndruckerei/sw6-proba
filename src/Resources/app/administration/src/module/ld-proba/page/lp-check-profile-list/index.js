@@ -30,6 +30,9 @@ export default {
 
     <template #smart-bar-actions>
         <ldd-design-switch />
+        <mt-button v-if="canView" variant="secondary" @click="$router.push({ name: 'ld.proba.messageBlocks' })">
+            {{ $tc('ld-proba.stationBar.messageBlocks') }}
+        </mt-button>
         <mt-button
             v-tooltip.bottom="{ message: $tc('sw-privileges.tooltip.warning'), disabled: canEdit, showOnDisabledElements: true }"
             variant="primary"
@@ -45,6 +48,7 @@ export default {
         <ldd-view-note v-if="!canView" :who="$tc('ld-proba.viewNote.admins')" :action="$tc('ld-proba.viewNote.profiles')" />
         <template v-else>
         <div class="lp-check-profile-list__content">
+            <ldd-view-note v-if="!canEdit" :station="$tc('ld-proba.profiles.title')" :who="$tc('ld-proba.viewNote.admins')" />
             <ldd-info-card name="check-profiles" :title="$tc('ld-proba.profiles.infoTitle')">
                 {{ $tc('ld-proba.profiles.info') }}
             </ldd-info-card>
@@ -232,7 +236,8 @@ export default {
 
         /** F3: ohne „Einrichtung ansehen“ nur die Hinweiszeile (kein Laden) */
         canView() {
-            return this.acl.can('ld_proba.setup_view');
+            // auch das Leserecht prüfen: Rollen mit dem Schlüssel allein liefen sonst in einen 403
+            return this.acl.can('ld_proba.setup_view') && this.acl.can('ld_proba_check_profile:read');
         },
 
         /** Spalten in Prozent (Tabelle mit table-layout: fixed): passt sich jeder Kartenbreite an, Texte kürzen sich */

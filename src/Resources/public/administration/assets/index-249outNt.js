@@ -1,4 +1,4 @@
-import{h as _}from"./help-CEap9YvL.js";import{o as x,b as S,w as k,i as b,c as O}from"./ld-proba-GDH4PtYi.js";const y=["light","dark","system"],N={template:`
+import{h as _}from"./help-CEap9YvL.js";import{o as x,b as S,w as k,i as b,c as O}from"./ld-proba-CSGjy6dE.js";const y=["light","dark","system"],N={template:`
 <div class="ldd-workspace-frame" :class="[lddDesignClass, { 'is--collapsed': railCollapsed, 'ldd-help-mode': lddHelpMode, 'is--embedded': embedded, 'is--slim': slim || fileWindow }]">
     <nav
         v-if="!(slim || fileWindow)"

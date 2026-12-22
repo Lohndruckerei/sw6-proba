@@ -1,4 +1,4 @@
-import{k as a,p as s,z as o,E as i}from"./ld-proba-GDH4PtYi.js";const c={template:`
+import{k as a,p as s,z as o,E as i}from"./ld-proba-CSGjy6dE.js";const c={template:`
 <sw-modal :title="$tc('ld-proba.action.' + mode + '.title')" variant="default" @modal-close="$emit('close')">
     <p class="lp-message-modal__intro">{{ $tc('ld-proba.action.' + mode + '.intro') }}</p>
 

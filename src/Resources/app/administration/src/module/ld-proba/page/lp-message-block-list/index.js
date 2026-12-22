@@ -37,6 +37,9 @@ export default {
 
     <template #smart-bar-actions>
         <ldd-design-switch />
+        <mt-button v-if="canView" variant="secondary" @click="$router.push({ name: 'ld.proba.checkProfiles' })">
+            {{ $tc('ld-proba.profiles.title') }}
+        </mt-button>
         <mt-button
             v-tooltip.bottom="{ message: addTooltip, disabled: canCreate, showOnDisabledElements: true }"
             variant="primary"
@@ -52,6 +55,7 @@ export default {
         <ldd-view-note v-if="!canView" :who="$tc('ld-proba.viewNote.admins')" :action="$tc('ld-proba.viewNote.blocks')" />
         <template v-else>
         <div class="lp-message-block-list__content">
+            <ldd-view-note v-if="!canEdit" :station="$tc('ld-proba.blocks.title')" :who="$tc('ld-proba.viewNote.admins')" />
             <ldd-info-card name="message-blocks" :title="$tc('ld-proba.blocks.infoTitle')">
                 {{ $tc('ld-proba.blocks.info') }}
             </ldd-info-card>
@@ -252,7 +256,8 @@ export default {
 
         /** F3: ohne „Einrichtung ansehen“ nur die Hinweiszeile (kein Laden) */
         canView() {
-            return this.acl.can('ld_proba.setup_view');
+            // auch das Leserecht prüfen: Rollen mit dem Schlüssel allein liefen sonst in einen 403
+            return this.acl.can('ld_proba.setup_view') && this.acl.can('ld_proba_message_block:read');
         },
 
         isSystemLanguage() {

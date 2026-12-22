@@ -68,8 +68,9 @@ Shopware.Module.register('ld-proba', {
         },
     },
 
-    // Gemeinsamer Hauptpunkt „Lohndruckerei“ (DESIGN 7.44): ein Unterpunkt je Plugin, eigene Hauptpunkte entfallen
-    navigation: [mainMenuEntry({ path: 'ld.proba.index', privilege: 'ld_proba.setup_view', icon: 'regular-file-text', color: '#0B6E79' })],
+    // Gemeinsamer Hauptpunkt „Lohndruckerei“ (DESIGN 7.44): ein Unterpunkt je Plugin, eigene Hauptpunkte entfallen. Der Eintrag
+    // öffnet die Einrichtung (7.48), nie die Startseite; die Textbausteine sind von dort verlinkt
+    navigation: [mainMenuEntry({ path: 'ld.proba.checkProfiles', privilege: 'ld_proba.setup_view', icon: 'regular-file-text', color: '#0B6E79' })],
 });
 
 registerWorkspace({

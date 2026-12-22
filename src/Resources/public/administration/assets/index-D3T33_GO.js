@@ -1,4 +1,4 @@
-import{p as i,k as a,P as s}from"./ld-proba-GDH4PtYi.js";import{a as l}from"./format-BwsvVuBK.js";import{C as o,S as d,l as u,e as n,p as c,a as p}from"./status-CbBGzz5L.js";const f={template:`
+import{p as i,k as a,P as s}from"./ld-proba-CSGjy6dE.js";import{a as l}from"./format-BwsvVuBK.js";import{C as o,S as d,l as u,e as n,p as c,a as p}from"./status-BiYoSoZC.js";const f={template:`
 <div class="lp-queue">
     <mt-banner v-if="error" variant="critical" class="lp-queue__error">
         {{ $t('ld-proba.queue.loadError', { detail: error }) }}
