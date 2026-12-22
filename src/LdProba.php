@@ -6,9 +6,13 @@ namespace Lohndruckerei\Proba;
 
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Proba\Controller\Admin\ProbaAcl;
+use Lohndruckerei\Proba\Service\Rights\SetupViewPrivileges;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Plugin;
+use Shopware\Core\Framework\Plugin\Context\ActivateContext;
+use Shopware\Core\Framework\Plugin\Context\InstallContext;
 use Shopware\Core\Framework\Plugin\Context\UninstallContext;
+use Shopware\Core\Framework\Plugin\Context\UpdateContext;
 
 /**
  * Proba – Druckdaten-Upload, Prüfung, Korrekturabzug und Freigabe.
@@ -40,6 +44,24 @@ class LdProba extends Plugin
 
     /** Nummernkreis-Typ des Auftragsblatts (Vorgabe AB-{n}). */
     public const JOB_SHEET_NUMBER_RANGE_TYPE = 'document_ld_proba_job_sheet';
+
+    public function postInstall(InstallContext $installContext): void
+    {
+        parent::postInstall($installContext);
+        $this->completeSetupViewPrivileges();
+    }
+
+    public function postUpdate(UpdateContext $updateContext): void
+    {
+        parent::postUpdate($updateContext);
+        $this->completeSetupViewPrivileges();
+    }
+
+    public function activate(ActivateContext $activateContext): void
+    {
+        parent::activate($activateContext);
+        $this->completeSetupViewPrivileges();
+    }
 
     /**
      * Ohne „Daten behalten“ werden alle Tabellen des Plugins entfernt, dazu Dokumenttyp und Nummernkreis des
@@ -89,6 +111,26 @@ class LdProba extends Plugin
                 }
                 $connection->executeStatement('DELETE FROM `acl_role` WHERE `id` = :id', ['id' => $roleId]);
             }
+        }
+    }
+
+    /**
+     * Leserechte hinter `ld_proba.setup_view` auch im eigenen Lebenszyklus für alle Rollen (Ordo-Vertrag 1.50.3, 5.29.2 Punkt 7):
+     * Wirft in der acl_role.written-Kette ein fremder Subscriber, läuft unserer nicht mehr. Bricht den Plugin-Vorgang nie ab.
+     */
+    private function completeSetupViewPrivileges(): void
+    {
+        $logger = null;
+        try {
+            if ($this->container->has('logger')) {
+                $service = $this->container->get('logger');
+                $logger = $service instanceof LoggerInterface ? $service : null;
+            }
+            /** @var Connection $connection */
+            $connection = $this->container->get(Connection::class);
+            SetupViewPrivileges::complete($connection, null, $logger);
+        } catch (\Throwable $e) {
+            $logger?->error('Proba: Leserechte zu ld_proba.setup_view konnten nicht ergänzt werden: ' . $e->getMessage());
         }
     }
 

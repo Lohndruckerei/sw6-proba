@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Service\Rights;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Lohndruckerei\Proba\Controller\Admin\ProbaAcl;
+use Psr\Log\LoggerInterface;
 
 /**
  * Leserechte hinter `ld_proba.setup_view` (Ordo-Vertrag 1.50.1, 5.29.2 Punkt 6): Die Administration trägt sie beim Speichern einer
@@ -36,11 +37,12 @@ final class SetupViewPrivileges
 
     /**
      * Ergänzt in allen (bzw. den genannten) Rollen mit einem der Schlüssel die fehlenden Einträge. Schreibt direkt per SQL, damit
-     * kein neues `acl_role.written` entsteht. Gibt die Zahl geänderter Rollen zurück.
+     * kein neues `acl_role.written` entsteht. Gibt die Zahl geänderter Rollen zurück. Ein Fehler bei einer Rolle wird geloggt,
+     * die übrigen kommen trotzdem dran (Ordo-Vertrag 1.50.3).
      *
      * @param list<string>|null $roleIds Hex-IDs; null = alle Rollen
      */
-    public static function complete(Connection $connection, ?array $roleIds = null): int
+    public static function complete(Connection $connection, ?array $roleIds = null, ?LoggerInterface $logger = null): int
     {
         $sql = 'SELECT LOWER(HEX(`id`)), `privileges` FROM `acl_role` WHERE (JSON_CONTAINS(`privileges`, :view) OR JSON_CONTAINS(`privileges`, :admin))';
         $params = [
@@ -60,19 +62,23 @@ final class SetupViewPrivileges
 
         $changed = 0;
         foreach ($connection->fetchAllKeyValue($sql, $params, $types) as $id => $json) {
-            $current = json_decode((string) $json, true, 512, \JSON_THROW_ON_ERROR);
-            if (!\is_array($current)) {
-                continue;
+            try {
+                $current = json_decode((string) $json, true, 512, \JSON_THROW_ON_ERROR);
+                if (!\is_array($current)) {
+                    continue;
+                }
+                $missing = self::missing(array_values($current));
+                if ($missing === []) {
+                    continue;
+                }
+                $connection->executeStatement(
+                    'UPDATE `acl_role` SET `privileges` = :privileges, `updated_at` = NOW(3) WHERE `id` = :id',
+                    ['privileges' => json_encode([...array_values($current), ...$missing], \JSON_THROW_ON_ERROR), 'id' => hex2bin((string) $id)],
+                );
+                ++$changed;
+            } catch (\Throwable $e) {
+                $logger?->error('Proba: Leserechte zu ld_proba.setup_view für Rolle ' . $id . ' nicht ergänzt: ' . $e->getMessage());
             }
-            $missing = self::missing(array_values($current));
-            if ($missing === []) {
-                continue;
-            }
-            $connection->executeStatement(
-                'UPDATE `acl_role` SET `privileges` = :privileges, `updated_at` = NOW(3) WHERE `id` = :id',
-                ['privileges' => json_encode([...array_values($current), ...$missing], \JSON_THROW_ON_ERROR), 'id' => hex2bin((string) $id)],
-            );
-            ++$changed;
         }
 
         return $changed;

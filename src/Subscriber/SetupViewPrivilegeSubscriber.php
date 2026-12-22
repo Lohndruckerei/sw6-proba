@@ -30,7 +30,7 @@ class SetupViewPrivilegeSubscriber implements EventSubscriberInterface
     public function onRoleWritten(EntityWrittenEvent $event): void
     {
         try {
-            SetupViewPrivileges::complete($this->connection, array_values(array_filter($event->getIds(), 'is_string')));
+            SetupViewPrivileges::complete($this->connection, array_values(array_filter($event->getIds(), 'is_string')), $this->logger);
         } catch (\Throwable $e) {
             $this->logger->error('Proba: Leserechte zu ld_proba.setup_view konnten nicht ergänzt werden: ' . $e->getMessage());
         }
