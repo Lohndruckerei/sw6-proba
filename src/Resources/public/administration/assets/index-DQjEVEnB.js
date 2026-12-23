@@ -1,4 +1,4 @@
-import{h as t,B as n,j as s}from"./ld-proba-Bl-kldUI.js";const a={template:`
+import{h as t,B as n,j as s}from"./ld-proba-CJBXMoQA.js";const a={template:`
 <button
     v-if="allowed && orderId"
     type="button"

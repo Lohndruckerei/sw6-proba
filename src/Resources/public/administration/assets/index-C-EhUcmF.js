@@ -1,4 +1,4 @@
-import{w as u}from"./ld-proba-Bl-kldUI.js";const m="tile:",h=55e3,f={template:`
+import{w as u}from"./ld-proba-CJBXMoQA.js";const m="tile:",h=55e3,f={template:`
 <ldd-workspace-frame
     :route="homeRoute"
     :title="pageTitle"

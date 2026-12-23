@@ -1,4 +1,4 @@
-import{p as r,z as i,E as l,k as o}from"./ld-proba-Bl-kldUI.js";const s={template:`
+import{p as r,z as i,E as l,k as o}from"./ld-proba-CJBXMoQA.js";const s={template:`
 <ldd-reason-modal
     :title="$tc('ld-proba.action.data_service.title')"
     :text="$tc('ld-proba.action.data_service.intro')"

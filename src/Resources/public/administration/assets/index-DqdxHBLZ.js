@@ -1,4 +1,4 @@
-import{f as n}from"./ld-proba-Bl-kldUI.js";import{h as s}from"./help-CEap9YvL.js";const d={template:`
+import{f as n}from"./ld-proba-CJBXMoQA.js";import{h as s}from"./help-CEap9YvL.js";const d={template:`
 <section class="ldd-section" :class="[lddDesignClass, 'is--' + (state || 'default'), { 'is--open': isOpen }]">
     <div class="ldd-section__head-row">
     <button
