@@ -5,10 +5,10 @@ Abläufe: Upload in Teilstücken, Schnellprüfung mit Sollwerten, Warenkorb und 
 Einordnung (K3) und Ereignissen, Aktionen des Arbeitsplatzes mit Link „Neue Daten hochladen“ und Mitarbeiter-Version,
 Abfragen (Akte, Listen, Zähler, gegen die Vertrags-Schemas), Erinnerungen mit Feiertagen. Räumt am Ende immer auf.
 """
-import glob, hashlib, json, os, sys, uuid
+import glob, hashlib, json, os, subprocess, sys, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import ALU, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh, storefront  # noqa: E402
+from lib import ALU, CONTAINER, FOLIE, SHOP, Admin, Report, Store, _http, access_key, b64, jpg, kernel, pdf, sh, storefront  # noqa: E402
 
 CONTRACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../docs/contract/schema')
 R = Report()
@@ -680,6 +680,14 @@ def supplier_cleanup():
        f"; DELETE FROM ld_supplier WHERE id = UNHEX('{TEST_SUPPLIER}')")
 
 
+def pdf_text(data):
+    """Sichtbarer Text eines PDF (smalot/pdfparser aus dem Shop)."""
+    subprocess.run(['docker', 'exec', '-i', CONTAINER, 'sh', '-c', 'cat > /tmp/proba-shoptest.pdf'], input=data, check=True)
+    r = sh('php', '-r', "require '/var/www/html/vendor/autoload.php'; echo (new \\Smalot\\PdfParser\\Parser())->parseFile('/tmp/proba-shoptest.pdf')->getText();")
+    sh('rm', '-f', '/tmp/proba-shoptest.pdf')
+    return r.stdout
+
+
 def test_handover():
     section('Übergabe an Produktion und Lieferanten (uebergabe.md 1.4)')
     valid = schema_validator()
@@ -749,6 +757,14 @@ def test_handover():
         if js.get('documentId'):
             st, pdfdata, _ = _http(SHOP + f"/api/_action/document/{js['documentId']}/{js['deepLinkCode']}", headers=ADMIN.h)
             R.check('Auftragsblatt ist ein PDF', st == 200 and isinstance(pdfdata, bytes) and pdfdata.startswith(b'%PDF'), st)
+            # W-13: Das Blatt geht an Lieferanten, im Fuß steht keine eigene Bankverbindung
+            text = pdf_text(pdfdata)
+            bank = sh('mysql', '-uroot', '-proot', '--default-character-set=utf8mb4', 'shopware', '-N', '-e', "SELECT JSON_UNQUOTE(JSON_EXTRACT(b.config, '$.bankName')), JSON_UNQUOTE(JSON_EXTRACT(b.config, '$.bankIban')), JSON_UNQUOTE(JSON_EXTRACT(b.config, '$.bankBic')) FROM document_base_config b JOIN document_type t ON t.id = b.document_type_id WHERE t.technical_name = 'ld_proba_job_sheet' AND b.global = 1").stdout.strip().split('\t')
+            flat = ''.join(text.split())
+            R.check('Auftragsblatt ohne Bankverbindung (Text lesbar, Bankangaben in den Belegeinstellungen gesetzt)',
+                    js['documentNumber'] in text and len(bank) == 3 and all(v and v != 'null' for v in bank)
+                    and not any(''.join(v.split()) in flat for v in bank) and not any(w in text for w in ('IBAN', 'BIC', 'Bankverbindung')),
+                    (bank, text[-600:]))
         # Das Blatt geht an Lieferanten: keine Einkaufspreise, Margen oder Kosten (ld_mensura.purchase)
         sd = kernel({'action': 'jobSheetData', 'orderId': o['id'], 'handoverId': h['id']})
         text = json.dumps(sd.get('result'), ensure_ascii=False).lower()

@@ -368,7 +368,7 @@ Ordo, LieferLotse und Opus):
 | — | Aufbewahrung im Archiv | in Ordo frei einstellbar je Art, auch unbegrenzt, ab Auftragsabschluss, Aufträge ausnehmbar |
 | Q28 | Auslöser für die interne Produktion | Ereignis `proba.artwork.released` |
 | Q29 | Woher liest Opus die Dateien? | aus dem **Ordo Archiv**, ohne Ordo aus Proba |
-| Q30 | Auftragsblatt bzw. Laufzettel | **intern: Laufzettel aus Opus** (Station, Maschine, Route), Proba-Auftragsblatt als Anhang; **Lieferant: Proba-Auftragsblatt mit Liefertermin und Versandart** |
+| Q30 | Auftragsblatt bzw. Laufzettel | **intern: Laufzettel aus Opus** (Station, Maschine, Route), Proba-Auftragsblatt als Anhang; **Lieferant: Proba-Auftragsblatt mit Liefertermin und Versandart**; im Fuß des Blatts steht keine eigene Bankverbindung, weil es an Lieferanten geht (W-13, 23.12.) |
 | Q31 | Datentausch nur über Klärung | **ab Produktionsstart** (`opus.job.started`) |
 | Q32 | Station „Datenprüfung“ in Opus | bei Übergabe aus Proba **automatisch erledigt** |
 | Q33 | Material ohne Lieferanten im LieferLotse | **keine Übergabe**, auch nicht an INTERN; Hinweis „Lieferanten am Material im LieferLotse pflegen“ (Admin-API 0.2 `destination.reason = no_supplier`) |

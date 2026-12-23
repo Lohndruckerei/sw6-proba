@@ -13,6 +13,12 @@ ld_proba_job_sheet_* überschreiben. Daten stehen in `ldProba` (Labels in der Sp
     <h1 class="headline">{{ ldProba.title }} {{ config.documentNumber }}</h1>
 {% endblock %}
 
+{# Das Auftragsblatt geht an Lieferanten: keine eigene Bankverbindung im Fuß (W-13, Benutzer 23.12.) #}
+{% block document_footer_bank_account %}{% endblock %}
+{% block document_footer_bank_name %}{% endblock %}
+{% block document_footer_bank_iban %}{% endblock %}
+{% block document_footer_bank_bic %}{% endblock %}
+
 {% block document_body %}
     {% set l = ldProba.labels %}
     <style>
