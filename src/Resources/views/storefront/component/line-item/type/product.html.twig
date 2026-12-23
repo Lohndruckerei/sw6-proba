@@ -23,7 +23,7 @@
     {% endif %}
     {# Kundenkonto (Vertrag 0.7): Druckdaten je Bestellposition in den Bestelldetails, nicht auf der Abschlussseite.
        Nur mit Anmeldung: Gäste mit Bestell-Link hätten nur 401 (W-7), sie nutzen die Links aus den Mails #}
-    {% if context.customer and displayMode == 'order' and lineItem.orderId is defined and lineItem.orderId
+    {% if context.customer and not context.customer.guest and displayMode == 'order' and lineItem.orderId is defined and lineItem.orderId
         and app.request.attributes.get('_route') in ['frontend.account.order.page', 'widgets.account.order.detail', 'frontend.account.order.single.page'] %}
         {% block ld_proba_line_item_account %}
             {% sw_include '@LdProba/storefront/component/ld-proba/account-line.html.twig' with {

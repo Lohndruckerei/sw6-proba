@@ -9,7 +9,7 @@
     {{ parent() }}
     {% block ld_proba_account_order_badge %}
         {# Nur mit Anmeldung (W-7): Gäste mit Bestell-Link haben keinen Store-API-Zugriff #}
-        {% if context.customer %}
+        {% if context.customer and not context.customer.guest %}
             {% set lpBadgeTexts = {} %}
             {% for key in ['badge.upload', 'badge.approve', 'badge.answer', 'badgeMore', 'statusLabel', 'status.in_work', 'status.checking',
                 'status.manual_review', 'status.approved', 'status.exchange_requested', 'status.released'] %}
