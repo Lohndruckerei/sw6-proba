@@ -477,6 +477,6 @@
         }
     },
     "checkout": {
-        "ld-proba-artwork-missing": "Print file details are missing for “%name%”. Please choose how the files will reach us, confirm open notes or answer the question about the file."
+        "ld-proba-artwork-missing": "<span class=\"lp-server-error\">Print file details are missing for “%name%”. Please choose how the files will reach us, confirm open notes or answer the question about the file.</span>"
     }
 }

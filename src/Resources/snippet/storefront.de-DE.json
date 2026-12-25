@@ -477,6 +477,6 @@
         }
     },
     "checkout": {
-        "ld-proba-artwork-missing": "Für „%name%“ fehlen noch Angaben zu den Druckdaten. Bitte wählen Sie den Lieferweg, bestätigen Sie offene Hinweise oder beantworten Sie die Frage zur Datei."
+        "ld-proba-artwork-missing": "<span class=\"lp-server-error\">Für „%name%“ fehlen noch Angaben zu den Druckdaten. Bitte wählen Sie den Lieferweg, bestätigen Sie offene Hinweise oder beantworten Sie die Frage zur Datei.</span>"
     }
 }
