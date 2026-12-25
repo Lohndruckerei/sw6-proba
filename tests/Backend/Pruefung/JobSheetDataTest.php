@@ -50,6 +50,16 @@ final class JobSheetDataTest extends TestCase
         self::assertSame('double-sided', $d['configuration'][3]['value']);
     }
 
+    public function testStoredUtcTimesArePrintedInGermanTime(): void
+    {
+        $d = JobSheetData::build(['number' => '10064', 'date' => '2026-12-31T23:16:00+00:00'], [], [], [], [], [
+            ['ruleKey' => 'color.space', 'wording' => 'RGB ok', 'acknowledgedAt' => '2026-07-01T08:15:00+00:00', 'source' => 'link'],
+        ], ['target' => 'opus'], 'de-DE');
+
+        self::assertSame('01.01.2027', $d['order']['date']);
+        self::assertSame('01.07.2026 10:15', $d['acknowledgements'][0]['at']);
+    }
+
     public function testNoPricesOrPurchaseDataOnTheSheet(): void
     {
         $d = JobSheetData::build([], ['options' => [

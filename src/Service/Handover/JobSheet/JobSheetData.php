@@ -209,7 +209,8 @@ final class JobSheetData
             return null;
         }
         try {
-            $date = new \DateTimeImmutable($value);
+            // Zeitpunkte stehen in UTC, gedruckt wird deutsche Zeit
+            $date = (new \DateTimeImmutable($value, new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone('Europe/Berlin'));
         } catch (\Exception) {
             return null;
         }
