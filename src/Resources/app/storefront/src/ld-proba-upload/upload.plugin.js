@@ -336,6 +336,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     async recheck({ target = null, silent = false } = {}) {
         // Im Änderungsmodus bleiben die Dateien der Position, wie der Server sie geprüft hat
         const done = this.doneEntries().filter((e) => target || !this.editOriginals.has(e.upload.id));
+        // Die angezeigte Prüfung der Positions-Datei passt evtl. nicht zu den neuen Werten: sagen, wann neu geprüft wird
+        if (!target && this.doneEntries().some((e) => this.editOriginals.has(e.upload.id))) this.notice(this.t('configurator.editRecheck'), 'success');
         if (!done.length || !this.client.quickCheck) return;
         const seq = ++this.recheckSeq;
         const multi = done.length > 1;
