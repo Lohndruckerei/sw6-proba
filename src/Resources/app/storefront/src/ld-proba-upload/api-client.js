@@ -111,8 +111,8 @@ export class StorefrontClient {
         return this.request('GET', '/ld-proba/cart/artwork');
     }
 
-    quickCheck({ uploadIds, target }, { signal } = {}) {
-        return this.request('POST', '/ld-proba/quick-check', { uploadIds, target }, signal);
+    quickCheck({ uploadIds, target, persist }, { signal } = {}) {
+        return this.request('POST', '/ld-proba/quick-check', { uploadIds, target, ...(persist === false ? { persist } : {}) }, signal);
     }
 
     /** Druckvorlage (PDF) zur Konfiguration bzw. Position; Fehler wie bei den anderen Aufrufen (z. B. PROBA__TEMPLATE_NO_FORMAT). */

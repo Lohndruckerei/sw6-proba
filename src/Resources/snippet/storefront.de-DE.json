@@ -162,8 +162,7 @@
                 "rechecked": "Schnellprüfung mit der neuen Konfiguration:",
                 "attached": "„%name%“ liegt mit im Warenkorb.",
                 "attachError": "Die Datei konnte nicht mit in den Warenkorb gelegt werden. Bitte laden Sie sie im Warenkorb erneut hoch.",
-                "pending": "Ihre Datei wird noch hochgeladen. Bitte lassen Sie diese Seite offen, danach hängt sie an Ihrer Position.",
-                "editRecheck": "Die Prüfung unten gilt für die bisherige Position. Nach „Änderung übernehmen“ prüfen wir die Datei gegen die neuen Angaben."
+                "pending": "Ihre Datei wird noch hochgeladen. Bitte lassen Sie diese Seite offen, danach hängt sie an Ihrer Position."
             },
             "link": {
                 "title": "Neue Druckdaten hochladen",

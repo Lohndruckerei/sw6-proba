@@ -292,6 +292,7 @@ paths:
               properties:
                 uploadIds: { type: array, items: { $ref: '#/components/schemas/Id' }, minItems: 1 }
                 target: { $ref: '#/components/schemas/Target' }
+                persist: { type: boolean, default: true, description: 'false = nur rechnen, Ergebnis der Datei nicht speichern (Änderungsmodus im Konfigurator)' }
       responses:
         '200':
           description: Schnellprüfung je Upload und gesamt (Seiten über alle Dateien)
