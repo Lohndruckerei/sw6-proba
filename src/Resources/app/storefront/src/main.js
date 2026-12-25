@@ -38,3 +38,12 @@ window.PluginManager.register(
     () => import('./ld-proba-upload/approval.plugin.js'),
     '[data-ld-proba-approval]',
 );
+
+// Mini-Warenkorb: hängt die Datei erst nach dem Öffnen an der Position, stimmt der Text sofort
+document.addEventListener('ldProba:artworkChanged', (e) => {
+    const { lineItemId, item } = e.detail || {};
+    if (!lineItemId || !item?.artwork?.uploadIds?.length) return;
+    document.querySelectorAll(`[data-lp-mini="${lineItemId}"]`).forEach((el) => {
+        el.textContent = el.getAttribute('data-lp-mini-ok');
+    });
+});

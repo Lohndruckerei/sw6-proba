@@ -107,7 +107,7 @@ function statusLine(entry, ctx) {
 }
 
 /** Fortschrittsbalken (Bootstrap .progress) mit Text daneben; aktualisiert in place über data-lp-progress. */
-function renderProgress(entry, ctx) {
+export function renderProgressBar(entry, ctx) {
     const p = percent(entry);
     return `
         <div class="lp-upload__progress">
@@ -156,7 +156,7 @@ export function renderItem(entry, ctx) {
     actions.push(uploading
         ? `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('cancelLabel', { name: entry.name }))}">${esc(t('cancel'))}</button>`
         : `<button type="button" class="btn btn-outline-secondary btn-sm" data-lp-remove="${esc(entry.id)}" aria-label="${esc(t('removeLabel', { name: entry.name }))}">${esc(t('remove'))}</button>`);
-    const below = uploading ? renderProgress(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) + renderContour(entry, ctx) + renderPages(entry, ctx) + renderPreviewToggle(entry, ctx) : '');
+    const below = uploading ? renderProgressBar(entry, ctx) : (entry.status === 'done' ? renderCheck(entry, ctx) + renderContour(entry, ctx) + renderPages(entry, ctx) + renderPreviewToggle(entry, ctx) : '');
     return renderRow(entry, ctx, line, below, external, actions);
 }
 
