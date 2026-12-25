@@ -52,3 +52,9 @@ test('Bestätigung gilt nach neuer Prüfung nur beim selben Hinweis weiter', asy
     assert.deepEqual(run('A'), ['format.size']);
     assert.deepEqual(run('B'), []);
 });
+
+test('„Format beibehalten“ geht an die Position, auch ohne Bestätigungspflicht', async () => {
+    const { acknowledgements } = await import(join(SRC, 'quick-check.js'));
+    const upload = { id: 'u1', quickCheck: { results: [{ key: 'format.size', status: 'error', customerApproval: false, message: 'A' }] } };
+    assert.deepEqual(acknowledgements([{ status: 'done', upload, acks: ['format.size', 'anderes'] }]), [{ uploadId: 'u1', key: 'format.size' }]);
+});

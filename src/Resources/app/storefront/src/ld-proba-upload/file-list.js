@@ -48,6 +48,8 @@ export function uploadedEntry(upload, acknowledgements = [], { idFn = nextId, di
         id: idFn(), name: upload.fileName, size: upload.size, file: null,
         status: 'done', code: null, meta: { type: upload.type }, uploadId: upload.id, loaded: upload.size, upload,
         resume: null, acks: acknowledgements.filter((a) => a.uploadId === upload.id).map((a) => a.key),
+        // „Angegebenes Format beibehalten“ steht an der Position: auch nach dem Neuladen so zeigen
+        formatKept: acknowledgements.some((a) => a.uploadId === upload.id && a.key === 'format.size'),
         ...pagesState(upload, savedRows, answers),
         contour: savedContour(upload, cutContourColor),
     };
