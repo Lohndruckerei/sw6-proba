@@ -175,6 +175,15 @@
         width: 1%;
     }
 
+    // Zeile mit dem Kennzeichen gehört zum Eintrag darüber: keine Trennlinie dazwischen
+    tbody tr:has(+ .lp-queue__moved) td {
+        border-bottom: 0;
+    }
+
+    &__moved td {
+        padding-top: 0;
+    }
+
     &__bulk {
         display: flex;
         align-items: center;

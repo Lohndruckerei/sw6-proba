@@ -101,7 +101,6 @@ export default {
                                 :label="$t('ld-proba.reorder.chip', { orderNumber: item.reuse.sourceOrderNumber })"
                                 :title="$tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.chipChangedHelp' : 'ld-proba.reorder.chipHelp')"
                             />
-                            <ldd-move-note v-if="item.ordo && item.ordo.moveIn" :move-in="item.ordo.moveIn" />
                             <div v-if="item.paymentHold" class="lp-queue__hold">
                                 <ldd-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
                                 <span class="ldd-muted">{{ holdText(item.paymentHold) }}</span>
@@ -183,6 +182,13 @@ export default {
                             <mt-button variant="secondary" size="small" @click="$emit('open', item.artworkId)">
                                 {{ $tc('ld-proba.queue.openFile') }}
                             </mt-button>
+                        </td>
+                    </tr>
+                    <!-- Kennzeichen „von …“ über die volle Breite: in der Spalte „Bestellung“ wäre es zu schmal -->
+                    <tr v-if="!item.divider && item.ordo && item.ordo.moveIn" class="lp-queue__moved">
+                        <td v-if="movable.length" />
+                        <td colspan="6">
+                            <ldd-move-note :move-in="item.ordo.moveIn" />
                         </td>
                     </tr>
                     </template>
