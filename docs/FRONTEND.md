@@ -57,6 +57,13 @@ nach Klick. Offene Punkte stehen aufgeklappt unter der Zeile, alles andere unter
 „Datei vorhanden“ / „Datei fehlt noch“. Läuft beim „In den Warenkorb“ der Upload noch, merkt sich der Konfigurator die
 Position und hängt die Datei nach dem Ende an (vorher ging sie verloren).
 
+## „Konfiguration ändern“ (mit Mensura, 25.12.)
+Mensura ersetzt die Position unter derselben ID. `configurationChange`/`previewRequest` tragen dann `editLineItemId`:
+Proba zeigt im Kalkulator die Dateien der Position (kein neuer Upload, keine Vorab-Prüfung gegen die noch nicht
+übernommenen Werte, kein Löschen). Server-Ereignis `ld_mensura.line_item.replaced` (getLineItemId,
+getSalesChannelContext) → neue Schnellprüfung; eine Bestätigung gilt nur beim selben Hinweis weiter.
+`ldMensura:cartAdded` mit `mode: 'update'`: PATCH nur, wenn eine andere Datei gewählt wurde (`detail.waitUntil`).
+
 ## Später
 - Partnerportal: Status „Warten auf Druckdaten“ mit Upload, Kundenfreigabe von Hinweisen und Korrekturabzügen (Übernahme offener Daten) – mit dem Partnerportal abstimmen
 - Kundenkonto: Druckdaten je Bestellung, neue Daten senden, Datentausch anfragen (U8, U9) – Stufe 6, **Vertrag Store-API 0.7 freigegeben** (2026-12-01, Q35–Q40), Umsetzung offen

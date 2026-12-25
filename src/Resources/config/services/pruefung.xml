@@ -79,6 +79,8 @@
             <argument type="service" id="Lohndruckerei\Proba\Service\QuickCheck\PagesCheck"/>
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\ContextTokenSubscriber"/>
+        <!-- „Konfiguration ändern“ (Mensura): Datei der ersetzten Position neu prüfen -->
+        <service id="Lohndruckerei\Proba\Subscriber\LineItemReplacedSubscriber"/>
         <!-- Testbericht F4: im Warenkorb statt roter Shopware-Meldung der neutrale Hinweis von Proba -->
         <service id="Lohndruckerei\Proba\Subscriber\CartArtworkNoticeSubscriber"/>
 

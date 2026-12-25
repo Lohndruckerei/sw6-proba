@@ -108,6 +108,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.detailsOpen = new Set();
         this.replaceId = null; // „Ersetzen“ gewählt, Datei noch nicht
         this.replacing = new Map(); // neuer Eintrag → alter (bleibt gültig, bis der neue fertig ist)
+        // Konfigurator im Änderungsmodus („Konfiguration ändern“): Position und die Dateien, die dort schon hängen
+        this.editLineItemId = null;
+        this.editOriginals = new Set();
         this.pendingLines = []; // Konfigurator: Positionen, die auf den laufenden Upload warten
         this.partsDist = null; // mehrere Dateien: Aufteilung über alle Teile { id, pages, distRows, distSaved, distDirty }
         this.pdfImages = new Map(); // URL#Seite → Bild (data:) bzw. Promise
@@ -224,6 +227,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         document.addEventListener(MENSURA_CHANGE, (e) => {
             const d = e.detail || {};
             if (d.productId && d.productId !== this.options.productId) return;
+            if (d.editLineItemId && d.editLineItemId !== this.editLineItemId) this.enterEdit(d.editLineItemId);
             if (sameConfiguration(d.configuration, this.configuration, d.holes, this.holes, d.print, this.print)) return;
             this.configuration = d.configuration || null;
             this.holes = d.holes || null;
@@ -231,11 +235,17 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             window.clearTimeout(timer);
             timer = window.setTimeout(() => this.recheck(), this.options.recheckDelayMs);
         });
-        document.addEventListener(MENSURA_CART_ADDED, (e) => this.attachToCart(e.detail || {}));
+        document.addEventListener(MENSURA_CART_ADDED, (e) => {
+            const done = this.attachToCart(e.detail || {});
+            // Im Änderungsmodus wartet Mensura (höchstens 3 s), bis eine neu gewählte Datei an der Position hängt
+            if (e.detail?.mode === 'update') e.detail.waitUntil?.(done);
+        });
         // Mensura fragt die Vorschau nach (Teilungsvorschau lädt später): letzten Stand erneut senden
         document.addEventListener(MENSURA_PREVIEW_REQUEST, (e) => {
-            const detail = previewReply(e.detail || {}, { productId: this.options.productId, last: this.lastPreviewDetail });
-            if (detail) document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail }));
+            const asked = e.detail || {};
+            if (asked.editLineItemId && asked.editLineItemId !== this.editLineItemId) this.enterEdit(asked.editLineItemId);
+            const detail = previewReply(asked, { productId: this.options.productId, last: this.lastPreviewDetail });
+            if (detail) document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail: this.editLineItemId ? { ...detail, lineItemId: this.editLineItemId } : detail }));
         });
     }
 
@@ -273,10 +283,47 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         document.dispatchEvent(new CustomEvent(PROBA_ANALYSIS, { detail }));
     }
 
+    /**
+     * Änderungsmodus: die Dateien der Position zeigen, ohne neuen Upload. Sie werden hier nicht gegen die noch nicht
+     * übernommene Konfiguration geprüft (das bliebe nach „Abbrechen“ stehen); nach der Übernahme prüft der Server neu.
+     */
+    async enterEdit(lineItemId) {
+        this.editLineItemId = lineItemId;
+        try {
+            await this.ready;
+            const cart = await this.client.cartArtwork();
+            const item = (cart?.items || []).find((i) => i.lineItemId === lineItemId);
+            // Selbst gewählte Dateien nicht überschreiben
+            if (!item?.uploads?.length || this.entries.length) return;
+            const artwork = item.artwork || {};
+            this.editOriginals = new Set(item.uploads.map((x) => x.id));
+            this.entries = item.uploads.map((upload) => uploadedEntry(upload, artwork.acknowledgements || [], {
+                distribution: artwork.distribution || [], answers: artwork.answers || [], cutContourColor: artwork.cutContourColor || null,
+            }));
+            this.renderList();
+            this.changed();
+        } catch (err) {
+            console.warn('[LdProbaUpload] Dateien der Position laden', err);
+        }
+    }
+
+    /** Übernommene Änderung: nur eine neu gewählte Datei wird an die Position gehängt. */
+    async attachChanged(lineItemId) {
+        const ids = this.doneEntries().map((e) => e.upload.id);
+        const same = ids.length === this.editOriginals.size && ids.every((id) => this.editOriginals.has(id));
+        if (this.unfinished().length) {
+            this.pendingLines.push(lineItemId);
+            const resume = this.unfinished().find((e) => e.resume)?.resume;
+            if (resume) this.resumeStore.set(targetKey({ lineItemId }), resume);
+            return;
+        }
+        if (ids.length && !same) await this.attach([lineItemId]);
+    }
+
     /** ldProba:preview senden und für Nachfragen merken. */
     emitPreview(detail) {
         this.lastPreviewDetail = detail;
-        document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail }));
+        document.dispatchEvent(new CustomEvent(PROBA_PREVIEW, { detail: this.editLineItemId ? { ...detail, lineItemId: this.editLineItemId } : detail }));
     }
 
     /**
@@ -284,7 +331,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
      * `target` überschreibt das Ziel (Warenkorb-Nachprüfung), `silent` lässt die Ansage weg.
      */
     async recheck({ target = null, silent = false } = {}) {
-        const done = this.doneEntries();
+        // Im Änderungsmodus bleiben die Dateien der Position, wie der Server sie geprüft hat
+        const done = this.doneEntries().filter((e) => target || !this.editOriginals.has(e.upload.id));
         if (!done.length || !this.client.quickCheck) return;
         const seq = ++this.recheckSeq;
         const multi = done.length > 1;
@@ -370,6 +418,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     /** Nach „In den Warenkorb“: Datei an die neue Position hängen und den Baustein für das nächste Produkt leeren. */
     async attachToCart(detail) {
         if (detail.ok === false) return;
+        if (detail.mode === 'update') {
+            await this.attachChanged(detail.replacedLineItemId || detail.lineItemId);
+            return;
+        }
         const unfinished = this.unfinished();
         if (!this.doneEntries().length && !unfinished.length) return;
         const lineItemId = addedLineItemId(detail, this.options.productId);
@@ -822,7 +874,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         const stored = this.resumeStore.get(this.resumeKey);
         if (!stored || this.maxFiles <= 1 || stored.uploadId === entry.uploadId || stored.uploadId === entry.resume?.uploadId) this.resumeStore.clear(this.resumeKey);
         const uploadId = entry.upload?.id || entry.uploadId;
-        if (uploadId && entry.status !== 'rejected') {
+        // Datei, die an der bearbeiteten Position hängt: nie löschen (die Änderung ist noch nicht übernommen)
+        if (uploadId && entry.status !== 'rejected' && !this.editOriginals.has(uploadId)) {
             this.client.uploadDelete(uploadId).catch((err) => console.warn('[LdProbaUpload] verwerfen', err));
         }
     }
