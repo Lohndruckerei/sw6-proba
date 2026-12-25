@@ -146,7 +146,7 @@
             },
             "guard": {
                 "titleBlock": "Please complete the print file details before ordering:",
-                "titleRemind": "Print file details are still missing for %count% item(s):",
+                "titleRemind": "Print file details are still missing for %count% items:",
                 "position": "Item",
                 "reason": {
                     "choice": "The print file for this item is still missing.",
@@ -154,7 +154,8 @@
                     "question": "Please answer the question about your file.",
                     "other": "Some print file details are missing. Please check your items.",
                     "contour": "Please choose which colour your cut line is."
-                }
+                },
+                "titleRemindOne": "Print file details are still missing for 1 item:"
             },
             "configurator": {
                 "hint": "Optional: you can upload your print file here – or later in the cart.",

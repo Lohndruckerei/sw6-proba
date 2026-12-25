@@ -5,7 +5,7 @@
     lpFake wie in upload.html.twig (Standard: echtes Backend).
 #}
 {% block ld_proba_order_guard %}
-    {% set lpGuardKeys = ['guard.titleBlock', 'guard.titleRemind', 'guard.position', 'guard.reason.choice',
+    {% set lpGuardKeys = ['guard.titleBlock', 'guard.titleRemind', 'guard.titleRemindOne', 'guard.position', 'guard.reason.choice',
         'guard.reason.approval', 'guard.reason.question', 'guard.reason.contour', 'guard.reason.other'] %}
     {% set lpGuardTexts = {} %}
     {% for key in lpGuardKeys %}
