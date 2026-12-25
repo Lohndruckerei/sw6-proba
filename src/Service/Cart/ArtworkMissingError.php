@@ -45,6 +45,15 @@ class ArtworkMissingError extends Error
     }
 
     /**
+     * Den Knopf nicht vom Server sperren: Die Angaben ändern sich auf der Seite ohne Neuladen („Später schicken“,
+     * Upload), sonst bliebe er gesperrt. Die Sperre im Shop setzt der Order-Guard, die verbindliche `blockOrder()`.
+     */
+    public function blockResubmit(): bool
+    {
+        return false;
+    }
+
+    /**
      * @return array<string, string>
      */
     public function getParameters(): array

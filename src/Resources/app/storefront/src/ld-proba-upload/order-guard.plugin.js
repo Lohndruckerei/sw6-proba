@@ -103,6 +103,11 @@ export default class LdProbaOrderGuardPlugin extends window.PluginBaseClass {
                     </div>
                 </div>`;
         }
+        // Die Meldung des Servers stammt vom Seitenaufruf; der Kasten hier zeigt den aktuellen Stand
+        document.querySelectorAll('.lp-server-error').forEach((el) => {
+            const alert = el.closest('.alert');
+            if (alert) alert.hidden = true;
+        });
         if (block && this.submit) {
             this.submit.disabled = !canOrder || this.submit.hasAttribute('data-lp-server-disabled');
             if (canOrder) this.submit.removeAttribute('aria-describedby');
