@@ -318,6 +318,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.pendingLines.push(lineItemId);
             const resume = this.unfinished().find((e) => e.resume)?.resume;
             if (resume) this.resumeStore.set(targetKey({ lineItemId }), resume);
+            // Mensura wartet darauf (höchstens 3 s): ist der Upload bis dahin fertig, hängt die neue Datei an
+            await new Promise((resolve) => { this.pendingResolve = resolve; });
             return;
         }
         if (ids.length && !same) await this.attach([lineItemId]);
@@ -1244,7 +1246,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.active = null;
             this.changed();
             this.pump();
-            if (this.pendingLines.length && !this.active && !this.unfinished().length) this.attach(this.pendingLines.splice(0));
+            if (this.pendingLines.length && !this.active && !this.unfinished().length) {
+                this.attach(this.pendingLines.splice(0)).finally(() => this.pendingResolve?.());
+            }
         }
     }
 
