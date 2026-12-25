@@ -135,6 +135,22 @@
     "productionReturn": {
       "$ref": "#/$defs/productionReturn"
     },
+    "ordo": {
+      "type": ["object", "null"],
+      "description": "ab 0.15: Ordo-Position für „Verschieben“; null ohne Ordo bzw. ohne Ordo-Position",
+      "properties": {
+        "positionId": {"type": "string"},
+        "moveIn": {"type": ["object", "null"], "description": "unverändert aus ordo.move_info (Ordo-Vertrag 5.34.4)"}
+      }
+    },
+    "changedSinceApproval": {
+      "type": ["object", "null"],
+      "description": "ab 0.15: die vom Kunden freigegebene Datei ist nicht mehr die aktuelle",
+      "properties": {
+        "approvedVersionNumber": {"type": ["integer", "null"]},
+        "approvedAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
     "reorderWithoutData": {
       "type": [
         "object",
