@@ -162,7 +162,8 @@
                 "rechecked": "Quick check with the new configuration:",
                 "attached": "“%name%” has been added to the cart.",
                 "attachError": "The file could not be added to the cart. Please upload it again in the cart.",
-                "pending": "Your file is still uploading. Please keep this page open; it will then be attached to your item."
+                "pending": "Your file is still uploading. Please keep this page open; it will then be attached to your item.",
+                "editRecheck": "The check below refers to the item as it was. After “Apply change” we check the file against your new details."
             },
             "link": {
                 "title": "Upload new print files",
