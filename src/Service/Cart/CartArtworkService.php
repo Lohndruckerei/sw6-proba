@@ -248,6 +248,33 @@ class CartArtworkService
         return $item;
     }
 
+    /**
+     * Gilt eine gespeicherte Bestätigung noch? Ja, solange der Hinweis derselbe ist (Text aus der gespeicherten Prüfung
+     * der Datei). Ältere Bestätigungen ohne `check` gelten weiter.
+     *
+     * @param array<string, mixed> $ack
+     * @param array<int, array<string, mixed>> $results
+     */
+    public static function ackStillValid(array $ack, array $results): bool
+    {
+        if (!isset($ack['check'])) {
+            return true;
+        }
+        foreach ($results as $result) {
+            if (($result['key'] ?? null) === ($ack['key'] ?? null)) {
+                return self::ackCheck($result) === $ack['check'];
+            }
+        }
+
+        return false;
+    }
+
+    /** @param array<string, mixed> $result */
+    private static function ackCheck(array $result): string
+    {
+        return md5((string) ($result['message'] ?? ''));
+    }
+
     public static function requiresArtwork(LineItem $lineItem): bool
     {
         $payload = $lineItem->getPayload();
@@ -460,7 +487,10 @@ class CartArtworkService
         // Upload: offene Kundenfreigaben, unbeantwortete Fragen, schlechtestes Ergebnis
         $acknowledged = [];
         foreach ($artwork['acknowledgements'] as $ack) {
-            $acknowledged[($ack['uploadId'] ?? '') . '|' . ($ack['key'] ?? '')] = true;
+            $uploadId = $ack['uploadId'] ?? '';
+            if (!isset($uploads[$uploadId]) || self::ackStillValid($ack, (array) ($uploads[$uploadId]->getQuickCheck()['results'] ?? []))) {
+                $acknowledged[$uploadId . '|' . ($ack['key'] ?? '')] = true;
+            }
         }
         $statuses = $sizeErrors !== [] ? [CheckResult::ERROR] : [];
         $openQuestion = false;
@@ -539,7 +569,8 @@ class CartArtworkService
             if ($match === null) {
                 throw new UploadException(422, 'PROBA__APPROVAL_UNKNOWN', 'error.approval_unknown');
             }
-            $result[] = ['uploadId' => $id, 'key' => $key];
+            // `check`: Stand des Hinweises; ändert er sich (z. B. neue Konfiguration), gilt die Bestätigung nicht mehr
+            $result[] = ['uploadId' => $id, 'key' => $key, 'check' => self::ackCheck($match)];
             if (!isset($existing[$id . '|' . $key])) {
                 $writes[] = [
                     'uploadId' => $id,
