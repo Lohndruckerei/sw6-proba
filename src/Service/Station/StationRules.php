@@ -39,6 +39,17 @@ final class StationRules
 
     public const NOT_A_TARGET = 'Nur Eingang und Prüfen nehmen verschobene Positionen an.';
 
+    public const ALREADY_THERE = 'Die Position liegt schon in der Datenprüfung.';
+
+    /** Status, in denen die Position in Eingang oder Prüfung liegt: dorthin zu verschieben änderte nichts */
+    private const IN_CHECK = [
+        ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::CHECKING, ArtworkStatus::MANUAL_REVIEW,
+        ArtworkStatus::IN_WORK,
+    ];
+
+    /** Ordo-Stände, in denen die Position bei der Datenprüfung steht; angehalten oder weiter bleibt „Zurück“ möglich */
+    private const CHECK_STATES = ['awaiting_artwork', 'artwork_check', 'awaiting_payment'];
+
     /** Ordo-Listen des Arbeitsplatzes, die nichts annehmen (Ordo bietet sie sonst als Ziel an) */
     private const CLOSED_LISTS = ['ausgang', 'freigabe', 'archiv'];
 
@@ -50,6 +61,23 @@ final class StationRules
     public static function moveListTypes(): array
     {
         return array_map(static fn (string $key): string => 'list:' . self::WORKSPACE_ROUTE . '/' . self::STEPS[$key][1], self::MOVE_TARGETS);
+    }
+
+    /** Liegt die Position mit diesem Druckdaten-Status schon in Eingang bzw. Prüfung? */
+    public static function inCheck(string $status): bool
+    {
+        return \in_array($status, self::IN_CHECK, true);
+    }
+
+    /**
+     * Für Ordos Zielauswahl, die den Absender nicht nennt: Stand laut Ordo dazu.
+     *
+     * @param array<string, mixed> $position `state`, `onHold`
+     */
+    public static function liesInCheck(string $status, array $position): bool
+    {
+        return self::inCheck($status) && ($position['onHold'] ?? false) !== true
+            && \in_array($position['state'] ?? null, self::CHECK_STATES, true);
     }
 
     /** Nimmt eine Station dieses Typs verschobene Positionen an? */
