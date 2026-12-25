@@ -1,4 +1,5 @@
 import { probaApi } from '../../api';
+import { moveProps } from '../../move';
 
 /**
  * Aktionen der Akte (B4): nur was der Server in `allowedActions` erlaubt (Stand und Recht ld_proba.editor).
@@ -39,7 +40,7 @@ export default {
     template: `
 <div class="lp-artwork-actions">
     <!-- Welle 5 (DESIGN 7.20/7.30): gemeinsame Aktionsleiste, Hauptschritt zuerst (main), Fachaktionen danach -->
-    <ldd-station-actions v-if="stationActions.length" :actions="stationActions" @action="onAction" />
+    <ldd-station-actions v-if="stationActions.length || move" :actions="stationActions" :move="move" @action="onAction" />
     <span v-if="artwork.paymentHold" class="lp-artwork-actions__hold ldd-muted">
         <mt-icon name="regular-lock" size="12px" />
         {{ $tc('ld-proba.paymentHold.actionsHint') }}
@@ -165,6 +166,11 @@ export default {
 
         canEdit() {
             return !(this.lddWorkspace && this.lddWorkspace.canEdit === false);
+        },
+
+        /** „Verschieben“ (7.51): nur mit Ordo-Position; Recht und Ziele prüft der Baustein */
+        move() {
+            return moveProps(this.artwork.ordo, this.artwork.baseNumber, this.canEdit);
         },
 
         /** Knöpfe für ldd-station-actions: eigener Schlüssel je Fachaktion (proba:…), Hauptschritt des Stands als `main` */

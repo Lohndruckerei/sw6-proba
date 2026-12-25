@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Service\Move;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Context;
 
 /**
  * „Der Kunde merkt nichts“ (Ordo-Vertrag 1.52, 5.34.14): welche Positionen nach einem internen Verschieben eingefroren sind.
@@ -28,6 +29,34 @@ class MoveFreeze
         $state = $artwork->getMoveState();
 
         return MoveRules::customerStatus($artwork->getStatus(), $state, MoveRules::active($state) && $this->isFrozen($artwork->getOrderLineItemId()));
+    }
+
+    /**
+     * Ordo-Position und Kennzeichen „von …“ je Bestellposition für den Arbeitsplatz (Admin-API 0.15); ohne Ordo leer.
+     *
+     * @param list<string> $lineItemIds
+     *
+     * @return array<string, array{positionId: string, moveIn: array<string, mixed>|null}>
+     */
+    public function positions(array $lineItemIds, Context $context): array
+    {
+        if ($lineItemIds === [] || !$this->container->has(self::SERVICE_ID)) {
+            return [];
+        }
+        try {
+            $result = [];
+            foreach ($this->container->get(self::SERVICE_ID)->forLineItems($lineItemIds, $context) as $lineItemId => $info) {
+                if (\is_string($info['positionId'] ?? null)) {
+                    $result[(string) $lineItemId] = ['positionId' => $info['positionId'], 'moveIn' => \is_array($info['moveIn'] ?? null) ? $info['moveIn'] : null];
+                }
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Angaben von Ordo nicht lesbar', ['exception' => $e->getMessage()]);
+
+            return [];
+        }
     }
 
     public function isFrozen(string $lineItemId): bool

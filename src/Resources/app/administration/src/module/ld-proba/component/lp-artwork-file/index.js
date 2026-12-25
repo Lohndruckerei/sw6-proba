@@ -157,6 +157,13 @@ export default {
         </div>
     </div>
 
+    <!-- Ordo 1.52: von wem die Position hierher verschoben wurde, mit „Zurück an Absender“ -->
+    <ldd-move-note v-if="artwork.ordo && artwork.ordo.moveIn" :move-in="artwork.ordo.moveIn" />
+
+    <mt-banner v-if="artwork.changedSinceApproval" variant="attention" class="lp-artwork-file__banner">
+        {{ changedSinceApprovalText }}
+    </mt-banner>
+
     <div v-if="artwork.productionReturn" class="lp-reorder-card lp-return-card" :class="{ 'is--changed': returnOpen }">
         <mt-icon name="regular-exclamation-triangle" size="20px" class="lp-reorder-card__icon" />
         <div class="lp-reorder-card__main">
@@ -681,6 +688,16 @@ export default {
         },
 
         /** Rückmeldung aus der Produktion noch offen (Position nicht wieder übergeben) */
+        /** Admin-API 0.15: der Kunde hat eine andere Fassung freigegeben als die aktuelle */
+        changedSinceApprovalText() {
+            const approval = this.artwork.changedSinceApproval;
+
+            return this.$t('ld-proba.file.changedSinceApproval', {
+                number: approval?.approvedVersionNumber ?? '?',
+                date: approval?.approvedAt ? formatDateTime(approval.approvedAt) : '–',
+            });
+        },
+
         returnOpen() {
             return !!this.artwork.productionReturn && !['released', 'exchange_requested'].includes(this.artwork.status);
         },
