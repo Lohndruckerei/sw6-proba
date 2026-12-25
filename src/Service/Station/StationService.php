@@ -130,7 +130,7 @@ class StationService
             return $cache[$type] ??= (array) $event->getStations($type);
         };
         $rows = $this->rows(array_keys($byLine));
-        $this->moveHints($event, $byLine, $rows, StationRules::moveStations($stations));
+        $this->moveHints($event, $byLine, $rows, StationRules::moveStations($stations), StationRules::closedMoveStations($stations));
         foreach ($rows as $row) {
             $steps = StationRules::steps($row, StationRules::stationsFor($row['checkProfileId'], $stations));
             foreach ($byLine[$row['lineItemId']] ?? [] as $positionId) {
@@ -147,7 +147,7 @@ class StationService
      * @param list<array<string, mixed>> $rows Druckdaten je Position
      * @param list<string> $stationIds
      */
-    private function moveHints(object $event, array $byLine, array $rows, array $stationIds): void
+    private function moveHints(object $event, array $byLine, array $rows, array $stationIds, array $closedIds): void
     {
         if (!method_exists($event, 'blockTarget') || !method_exists($event, 'warnTarget')) {
             return;
@@ -155,6 +155,9 @@ class StationService
         $supplier = array_column($rows, 'supplier', 'lineItemId');
         foreach ($byLine as $lineItemId => $positionIds) {
             foreach ($positionIds as $positionId) {
+                foreach ($closedIds as $stationId) {
+                    $event->blockTarget($positionId, $stationId, 'not_accepted', StationRules::NOT_A_TARGET);
+                }
                 foreach ($stationIds as $stationId) {
                     if (!\array_key_exists($lineItemId, $supplier)) {
                         $event->blockTarget($positionId, $stationId, 'no_artwork', 'Diese Position braucht keine Druckdaten.');
@@ -245,6 +248,12 @@ class StationService
         $userId = \is_string($actor['userId'] ?? null) ? $actor['userId'] : null;
         $undoOf = method_exists($event, 'getUndoOfMoveId') ? $event->getUndoOfMoveId() : null;
         $from = method_exists($event, 'getFromStation') ? $event->getFromStation() : null;
+        $target = method_exists($event, 'getTargetStation') ? $event->getTargetStation() : null;
+        if (($undoOf === null || $undoOf === '') && \is_array($target) && !StationRules::acceptsMoveType((string) ($target['typeKey'] ?? ''))) {
+            $event->fail(StationRules::NOT_A_TARGET);
+
+            return;
+        }
         if (!Uuid::isValid($lineItemId)) {
             $event->fail('Zu dieser Position gibt es keine Druckdaten in der Datenprüfung.');
 

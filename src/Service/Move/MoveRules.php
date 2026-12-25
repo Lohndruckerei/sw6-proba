@@ -106,6 +106,11 @@ final class MoveRules
         if ($state === null || ($state['undoneAt'] ?? null) !== null) {
             return null;
         }
+        // Ordos `getReason()` ist schon ein ganzer Satz („Verschoben an … von …: Grund“): nicht noch einmal „von …“ davor
+        $reason = (string) ($state['reason'] ?? '');
+        if (str_starts_with($reason, 'Verschoben ')) {
+            return $reason . (($state['fromStationName'] ?? null) !== null ? ' (aus ' . $state['fromStationName'] . ')' : '');
+        }
         $from = implode(', ', array_filter([$state['fromWorkspaceName'] ?? $state['fromStationName'] ?? null, $state['userName'] ?? null]));
         if ($from === '') {
             return null;

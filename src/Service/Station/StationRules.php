@@ -37,6 +37,43 @@ final class StationRules
     /** „Verschieben“ (Ordo 1.52, 5.34.10): nur hierhin; Kundenfreigabe und Übergabe entstehen nur durch Korrekturabzug bzw. Prüfung */
     public const MOVE_TARGETS = [self::STEP_INBOX, self::STEP_CHECK];
 
+    public const NOT_A_TARGET = 'Nur Eingang und Prüfen nehmen verschobene Positionen an.';
+
+    /** Ordo-Listen des Arbeitsplatzes, die nichts annehmen (Ordo bietet sie sonst als Ziel an) */
+    private const CLOSED_LISTS = ['ausgang', 'freigabe', 'archiv'];
+
+    /** Nimmt eine Station dieses Typs verschobene Positionen an? */
+    public static function acceptsMoveType(string $typeKey): bool
+    {
+        foreach (self::MOVE_TARGETS as $key) {
+            [$type, $area] = self::STEPS[$key];
+            if ($typeKey === $type || $typeKey === 'list:' . self::WORKSPACE_ROUTE . '/' . $area) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Listen-Stationen, die bei „Verschieben“ gesperrt werden.
+     *
+     * @param \Closure(string): list<array<string, mixed>> $stations
+     *
+     * @return list<string>
+     */
+    public static function closedMoveStations(callable $stations): array
+    {
+        $ids = [];
+        foreach (self::CLOSED_LISTS as $area) {
+            foreach ($stations('list:' . self::WORKSPACE_ROUTE . '/' . $area) as $station) {
+                $ids[] = (string) $station['id'];
+            }
+        }
+
+        return $ids;
+    }
+
     /** Ereignisse, die nach einer Verschiebung „begonnen“ bedeuten (5.34.4, addStartEvents) */
     public const START_EVENTS = [
         'proba.artwork.approved', 'proba.artwork.rejected', 'proba.artwork.question',
