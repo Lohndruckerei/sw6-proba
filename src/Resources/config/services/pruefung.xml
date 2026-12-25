@@ -122,6 +122,10 @@
             <argument key="$userRepository" type="service" id="user.repository"/>
             <argument key="$orderRepository" type="service" id="order.repository"/>
         </service>
+        <!-- „Verschieben“ in die Datenprüfung (Ordo 1.52, 5.34) -->
+        <service id="Lohndruckerei\Proba\Service\Move\MoveService">
+            <argument key="$artworkRepository" type="service" id="ld_proba_artwork.repository"/>
+        </service>
         <!-- Stationen Stufe 5 (Ordo-Vertrag 1.25, 5.16.4): Kacheln der Startseiten über ordo.home_tiles.collect, eine Abfrage -->
         <service id="Lohndruckerei\Proba\Service\Station\HomeTileService"/>
         <service id="Lohndruckerei\Proba\Subscriber\StationSubscriber"/>

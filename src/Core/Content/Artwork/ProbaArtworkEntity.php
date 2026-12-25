@@ -43,6 +43,9 @@ class ProbaArtworkEntity extends Entity
     /** @var array<string, mixed>|null Anfrage an die Datenprüfung von außen (Ordo 1.22, 5.13.5), letzte */
     protected ?array $externalRequest = null;
 
+    /** @var array<string, mixed>|null In die Datenprüfung verschoben (Ordo 1.52, 5.34), letzte Verschiebung */
+    protected ?array $moveState = null;
+
     /** @var array<string, mixed>|null */
     protected ?array $paymentHold = null;
     protected ?\DateTimeInterface $receivedAt = null;
@@ -179,4 +182,20 @@ class ProbaArtworkEntity extends Entity
     public function setApprovals(?ProbaApprovalCollection $approvals): void { $this->approvals = $approvals; }
     public function getHandovers(): ?ProbaHandoverCollection { return $this->handovers; }
     public function setHandovers(?ProbaHandoverCollection $handovers): void { $this->handovers = $handovers; }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getMoveState(): ?array
+    {
+        return $this->moveState;
+    }
+
+    /**
+     * @param array<string, mixed>|null $moveState
+     */
+    public function setMoveState(?array $moveState): void
+    {
+        $this->moveState = $moveState;
+    }
 }
