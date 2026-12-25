@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Move;
 
+use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -19,6 +20,14 @@ class MoveFreeze
         private readonly ContainerInterface $container,
         private readonly LoggerInterface $logger,
     ) {
+    }
+
+    /** Status, den der Kunde sieht; ohne Verschiebung ohne Anfrage an Ordo */
+    public function customerStatus(ProbaArtworkEntity $artwork): string
+    {
+        $state = $artwork->getMoveState();
+
+        return MoveRules::customerStatus($artwork->getStatus(), $state, MoveRules::active($state) && $this->isFrozen($artwork->getOrderLineItemId()));
     }
 
     public function isFrozen(string $lineItemId): bool

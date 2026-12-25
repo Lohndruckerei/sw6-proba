@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Account;
 
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
@@ -60,6 +61,7 @@ class ArtworkAccountService
         private readonly BaseNumberService $numbers,
         private readonly EntityRepository $approvalRepository,
         private readonly CompanyScope $company,
+        private readonly MoveFreeze $freeze,
     ) {
     }
 
@@ -85,8 +87,9 @@ class ArtworkAccountService
         $actions = [];
         $statuses = [];
         foreach ($artworks as $artwork) {
-            $actions[$artwork->getOrderId()][] = AccountRules::nextAction($artwork->getStatus());
-            $statuses[$artwork->getOrderId()][] = $artwork->getStatus();
+            $status = $this->freeze->customerStatus($artwork);
+            $actions[$artwork->getOrderId()][] = AccountRules::nextAction($status);
+            $statuses[$artwork->getOrderId()][] = $status;
         }
         $list = [];
         foreach ($ids as $id) {
@@ -305,7 +308,9 @@ class ArtworkAccountService
     private function item(ProbaArtworkEntity $artwork, OrderEntity $order, SalesChannelContext $context, string $routePrefix): array
     {
         $system = $context->getContext();
-        $status = $artwork->getStatus();
+        $status = $this->freeze->customerStatus($artwork);
+        // intern verschoben: der Kunde sieht den alten Stand, Aktionen richten sich nach dem echten
+        $frozenView = $status !== $artwork->getStatus();
         $lineItemId = $artwork->getOrderLineItemId();
         $target = $artwork->getTarget() ?? [];
         $profile = $this->profiles->resolve($target === [] ? null : $target, $system);
@@ -322,14 +327,14 @@ class ArtworkAccountService
             'quantity' => (int) $artwork->getOrderLineItem()?->getQuantity(),
             'status' => $status,
             'nextAction' => AccountRules::nextAction($status),
-            'canUpload' => $upload['canUpload'],
+            'canUpload' => $upload['canUpload'] && !$frozenView,
             'uploadBlockedReason' => $upload['uploadBlockedReason'],
-            'exchange' => AccountRules::exchange($status),
+            'exchange' => AccountRules::exchange($artwork->getStatus()),
             'reuse' => ($r = ReuseRules::view($artwork->getReuse())) !== null
                 ? ['sourceOrderNumber' => $r['sourceOrderNumber'], 'fileName' => $r['fileName'], 'sameTarget' => $r['sameTarget']]
                 : null,
             'deliveryNote' => \in_array($status, [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING], true) ? ProbaTexts::get('account.delivery_note', $locale) : null,
-            'message' => $this->message($artwork, $system),
+            'message' => $this->message($artwork, $status, $system),
             'currentFile' => $file === null ? null : [
                 'versionId' => $file->getId(),
                 'versionNumber' => $file->getVersionNumber(),
@@ -390,9 +395,9 @@ class ArtworkAccountService
      *
      * @return array{kind: string, text: string, createdAt: string|null, author: string|null}|null
      */
-    private function message(ProbaArtworkEntity $artwork, Context $context): ?array
+    private function message(ProbaArtworkEntity $artwork, string $status, Context $context): ?array
     {
-        $kind = match ($artwork->getStatus()) {
+        $kind = match ($status) {
             ArtworkStatus::CUSTOMER_ACTION => MessageKind::REJECTION,
             ArtworkStatus::QUESTION => MessageKind::QUESTION,
             default => null,

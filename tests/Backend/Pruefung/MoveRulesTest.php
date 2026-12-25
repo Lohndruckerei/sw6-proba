@@ -29,6 +29,15 @@ final class MoveRulesTest extends TestCase
         self::assertNull(MoveRules::label(null));
     }
 
+    public function testCustomerSeesThePreviousStatusOnlyWhileFrozenAndActive(): void
+    {
+        $state = MoveRules::record(['moveId' => 'm1'], ArtworkStatus::RELEASED, ArtworkStatus::MANUAL_REVIEW, 'v1', 'now');
+        self::assertSame(ArtworkStatus::RELEASED, MoveRules::customerStatus(ArtworkStatus::MANUAL_REVIEW, $state, true));
+        self::assertSame(ArtworkStatus::MANUAL_REVIEW, MoveRules::customerStatus(ArtworkStatus::MANUAL_REVIEW, $state, false));
+        self::assertSame(ArtworkStatus::APPROVED, MoveRules::customerStatus(ArtworkStatus::APPROVED, ['closedAt' => 'x'] + $state, true));
+        self::assertSame(ArtworkStatus::APPROVED, MoveRules::customerStatus(ArtworkStatus::APPROVED, null, true));
+    }
+
     public function testUndoOnlyWhileNothingHappened(): void
     {
         $state = MoveRules::record(['moveId' => 'm1'], ArtworkStatus::RELEASED, ArtworkStatus::MANUAL_REVIEW, 'v1', 'now');

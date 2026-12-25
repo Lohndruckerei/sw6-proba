@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Subscriber;
 use Lohndruckerei\Proba\Core\Event\CustomerActedEvent;
 use Lohndruckerei\Proba\Core\Event\Flow\AbstractArtworkFlowEvent;
 use Lohndruckerei\Proba\Service\Move\CustomerActionRules;
+use Lohndruckerei\Proba\Service\Move\MoveService;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -19,6 +20,7 @@ class CustomerActionSubscriber implements EventSubscriberInterface
 {
     public function __construct(
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly MoveService $moves,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -27,7 +29,24 @@ class CustomerActionSubscriber implements EventSubscriberInterface
     {
         return array_fill_keys([
             'proba.artwork.approved', 'proba.artwork.approval_declined', 'proba.artwork.received', 'proba.artwork.exchange_requested',
-        ], ['onArtworkEvent', -100]);
+        ], ['onArtworkEvent', -100]) + array_fill_keys([
+            'proba.artwork.released', 'proba.artwork.approval_requested', 'proba.artwork.question', 'proba.artwork.rejected',
+        ], ['onClosingEvent', -100]);
+    }
+
+    public function onClosingEvent(object $event): void
+    {
+        if (!$event instanceof AbstractArtworkFlowEvent) {
+            return;
+        }
+        try {
+            $id = $event->getArtwork()['id'] ?? null;
+            if (\is_string($id)) {
+                $this->moves->close($id, $event->getContext());
+            }
+        } catch (\Throwable $e) {
+            $this->logger->error('Proba: Verschiebung nicht abgeschlossen', ['exception' => $e->getMessage()]);
+        }
     }
 
     public function onArtworkEvent(object $event): void

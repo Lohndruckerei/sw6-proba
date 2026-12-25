@@ -72,6 +72,19 @@ class MoveService
         });
     }
 
+    /** Die Verschiebung ist erledigt: übergeben oder der Kunde ist bewusst wieder gefragt */
+    public function close(string $artworkId, Context $context): void
+    {
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $c) use ($artworkId): void {
+            $artwork = $this->artworkRepository->search(new Criteria([$artworkId]), $c)->getEntities()->first();
+            if (!$artwork instanceof ProbaArtworkEntity || !MoveRules::active($artwork->getMoveState())) {
+                return;
+            }
+            $state = ['closedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)] + $artwork->getMoveState();
+            $this->artworkRepository->update([['id' => $artworkId, 'moveState' => $state]], $c);
+        });
+    }
+
     private function artworkByLine(string $lineItemId, Context $context): ?ProbaArtworkEntity
     {
         $criteria = (new Criteria())->addFilter(new EqualsFilter('orderLineItemId', $lineItemId))->addAssociation('order.orderCustomer')->addAssociation('orderLineItem');

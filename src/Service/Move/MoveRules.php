@@ -55,7 +55,28 @@ final class MoveRules
             'status' => $newStatus,
             'versionId' => $versionId,
             'undoneAt' => null,
+            'closedAt' => null,
         ];
+    }
+
+    /**
+     * Läuft die Verschiebung noch? Nach Rückgängig, Übergabe oder einer Nachfrage an den Kunden nicht mehr.
+     *
+     * @param array<string, mixed>|null $state
+     */
+    public static function active(?array $state): bool
+    {
+        return $state !== null && ($state['undoneAt'] ?? null) === null && ($state['closedAt'] ?? null) === null;
+    }
+
+    /**
+     * Status, den der Kunde sieht (5.34.14): eingefroren der Stand vor dem Verschieben, sonst der echte.
+     *
+     * @param array<string, mixed>|null $state
+     */
+    public static function customerStatus(string $status, ?array $state, bool $frozen): string
+    {
+        return $frozen && self::active($state) && \is_string($state['previousStatus'] ?? null) ? $state['previousStatus'] : $status;
     }
 
     /**
