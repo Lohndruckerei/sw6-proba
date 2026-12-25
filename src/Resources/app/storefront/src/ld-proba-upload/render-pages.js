@@ -3,7 +3,7 @@
  * Eintrag (file-list.js) trägt dafür: distRows [{ page, quantity }], distSaved (gespeicherte Zeilen), answer.
  */
 import { esc } from './render.js';
-import { distributionStatus, needsDistribution, pagesQuestion } from './distribution.js';
+import { distributionStatus, needsDistribution, pagesQuestion, splitDecidable } from './distribution.js';
 import { needsPartsDistribution } from './parts.js';
 
 /** Zeile „Summe x von y“ mit Symbol + Text. */
@@ -101,5 +101,10 @@ export function renderPartsDistribution(dist, ctx) {
     const html = [];
     if (pagesQuestion(dist.pages)) html.push(renderQuestion(owner, ctx));
     if (needsPartsDistribution(dist.pages, dist.distRows)) html.push(renderDistribution(owner, ctx));
-    return html.length ? `<div class="lp-parts__pages">${html.join('')}</div>` : '';
+    if (!html.length) return '';
+    // Kompakte Zeile: nichts zu entscheiden → eingeklappt (bleibt erreichbar)
+    if (ctx.compact && !pagesQuestion(dist.pages) && !splitDecidable(dist.pages)) {
+        return `<details class="lp-row__details"><summary>${esc(ctx.t('pages.title'))}</summary><div class="lp-parts__pages">${html.join('')}</div></details>`;
+    }
+    return `<div class="lp-parts__pages">${html.join('')}</div>`;
 }

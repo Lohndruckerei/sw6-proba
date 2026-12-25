@@ -1263,7 +1263,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             });
         }).join('');
         this.dom.list.hidden = this.entries.length === 0;
-        const partsHtml = parts.length > 1 ? renderPartsDistribution(this.partsDist, ctx) : '';
+        const partsHtml = parts.length > 1 ? renderPartsDistribution(this.partsDist, { ...ctx, compact: this.compact }) : '';
         if (this.dom.partsPages) {
             this.dom.partsPages.innerHTML = partsHtml;
             this.dom.partsPages.hidden = !partsHtml;

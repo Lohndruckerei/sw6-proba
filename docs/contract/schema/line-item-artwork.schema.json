@@ -100,6 +100,10 @@
           },
           "key": {
             "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "description": "Stand des bestätigten Hinweises (vom Server). Ändert sich der Hinweis, z. B. durch eine neue Konfiguration, gilt die Bestätigung nicht mehr"
           }
         }
       }

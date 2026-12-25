@@ -80,8 +80,10 @@ export function applyQuickCheck(upload, acks, response) {
         quickCheck: { ...(upload.quickCheck || {}), status: mine.status, results: mine.results || [] },
         ...(response.pages ? { pages: response.pages } : {}),
     };
-    const keys = (mine.results || []).filter((r) => r.customerApproval).map((r) => r.key);
-    return { upload: next, acks: (acks || []).filter((k) => keys.includes(k)) };
+    // Eine Bestätigung gilt nur weiter, wenn der Hinweis derselbe ist (z. B. nach geändertem Format)
+    const before = new Map((upload.quickCheck?.results || []).map((r) => [r.key, r.message]));
+    const same = (mine.results || []).filter((r) => r.customerApproval && (!before.has(r.key) || before.get(r.key) === r.message)).map((r) => r.key);
+    return { upload: next, acks: (acks || []).filter((k) => same.includes(k)) };
 }
 
 /**

@@ -32,6 +32,14 @@ export function needsDistribution(pages) {
     return !!pages && (pages.mode === 'even' || pages.mode === 'manual') && motifsOf(pages, pages.total).length > 1;
 }
 
+/**
+ * Gibt es beim Aufteilen etwas zu entscheiden? Nicht, wenn die Stückzahl nicht für jedes Motiv reicht (z. B. 1 Stück,
+ * 2 Seiten): dann bleibt die Aufteilung in der kompakten Zeile eingeklappt (Benutzer 25.12.).
+ */
+export function splitDecidable(pages) {
+    return !!pages && pages.quantity >= motifsOf(pages, pages.total).length;
+}
+
 /** Offene oder beantwortete Frage zu den Seiten. */
 export function pagesQuestion(pages) {
     return pages?.question && Array.isArray(pages.question.answers) && pages.question.answers.length ? pages.question : null;

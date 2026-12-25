@@ -11,7 +11,7 @@ import { renderPages } from './render-pages.js';
 import { renderPreview } from './preview.js';
 import { openApprovals, overallStatus } from './quick-check.js';
 import { needsContourChoice, contourMissing } from './contour.js';
-import { distributionStatus, needsDistribution, pagesQuestion } from './distribution.js';
+import { distributionStatus, needsDistribution, pagesQuestion, splitDecidable } from './distribution.js';
 
 /** Was der Kunde an dieser Datei noch tun muss: Teilmenge von ['check', 'contour', 'pages']. */
 export function openSections(entry, { multiPart = false } = {}) {
@@ -23,7 +23,7 @@ export function openSections(entry, { multiPart = false } = {}) {
     const pages = entry.upload?.pages;
     if (!multiPart && pages) {
         const question = !!pagesQuestion(pages) && !entry.answer;
-        const split = needsDistribution(pages) && !(entry.distSaved && !entry.distDirty && distributionStatus(entry.distRows || [], pages.quantity).valid);
+        const split = needsDistribution(pages) && splitDecidable(pages) && !(entry.distSaved && !entry.distDirty && distributionStatus(entry.distRows || [], pages.quantity).valid);
         if (question || split) open.push('pages');
     }
     return open;

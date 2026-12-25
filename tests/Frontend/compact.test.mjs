@@ -36,3 +36,19 @@ test('ohne Datei: fehlt, später, anderer Weg', () => {
     assert.match(renderNoFile({ delivery: 'later', external: {} }, { t }), /data-lp-open-panel="upload"/);
     assert.equal(renderNoFile({ delivery: 'external', external: { channel: null } }, { t }), '');
 });
+
+test('Aufteilung bei zu kleiner Stückzahl bleibt eingeklappt', async () => {
+    const { splitDecidable } = await import(join(SRC, 'distribution.js'));
+    assert.equal(splitDecidable({ quantity: 1, total: 2 }), false);
+    assert.equal(splitDecidable({ quantity: 2, total: 2 }), true);
+    assert.equal(splitDecidable({ quantity: 1, total: 2, sides: 2 }), true);
+});
+
+test('Bestätigung gilt nach neuer Prüfung nur beim selben Hinweis weiter', async () => {
+    const { applyQuickCheck } = await import(join(SRC, 'configurator.js'));
+    const result = (message) => ({ key: 'format.size', status: 'warning', customerApproval: true, message });
+    const upload = { id: 'u1', quickCheck: { results: [result('A')] } };
+    const run = (message) => applyQuickCheck(upload, ['format.size'], { uploads: [{ uploadId: 'u1', status: 'warning', results: [result(message)] }] }).acks;
+    assert.deepEqual(run('A'), ['format.size']);
+    assert.deepEqual(run('B'), []);
+});
