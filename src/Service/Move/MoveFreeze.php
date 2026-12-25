@@ -47,7 +47,11 @@ class MoveFreeze
             $result = [];
             foreach ($this->container->get(self::SERVICE_ID)->forLineItems($lineItemIds, $context) as $lineItemId => $info) {
                 if (\is_string($info['positionId'] ?? null)) {
-                    $result[(string) $lineItemId] = ['positionId' => $info['positionId'], 'moveIn' => \is_array($info['moveIn'] ?? null) ? $info['moveIn'] : null];
+                    // Werkzeugkasten (Ordo 1.53.7, DESIGN 7.53): Knöpfe kommen fertig übersetzt und werden nur durchgereicht
+                    $result[(string) $lineItemId] = ['positionId' => $info['positionId']];
+                    foreach (['moveIn', 'moveButton', 'returnButton'] as $key) {
+                        $result[(string) $lineItemId][$key] = \is_array($info[$key] ?? null) ? $info[$key] : null;
+                    }
                 }
             }
 

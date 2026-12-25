@@ -40,7 +40,15 @@ export default {
     template: `
 <div class="lp-artwork-actions">
     <!-- Welle 5 (DESIGN 7.20/7.30): gemeinsame Aktionsleiste, Hauptschritt zuerst (main), Fachaktionen danach -->
-    <ldd-station-actions v-if="stationActions.length || move" :actions="stationActions" :move="move" @action="onAction" />
+    <ldd-station-actions
+        v-if="stationActions.length || move"
+        :actions="stationActions"
+        :move="move"
+        :move-button="move ? artwork.ordo.moveButton : null"
+        :return-button="move ? artwork.ordo.returnButton : null"
+        :move-in="move ? artwork.ordo.moveIn : null"
+        @action="onAction"
+    />
     <span v-if="artwork.paymentHold" class="lp-artwork-actions__hold ldd-muted">
         <mt-icon name="regular-lock" size="12px" />
         {{ $tc('ld-proba.paymentHold.actionsHint') }}

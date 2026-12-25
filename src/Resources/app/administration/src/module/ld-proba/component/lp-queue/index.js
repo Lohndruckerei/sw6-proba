@@ -38,7 +38,8 @@ export default {
         <!-- Mehrfachauswahl (7.51): ein Ziel für alle markierten Positionen -->
         <div v-if="picked.length" class="lp-queue__bulk">
             <span>{{ $tc('ld-proba.queue.picked', picked.length, { count: picked.length }) }}</span>
-            <ldd-move :position-ids="picked" :labels="numbers" />
+            <!-- Sammelleiste im Werkzeugkasten (7.53): feste Plätze, „Zurückgeben“ mit Fenster nur für Zielgruppe „back“ -->
+            <ldd-position-tools :move="{ positionIds: picked, labels: numbers }" />
         </div>
 
         <div v-if="items.length" class="lp-queue__table-wrap">
@@ -177,6 +178,9 @@ export default {
                                 compact
                                 :actions="rowActions(item)"
                                 :move="rowMove(item)"
+                                :move-button="rowMove(item) ? item.ordo.moveButton : null"
+                                :return-button="rowMove(item) ? item.ordo.returnButton : null"
+                                :move-in="rowMove(item) ? item.ordo.moveIn : null"
                                 @action="onRowAction(item, $event)"
                             />
                             <mt-button variant="secondary" size="small" @click="$emit('open', item.artworkId)">
