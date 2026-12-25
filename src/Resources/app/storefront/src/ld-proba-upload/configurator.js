@@ -16,6 +16,8 @@
  * Nach „In den Warenkorb“ hängt Proba die Datei selbst per PATCH an die neue Position (Lieferweg „upload“).
  */
 
+import { storableKeys } from './quick-check.js';
+
 export const MENSURA_CHANGE = 'ldMensura:configurationChange';
 export const MENSURA_CART_ADDED = 'ldMensura:cartAdded';
 export const MENSURA_FORMAT_RESULT = 'ldMensura:formatAdoptResult';
@@ -82,7 +84,8 @@ export function applyQuickCheck(upload, acks, response) {
     };
     // Eine Bestätigung gilt nur weiter, wenn der Hinweis derselbe ist (z. B. nach geändertem Format)
     const before = new Map((upload.quickCheck?.results || []).map((r) => [r.key, r.message]));
-    const same = (mine.results || []).filter((r) => r.customerApproval && (!before.has(r.key) || before.get(r.key) === r.message)).map((r) => r.key);
+    const storable = storableKeys(mine.results);
+    const same = (mine.results || []).filter((r) => storable.includes(r.key) && (!before.has(r.key) || before.get(r.key) === r.message)).map((r) => r.key);
     return { upload: next, acks: (acks || []).filter((k) => same.includes(k)) };
 }
 

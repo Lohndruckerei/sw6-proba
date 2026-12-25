@@ -34,6 +34,14 @@ export function approvalKeys(upload) {
     return (upload?.quickCheck?.results || []).filter((r) => r.customerApproval).map((r) => r.key);
 }
 
+/**
+ * Schlüssel, deren Bestätigung an der Position gespeichert wird: alle bestätigungspflichtigen und `format.size`
+ * („Angegebenes Format beibehalten“, G-24; sperrt nichts, ist aber eine bewusste Entscheidung für die Druckvorstufe).
+ */
+export function storableKeys(results) {
+    return (results || []).filter((r) => r.customerApproval || r.key === 'format.size').map((r) => r.key);
+}
+
 /** Noch nicht bestätigte Hinweise eines Eintrags (acks = Liste bestätigter Schlüssel). */
 export function openApprovals(entry) {
     const acks = entry?.acks || [];
@@ -43,7 +51,7 @@ export function openApprovals(entry) {
 /** `acknowledgements` für den Payload der Position (line-item-artwork.schema.json). */
 export function acknowledgements(entries) {
     return entries.filter((e) => e.status === 'done' && e.upload?.id)
-        .flatMap((e) => (e.acks || []).filter((k) => approvalKeys(e.upload).includes(k)).map((key) => ({ uploadId: e.upload.id, key })));
+        .flatMap((e) => (e.acks || []).filter((k) => storableKeys(e.upload.quickCheck?.results).includes(k)).map((key) => ({ uploadId: e.upload.id, key })));
 }
 
 /** Bestätigung umschalten: neue acks-Liste. */
