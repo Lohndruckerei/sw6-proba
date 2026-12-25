@@ -163,11 +163,11 @@
         text-align: right;
         white-space: nowrap;
 
-        // Aktionsleiste (compact) und „Akte öffnen“ nebeneinander
+        // Werkzeugkasten (7.53) oben, „Akte öffnen“ darunter: nebeneinander wird die Tabelle zu breit
         .ldd-station-actions {
-            display: inline-flex;
-            margin-right: 8px;
-            vertical-align: middle;
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 8px;
         }
     }
 
