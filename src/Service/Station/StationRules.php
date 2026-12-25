@@ -42,6 +42,16 @@ final class StationRules
     /** Ordo-Listen des Arbeitsplatzes, die nichts annehmen (Ordo bietet sie sonst als Ziel an) */
     private const CLOSED_LISTS = ['ausgang', 'freigabe', 'archiv'];
 
+    /**
+     * Listen des Arbeitsplatzes, die verschobene Positionen annehmen (Eingang, Prüfung).
+     *
+     * @return list<string>
+     */
+    public static function moveListTypes(): array
+    {
+        return array_map(static fn (string $key): string => 'list:' . self::WORKSPACE_ROUTE . '/' . self::STEPS[$key][1], self::MOVE_TARGETS);
+    }
+
     /** Nimmt eine Station dieses Typs verschobene Positionen an? */
     public static function acceptsMoveType(string $typeKey): bool
     {
