@@ -77,6 +77,10 @@ class StationService
                 'orderStates' => ['awaiting_artwork', 'artwork_check', 'artwork_rejected', 'awaiting_approval'],
             ]);
         }
+        // Ordo 1.53.1: Listen nehmen nur an, wenn ihr Plugin sie meldet
+        if (method_exists($event, 'addMoveLists')) {
+            $event->addMoveLists(['plugin' => StationRules::PLUGIN, 'typeKeys' => StationRules::moveListTypes()]);
+        }
         if (method_exists($event, 'addStartEvents')) {
             $event->addStartEvents(['plugin' => StationRules::PLUGIN, 'events' => StationRules::START_EVENTS]);
         }
@@ -264,6 +268,7 @@ class StationService
             : $this->moves->accept($lineItemId, [
                 'moveId' => $moveId,
                 'fromStationName' => \is_array($from) ? ($from['name'] ?? null) : null,
+                'fromWorkspaceName' => \is_array($from) ? ($from['workspaceName'] ?? null) : null,
                 'userName' => $actor['userName'] ?? null,
                 'reason' => $event->getReason(),
             ], $userId, $event->getContext());

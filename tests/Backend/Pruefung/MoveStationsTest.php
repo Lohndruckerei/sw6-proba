@@ -20,6 +20,11 @@ final class MoveStationsTest extends TestCase
         self::assertSame(['i', 'c1', 'c2', 'l'], StationRules::moveStations(static fn (string $type): array => $byType[$type] ?? []));
     }
 
+    public function testMoveListsAreInboxAndCheck(): void
+    {
+        self::assertSame(['list:ld.proba.workspace/eingang', 'list:ld.proba.workspace/pruefung'], StationRules::moveListTypes());
+    }
+
     public function testOnlyInboxAndCheckAcceptAMove(): void
     {
         self::assertTrue(StationRules::acceptsMoveType('proba.check'));
