@@ -68,9 +68,14 @@ class StationService
                 'configSchema' => $type === 'proba.check'
                     ? [['name' => 'checkProfileIds', 'type' => 'ids'], ['name' => 'catchAll', 'type' => 'bool']]
                     : [],
+                'section' => StationRules::SECTION,
+                'acceptsMove' => \in_array($key, StationRules::MOVE_TARGETS, true),
                 'privileges' => ['view' => ['ld_proba.viewer'], 'edit' => ['ld_proba.editor']],
                 'orderStates' => ['awaiting_artwork', 'artwork_check', 'artwork_rejected', 'awaiting_approval'],
             ]);
+        }
+        if (method_exists($event, 'addStartEvents')) {
+            $event->addStartEvents(['plugin' => StationRules::PLUGIN, 'events' => StationRules::START_EVENTS]);
         }
         if (!method_exists($event, 'addOffer')) {
             return;
@@ -118,10 +123,39 @@ class StationService
         $stations = static function (string $type) use ($event, &$cache): array {
             return $cache[$type] ??= (array) $event->getStations($type);
         };
-        foreach ($this->rows(array_keys($byLine)) as $row) {
+        $rows = $this->rows(array_keys($byLine));
+        $this->moveHints($event, $byLine, $rows, StationRules::moveStations($stations));
+        foreach ($rows as $row) {
             $steps = StationRules::steps($row, StationRules::stationsFor($row['checkProfileId'], $stations));
             foreach ($byLine[$row['lineItemId']] ?? [] as $positionId) {
                 $event->addSteps(StationRules::PLUGIN, StationRules::SECTION, $positionId, $steps);
+            }
+        }
+    }
+
+    /**
+     * „Verschieben“ (Ordo 1.52, 5.34.10): ohne Druckdaten (z. B. Handelsware) ist die Datenprüfung gesperrt; hat der
+     * Lieferant die Dateien schon, warnt Proba. Fehlen nur noch die Daten, bleibt das Ziel frei (dort werden sie angefordert).
+     *
+     * @param array<string, list<string>> $byLine lineItemId => Ordo-Positions-IDs
+     * @param list<array<string, mixed>> $rows Druckdaten je Position
+     * @param list<string> $stationIds
+     */
+    private function moveHints(object $event, array $byLine, array $rows, array $stationIds): void
+    {
+        if (!method_exists($event, 'blockTarget') || !method_exists($event, 'warnTarget')) {
+            return;
+        }
+        $supplier = array_column($rows, 'supplier', 'lineItemId');
+        foreach ($byLine as $lineItemId => $positionIds) {
+            foreach ($positionIds as $positionId) {
+                foreach ($stationIds as $stationId) {
+                    if (!\array_key_exists($lineItemId, $supplier)) {
+                        $event->blockTarget($positionId, $stationId, 'no_artwork', 'Diese Position braucht keine Druckdaten.');
+                    } elseif ($supplier[$lineItemId]) {
+                        $event->warnTarget($positionId, $stationId, 'supplier_has_files', 'Der Lieferant hat die Daten schon.');
+                    }
+                }
             }
         }
     }
@@ -372,6 +406,7 @@ class StationService
                 'externalRequest' => self::json($row['external_request'] ?? null),
                 'checkProfileId' => $row['checkProfileId'] !== null && $row['checkProfileId'] !== '' ? (string) $row['checkProfileId'] : null,
                 'releasedAt' => $handover !== null ? (new \DateTimeImmutable($handover[0]))->format(\DATE_ATOM) : null,
+                'supplier' => $handover !== null && $handover[1] === 'supplier',
                 'targetName' => $handover !== null ? ($handover[1] === 'supplier' ? ($handover[2] !== '' ? $handover[2] : 'Lieferant') : 'Interne Produktion') : null,
             ];
         }

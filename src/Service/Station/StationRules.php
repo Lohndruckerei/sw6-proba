@@ -34,6 +34,15 @@ final class StationRules
         self::STEP_RELEASE => ['proba.release', 'freigabe', 'Übergabe', 'Handover'],
     ];
 
+    /** „Verschieben“ (Ordo 1.52, 5.34.10): nur hierhin; Kundenfreigabe und Übergabe entstehen nur durch Korrekturabzug bzw. Prüfung */
+    public const MOVE_TARGETS = [self::STEP_INBOX, self::STEP_CHECK];
+
+    /** Ereignisse, die nach einer Verschiebung „begonnen“ bedeuten (5.34.4, addStartEvents) */
+    public const START_EVENTS = [
+        'proba.artwork.approved', 'proba.artwork.rejected', 'proba.artwork.question',
+        'proba.artwork.approval_requested', 'proba.artwork.released',
+    ];
+
     /** Arbeitsplatz-Route (Stationen „Liste“, Admin-Design 4.0) */
     public const WORKSPACE_ROUTE = 'ld.proba.workspace';
 
@@ -246,6 +255,26 @@ final class StationRules
         $parts = array_values(array_filter($parts, static fn (string $part): bool => $part !== ''));
 
         return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    /**
+     * Alle Stationen, die eine Verschiebung in die Datenprüfung erreichen kann (Eingang und jede Prüfstation samt Listen).
+     *
+     * @param callable(string): list<array<string, mixed>> $stations Stationen je Typ
+     *
+     * @return list<string>
+     */
+    public static function moveStations(callable $stations): array
+    {
+        $ids = [];
+        foreach (self::MOVE_TARGETS as $key) {
+            [$type, $area] = self::STEPS[$key];
+            foreach ([...$stations($type), ...$stations('list:' . self::WORKSPACE_ROUTE . '/' . $area)] as $station) {
+                $ids[] = (string) $station['id'];
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**
