@@ -372,6 +372,14 @@
         "paymentHold": {
           "$ref": "admin-artwork.schema.json#/$defs/paymentHold"
         },
+        "ordo": {
+          "type": ["object", "null"],
+          "description": "ab 0.15: Ordo-Position für „Verschieben“; null ohne Ordo bzw. ohne Ordo-Position",
+          "properties": {
+            "positionId": {"type": "string"},
+            "moveIn": {"type": ["object", "null"], "description": "unverändert aus ordo.move_info (Ordo-Vertrag 5.34.4)"}
+          }
+        },
         "productionReturn": {
           "type": [
             "object",
