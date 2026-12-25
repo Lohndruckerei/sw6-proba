@@ -1,4 +1,6 @@
 import { errorText, probaApi } from '../../api';
+import { moveProps } from '../../move';
+import { onMoved } from '../../../../ld-admin-design/move';
 import { formatDate } from '../../../../ld-admin-design/format';
 import { PAGE_LIMIT } from '../../constants';
 import { effectiveUrgency, listRequest, pageOf, paymentHoldFilterShown } from '../../workplace';
@@ -33,10 +35,24 @@ export default {
     <template v-else>
         <mt-loader v-if="loading && !items.length" />
 
+        <!-- Mehrfachauswahl (7.51): ein Ziel für alle markierten Positionen -->
+        <div v-if="picked.length" class="lp-queue__bulk">
+            <span>{{ $tc('ld-proba.queue.picked', picked.length, { count: picked.length }) }}</span>
+            <ldd-move :position-ids="picked" :labels="numbers" />
+        </div>
+
         <div v-if="items.length" class="lp-queue__table-wrap">
             <table class="lp-queue__table" :class="{ 'is--loading': loading }">
                 <thead>
                     <tr>
+                        <th v-if="movable.length" class="lp-queue__pick">
+                            <mt-checkbox
+                                :checked="picked.length === movable.length"
+                                :partial="picked.length > 0 && picked.length < movable.length"
+                                :aria-label="$tc('ld-proba.queue.pickAll')"
+                                @update:checked="pickAll"
+                            />
+                        </th>
                         <th>{{ $tc('ld-proba.queue.column.order') }}</th>
                         <th>{{ $tc('ld-proba.queue.column.product') }}</th>
                         <th>{{ $tc('ld-proba.queue.column.file') }}</th>
@@ -48,7 +64,7 @@ export default {
                 <tbody>
                     <template v-for="item in rows" :key="item.divider ? 'history-divider' : item.artworkId">
                     <tr v-if="item.divider" class="lp-queue__history">
-                        <td colspan="6">
+                        <td :colspan="movable.length ? 7 : 6">
                             <mt-button variant="secondary" size="small" @click="showHistory = !showHistory">
                                 {{ showHistory ? $tc('ld-proba.queue.historyHide') : $t('ld-proba.queue.historyShow', { count: historyCount }) }}
                             </mt-button>
@@ -59,6 +75,14 @@ export default {
                         v-else
                         :class="{ 'is--service': item.customerService, 'is--overdue': item.urgency === 'overdue', 'is--reorder': item.reuse && area === 'freigabe', 'is--return': item.productionReturn, 'is--hold': item.paymentHold || item.externalRequest }"
                     >
+                        <td v-if="movable.length" class="lp-queue__pick">
+                            <mt-checkbox
+                                v-if="item.ordo"
+                                :checked="picked.includes(item.ordo.positionId)"
+                                :aria-label="$t('ld-proba.queue.pick', { number: item.baseNumber || item.order.orderNumber })"
+                                @update:checked="pick(item.ordo.positionId, $event)"
+                            />
+                        </td>
                         <td>
                             <div class="ldd-namecell">
                                 <div>
@@ -77,6 +101,7 @@ export default {
                                 :label="$t('ld-proba.reorder.chip', { orderNumber: item.reuse.sourceOrderNumber })"
                                 :title="$tc(item.reuse.sameTarget === false ? 'ld-proba.reorder.chipChangedHelp' : 'ld-proba.reorder.chipHelp')"
                             />
+                            <ldd-move-note v-if="item.ordo && item.ordo.moveIn" :move-in="item.ordo.moveIn" />
                             <div v-if="item.paymentHold" class="lp-queue__hold">
                                 <ldd-status state="warn" :label="$tc('ld-proba.paymentHold.chip')" :title="$tc('ld-proba.paymentHold.chipHelp')" />
                                 <span class="ldd-muted">{{ holdText(item.paymentHold) }}</span>
@@ -149,9 +174,10 @@ export default {
                         <td class="lp-queue__actions">
                             <!-- Aktionsleiste je Eintrag (Welle 5, DESIGN 7.20): Hauptschritt zuerst, nur was die Rolle darf -->
                             <ldd-station-actions
-                                v-if="rowActions(item).length"
+                                v-if="rowActions(item).length || rowMove(item)"
                                 compact
                                 :actions="rowActions(item)"
+                                :move="rowMove(item)"
                                 @action="onRowAction(item, $event)"
                             />
                             <mt-button variant="secondary" size="small" @click="$emit('open', item.artworkId)">
@@ -202,6 +228,8 @@ export default {
     data() {
         return {
             items: [],
+            /** markierte Ordo-Positionen (Mehrfachauswahl) */
+            picked: [],
             showHistory: false,
             total: 0,
             loading: false,
@@ -211,6 +239,17 @@ export default {
     },
 
     computed: {
+        /** Zeilen mit Ordo-Position, sofern diese Rolle verschieben darf */
+        movable() {
+            const readOnly = this.lddWorkspace && this.lddWorkspace.canEdit === false;
+
+            return readOnly || !Shopware.Service('acl')?.can('ld_ordo.move') ? [] : this.items.filter((item) => item.ordo);
+        },
+
+        numbers() {
+            return Object.fromEntries(this.movable.map((item) => [item.ordo.positionId, item.baseNumber || item.order.orderNumber]));
+        },
+
         /** Übergabe: Offenes zuerst, der Verlauf (schon übergeben) steht hinter einer eingeklappten Zeile (Umgebung 20.12.) */
         historyCount() {
             return this.area === 'freigabe' ? this.items.filter((item) => item.status === 'released').length : 0;
@@ -283,6 +322,11 @@ export default {
 
     created() {
         this.load();
+        this.offMoved = onMoved(() => this.load());
+    },
+
+    beforeUnmount() {
+        this.offMoved();
     },
 
     methods: {
@@ -316,6 +360,7 @@ export default {
                     return;
                 }
                 this.items = result.items || [];
+                this.picked = this.picked.filter((id) => this.items.some((item) => item.ordo?.positionId === id));
                 this.total = result.total || 0;
                 this.error = null;
                 this.$emit('loaded', { total: this.total, ids: this.items.map((item) => item.artworkId) });
@@ -346,6 +391,20 @@ export default {
                 }
             });
             this.$emit('update-query', next);
+        },
+
+        rowMove(item) {
+            const readOnly = this.lddWorkspace && this.lddWorkspace.canEdit === false;
+
+            return moveProps(item.ordo, item.baseNumber || item.order.orderNumber, !readOnly);
+        },
+
+        pick(positionId, checked) {
+            this.picked = checked ? [...this.picked, positionId] : this.picked.filter((id) => id !== positionId);
+        },
+
+        pickAll(checked) {
+            this.picked = checked ? this.movable.map((item) => item.ordo.positionId) : [];
         },
 
         /** Aktionen einer Zeile: im Eingang „Datei zuordnen“ als Hauptschritt (öffnet die Akte mit dem Upload) */

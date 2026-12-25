@@ -220,7 +220,10 @@
                 "yes": "Wartet auf Zahlung",
                 "no": "Bezahlt bzw. ohne Vorkasse"
             },
-            "baseNumberHelp": "Grundnummer „Bestellnummer - Position“, z. B. „270001 - 1“. Die Suche findet sie mit und ohne Leerzeichen, z. B. „270001-1“."
+            "baseNumberHelp": "Grundnummer „Bestellnummer - Position“, z. B. „270001 - 1“. Die Suche findet sie mit und ohne Leerzeichen, z. B. „270001-1“.",
+            "pickAll": "Alle Positionen dieser Seite markieren",
+            "pick": "{number} markieren",
+            "picked": "{count} Position markiert | {count} Positionen markiert"
         },
         "file": {
             "customerNumber": "Kd.-Nr. {number}",
@@ -479,7 +482,8 @@
                 "files_parts_pdf_only": "Mehrere Dateien je Position gehen nur als PDF. Fehlermeldung senden oder die Dateien selbst als ein PDF hochladen.",
                 "files_size_mismatch": "Die Teile haben unterschiedliche Endformate. Prüfen, ob ein Teil falsch angelegt ist, und bei Bedarf eine Fehlermeldung senden.",
                 "white_missing": "Weiß ist bestellt, in der Datei fehlt aber die Volltonfarbe „Weiss“/„White“. Mit dem Kunden klären oder die Weißfläche selbst anlegen."
-            }
+            },
+            "changedSinceApproval": "Die Datei wurde seit der Kundenfreigabe geändert: Freigegeben hat der Kunde Version {number} am {date}. Vor dem Übergeben ggf. einen neuen Korrekturabzug senden."
         },
         "action": {
             "none": "Keine Aktion möglich – entweder fehlt das Recht „Proba – Bearbeiten“ oder der Stand lässt hier nichts zu.",

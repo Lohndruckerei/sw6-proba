@@ -7,6 +7,7 @@ namespace Lohndruckerei\Proba\Service\Workflow;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\ArtworkFile\ArtworkFileStatus;
@@ -84,6 +85,7 @@ class ArtworkQueryService
         private readonly BaseNumberService $numbers,
         /** Ordo (lose, on-invalid="null"): vorhanden = Ordo legt Kundenservice-Aufgaben selbst an (Q47) */
         private readonly ?object $ordo = null,
+        private readonly ?MoveFreeze $moves = null,
     ) {
     }
 
@@ -265,8 +267,9 @@ class ArtworkQueryService
 
         $artworks = $context->scope(Context::SYSTEM_SCOPE, fn (Context $c) => $this->artworkRepository->search($criteria, $c)->getEntities());
         $items = [];
+        $positions = $this->moves?->positions(array_values(array_map(static fn (ProbaArtworkEntity $a): string => $a->getOrderLineItemId(), $artworks->getElements())), $context) ?? [];
         foreach ($artworks as $artwork) {
-            $items[] = $this->queueItem($artwork, $locale);
+            $items[] = $this->queueItem($artwork, $locale) + ['ordo' => $positions[$artwork->getOrderLineItemId()] ?? null];
         }
 
         if (\is_array($filter['urgency'] ?? null) && $filter['urgency'] !== []) {
@@ -439,6 +442,8 @@ class ArtworkQueryService
             'acknowledgements' => $acknowledgements,
             'messages' => $messages,
             'approval' => $this->approval($artwork),
+            'ordo' => $this->moves?->positions([$artwork->getOrderLineItemId()], $context)[$artwork->getOrderLineItemId()] ?? null,
+            'changedSinceApproval' => $this->changedSinceApproval($artwork),
             'exchange' => $this->exchange($artwork, $files),
             'log' => $log,
             'allowedActions' => $this->allowedActions($artwork, $context),
@@ -801,6 +806,28 @@ class ArtworkQueryService
             'note' => $requested->getNote(),
             'target' => $info['target'],
             'supplierName' => $info['supplierName'],
+        ];
+    }
+
+    /**
+     * Hat der Kunde eine andere Datei freigegeben als die aktuelle? (Admin-API 0.15; z. B. nach „Verschieben“ zurück in die Prüfung)
+     *
+     * @return array{approvedVersionNumber: int|null, approvedAt: string|null}|null
+     */
+    private function changedSinceApproval(ProbaArtworkEntity $artwork): ?array
+    {
+        $approved = [];
+        foreach ($artwork->getApprovals() ?? [] as $approval) {
+            $approved[] = [
+                'result' => $approval->getResult(), 'fileId' => $approval->getArtworkFileId(),
+                'createdAt' => $approval->getCreatedAt()?->format(\DATE_ATOM), 'decidedAt' => $approval->getDecidedAt()?->format(\DATE_ATOM),
+            ];
+        }
+        $last = ApprovalRules::changedSinceApproval($approved, $artwork->getCurrentFileId());
+
+        return $last === null ? null : [
+            'approvedVersionNumber' => $artwork->getFiles()?->get($last['fileId'])?->getVersionNumber(),
+            'approvedAt' => $last['decidedAt'],
         ];
     }
 

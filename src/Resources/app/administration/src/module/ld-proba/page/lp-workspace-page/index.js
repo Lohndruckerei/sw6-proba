@@ -6,6 +6,7 @@ import { ARCHIVE_AREA, AREA_NAMES, COUNTS_REFRESH_MS, DEFAULT_AREA, FILE_REFRESH
 import { STATUS_STATE } from '../../status';
 import { AUTO_NEXT_ACTIONS, FILTER_RESET, activeFilters, filterGroups, jumpPlan, jumpQuery, listRequest, nextArtworkId, pageOf, readAutoNext, writeAutoNext } from '../../workplace';
 import { fileBridge } from '../../stations';
+import { onMoved } from '../../../../ld-admin-design/move';
 
 /** Fachaktionen, die ein Einsprung (`?action=`) bzw. Ordos Leiste in der Akte starten darf (P4) */
 const START_ACTIONS = ['upload'];
@@ -471,6 +472,8 @@ export default {
             this.normalizeArea();
         }
         this.loadCounts();
+        // „Verschieben“ (auch Rückgängig): offene Akte bzw. Zähler nachziehen, die Liste lädt sich selbst
+        this.offMoved = onMoved(() => (this.fileId ? this.onPanelChanged({ action: 'move' }) : this.loadCounts()));
         this.timer = window.setInterval(() => {
             if (document.visibilityState === 'visible') {
                 this.loadCounts();
@@ -488,6 +491,7 @@ export default {
     },
 
     beforeUnmount() {
+        this.offMoved();
         fileBridge.current = null;
         window.clearInterval(this.timer);
         window.clearInterval(this.fileTimer);

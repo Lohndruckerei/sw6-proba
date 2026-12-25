@@ -171,6 +171,17 @@
         }
     }
 
+    &__pick {
+        width: 1%;
+    }
+
+    &__bulk {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+
     &__pages {
         display: flex;
         align-items: center;

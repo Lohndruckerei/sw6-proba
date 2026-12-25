@@ -220,7 +220,10 @@
                 "yes": "Awaiting payment",
                 "no": "Paid or no prepayment"
             },
-            "baseNumberHelp": "Base number “order number - position”, e.g. “270001 - 1”. Search finds it with or without spaces, e.g. “270001-1”."
+            "baseNumberHelp": "Base number “order number - position”, e.g. “270001 - 1”. Search finds it with or without spaces, e.g. “270001-1”.",
+            "pickAll": "Select all positions on this page",
+            "pick": "Select {number}",
+            "picked": "{count} position selected | {count} positions selected"
         },
         "file": {
             "customerNumber": "Cust. no. {number}",
@@ -479,7 +482,8 @@
                 "files_parts_pdf_only": "Several files per item only work as PDF. Send a rejection or upload the files yourself as one PDF.",
                 "files_size_mismatch": "The parts have different trim sizes. Check whether one part is set up wrongly and send a rejection if needed.",
                 "white_missing": "White was ordered, but the file has no spot colour “White”/“Weiss”. Clarify with the customer or create the white area yourself."
-            }
+            },
+            "changedSinceApproval": "The file has changed since the customer approval: the customer approved version {number} on {date}. Consider sending a new proof before handing over."
         },
         "action": {
             "none": "No action available – either the “Proba – edit” right is missing or the status allows nothing here.",

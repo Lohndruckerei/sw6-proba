@@ -224,4 +224,23 @@ final class ApprovalRules
 
         return null;
     }
+
+    /**
+     * Die zuletzt vom Kunden freigegebene Fassung, wenn die aktuelle Datei eine andere ist; sonst null.
+     *
+     * @param list<array{result: string|null, fileId: string, createdAt: string|null, decidedAt: string|null}> $approvals
+     *
+     * @return array{result: string|null, fileId: string, createdAt: string|null, decidedAt: string|null}|null
+     */
+    public static function changedSinceApproval(array $approvals, ?string $currentFileId): ?array
+    {
+        $last = null;
+        foreach ($approvals as $approval) {
+            if ($approval['result'] === self::RESULT_APPROVED && ($last === null || $approval['decidedAt'] > $last['decidedAt'])) {
+                $last = $approval;
+            }
+        }
+
+        return $last === null || $last['fileId'] === $currentFileId ? null : $last;
+    }
 }
