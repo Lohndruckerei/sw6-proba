@@ -98,7 +98,7 @@ export default class LdProbaOrderGuardPlugin extends window.PluginBaseClass {
             this.el.innerHTML = `
                 <div class="alert ${block ? 'alert-danger' : 'alert-info'} lp-guard" role="${block ? 'alert' : 'status'}" tabindex="-1" data-lp-guard-alert id="lp-guard-alert">
                     <div class="alert-content-container">
-                        <p class="lp-guard__title"><strong>${esc(this.t(block ? 'guard.titleBlock' : 'guard.titleRemind', { count: blockers.length }))}</strong></p>
+                        <p class="lp-guard__title"><strong>${esc(this.t(block ? 'guard.titleBlock' : (blockers.length === 1 ? 'guard.titleRemindOne' : 'guard.titleRemind'), { count: blockers.length }))}</strong></p>
                         <ul class="lp-guard__list">${items}</ul>
                     </div>
                 </div>`;

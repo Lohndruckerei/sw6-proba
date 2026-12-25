@@ -146,7 +146,7 @@
             },
             "guard": {
                 "titleBlock": "Bitte vervollständigen Sie die Angaben zu den Druckdaten, bevor Sie bestellen:",
-                "titleRemind": "Bei %count% Position(en) fehlen noch Angaben zu den Druckdaten:",
+                "titleRemind": "Bei %count% Positionen fehlen noch Angaben zu den Druckdaten:",
                 "position": "Position",
                 "reason": {
                     "choice": "Für diese Position fehlt noch die Druckdatei.",
@@ -154,7 +154,8 @@
                     "question": "Bitte beantworten Sie die Frage zu Ihrer Datei.",
                     "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen.",
                     "contour": "Bitte wählen Sie, welche Farbe Ihre Schneidlinie ist."
-                }
+                },
+                "titleRemindOne": "Bei 1 Position fehlen noch Angaben zu den Druckdaten:"
             },
             "configurator": {
                 "hint": "Optional: Sie können Ihre Druckdaten schon hier hochladen – oder später im Warenkorb.",
