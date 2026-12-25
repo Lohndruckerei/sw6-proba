@@ -274,3 +274,4 @@ Vorhanden im LieferLotse:
 | Ereignisse | `addStartEvents` (`approved`, `rejected`, `question`, `approval_requested`, `released`), `addCustomerEvents` (`question`, `rejected`, `approval_requested`, `customer_acted`). Alle `proba.artwork.*` tragen zusätzlich `values['proba']` = {`lineItemId`, `actor.type`} |
 | Neu | `proba.artwork.customer_acted` (nur für Ordo, nicht im Flow Builder): der Kunde hat freigegeben, abgelehnt, hochgeladen oder einen Datentausch angefragt |
 | Eingefroren (`ordo.move_info->forLineItems`) | keine Erinnerungen und keine Meldung „Link abgelaufen“ (wird nachgeholt), Statusmeldung ohne Flow Builder, Kundenkonto, Portal und Store-API zeigen den Stand davor und nehmen keinen Upload an |
+| Arbeitsplatz | Eingang, Listen (mit Mehrfachauswahl) und Akte nutzen `ldd-move` und `ldd-move-note` (DESIGN 7.51). Admin-API 0.15 liefert `ordo` {positionId, moveIn} aus `ordo.move_info` und `changedSinceApproval` (Warnung in der Akte) |
