@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Workflow;
 
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
@@ -42,6 +43,7 @@ class ApprovalReminderService
         private readonly TokenVault $vault,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
+        private readonly MoveFreeze $freeze,
     ) {
     }
 
@@ -74,7 +76,7 @@ class ApprovalReminderService
             }
             try {
                 $artwork = $this->workflow->load($approval->getArtworkId(), $context);
-                if ($this->state($approval, $artwork, $now) !== ApprovalRules::STATE_OPEN) {
+                if ($this->freeze->isFrozen($artwork->getOrderLineItemId()) || $this->state($approval, $artwork, $now) !== ApprovalRules::STATE_OPEN) {
                     continue;
                 }
                 $last = $this->remind($approval, $artwork, $now, $context);
@@ -174,6 +176,10 @@ class ApprovalReminderService
             }
             try {
                 $artwork = $this->workflow->load($approval->getArtworkId(), $context);
+                // eingefroren: nicht melden und nicht vormerken, die Meldung folgt nach dem Auftauen
+                if ($this->freeze->isFrozen($artwork->getOrderLineItemId())) {
+                    continue;
+                }
                 $nowUtc = $now->setTimezone(new \DateTimeZone('UTC'))->format(\DATE_ATOM);
                 $this->approvalRepository->update([['id' => $approval->getId(), 'expiredNotifiedAt' => $nowUtc]], $context);
                 // nur melden, wenn der Abzug noch der aktuelle ist (sonst ist er überholt, nicht abgelaufen)

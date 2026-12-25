@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Subscriber;
 
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Event\Flow\ArtworkApprovedEvent;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\Reorder\ReuseRules;
@@ -23,6 +24,7 @@ class CustomerApprovalReleaseSubscriber implements EventSubscriberInterface
         private readonly HandoverService $handovers,
         private readonly ArtworkWorkflowService $workflow,
         private readonly LoggerInterface $logger,
+        private readonly MoveFreeze $freeze,
     ) {
     }
 
@@ -46,6 +48,10 @@ class CustomerApprovalReleaseSubscriber implements EventSubscriberInterface
             }
             $artwork = $this->workflow->load($values['id'], $context);
             if (ReuseRules::view($artwork->getReuse()) !== null) {
+                return;
+            }
+            // intern angehalten (Ordo 5.34.14): die Freigabe ist gespeichert und sichtbar, übergeben wird von Hand
+            if ($this->freeze->isFrozen($artwork->getOrderLineItemId())) {
                 return;
             }
             $interfaceId = $interfaces !== [] ? (string) (array_values($interfaces)[0]['id'] ?? '') : '';
