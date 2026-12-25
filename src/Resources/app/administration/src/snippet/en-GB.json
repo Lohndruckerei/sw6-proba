@@ -396,6 +396,8 @@
                 "artwork_reusedFrom": "Reorder: print data taken over from order {orderNumber}",
                 "artwork_reorder_without_data": "Reorder without print data: nothing taken over",
                 "artwork_reorder_without_dataFrom": "Reorder from order {orderNumber} without print files released for production: nothing taken over",
+                "artwork_moved_in": "Moved to artwork check",
+                "artwork_move_undone": "Move to artwork check undone",
                 "artwork_production_returned": "Returned from production: artwork faulty",
                 "artwork_production_returnedFrom": "Returned from production ({stationName}): artwork faulty",
                 "artwork_production_return_ignored": "Production feedback not applied (item not handed over or version outdated)",

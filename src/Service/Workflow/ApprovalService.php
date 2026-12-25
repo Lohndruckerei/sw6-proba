@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Workflow;
 
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Content\Acknowledgement\AcknowledgementSource;
 use Lohndruckerei\Proba\Core\Content\Approval\ProbaApprovalEntity;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
@@ -86,6 +87,7 @@ class ApprovalService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
         private readonly ?TokenVault $vault = null,
+        private readonly ?MoveFreeze $freeze = null,
     ) {
     }
 
@@ -398,7 +400,7 @@ class ApprovalService
     {
         return ApprovalRules::state(
             $approval->getResult(), $approval->getSupersededAt(), $approval->getExpiresAt(),
-            $artwork->getStatus(), $artwork->getCurrentFileId(), $approval->getArtworkFileId(),
+            $this->freeze?->customerStatus($artwork) ?? $artwork->getStatus(), $artwork->getCurrentFileId(), $approval->getArtworkFileId(),
         );
     }
 

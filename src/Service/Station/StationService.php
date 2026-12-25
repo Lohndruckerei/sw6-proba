@@ -16,6 +16,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRequestDecidedEvent;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\LogWriter;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
+use Lohndruckerei\Proba\Service\Move\CustomerActionRules;
+use Lohndruckerei\Proba\Service\Move\MoveService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
 use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -49,6 +51,7 @@ class StationService
         private readonly HandoverService $handovers,
         private readonly LogWriter $logs,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly MoveService $moves,
     ) {
     }
 
@@ -68,9 +71,17 @@ class StationService
                 'configSchema' => $type === 'proba.check'
                     ? [['name' => 'checkProfileIds', 'type' => 'ids'], ['name' => 'catchAll', 'type' => 'bool']]
                     : [],
+                'section' => StationRules::SECTION,
+                'acceptsMove' => \in_array($key, StationRules::MOVE_TARGETS, true),
                 'privileges' => ['view' => ['ld_proba.viewer'], 'edit' => ['ld_proba.editor']],
                 'orderStates' => ['awaiting_artwork', 'artwork_check', 'artwork_rejected', 'awaiting_approval'],
             ]);
+        }
+        if (method_exists($event, 'addStartEvents')) {
+            $event->addStartEvents(['plugin' => StationRules::PLUGIN, 'events' => StationRules::START_EVENTS]);
+        }
+        if (method_exists($event, 'addCustomerEvents')) {
+            $event->addCustomerEvents(['plugin' => StationRules::PLUGIN, 'events' => CustomerActionRules::CUSTOMER_EVENTS]);
         }
         if (!method_exists($event, 'addOffer')) {
             return;
@@ -118,10 +129,42 @@ class StationService
         $stations = static function (string $type) use ($event, &$cache): array {
             return $cache[$type] ??= (array) $event->getStations($type);
         };
-        foreach ($this->rows(array_keys($byLine)) as $row) {
+        $rows = $this->rows(array_keys($byLine));
+        $this->moveHints($event, $byLine, $rows, StationRules::moveStations($stations), StationRules::closedMoveStations($stations));
+        foreach ($rows as $row) {
             $steps = StationRules::steps($row, StationRules::stationsFor($row['checkProfileId'], $stations));
             foreach ($byLine[$row['lineItemId']] ?? [] as $positionId) {
                 $event->addSteps(StationRules::PLUGIN, StationRules::SECTION, $positionId, $steps);
+            }
+        }
+    }
+
+    /**
+     * „Verschieben“ (Ordo 1.52, 5.34.10): ohne Druckdaten (z. B. Handelsware) ist die Datenprüfung gesperrt; hat der
+     * Lieferant die Dateien schon, warnt Proba. Fehlen nur noch die Daten, bleibt das Ziel frei (dort werden sie angefordert).
+     *
+     * @param array<string, list<string>> $byLine lineItemId => Ordo-Positions-IDs
+     * @param list<array<string, mixed>> $rows Druckdaten je Position
+     * @param list<string> $stationIds
+     */
+    private function moveHints(object $event, array $byLine, array $rows, array $stationIds, array $closedIds): void
+    {
+        if (!method_exists($event, 'blockTarget') || !method_exists($event, 'warnTarget')) {
+            return;
+        }
+        $supplier = array_column($rows, 'supplier', 'lineItemId');
+        foreach ($byLine as $lineItemId => $positionIds) {
+            foreach ($positionIds as $positionId) {
+                foreach ($closedIds as $stationId) {
+                    $event->blockTarget($positionId, $stationId, 'not_accepted', StationRules::NOT_A_TARGET);
+                }
+                foreach ($stationIds as $stationId) {
+                    if (!\array_key_exists($lineItemId, $supplier)) {
+                        $event->blockTarget($positionId, $stationId, 'no_artwork', 'Diese Position braucht keine Druckdaten.');
+                    } elseif ($supplier[$lineItemId]) {
+                        $event->warnTarget($positionId, $stationId, 'supplier_has_files', 'Der Lieferant hat die Daten schon.');
+                    }
+                }
             }
         }
     }
@@ -135,6 +178,13 @@ class StationService
         $position = (array) $event->getPosition();
         $context = $event->getContext();
         $lineItemId = \is_string($position['lineItemId'] ?? null) ? strtolower($position['lineItemId']) : '';
+        // „Verschieben“ (Ordo 1.52): eigener Weg ohne Proba-Recht und ohne Zahlungssperre, beides prüft Ordo
+        $moveId = method_exists($event, 'getMoveId') ? $event->getMoveId() : null;
+        if (\is_string($moveId) && $moveId !== '') {
+            $this->executeMove($event, $lineItemId, $moveId);
+
+            return;
+        }
         $artwork = Uuid::isValid($lineItemId) ? $this->artworkByLine($lineItemId, $context) : null;
         if ($artwork === null) {
             $event->fail('Zu dieser Position gibt es keine Druckdaten in der Datenprüfung.');
@@ -189,6 +239,40 @@ class StationService
             'userId' => $actor['userId'] ?? null,
         ]));
         $event->handled(['do' => $plan['do']]);
+    }
+
+    /** Position in die Datenprüfung übernehmen (`relocate`, `move`) bzw. rückgängig machen (`getUndoOfMoveId()`) */
+    private function executeMove(object $event, string $lineItemId, string $moveId): void
+    {
+        $actor = (array) $event->getActor();
+        $userId = \is_string($actor['userId'] ?? null) ? $actor['userId'] : null;
+        $undoOf = method_exists($event, 'getUndoOfMoveId') ? $event->getUndoOfMoveId() : null;
+        $from = method_exists($event, 'getFromStation') ? $event->getFromStation() : null;
+        $target = method_exists($event, 'getTargetStation') ? $event->getTargetStation() : null;
+        if (($undoOf === null || $undoOf === '') && \is_array($target) && !StationRules::acceptsMoveType((string) ($target['typeKey'] ?? ''))) {
+            $event->fail(StationRules::NOT_A_TARGET);
+
+            return;
+        }
+        if (!Uuid::isValid($lineItemId)) {
+            $event->fail('Zu dieser Position gibt es keine Druckdaten in der Datenprüfung.');
+
+            return;
+        }
+        $error = \is_string($undoOf) && $undoOf !== ''
+            ? $this->moves->undo($lineItemId, $undoOf, $userId, $event->getContext())
+            : $this->moves->accept($lineItemId, [
+                'moveId' => $moveId,
+                'fromStationName' => \is_array($from) ? ($from['name'] ?? null) : null,
+                'userName' => $actor['userName'] ?? null,
+                'reason' => $event->getReason(),
+            ], $userId, $event->getContext());
+        if ($error !== null) {
+            $event->fail($error);
+
+            return;
+        }
+        $event->handled(['do' => \is_string($undoOf) && $undoOf !== '' ? 'undo' : 'move']);
     }
 
     /**
@@ -372,6 +456,7 @@ class StationService
                 'externalRequest' => self::json($row['external_request'] ?? null),
                 'checkProfileId' => $row['checkProfileId'] !== null && $row['checkProfileId'] !== '' ? (string) $row['checkProfileId'] : null,
                 'releasedAt' => $handover !== null ? (new \DateTimeImmutable($handover[0]))->format(\DATE_ATOM) : null,
+                'supplier' => $handover !== null && $handover[1] === 'supplier',
                 'targetName' => $handover !== null ? ($handover[1] === 'supplier' ? ($handover[2] !== '' ? $handover[2] : 'Lieferant') : 'Interne Produktion') : null,
             ];
         }

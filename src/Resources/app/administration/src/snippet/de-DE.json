@@ -396,6 +396,8 @@
                 "artwork_reusedFrom": "Nachbestellung: Druckdaten übernommen aus Bestellung {orderNumber}",
                 "artwork_reorder_without_data": "Nachbestellung ohne Druckdaten: nichts übernommen",
                 "artwork_reorder_without_dataFrom": "Nachbestellung aus Bestellung {orderNumber} ohne Druckdaten, die für die Produktion frei waren: nichts übernommen",
+                "artwork_moved_in": "In die Datenprüfung verschoben",
+                "artwork_move_undone": "Verschieben in die Datenprüfung rückgängig gemacht",
                 "artwork_production_returned": "Zurück aus der Produktion: Daten fehlerhaft",
                 "artwork_production_returnedFrom": "Zurück aus der Produktion ({stationName}): Daten fehlerhaft",
                 "artwork_production_return_ignored": "Rückmeldung aus der Produktion nicht übernommen (Position nicht übergeben oder Version nicht mehr aktuell)",

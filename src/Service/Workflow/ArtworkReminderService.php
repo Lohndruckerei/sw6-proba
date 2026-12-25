@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Workflow;
 
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
@@ -57,6 +58,7 @@ class ArtworkReminderService
         private readonly EventDispatcherInterface $dispatcher,
         private readonly LoggerInterface $logger,
         private readonly SystemConfigService $config,
+        private readonly MoveFreeze $freeze,
     ) {
     }
 
@@ -105,6 +107,9 @@ class ArtworkReminderService
         $sent = 0;
         $exhausted = 0;
         foreach ($this->artworkRepository->search($criteria, $context)->getEntities() as $artwork) {
+            if ($this->freeze->isFrozen($artwork->getOrderLineItemId())) {
+                continue; // intern verschoben: der Kunde bekommt nichts (Ordo 5.34.14)
+            }
             try {
                 $result = $this->remind($artwork, $now, $context);
                 ++$sent;

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Core\Event\Flow;
 
+use Lohndruckerei\Proba\Service\Move\CustomerActionRules;
+use Shopware\Core\Framework\Api\Context\AdminApiSource;
+use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Flow\Dispatching\Aware\ScalarValuesAware;
@@ -99,6 +102,17 @@ abstract class AbstractArtworkFlowEvent extends Event implements FlowEventAware,
      */
     public function getValues(): array
     {
-        return ['artwork' => $this->artwork];
+        // `proba`: Position und Auslöser für Ordo (Vertrag 1.52, 5.34.10)
+        return ['artwork' => $this->artwork, 'proba' => ['lineItemId' => $this->artwork['lineItemId'] ?? null, 'actor' => ['type' => $this->actorType()]]];
+    }
+
+    /**
+     * @return 'user'|'customer'|'system'
+     */
+    public function actorType(): string
+    {
+        $source = $this->context->getSource();
+
+        return CustomerActionRules::actorType($this->artwork, $source instanceof AdminApiSource ? $source->getUserId() : null, $source instanceof SalesChannelApiSource);
     }
 }
