@@ -363,6 +363,8 @@ class UploadService
         $target = $this->targets->resolve($payload['target'], $context);
         $profile = $this->profiles->resolve($target, $context->getContext());
         $locale = $context->getLanguageInfo()->localeCode;
+        // `persist: false` (Änderungsmodus): nur rechnen; die Position behält ihr Ergebnis, bis die Änderung übernommen ist
+        $persist = ($payload['persist'] ?? true) !== false;
 
         $uploads = [];
         $files = [];
@@ -374,11 +376,13 @@ class UploadService
             }
             $raw = $upload->getAnalysis()['raw'] ?? [];
             $check = $this->quickCheck->evaluate($upload->getType() ?? 'other', $raw, $target, $profile, $locale, $upload->getId());
-            $this->update($upload, [
-                'analysis' => $check['analysis'],
-                'quickCheck' => $check['quickCheck'],
-                'quickCheckStatus' => $check['quickCheck']['status'],
-            ], $context);
+            if ($persist) {
+                $this->update($upload, [
+                    'analysis' => $check['analysis'],
+                    'quickCheck' => $check['quickCheck'],
+                    'quickCheckStatus' => $check['quickCheck']['status'],
+                ], $context);
+            }
 
             // Seiten werden über alle Uploads bewertet, nicht je Datei
             $results = array_values(array_filter($check['quickCheck']['results'], static fn (array $r): bool => !str_starts_with($r['key'], 'pages.')));

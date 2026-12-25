@@ -59,8 +59,8 @@ Position und hängt die Datei nach dem Ende an (vorher ging sie verloren).
 
 ## „Konfiguration ändern“ (mit Mensura, 25.12.)
 Mensura ersetzt die Position unter derselben ID. `configurationChange`/`previewRequest` tragen dann `editLineItemId`:
-Proba zeigt im Kalkulator die Dateien der Position (kein neuer Upload, keine Vorab-Prüfung gegen die noch nicht
-übernommenen Werte, kein Löschen). Server-Ereignis `ld_mensura.line_item.replaced` (getLineItemId,
+Proba zeigt im Kalkulator die Dateien der Position (kein neuer Upload, bei jeder Änderung sofort geprüft mit
+`persist: false`, also ohne zu speichern; kein Löschen). Server-Ereignis `ld_mensura.line_item.replaced` (getLineItemId,
 getSalesChannelContext) → neue Schnellprüfung; eine Bestätigung gilt nur beim selben Hinweis weiter.
 `ldMensura:cartAdded` mit `mode: 'update'`: PATCH nur, wenn eine andere Datei gewählt wurde (`detail.waitUntil`).
 

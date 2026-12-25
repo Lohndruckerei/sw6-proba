@@ -111,6 +111,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         // Konfigurator im Änderungsmodus („Konfiguration ändern“): Position und die Dateien, die dort schon hängen
         this.editLineItemId = null;
         this.editOriginals = new Set();
+        this.editAcks = new Set(); // „uploadId|key“ der Bestätigungen, die an der Position schon stehen
         this.pendingLines = []; // Konfigurator: Positionen, die auf den laufenden Upload warten
         this.partsDist = null; // mehrere Dateien: Aufteilung über alle Teile { id, pages, distRows, distSaved, distDirty }
         this.pdfImages = new Map(); // URL#Seite → Bild (data:) bzw. Promise
@@ -300,6 +301,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             const artwork = item.artwork || {};
             this.editOriginals = new Set(item.uploads.map((x) => x.id));
             this.lineArtwork = artwork; // Bohrungen der Position für ldProba:analysis
+            this.editAcks = new Set((artwork.acknowledgements || []).map((a) => `${a.uploadId}|${a.key}`));
             this.entries = item.uploads.map((upload) => uploadedEntry(upload, artwork.acknowledgements || [], {
                 distribution: artwork.distribution || [], answers: artwork.answers || [], cutContourColor: artwork.cutContourColor || null,
             }));
@@ -322,7 +324,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             await new Promise((resolve) => { this.pendingResolve = resolve; });
             return;
         }
-        if (ids.length && !same) await this.attach([lineItemId]);
+        // Neu angekreuzte Hinweise (z. B. „Angegebenes Format beibehalten“) gehen mit der Übernahme an die Position
+        const newAcks = acknowledgements(this.entries).some((a) => !this.editAcks.has(`${a.uploadId}|${a.key}`));
+        if (ids.length && (!same || newAcks)) await this.attach([lineItemId]);
     }
 
     /** ldProba:preview senden und für Nachfragen merken. */
@@ -336,15 +340,14 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
      * `target` überschreibt das Ziel (Warenkorb-Nachprüfung), `silent` lässt die Ansage weg.
      */
     async recheck({ target = null, silent = false } = {}) {
-        // Im Änderungsmodus bleiben die Dateien der Position, wie der Server sie geprüft hat
-        const done = this.doneEntries().filter((e) => target || !this.editOriginals.has(e.upload.id));
-        // Die angezeigte Prüfung der Positions-Datei passt evtl. nicht zu den neuen Werten: sagen, wann neu geprüft wird
-        if (!target && this.doneEntries().some((e) => this.editOriginals.has(e.upload.id))) this.notice(this.t('configurator.editRecheck'), 'success');
+        const done = this.doneEntries();
         if (!done.length || !this.client.quickCheck) return;
         const seq = ++this.recheckSeq;
         const multi = done.length > 1;
         try {
-            const res = await this.client.quickCheck({ uploadIds: done.map((e) => e.upload.id), target: target || this.currentTarget() });
+            // Änderungsmodus: sofort zeigen, was die neuen Werte bedeuten, aber nichts speichern („Abbrechen“ ändert nichts)
+            const persist = !target && this.editLineItemId ? false : undefined;
+            const res = await this.client.quickCheck({ uploadIds: done.map((e) => e.upload.id), target: target || this.currentTarget(), persist });
             if (seq !== this.recheckSeq) return;
             for (const entry of done) {
                 const current = this.entries.find((e) => e.id === entry.id);
