@@ -92,7 +92,7 @@ class ArtworkQueryService
     /**
      * @return array{areas: array<string, array{total: int, overdue: int, dueToday: int}>}
      */
-    public function counts(Context $context): array
+    public function counts(Context $context, bool $withCustomerService = true): array
     {
         $areas = array_fill_keys(array_keys(self::AREAS), ['total' => 0, 'overdue' => 0, 'dueToday' => 0]);
         $statusArea = [];
@@ -142,6 +142,10 @@ class ArtworkQueryService
         // Kundenservice-Fälle (Admin-API 0.5): nach drei Erinnerungen bzw. Freigabe-Link abgelaufen
         foreach ($areas as $area => $values) {
             $areas[$area]['customerService'] = 0;
+        }
+        // Kundenservice lädt ganze Positionen; die Stationszahlen brauchen ihn nicht
+        if (!$withCustomerService) {
+            return ['areas' => $areas];
         }
         $criteria = (new Criteria())
             ->addFilter(new EqualsAnyFilter('status', [ArtworkStatus::MISSING, ArtworkStatus::EXTERNAL_PENDING, ArtworkStatus::AWAITING_APPROVAL]))
@@ -695,7 +699,7 @@ class ArtworkQueryService
                 continue;
             }
             if ($area === 'archiv') {
-                $lists['archiv'] ??= (int) ($this->list('archiv', ['limit' => 1], $context)['total'] ?? 0);
+                $lists['archiv'] ??= $this->listTotal('archiv');
                 $result[$id] = ['todo' => 0, 'info' => $lists['archiv'], 'warn' => 0];
 
                 continue;
@@ -703,18 +707,42 @@ class ArtworkQueryService
             if (!isset(self::AREAS[$area])) {
                 continue;
             }
-            $counts ??= $this->counts($context)['areas'];
+            $counts ??= $this->counts($context, false)['areas'];
             $todo = (int) ($counts[$area]['total'] ?? 0);
             $info = 0;
             if ($area === 'freigabe') {
                 // der Verlauf (übergeben, 14 Tage) steht in der Liste, ist aber keine offene Arbeit
-                $lists['freigabe'] ??= (int) ($this->list('freigabe', ['limit' => 1], $context)['total'] ?? 0);
+                $lists['freigabe'] ??= $this->listTotal('freigabe');
                 $info = max(0, $lists['freigabe'] - $todo);
             }
             $result[$id] = ['todo' => $todo, 'info' => $info, 'warn' => (int) ($counts[$area]['overdue'] ?? 0)];
         }
 
         return $result;
+    }
+
+    /**
+     * Zahl der Zeilen der ungefilterten Liste (wie `list()['total']`), ohne die Positionen zu laden.
+     * Nur `archiv` und `freigabe`.
+     */
+    private function listTotal(string $area): int
+    {
+        if ($area === 'archiv') {
+            return min(self::MAX_LIST, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM `ld_proba_artwork`'));
+        }
+        $pinned = array_values(array_unique([...$this->heldIds(), ...$this->requestIds()]));
+        $count = (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM `ld_proba_artwork`
+              WHERE `status` IN (:statuses) AND (`status` IN (:open) OR `updated_at` >= :since)' . ($pinned === [] ? '' : ' AND LOWER(HEX(`id`)) NOT IN (:pinned)'),
+            [
+                'statuses' => self::AREAS['freigabe'],
+                'open' => [ArtworkStatus::APPROVED, ArtworkStatus::EXCHANGE_REQUESTED],
+                'since' => (new \DateTimeImmutable('-' . self::RELEASED_DAYS . ' days', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s.v'),
+            ] + ($pinned === [] ? [] : ['pinned' => $pinned]),
+            ['statuses' => ArrayParameterType::STRING, 'open' => ArrayParameterType::STRING] + ($pinned === [] ? [] : ['pinned' => ArrayParameterType::STRING])
+        );
+
+        return min(self::MAX_LIST, $count);
     }
 
     private function heldIds(): array
