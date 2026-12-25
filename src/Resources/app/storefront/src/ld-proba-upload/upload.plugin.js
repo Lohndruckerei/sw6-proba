@@ -255,10 +255,12 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
      */
     bindAnalysis() {
         document.addEventListener(MENSURA_ANALYSIS_REQUEST, (e) => {
-            const detail = analysisReply(e.detail || {}, {
+            const asked = e.detail || {};
+            if (asked.editLineItemId && asked.editLineItemId !== this.editLineItemId) this.enterEdit(asked.editLineItemId);
+            const detail = analysisReply(asked, {
                 productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null, last: this.lastAnalysisDetail,
             });
-            if (detail) document.dispatchEvent(new CustomEvent(PROBA_ANALYSIS, { detail }));
+            if (detail) document.dispatchEvent(new CustomEvent(PROBA_ANALYSIS, { detail: this.editLineItemId ? { ...detail, lineItemId: this.editLineItemId } : detail }));
         });
         const lineItemId = this.options.target?.lineItemId;
         if (!lineItemId) return;
@@ -274,7 +276,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if (!this.sendsAnalysis) return;
         const done = this.entries.find((e) => e.status === 'done' && e.upload?.id);
         const detail = analysisDetail(done?.upload || null, {
-            productId: this.options.productId, lineItemId: this.options.target?.lineItemId || null, artwork: this.lineArtwork,
+            productId: this.options.productId, lineItemId: this.editLineItemId || this.options.target?.lineItemId || null, artwork: this.lineArtwork,
         });
         const key = JSON.stringify(detail);
         if (key === this.lastAnalysis) return;
@@ -297,6 +299,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (!item?.uploads?.length || this.entries.length) return;
             const artwork = item.artwork || {};
             this.editOriginals = new Set(item.uploads.map((x) => x.id));
+            this.lineArtwork = artwork; // Bohrungen der Position für ldProba:analysis
             this.entries = item.uploads.map((upload) => uploadedEntry(upload, artwork.acknowledgements || [], {
                 distribution: artwork.distribution || [], answers: artwork.answers || [], cutContourColor: artwork.cutContourColor || null,
             }));
