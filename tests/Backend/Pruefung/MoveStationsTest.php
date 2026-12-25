@@ -33,4 +33,16 @@ final class MoveStationsTest extends TestCase
         self::assertFalse(StationRules::acceptsMoveType('list:ld.proba.workspace/archiv'));
         self::assertFalse(StationRules::acceptsMoveType('proba.release'));
     }
+
+    public function testPositionInCheckDoesNotMoveToCheckAgain(): void
+    {
+        $here = ['state' => 'artwork_check', 'onHold' => false];
+        self::assertTrue(StationRules::liesInCheck('manual_review', $here));
+        self::assertTrue(StationRules::liesInCheck('missing', ['state' => 'awaiting_artwork']));
+        // angehalten (z. B. beim Kundenservice) oder schon weiter: zurückschieben bleibt möglich
+        self::assertFalse(StationRules::liesInCheck('manual_review', ['state' => 'artwork_check', 'onHold' => true]));
+        self::assertFalse(StationRules::liesInCheck('manual_review', ['state' => 'on_hold']));
+        self::assertFalse(StationRules::liesInCheck('released', ['state' => 'released']));
+        self::assertFalse(StationRules::liesInCheck('awaiting_approval', ['state' => 'awaiting_approval']));
+    }
 }

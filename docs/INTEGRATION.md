@@ -270,7 +270,7 @@ Vorhanden im LieferLotse:
 |---|---|
 | Annahme | `ordo.position_path.execute` mit `moveId` (`relocate` bzw. `move`): Position ohne Annahme in die Prüfung (`MoveService`), Kennzeichen in `ld_proba_artwork.move_state`; `getUndoOfMoveId()` stellt den Status davor her, solange nicht weitergearbeitet wurde. Kein Proba-Recht nötig, das prüft Ordo |
 | Freigaben | Eine Kundenfreigabe bleibt gültig; keine automatische Übergabe, solange die Verschiebung läuft. Sie endet mit Übergabe, Korrekturabzug, Rückfrage oder Datenanforderung |
-| Stationen | `section: artwork`; Ziel sind nur Eingang und Prüfen (`acceptsMove`), gesperrt ohne Druckdaten, Warnung wenn der Lieferant die Dateien hat |
+| Stationen | `section: artwork`; Ziel sind nur Eingang und Prüfen (`acceptsMove`), gesperrt ohne Druckdaten und wenn die Position schon in Eingang oder Prüfung liegt (es änderte sich nichts; angehaltene oder weitergereichte Positionen dürfen zurück), Warnung wenn der Lieferant die Dateien hat |
 | Ereignisse | `addStartEvents` (`approved`, `rejected`, `question`, `approval_requested`, `released`), `addCustomerEvents` (`question`, `rejected`, `approval_requested`, `customer_acted`). Alle `proba.artwork.*` tragen zusätzlich `values['proba']` = {`lineItemId`, `actor.type`} |
 | Neu | `proba.artwork.customer_acted` (nur für Ordo, nicht im Flow Builder): der Kunde hat freigegeben, abgelehnt, hochgeladen oder einen Datentausch angefragt |
 | Eingefroren (`ordo.move_info->forLineItems`) | keine Erinnerungen und keine Meldung „Link abgelaufen“ (wird nachgeholt), Statusmeldung ohne Flow Builder, Kundenkonto, Portal und Store-API zeigen den Stand davor und nehmen keinen Upload an |

@@ -157,6 +157,8 @@ class StationService
             return;
         }
         $supplier = array_column($rows, 'supplier', 'lineItemId');
+        $status = array_column($rows, 'status', 'lineItemId');
+        $positions = array_column((array) $event->getPositions(), null, 'positionId');
         foreach ($byLine as $lineItemId => $positionIds) {
             foreach ($positionIds as $positionId) {
                 foreach ($closedIds as $stationId) {
@@ -165,6 +167,8 @@ class StationService
                 foreach ($stationIds as $stationId) {
                     if (!\array_key_exists($lineItemId, $supplier)) {
                         $event->blockTarget($positionId, $stationId, 'no_artwork', 'Diese Position braucht keine Druckdaten.');
+                    } elseif (StationRules::liesInCheck($status[$lineItemId], (array) ($positions[$positionId] ?? []))) {
+                        $event->blockTarget($positionId, $stationId, 'already_there', StationRules::ALREADY_THERE);
                     } elseif ($supplier[$lineItemId]) {
                         $event->warnTarget($positionId, $stationId, 'supplier_has_files', 'Der Lieferant hat die Daten schon.');
                     }
@@ -262,6 +266,15 @@ class StationService
             $event->fail('Zu dieser Position gibt es keine Druckdaten in der Datenprüfung.');
 
             return;
+        }
+        // von Eingang oder Prüfung dorthin verschoben, ohne dass sich etwas ändern würde (auch Mehrfachauswahl, veraltete Liste)
+        if (($undoOf === null || $undoOf === '') && \is_array($from) && StationRules::acceptsMoveType((string) ($from['typeKey'] ?? ''))) {
+            $artwork = $this->artworkByLine($lineItemId, $event->getContext());
+            if ($artwork !== null && StationRules::inCheck($artwork->getStatus())) {
+                $event->fail(StationRules::ALREADY_THERE);
+
+                return;
+            }
         }
         $error = \is_string($undoOf) && $undoOf !== ''
             ? $this->moves->undo($lineItemId, $undoOf, $userId, $event->getContext())
