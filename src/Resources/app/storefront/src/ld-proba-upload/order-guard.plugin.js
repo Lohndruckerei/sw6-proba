@@ -121,8 +121,9 @@ export default class LdProbaOrderGuardPlugin extends window.PluginBaseClass {
         if (reason === 'contour') focusable = q('[data-lp-contour-choice]');
         if (reason === 'question') focusable = q('[data-lp-answer]');
         if (reason === 'choice') {
+            // Kompakte Zeile: „Jetzt hochladen“; ist der Kasten offen, die offene Angabe darin
             const channel = q('[data-lp-ext-channel]');
-            focusable = channel && !channel.value ? channel : (q('[data-lp-delivery-choice]:checked') || q('[data-lp-delivery-choice]'));
+            focusable = q('[data-lp-nofile] button') || (channel && !channel.value && !channel.closest('[hidden]') ? channel : (q('[data-lp-delivery-choice]:checked') || q('[data-lp-delivery-choice]')));
         }
         (focusable || target).focus({ preventScroll: true });
     }

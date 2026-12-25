@@ -1,7 +1,9 @@
 {
     "ldProba": {
         "lineItem": {
-            "title": "Druckdaten"
+            "title": "Druckdaten",
+            "miniOk": "Datei vorhanden",
+            "miniMissing": "Datei fehlt noch"
         },
         "upload": {
             "loading": "Upload wird vorbereitet …",
@@ -147,7 +149,7 @@
                 "titleRemind": "Bei %count% Position(en) fehlen noch Angaben zu den Druckdaten:",
                 "position": "Position",
                 "reason": {
-                    "choice": "Bitte wählen Sie, wie die Druckdaten zu uns kommen.",
+                    "choice": "Für diese Position fehlt noch die Druckdatei.",
                     "approval": "Bitte bestätigen Sie die Hinweise zu Ihrer Datei.",
                     "question": "Bitte beantworten Sie die Frage zu Ihrer Datei.",
                     "other": "Es fehlen noch Angaben zu den Druckdaten. Bitte prüfen Sie Ihre Positionen.",
@@ -158,7 +160,8 @@
                 "hint": "Optional: Sie können Ihre Druckdaten schon hier hochladen – oder später im Warenkorb.",
                 "rechecked": "Schnellprüfung mit der neuen Konfiguration:",
                 "attached": "„%name%“ liegt mit im Warenkorb.",
-                "attachError": "Die Datei konnte nicht mit in den Warenkorb gelegt werden. Bitte laden Sie sie im Warenkorb erneut hoch."
+                "attachError": "Die Datei konnte nicht mit in den Warenkorb gelegt werden. Bitte laden Sie sie im Warenkorb erneut hoch.",
+                "pending": "Ihre Datei wird noch hochgeladen. Bitte lassen Sie diese Seite offen, danach hängt sie an Ihrer Position."
             },
             "link": {
                 "title": "Neue Druckdaten hochladen",
@@ -259,6 +262,41 @@
                 "pageOfPart": "(Datei %part%, Seite %page%)",
                 "upLabel": "%name% (Datei %part%) nach oben schieben",
                 "downLabel": "%name% (Datei %part%) nach unten schieben"
+            },
+            "row": {
+                "preview": "Vorschau",
+                "previewLabel": "Vorschau von %name%",
+                "replace": "Ersetzen",
+                "replaceLabel": "%name% ersetzen",
+                "remove": "Datei entfernen",
+                "details": "Details",
+                "close": "Schließen",
+                "keeps": "Bis die neue Datei da ist, gilt weiter %name%.",
+                "kept": "%name% bleibt an der Position.",
+                "verdict": {
+                    "ok": "geprüft",
+                    "hint": "1 Hinweis",
+                    "hints": "%count% Hinweise",
+                    "error": "Fehler",
+                    "confirm": "bitte bestätigen",
+                    "missing": "Angabe fehlt",
+                    "later": "prüfen wir später"
+                },
+                "open": {
+                    "confirm": "Bitte bestätigen Sie den Hinweis.",
+                    "contour": "Bitte wählen Sie die Schneidlinie.",
+                    "pages": "Bitte klären Sie die Seiten.",
+                    "error": "Bitte laden Sie eine korrigierte Datei hoch."
+                },
+                "missingCart": "Noch keine Druckdatei",
+                "missingConfirm": "Für diese Position fehlt noch die Druckdatei.",
+                "upload": "Datei hochladen",
+                "uploadNow": "Jetzt hochladen",
+                "sendLater": "Später schicken",
+                "otherWay": "Auf anderem Weg senden",
+                "later": "Druckdaten folgen nach der Bestellung.",
+                "external": "Druckdaten kommen auf anderem Weg: %channel%.",
+                "change": "Ändern"
             }
         },
         "approval": {

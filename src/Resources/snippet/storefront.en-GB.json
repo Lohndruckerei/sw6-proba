@@ -1,7 +1,9 @@
 {
     "ldProba": {
         "lineItem": {
-            "title": "Print file"
+            "title": "Print file",
+            "miniOk": "File received",
+            "miniMissing": "File still missing"
         },
         "upload": {
             "loading": "Preparing upload …",
@@ -147,7 +149,7 @@
                 "titleRemind": "Print file details are still missing for %count% item(s):",
                 "position": "Item",
                 "reason": {
-                    "choice": "Please choose how the print files will reach us.",
+                    "choice": "The print file for this item is still missing.",
                     "approval": "Please confirm the notes on your file.",
                     "question": "Please answer the question about your file.",
                     "other": "Some print file details are missing. Please check your items.",
@@ -158,7 +160,8 @@
                 "hint": "Optional: you can upload your print file here – or later in the cart.",
                 "rechecked": "Quick check with the new configuration:",
                 "attached": "“%name%” has been added to the cart.",
-                "attachError": "The file could not be added to the cart. Please upload it again in the cart."
+                "attachError": "The file could not be added to the cart. Please upload it again in the cart.",
+                "pending": "Your file is still uploading. Please keep this page open; it will then be attached to your item."
             },
             "link": {
                 "title": "Upload new print files",
@@ -259,6 +262,41 @@
                 "pageOfPart": "(file %part%, page %page%)",
                 "upLabel": "Move %name% (file %part%) up",
                 "downLabel": "Move %name% (file %part%) down"
+            },
+            "row": {
+                "preview": "Preview",
+                "previewLabel": "Preview of %name%",
+                "replace": "Replace",
+                "replaceLabel": "Replace %name%",
+                "remove": "Remove file",
+                "details": "Details",
+                "close": "Close",
+                "keeps": "%name% stays in place until the new file has arrived.",
+                "kept": "%name% stays on this item.",
+                "verdict": {
+                    "ok": "checked",
+                    "hint": "1 note",
+                    "hints": "%count% notes",
+                    "error": "error",
+                    "confirm": "please confirm",
+                    "missing": "detail missing",
+                    "later": "we check later"
+                },
+                "open": {
+                    "confirm": "Please confirm the note.",
+                    "contour": "Please choose the cutting line.",
+                    "pages": "Please clarify the pages.",
+                    "error": "Please upload a corrected file."
+                },
+                "missingCart": "No print file yet",
+                "missingConfirm": "The print file for this item is still missing.",
+                "upload": "Upload file",
+                "uploadNow": "Upload now",
+                "sendLater": "Send later",
+                "otherWay": "Send another way",
+                "later": "Print data follows after your order.",
+                "external": "Print data arrives another way: %channel%.",
+                "change": "Change"
             }
         },
         "approval": {

@@ -49,6 +49,14 @@ Antwort von `approval`), bis dahin bleibt das Feld leer.
 | F23 | Kundenkonto: Grundnummer `baseNumber`, Teile der aktuellen Datei, Versionsliste neueste zuerst (Kunden-Dateiname, Datum, Herkunft, Stand, Freigabe, Freigabe-PDF); `internalName` nie im Shop | p24-1 b |
 | F24 | Konfigurator: `detail.print` aus `ldMensura:configurationChange` als `target.print` (Änderung prüft neu); Seiten/Weiß leitet das Backend ab, die Farbigkeit ist nur Rückfall (`sidesOf` wie PrintSpec) | m25-1 a |
 
+## Kompakte Zeile im Warenkorb (Wunsch Benutzer 25.12.)
+Warenkorb und Bestellbestätigung zeigen je Position eine Zeile (`compact.js`): Vorschau, Name, Ergebnis in einem Wort,
+„Vorschau“ (Fenster) und „Ersetzen“ (die alte Datei bleibt, bis die neue vollständig da ist). Ohne Datei „Noch keine
+Druckdatei“ bzw. auf der Bestätigungsseite der Hinweis mit „Jetzt hochladen“ / „Später schicken“; der Kasten öffnet erst
+nach Klick. Offene Punkte stehen aufgeklappt unter der Zeile, alles andere unter „Details“. Der Mini-Warenkorb zeigt nur
+„Datei vorhanden“ / „Datei fehlt noch“. Läuft beim „In den Warenkorb“ der Upload noch, merkt sich der Konfigurator die
+Position und hängt die Datei nach dem Ende an (vorher ging sie verloren).
+
 ## Später
 - Partnerportal: Status „Warten auf Druckdaten“ mit Upload, Kundenfreigabe von Hinweisen und Korrekturabzügen (Übernahme offener Daten) – mit dem Partnerportal abstimmen
 - Kundenkonto: Druckdaten je Bestellung, neue Daten senden, Datentausch anfragen (U8, U9) – Stufe 6, **Vertrag Store-API 0.7 freigegeben** (2026-12-01, Q35–Q40), Umsetzung offen

@@ -16,9 +16,20 @@
                     lpTarget: { lineItemId: lineItem.id },
                     lpDataOption: null,
                     lpProductId: lineItem.referencedId,
+                    lpConfirm: app.request.attributes.get('_route') == 'frontend.checkout.confirm.page',
                     lpReorder: lineItem.payload.ldPartnerportalReorder.artwork ?? null
                 } %}
             </div>
+        {% endblock %}
+    {% endif %}
+    {# Aufklappbarer Mini-Warenkorb: nur Text. Nach dem Anhängen aktualisiert main.js die Zeile (data-lp-mini) #}
+    {% if displayMode == 'offcanvas' and (lineItem.payload.ldMensura.configuration is defined or lineItem.payload.ldProba.required is defined) %}
+        {% block ld_proba_line_item_mini %}
+            {% set lpHasFile = lineItem.payload.ldProba.uploadIds|default([]) is not empty
+                or (lineItem.payload.ldPartnerportalReorder.artwork ?? null) == 'reuse' %}
+            <p class="lp-mini" data-lp-mini="{{ lineItem.id }}" data-lp-mini-ok="{{ 'ldProba.lineItem.miniOk'|trans|striptags }}">
+                {{ (lpHasFile ? 'ldProba.lineItem.miniOk' : 'ldProba.lineItem.miniMissing')|trans|sw_sanitize }}
+            </p>
         {% endblock %}
     {% endif %}
     {# Kundenkonto (Vertrag 0.7): Druckdaten je Bestellposition in den Bestelldetails, nicht auf der Abschlussseite.
