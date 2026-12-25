@@ -211,7 +211,7 @@
             "openFile": "Akte öffnen",
             "noMatchTitle": "Nichts gefunden",
             "noMatchText": "Keine Position passt zu Suche und Filtern. Filter auf „Alle“ stellen oder den Suchbegriff kürzen.",
-            "previous": "Zurück",
+            "previous": "Vorherige",
             "next": "Weiter",
             "pageOf": "Seite {page} von {pages} · {total} Positionen",
             "assign": "Datei zuordnen …",

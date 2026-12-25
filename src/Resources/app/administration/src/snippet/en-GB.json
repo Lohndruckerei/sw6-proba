@@ -92,7 +92,7 @@
                 },
                 "freigabe": {
                     "title": "Handover",
-                    "info": "Print-ready items: hand over to production (Opus) or a supplier and decide on file exchanges. Example: if new files arrive after the handover, decide here whether to swap them.",
+                    "info": "Print-ready items: pass on to production (Opus) or a supplier and decide on file exchanges. Example: if new files arrive after the handover, decide here whether to swap them.",
                     "emptyTitle": "Nothing to hand over",
                     "emptyText": "Print files released for production and handovers of the last 14 days appear here."
                 },
