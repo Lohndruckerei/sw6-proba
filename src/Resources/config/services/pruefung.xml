@@ -96,6 +96,7 @@
         </service>
         <service id="Lohndruckerei\Proba\Subscriber\OrderPlacedSubscriber"/>
         <service id="Lohndruckerei\Proba\Subscriber\CustomerApprovalReleaseSubscriber"/>
+        <service id="Lohndruckerei\Proba\Subscriber\CustomerActionSubscriber"/>
         <!-- Mehrere Dateien je Position (Store-API 0.9): Teile mit qpdf zu einem PDF der Version zusammenführen -->
         <service id="Lohndruckerei\Proba\Service\Order\ArtworkPartsService">
             <argument key="$privateFilesystem" type="service" id="shopware.filesystem.private"/>

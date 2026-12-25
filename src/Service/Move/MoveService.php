@@ -44,7 +44,7 @@ class MoveService
             $this->artworkRepository->update([['id' => $artwork->getId(), 'moveState' => $state]], $c);
             $artwork->setMoveState($state);
             $this->log($artwork, 'artwork.moved_in', $state, MoveRules::label($state), $userId, $c);
-            $this->workflow->setStatus($artwork, $next, MoveRules::label($state) ?? MoveRules::REASON, $c);
+            $this->workflow->setStatus($artwork, $next, MoveRules::label($state) ?? MoveRules::REASON, $c, silent: true);
 
             return null;
         });
@@ -66,7 +66,7 @@ class MoveService
             $this->artworkRepository->update([['id' => $artwork->getId(), 'moveState' => $state]], $c);
             $artwork->setMoveState($state);
             $this->log($artwork, 'artwork.move_undone', $state, 'Verschieben rückgängig gemacht', $userId, $c);
-            $this->workflow->setStatus($artwork, (string) $state['previousStatus'], 'Verschieben rückgängig gemacht', $c);
+            $this->workflow->setStatus($artwork, (string) $state['previousStatus'], 'Verschieben rückgängig gemacht', $c, silent: true);
 
             return null;
         });

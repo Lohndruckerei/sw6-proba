@@ -16,6 +16,8 @@ use Lohndruckerei\Proba\Core\Event\Flow\ArtworkRequestDecidedEvent;
 use Lohndruckerei\Proba\Service\Handover\HandoverService;
 use Lohndruckerei\Proba\Service\LogWriter;
 use Lohndruckerei\Proba\Service\Payment\PaymentHoldRules;
+use Lohndruckerei\Proba\Service\Move\CustomerActionRules;
+use Lohndruckerei\Proba\Service\Move\MoveService;
 use Lohndruckerei\Proba\Service\Workflow\ArtworkWorkflowService;
 use Lohndruckerei\Proba\Service\Workflow\WorkflowException;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -49,6 +51,7 @@ class StationService
         private readonly HandoverService $handovers,
         private readonly LogWriter $logs,
         private readonly EventDispatcherInterface $dispatcher,
+        private readonly MoveService $moves,
     ) {
     }
 
@@ -76,6 +79,9 @@ class StationService
         }
         if (method_exists($event, 'addStartEvents')) {
             $event->addStartEvents(['plugin' => StationRules::PLUGIN, 'events' => StationRules::START_EVENTS]);
+        }
+        if (method_exists($event, 'addCustomerEvents')) {
+            $event->addCustomerEvents(['plugin' => StationRules::PLUGIN, 'events' => CustomerActionRules::CUSTOMER_EVENTS]);
         }
         if (!method_exists($event, 'addOffer')) {
             return;
@@ -169,6 +175,13 @@ class StationService
         $position = (array) $event->getPosition();
         $context = $event->getContext();
         $lineItemId = \is_string($position['lineItemId'] ?? null) ? strtolower($position['lineItemId']) : '';
+        // „Verschieben“ (Ordo 1.52): eigener Weg ohne Proba-Recht und ohne Zahlungssperre, beides prüft Ordo
+        $moveId = method_exists($event, 'getMoveId') ? $event->getMoveId() : null;
+        if (\is_string($moveId) && $moveId !== '') {
+            $this->executeMove($event, $lineItemId, $moveId);
+
+            return;
+        }
         $artwork = Uuid::isValid($lineItemId) ? $this->artworkByLine($lineItemId, $context) : null;
         if ($artwork === null) {
             $event->fail('Zu dieser Position gibt es keine Druckdaten in der Datenprüfung.');
@@ -223,6 +236,34 @@ class StationService
             'userId' => $actor['userId'] ?? null,
         ]));
         $event->handled(['do' => $plan['do']]);
+    }
+
+    /** Position in die Datenprüfung übernehmen (`relocate`, `move`) bzw. rückgängig machen (`getUndoOfMoveId()`) */
+    private function executeMove(object $event, string $lineItemId, string $moveId): void
+    {
+        $actor = (array) $event->getActor();
+        $userId = \is_string($actor['userId'] ?? null) ? $actor['userId'] : null;
+        $undoOf = method_exists($event, 'getUndoOfMoveId') ? $event->getUndoOfMoveId() : null;
+        $from = method_exists($event, 'getFromStation') ? $event->getFromStation() : null;
+        if (!Uuid::isValid($lineItemId)) {
+            $event->fail('Zu dieser Position gibt es keine Druckdaten in der Datenprüfung.');
+
+            return;
+        }
+        $error = \is_string($undoOf) && $undoOf !== ''
+            ? $this->moves->undo($lineItemId, $undoOf, $userId, $event->getContext())
+            : $this->moves->accept($lineItemId, [
+                'moveId' => $moveId,
+                'fromStationName' => \is_array($from) ? ($from['name'] ?? null) : null,
+                'userName' => $actor['userName'] ?? null,
+                'reason' => $event->getReason(),
+            ], $userId, $event->getContext());
+        if ($error !== null) {
+            $event->fail($error);
+
+            return;
+        }
+        $event->handled(['do' => \is_string($undoOf) && $undoOf !== '' ? 'undo' : 'move']);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lohndruckerei\Proba\Service\Workflow;
 
+use Lohndruckerei\Proba\Core\Event\SilentArtworkEvent;
+use Lohndruckerei\Proba\Service\Move\MoveFreeze;
 use Lohndruckerei\Proba\Core\Content\Artwork\ArtworkStatus;
 use Lohndruckerei\Proba\Core\Content\Artwork\CheckOption;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkCollection;
@@ -76,6 +78,7 @@ class ArtworkWorkflowService
         private readonly EntityRepository $userRepository,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly ?SystemConfigService $config = null,
+        private readonly ?MoveFreeze $freeze = null,
     ) {
     }
 
@@ -302,7 +305,7 @@ class ArtworkWorkflowService
      *
      * @param string|null $customerId Kunde, wenn er den Wechsel ausgelöst hat (z. B. neue Daten über den Link)
      */
-    public function setStatus(ProbaArtworkEntity $artwork, string $status, ?string $reason, Context $context, ?string $customerId = null): void
+    public function setStatus(ProbaArtworkEntity $artwork, string $status, ?string $reason, Context $context, ?string $customerId = null, bool $silent = false): void
     {
         $previous = $artwork->getStatus();
         if (!StatusChange::isChange($previous, $status)) {
@@ -316,10 +319,17 @@ class ArtworkWorkflowService
         if ($order === null) {
             return;
         }
-        $this->dispatch(new ArtworkStatusChangedEvent($order, StatusChange::values(
+        $event = new ArtworkStatusChangedEvent($order, StatusChange::values(
             $artwork->getId(), $artwork->getOrderLineItemId(), $artwork->getOrderId(), $status, $previous, $reason,
             self::userId($context), $customerId, $artwork->getOrderLineItem()?->getLabel(),
-        ), $context));
+        ), $context);
+        // intern verschoben (Ordo 5.34.14): gleicher Name, aber ohne Flow Builder, damit keine Kundenmail entsteht
+        if ($silent || ($this->freeze?->isFrozen($artwork->getOrderLineItemId()) ?? false)) {
+            $this->dispatcher->dispatch(new SilentArtworkEvent($event), $event->getName());
+
+            return;
+        }
+        $this->dispatch($event);
     }
 
     /**
