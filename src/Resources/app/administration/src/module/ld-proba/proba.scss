@@ -50,6 +50,7 @@
     }
 
     &__table-wrap {
+        container-type: inline-size;
         overflow-x: auto;
         border: 1px solid var(--color-border-primary-default);
         border-radius: 8px;
@@ -66,7 +67,7 @@
         }
 
         th {
-            padding: 12px 16px;
+            padding: 12px 10px;
             border-bottom: 1px solid var(--color-border-primary-default);
             color: var(--color-text-secondary-default);
             font-size: 13px;
@@ -76,7 +77,7 @@
         }
 
         td {
-            padding: 12px 16px;
+            padding: 12px 10px;
             border-bottom: 1px solid var(--color-border-primary-default);
             vertical-align: top;
         }
@@ -168,6 +169,48 @@
             display: flex;
             justify-content: flex-end;
             margin-bottom: 8px;
+        }
+    }
+
+    // Schmale Fläche (z. B. Fenster 1024 px): die Spalten brechen um, statt rechts aus dem Bild zu laufen
+    @container (max-width: 1100px) {
+        &__table,
+        &__table tbody {
+            display: block;
+        }
+
+        &__table thead {
+            display: none;
+        }
+
+        &__table tbody tr {
+            display: flex;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--color-border-primary-default);
+        }
+
+        &__table tbody tr:last-child,
+        &__table tbody tr:has(+ .lp-queue__moved) {
+            border-bottom: 0;
+        }
+
+        &__table tbody td {
+            flex: 1 1 160px;
+            border-bottom: 0;
+        }
+
+        &__table tbody td.lp-queue__pick,
+        &__table tbody td:empty {
+            flex: 0 0 auto;
+        }
+
+        &__table tbody td.lp-queue__actions {
+            margin-left: auto;
+        }
+
+        &__history td,
+        &__moved td:not(:empty) {
+            flex-basis: 100%;
         }
     }
 

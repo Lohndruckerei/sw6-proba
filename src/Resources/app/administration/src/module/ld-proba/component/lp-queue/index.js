@@ -419,7 +419,8 @@ export default {
 
         /** Aktionen einer Zeile: im Eingang „Datei zuordnen“ als Hauptschritt (öffnet die Akte mit dem Upload) */
         rowActions(item) {
-            if (this.area !== 'eingang' || !this.canUpload) {
+            // Nur ohne Datei: eine Position, die bloß auf die Zahlung wartet, hat schon eine (Gesamttest G14)
+            if (this.area !== 'eingang' || !this.canUpload || !['missing', 'external_pending'].includes(item.status)) {
                 return [];
             }
 
