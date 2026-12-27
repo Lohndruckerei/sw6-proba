@@ -214,7 +214,7 @@
             "previous": "Previous",
             "next": "Next",
             "pageOf": "Page {page} of {pages} · {total} items",
-            "assign": "Assign file …",
+            "assign": "Assign …",
             "assignHelp": "Opens the file with the upload, e.g. for a file that came by e-mail.",
             "paymentHold": {
                 "yes": "Awaiting payment",
