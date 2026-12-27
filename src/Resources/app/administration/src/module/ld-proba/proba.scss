@@ -162,8 +162,12 @@
     }
 
     &__actions {
-        text-align: right;
-        white-space: nowrap;
+        // Rechtsbündig nur die Knöpfe selbst: eine Ausrichtung an der Zelle erbt sonst der Verschiebe-Dialog darin
+        > .mt-button {
+            display: flex;
+            width: max-content;
+            margin-left: auto;
+        }
 
         // Werkzeugkasten (7.53) oben, „Akte öffnen“ darunter: nebeneinander wird die Tabelle zu breit
         .ldd-station-actions {
