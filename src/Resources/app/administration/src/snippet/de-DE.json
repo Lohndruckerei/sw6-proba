@@ -214,7 +214,7 @@
             "previous": "Vorherige",
             "next": "Weiter",
             "pageOf": "Seite {page} von {pages} · {total} Positionen",
-            "assign": "Datei zuordnen …",
+            "assign": "Zuordnen …",
             "assignHelp": "Öffnet die Akte mit dem Upload, z. B. für eine Datei, die per Mail kam.",
             "paymentHold": {
                 "yes": "Wartet auf Zahlung",

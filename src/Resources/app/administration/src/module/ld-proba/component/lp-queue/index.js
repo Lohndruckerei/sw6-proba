@@ -426,8 +426,8 @@ export default {
 
             return [{
                 key: 'proba:assign',
+                // kurz und ohne Symbol: der kompakte Platz ist 104 px breit, sonst überdeckt der Knopf den Nachbarn
                 label: this.$tc('ld-proba.queue.assign'),
-                icon: 'regular-upload',
                 main: true,
                 tooltip: this.$tc('ld-proba.queue.assignHelp'),
                 reason: false,
