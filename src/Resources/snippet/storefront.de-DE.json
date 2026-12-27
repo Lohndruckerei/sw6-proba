@@ -298,7 +298,8 @@
                 "later": "Druckdaten folgen nach der Bestellung.",
                 "external": "Druckdaten kommen auf anderem Weg: %channel%.",
                 "change": "Ändern"
-            }
+            },
+            "loadingRow": "Druckdatei wird geladen …"
         },
         "approval": {
             "title": "Druckfreigabe",

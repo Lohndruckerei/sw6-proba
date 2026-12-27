@@ -284,6 +284,7 @@ $lp-focus: 0 0 0 .2rem rgba($lp-brand, .35);
     display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; grid-template-areas: 'thumb body actions' 'below below below';
     gap: .25rem .75rem; align-items: center; padding: .5rem .75rem; border: 1px solid $sw-border-color; border-radius: var(--bs-border-radius);
 }
+.lp-row--loading .lp-upload__loading { grid-column: 2 / -1; }
 .lp-row__thumb { grid-area: thumb; width: 3.5rem; height: 3.5rem; display: grid; place-items: center; overflow: hidden; }
 .lp-row__thumb .lp-preview { margin: 0; width: 100%; height: 100%; }
 .lp-row__thumb .lp-preview__svg { width: 100%; height: 100%; }

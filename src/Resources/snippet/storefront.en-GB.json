@@ -298,7 +298,8 @@
                 "later": "Print data follows after your order.",
                 "external": "Print data arrives another way: %channel%.",
                 "change": "Change"
-            }
+            },
+            "loadingRow": "Loading print file …"
         },
         "approval": {
             "title": "Print approval",
