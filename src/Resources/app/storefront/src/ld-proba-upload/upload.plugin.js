@@ -118,7 +118,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         this.resumeStore = createResumeStore(safeStorage('localStorage'));
         this.resumeKey = targetKey(this.options.target);
         this.t = translator(this.options.texts);
-        this.el.innerHTML = renderLoading(this.t);
+        this.el.innerHTML = renderLoading(this.t, { compact: this.compact });
         this.ready = this.start().catch((e) => {
             this.el.innerHTML = `<div class="alert alert-warning" role="alert">${esc(this.t('loadError'))}</div>`;
             console.error('[LdProbaUpload]', e);

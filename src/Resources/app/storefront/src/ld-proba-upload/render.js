@@ -39,7 +39,9 @@ const DONE_CHECK = { ok: ['✓', 'ok'], skipped: ['✓', 'ok'], warning: ['!', '
 export const UPLOAD_ICON = '<svg class="lp-upload__drop-svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>';
 
 /** Platzhalter beim Laden: schon die gestrichelte Fläche in voller Höhe, damit die Seite nicht springt. */
-export function renderLoading(t) {
+export function renderLoading(t, { compact = false } = {}) {
+    // Warenkorb/Kasse: flache Zeile in der Höhe der fertigen Zeile (Gesamttest G24)
+    if (compact) return `<div class="lp-row lp-row--loading" aria-busy="true"><div class="lp-row__thumb"></div><p class="lp-upload__loading">${esc(t('loadingRow'))}</p></div>`;
     return `<div class="lp-upload__drop lp-upload__drop--loading" aria-busy="true"><p class="lp-upload__loading">${esc(t('loading'))}</p></div>`;
 }
 
