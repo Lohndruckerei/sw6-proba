@@ -94,8 +94,8 @@ info:
     Beschnitt (0,1 mm; fehlt bei uneinheitlichem Format der Seiten). Der Upload-Block bietet zwei Knöpfe: „Endformat aus Datei
     übernehmen“ → DOM-Ereignis `ldProba:adoptFormat` detail {productId, uploadId, widthMm, heightMm} an Mensura (Konfigurator
     zeigt den neuen Preis vor der Übernahme, setzt Breite × Höhe, feuert `ldMensura:configurationChange`; Proba prüft danach neu;
-    Antwort von Mensura `ldMensura:formatAdoptResult` detail {productId, uploadId, adopted, reason?, widthMm?, heightMm?}, reason = declined | fixedFormat | outOfRange | invalid; Mensura rundet auf ganze mm, `suggestion` bleibt auf 0,1 mm; ohne Format-Änderung im Warenkorb nur „beibehalten“; die Mensura-Seite steht in sw6-mensura docs/INTEGRATION.md §8); „Angegebenes Format beibehalten“ → Datei gilt als
-    „Format falsch“, Hinweis „andere Datei hochladen“ (nur Anzeige, kein neuer Serverzustand). Nur ergänzend, keine neuen Fehlercodes.
+    Antwort von Mensura `ldMensura:formatAdoptResult` detail {productId, uploadId, adopted, reason?, widthMm?, heightMm?}, reason = declined | fixedFormat | outOfRange | invalid; Mensura rundet auf ganze mm, `suggestion` bleibt auf 0,1 mm; ohne Format-Änderung im Warenkorb nur „beibehalten“; die Mensura-Seite steht in sw6-mensura docs/INTEGRATION.md §8); „Angegebenes Format beibehalten“ → Format-Punkte und
+    Datei zeigen „Hinweis“ statt Fehler (Benutzer 30.12.; gespeichertes Prüfergebnis unverändert, kein neuer Serverzustand). Nur ergänzend, keine neuen Fehlercodes.
     0.9.7 (Entwurf, 2026-12-20, Prüftest, Benutzer F-3 „Kunde entscheidet“): Bei Formatabweichung mit gleichem Seitenverhältnis (`format.size` warning)
     bietet die Oberfläche einen dritten Knopf „Auf Endformat hochskalieren (Auflösung prüfen)“ (nur Anzeige, kein neuer Serverzustand; die Auflösung
     nach dem Vergrößern steht im Prüfpunkt `image.resolution`, der bei einer kleineren Datei auf das bestellte Format hochgerechnet wird). Bei PDF
