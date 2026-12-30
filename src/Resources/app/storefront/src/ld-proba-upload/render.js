@@ -7,7 +7,7 @@ import { renderCheck } from './render-check.js';
 import { renderPreview } from './preview.js';
 import { renderPages } from './render-pages.js';
 import { renderContour } from './render-contour.js';
-import { overallStatus } from './quick-check.js';
+import { overallStatus, shownUpload } from './quick-check.js';
 import { acceptAttribute, DATA_OPTION_TAKEOVER, formatBytes } from './validate.js';
 import { maxFilesOf } from './parts.js';
 
@@ -97,7 +97,7 @@ function statusLine(entry, ctx) {
     switch (entry.status) {
     case 'queued': return { text: t('status.queued') };
     case 'uploading': return { text: t('status.uploading') };
-    case 'done': return { text: t('status.done'), cls: ['ok', 'skipped', null].includes(overallStatus(entry.upload)) ? 'text-success' : '' };
+    case 'done': return { text: t('status.done'), cls: ['ok', 'skipped', null].includes(overallStatus(shownUpload(entry))) ? 'text-success' : '' };
     case 'interrupted': return { text: t('status.interrupted', { percent: percent(entry) }) };
     case 'failed': return {
         sr: t('status.failed'),
@@ -171,7 +171,7 @@ export function partText(part, partCount, t) {
 }
 
 function renderRow(entry, { locale, part, partCount, t }, line, progress, external, actions) {
-    const check = entry.status === 'done' ? DONE_CHECK[overallStatus(entry.upload)] || DONE_CHECK.ok : null;
+    const check = entry.status === 'done' ? DONE_CHECK[overallStatus(shownUpload(entry))] || DONE_CHECK.ok : null;
     const label = t ? partText(part, partCount, t) : '';
     return `
 <li class="lp-upload__item is-${esc(entry.status)}${check ? ` is-check-${check[1]}` : ''}" data-lp-item="${esc(entry.id)}">

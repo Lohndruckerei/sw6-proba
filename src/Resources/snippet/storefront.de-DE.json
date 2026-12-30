@@ -104,8 +104,7 @@
                     "scale": "Auf Endformat hochskalieren (%w% × %h% mm) – Auflösung prüfen",
                     "scaledText": "Wir vergrößern Ihre Datei auf %w% × %h% mm. Die Auflösung nach dem Vergrößern sehen Sie bei „Auflösung“ in der Prüfung; ist sie zu gering, laden Sie besser eine größere Datei hoch.",
                     "scaledLive": "Die Datei wird auf das Endformat vergrößert.",
-                    "wrongTitle": "Format falsch.",
-                    "wrongText": "Bitte laden Sie eine andere Datei im angegebenen Format hoch (Endformat plus Beschnitt) oder entfernen Sie diese Datei.",
+                    "keptText": "Sie behalten das angegebene Format %w% × %h% mm bei. Ihre Datei hat ein anderes Format. Sie können stattdessen eine passende Datei hochladen.",
                     "not": {
                         "fixedFormat": "Bei diesem Produkt ist das Format nicht frei wählbar. Bitte laden Sie eine Datei im gewählten Format hoch.",
                         "outOfRange": "Das Format der Datei liegt außerhalb der möglichen Maße dieses Produkts. Bitte laden Sie eine andere Datei hoch.",

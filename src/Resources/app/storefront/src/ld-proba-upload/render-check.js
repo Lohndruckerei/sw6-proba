@@ -4,7 +4,7 @@
  * Punkte in Ordnung stehen eingeklappt darunter, damit der Kunde zuerst sieht, was zu tun ist.
  */
 import { esc } from './render.js';
-import { groupResults, openApprovals, overallStatus } from './quick-check.js';
+import { groupResults, openApprovals, overallStatus, shownUpload } from './quick-check.js';
 import { holeMotifs } from './analysis.js';
 
 const ICON = { ok: '✓', warning: '!', error: '✕', not_checked: '○', skipped: '–' };
@@ -12,7 +12,7 @@ const CLS = { ok: 'is-ok', warning: 'is-warning', error: 'is-error', not_checked
 
 /** Zusammenfassung über der Liste (Text je Gesamtstatus, offene Bestätigungen dazu). */
 export function checkSummary(entry, { t }) {
-    const status = overallStatus(entry.upload);
+    const status = overallStatus(shownUpload(entry));
     if (!status) return '';
     const open = openApprovals(entry).length;
     const text = t(`check.summary.${status}`);
@@ -50,7 +50,7 @@ export function renderHoleMotifs(upload, { t }) {
 
 /**
  * Entscheidung bei abweichendem Format (Testtag 20.12., Store-API 0.9.4): Endformat aus der Datei übernehmen (nur im
- * Konfigurator; Mensura zeigt den neuen Preis) oder das angegebene Format beibehalten (= „Format falsch“, andere Datei).
+ * Konfigurator; Mensura zeigt den neuen Preis) oder das angegebene Format beibehalten (dann nur noch ein Hinweis).
  */
 export function renderFormatChoice(entry, suggestion, { t, adoptFormat }, { scalable = false, expected = null } = {}) {
     const w = Number(suggestion.widthMm);
@@ -62,9 +62,7 @@ export function renderFormatChoice(entry, suggestion, { t, adoptFormat }, { scal
     if (entry.formatScaled && scalable && target) {
         return `<p class="lp-check__fix lp-check__format-scaled">${esc(t('check.format.scaledText', target))}</p>`;
     }
-    if (entry.formatKept) {
-        return `<p class="lp-check__fix lp-check__format-wrong"><strong>${esc(t('check.format.wrongTitle'))}</strong> ${esc(t('check.format.wrongText'))}</p>`;
-    }
+    if (entry.formatKept) return '';
     const adopt = adoptFormat
         ? `<button type="button" class="btn btn-sm btn-primary" data-lp-adopt-format="${esc(entry.id)}" data-lp-w="${esc(w)}" data-lp-h="${esc(h)}">${esc(t('check.format.adopt', size))}</button> `
         : '';
@@ -76,6 +74,13 @@ export function renderFormatChoice(entry, suggestion, { t, adoptFormat }, { scal
                 <p class="lp-check__format-title">${esc(t('check.format.title'))}</p>
                 ${scale}${adopt}<button type="button" class="btn btn-sm btn-outline-secondary" data-lp-keep-format="${esc(entry.id)}">${esc(t('check.format.keep'))}</button>
             </div>`;
+}
+
+/** Beibehaltenes Format: statt der Fehlermeldung der freundliche Satz (ohne Sollwerte bleibt die Meldung der Prüfung). */
+function messageOf(r, t) {
+    const { widthMm: w, heightMm: h } = r.expected || {};
+    if (!r.kept || r.key !== 'format.size' || !(w > 0) || !(h > 0)) return r.message;
+    return t('check.format.keptText', { w: String(w).replace('.', ','), h: String(h).replace('.', ',') });
 }
 
 function renderResult(entry, r, idx, { t, adoptFormat }) {
@@ -93,7 +98,7 @@ function renderResult(entry, r, idx, { t, adoptFormat }) {
         <li class="lp-check__item ${CLS[r.status] || ''}" data-lp-check-key="${esc(r.key)}">
             <span class="lp-check__icon" aria-hidden="true">${ICON[r.status] || ''}</span>
             <div class="lp-check__body">
-                <p class="lp-check__message"><span class="lp-sr">${esc(t(`check.status.${r.status}`))}: </span>${esc(r.message)}${pages}</p>
+                <p class="lp-check__message"><span class="lp-sr">${esc(t(`check.status.${r.status}`))}: </span>${esc(messageOf(r, t))}${pages}</p>
                 ${fix}${format}${r.key === holeAnchor(entry.upload) ? renderHoleMotifs(entry.upload, { t }) : ''}${approval}
             </div>
         </li>`;
@@ -102,10 +107,11 @@ function renderResult(entry, r, idx, { t, adoptFormat }) {
 /** Block unter einer fertig hochgeladenen Datei. */
 export function renderCheck(entry, ctx) {
     const { t } = ctx;
-    const status = overallStatus(entry.upload);
+    const upload = shownUpload(entry);
+    const status = overallStatus(upload);
     if (!status) return '';
-    const { attention, ok } = groupResults(entry.upload);
-    const results = entry.upload.quickCheck.results || [];
+    const { attention, ok } = groupResults(upload);
+    const results = upload.quickCheck.results || [];
     const row = (r) => renderResult(entry, r, results.indexOf(r), ctx);
     const okBlock = ok.length ? (attention.length
         ? `<details class="lp-check__ok"><summary>${esc(t('check.okCount', { count: ok.length }))}</summary><ul class="lp-check__list">${ok.map(row).join('')}</ul></details>`
