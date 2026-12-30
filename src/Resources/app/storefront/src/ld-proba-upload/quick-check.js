@@ -30,6 +30,23 @@ export function overallStatus(upload) {
 }
 
 /**
+ * Konfigurator ohne bekannte Konfiguration (N27): Die Prüfung lief ohne Sollformat, also nie „Alles in Ordnung“,
+ * sondern der Punkt „Format noch nicht geprüft“. Die nächste Nachprüfung ersetzt ihn.
+ */
+export function withUnknownFormat(upload, message) {
+    const q = upload?.quickCheck;
+    const results = q?.results || [];
+    if (!results.length || q.skipped || q.status === 'skipped' || results.some((r) => r.key.startsWith('format.'))) return upload;
+    const next = [...results, { key: 'format.size', status: 'not_checked', message, customerApproval: false, unknown: true }];
+    const status = next.map((r) => r.status).sort((a, b) => ORDER[a] - ORDER[b])[0];
+    return { ...upload, quickCheck: { ...q, status, results: next } };
+}
+
+export function formatUnknown(upload) {
+    return (upload?.quickCheck?.results || []).some((r) => r.unknown);
+}
+
+/**
  * Sicht des Kunden auf eine Datei: Nach „Angegebenes Format beibehalten“ sind die Format-Punkte ein Hinweis, kein Fehler
  * (wie KeptFormat auf dem Server). Das gespeicherte Prüfergebnis bleibt unverändert.
  */

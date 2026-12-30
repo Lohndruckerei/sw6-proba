@@ -43,6 +43,8 @@ import { analysisDetail, analysisReply, MENSURA_ANALYSIS_REQUEST, PROBA_ANALYSIS
 import { DEFAULT_SAFETY_MM, MENSURA_PREVIEW_REQUEST, previewDetail, previewReply, PROBA_PREVIEW } from './preview.js';
 import { renderPdfPage } from './pdf-render.js';
 import { addedLineItemId, applyQuickCheck, cartRecheckTarget, configuratorTarget, MENSURA_CART_ADDED, MENSURA_CHANGE, MENSURA_FORMAT_RESULT, PROBA_ADOPT_FORMAT, PROBA_CONFIGURATOR_ARTWORK, sameConfiguration } from './configurator.js';
+import { rememberedConfiguration } from './configuration-memory.js';
+import { acknowledgements, openApprovals, toggleAck, withUnknownFormat } from './quick-check.js';
 import { deliveryFromItem, deliveryMissing, deliveryPayload, emptyDelivery, showUploadArea } from './delivery.js';
 import { deliveryMissingText, renderDeliveryDetail, renderDeliveryFieldset, renderReuse, renderReuseFallback } from './render-delivery.js';
 import { reuseFallbackReminder, reuseOf } from './reuse.js';
@@ -51,7 +53,6 @@ import { answersPayload, nextQueued, pagesState, percent, removeEntry, restoredE
 import { distributionPayload, distributionStatus, parseQuantity } from './distribution.js';
 import { renderPartsDistribution, sumText } from './render-pages.js';
 import { NONE as CONTOUR_NONE, savedContour } from './contour.js';
-import { acknowledgements, openApprovals, toggleAck } from './quick-check.js';
 import { checkSummary } from './render-check.js';
 import { createResumeStore, sameFile, targetKey } from './resume-store.js';
 import { bytesDone, errorCode, uploadFile } from './uploader.js';
@@ -215,6 +216,13 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         return this.inConfigurator ? configuratorTarget(this.options.productId, this.configuration, this.holes, this.print) : this.options.target;
     }
 
+    /** Konfigurator ohne bekannte Konfiguration: das Format gilt als noch nicht geprüft (N27). */
+    markUnknownFormat() {
+        if (!this.inConfigurator || this.configuration) return;
+        const message = this.t('check.format.unknown');
+        this.entries = this.entries.map((e) => (e.status === 'done' && e.upload ? { ...e, upload: withUnknownFormat(e.upload, message) } : e));
+    }
+
     /** Konfigurator: auf Mensura hören (Konfiguration geändert, in den Warenkorb gelegt). */
     bindConfigurator() {
         let timer = null;
@@ -225,7 +233,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             if (d.adopted || !d.reason || d.reason === 'declined') return;
             this.notice(this.t(`check.format.not.${['fixedFormat', 'outOfRange'].includes(d.reason) ? d.reason : 'invalid'}`));
         });
-        document.addEventListener(MENSURA_CHANGE, (e) => {
+        const onChange = (e) => {
             const d = e.detail || {};
             if (d.productId && d.productId !== this.options.productId) return;
             if (d.editLineItemId && d.editLineItemId !== this.editLineItemId) this.enterEdit(d.editLineItemId);
@@ -235,7 +243,11 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.print = d.print || null;
             window.clearTimeout(timer);
             timer = window.setTimeout(() => this.recheck(), this.options.recheckDelayMs);
-        });
+        };
+        document.addEventListener(MENSURA_CHANGE, onChange);
+        // N27: Mensuras erste Meldung kann vor diesem nachgeladenen Baustein gekommen sein
+        const last = rememberedConfiguration(document, this.options.productId);
+        if (last) onChange({ detail: last });
         document.addEventListener(MENSURA_CART_ADDED, (e) => {
             const done = this.attachToCart(e.detail || {});
             // Im Änderungsmodus wartet Mensura (höchstens 3 s), bis eine neu gewählte Datei an der Position hängt
@@ -364,6 +376,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             }
             this.setPartsPages(multi ? res.pages : null);
             this.entries = applySizeCheck(this.entries, this.t, this.serverSizes);
+            this.markUnknownFormat();
             this.renderList();
             if (!silent) {
                 const summary = this.doneEntries().map((e) => checkSummary(e, this.ctx())).filter(Boolean).join(' ');
@@ -1195,8 +1208,9 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         let lastPercent = -1;
         const file = entry.file;
         try {
+            const target = this.currentTarget();
             const { upload } = await uploadFile(this.client, file, {
-                target: this.currentTarget(),
+                target,
                 signal: controller.signal,
                 resume: entry.resume,
                 onStart: ({ uploadId, chunkSize, chunks, resumed }) => {
@@ -1220,7 +1234,10 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
             this.resumeStore.clear(this.resumeKey);
             this.setEntry(entry.id, { status: 'done', upload, loaded: entry.size, resume: null, contour: null, ...pagesState(upload) });
             this.entries = applySizeCheck(this.entries, this.t, this.serverSizes);
+            this.markUnknownFormat();
             this.renderList();
+            // N27: Konfiguration kam oder änderte sich während des Uploads → einmal gegen die aktuellen Werte nachprüfen
+            if (this.inConfigurator && JSON.stringify(target) !== JSON.stringify(this.currentTarget())) this.recheck();
             const doneEntry = this.entries.find((e) => e.id === entry.id);
             this.announce(`${this.t('live.done', { name: entry.name })} ${this.t('check.title')}: ${checkSummary(doneEntry, this.ctx())}`);
             this.$emitter?.publish('ldProbaUpload/uploaded', { entry: this.entries.find((e) => e.id === entry.id), upload });

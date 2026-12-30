@@ -4,7 +4,7 @@
  * Punkte in Ordnung stehen eingeklappt darunter, damit der Kunde zuerst sieht, was zu tun ist.
  */
 import { esc } from './render.js';
-import { groupResults, openApprovals, overallStatus, shownUpload } from './quick-check.js';
+import { formatUnknown, groupResults, openApprovals, overallStatus, shownUpload } from './quick-check.js';
 import { holeMotifs } from './analysis.js';
 
 const ICON = { ok: '✓', warning: '!', error: '✕', not_checked: '○', skipped: '–' };
@@ -15,7 +15,7 @@ export function checkSummary(entry, { t }) {
     const status = overallStatus(shownUpload(entry));
     if (!status) return '';
     const open = openApprovals(entry).length;
-    const text = t(`check.summary.${status}`);
+    const text = status === 'not_checked' && formatUnknown(entry.upload) ? t('check.format.unknown') : t(`check.summary.${status}`);
     return open ? `${text} ${t('check.approvalsOpen', { count: open })}` : text;
 }
 

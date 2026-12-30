@@ -9,7 +9,7 @@ import { renderCheck } from './render-check.js';
 import { renderContour } from './render-contour.js';
 import { renderPages } from './render-pages.js';
 import { renderPreview } from './preview.js';
-import { openApprovals, overallStatus, shownUpload } from './quick-check.js';
+import { formatUnknown, openApprovals, overallStatus, shownUpload } from './quick-check.js';
 import { needsContourChoice, contourMissing } from './contour.js';
 import { distributionStatus, needsDistribution, pagesQuestion, splitDecidable } from './distribution.js';
 
@@ -40,7 +40,7 @@ export function verdict(entry, { t, multiPart = false }) {
         const n = (shownUpload(entry)?.quickCheck?.results || []).filter((r) => r.status === 'warning').length || 1;
         return { text: t(n === 1 ? 'row.verdict.hint' : 'row.verdict.hints', { count: n }), cls: 'warning' };
     }
-    if (status === 'not_checked') return { text: t('row.verdict.later'), cls: 'later' };
+    if (status === 'not_checked') return { text: t(formatUnknown(entry.upload) ? 'row.verdict.formatOpen' : 'row.verdict.later'), cls: 'later' };
     return { text: t('row.verdict.ok'), cls: 'ok' };
 }
 

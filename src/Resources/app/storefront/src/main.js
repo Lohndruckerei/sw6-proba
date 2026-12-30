@@ -1,4 +1,9 @@
 // Styles: scss/base.scss (kompiliert der Theme-Compiler automatisch)
+import { rememberConfigurations } from './ld-proba-upload/configuration-memory.js';
+
+// Vor allen nachgeladenen Bausteinen: die Konfiguration aus Mensura merken (N27)
+rememberConfigurations(document);
+
 // Druckdaten-Upload (docs/FRONTEND.md): ein Baustein für Warenkorb, später Konfigurator, Kundenkonto und Link-Seite
 window.PluginManager.register(
     'LdProbaUpload',

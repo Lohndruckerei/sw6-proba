@@ -107,7 +107,10 @@ test('0.8.3 Plugin: holes gemerkt und mitgeschickt (auch beim ersten Upload), Wa
     assert.match(src, /this\.holes = d\.holes \|\| null;/);
     assert.match(src, /configuratorTarget\(this\.options\.productId, this\.configuration, this\.holes, this\.print\)/);
     // Erster Upload und Neuprüfung nutzen dasselbe Ziel
-    assert.match(src, /uploadFile\(this\.client, file, \{\s*target: this\.currentTarget\(\)/);
+    assert.match(src, /const target = this\.currentTarget\(\);\s*const \{ upload \} = await uploadFile\(this\.client, file, \{\s*target,/);
+    // N27: gemerkte Meldung nachholen und nach einem Upload mit veralteten Werten nachprüfen
+    assert.match(src, /if \(last\) onChange\(\{ detail: last \}\);/);
+    assert.match(src, /JSON\.stringify\(target\) !== JSON\.stringify\(this\.currentTarget\(\)\)\) this\.recheck\(\);/);
     // Warenkorb: nach restore() genau einmal, ohne Ansage, mit options.target
     // ab 0.9: eine Datei → recheckCart, mehrere → refreshParts (prüft ebenfalls mit der Position nach)
     assert.match(src, /this\.changed\(\);\s*if \(uploaded\.length > 1\) this\.refreshParts\(\);\s*else this\.recheckCart\(\);\s*return;/);

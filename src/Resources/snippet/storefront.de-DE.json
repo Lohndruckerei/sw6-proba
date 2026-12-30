@@ -104,6 +104,7 @@
                     "scale": "Auf Endformat hochskalieren (%w% × %h% mm) – Auflösung prüfen",
                     "scaledText": "Wir vergrößern Ihre Datei auf %w% × %h% mm. Die Auflösung nach dem Vergrößern sehen Sie bei „Auflösung“ in der Prüfung; ist sie zu gering, laden Sie besser eine größere Datei hoch.",
                     "scaledLive": "Die Datei wird auf das Endformat vergrößert.",
+                    "unknown": "Das Format Ihrer Datei ist noch nicht geprüft.",
                     "keptText": "Sie behalten das angegebene Format %w% × %h% mm bei. Ihre Datei hat ein anderes Format. Sie können stattdessen eine passende Datei hochladen.",
                     "not": {
                         "fixedFormat": "Bei diesem Produkt ist das Format nicht frei wählbar. Bitte laden Sie eine Datei im gewählten Format hoch.",
@@ -274,6 +275,7 @@
                 "keeps": "Bis die neue Datei da ist, gilt weiter %name%.",
                 "kept": "%name% bleibt an der Position.",
                 "verdict": {
+                    "formatOpen": "Format noch nicht geprüft",
                     "ok": "geprüft",
                     "hint": "1 Hinweis",
                     "hints": "%count% Hinweise",
