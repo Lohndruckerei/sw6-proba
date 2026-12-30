@@ -366,6 +366,8 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
                 if (!current) continue;
                 const next = applyQuickCheck(current.upload, current.acks, res);
                 if (!next) continue;
+                // Anderes Sollformat: „beibehalten“ galt dem alten, der Kunde entscheidet neu
+                if (current.formatKept && (current.acks || []).includes('format.size') && !next.acks.includes('format.size')) this.setEntry(entry.id, { formatKept: false });
                 if (multi) {
                     // Mehrere Dateien: die Seiten der Antwort gelten für alle Teile zusammen (Aufteilung der Position);
                     // Frage und Antwort bleiben je Datei wie im Backend
@@ -1113,7 +1115,7 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     scaleFormat(id) {
         if (!this.entries.some((e) => e.id === id)) return;
         this.setEntry(id, { formatScaled: true, formatKept: false });
-        this.updateSummary(id);
+        this.showFormatChoice(id);
         this.announce(this.t('check.format.scaledLive'));
         this.changed();
         if ((this.entries.find((e) => e.id === id)?.acks || []).includes('format.size')) this.acknowledge(id, 'format.size', false, null);
@@ -1123,12 +1125,25 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
     keepFormat(id) {
         if (!this.entries.some((e) => e.id === id)) return;
         this.setEntry(id, { formatKept: true, formatScaled: false });
-        this.updateSummary(id);
+        this.showFormatChoice(id);
         const { w, h } = this.expectedFormat(id);
         this.announce(this.t('check.format.keptText', { w, h }));
         this.changed();
         // G-24: bewusste Entscheidung an der Position festhalten, damit die Druckvorstufe sie in der Akte sieht
         this.acknowledge(id, 'format.size', true, null);
+    }
+
+    /**
+     * Nach der Format-Entscheidung neu zeichnen (Status, Hinweis, Knöpfe weg) und den Fokus auf den Format-Punkt setzen,
+     * denn der gedrückte Knopf verschwindet (N28).
+     */
+    showFormatChoice(id) {
+        this.renderList();
+        const item = this.dom.list.querySelector(`[data-lp-item="${CSS.escape(id)}"] [data-lp-check-key="format.size"]`);
+        if (!item) return;
+        for (let box = item.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
+        item.setAttribute('tabindex', '-1');
+        item.focus();
     }
 
     expectedFormat(id) {
