@@ -104,6 +104,7 @@
                     "scale": "Scale up to final size (%w% × %h% mm) – check resolution",
                     "scaledText": "We enlarge your file to %w% × %h% mm. You can see the resolution after enlarging under “Resolution” in the check; if it is too low, please upload a larger file.",
                     "scaledLive": "The file will be enlarged to the final size.",
+                    "unknown": "The format of your file has not been checked yet.",
                     "keptText": "You are keeping the selected format %w% × %h% mm. Your file has a different format. You can upload a matching file instead.",
                     "not": {
                         "fixedFormat": "The format cannot be freely chosen for this product. Please upload a file in the selected format.",
@@ -274,6 +275,7 @@
                 "keeps": "%name% stays in place until the new file has arrived.",
                 "kept": "%name% stays on this item.",
                 "verdict": {
+                    "formatOpen": "format not checked yet",
                     "ok": "checked",
                     "hint": "1 note",
                     "hints": "%count% notes",

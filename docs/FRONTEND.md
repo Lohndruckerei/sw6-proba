@@ -73,3 +73,10 @@ getSalesChannelContext) → neue Schnellprüfung; eine Bestätigung gilt nur bei
 - Jeder Schritt im Shop getestet (Desktop und Handy-Breite), Beispielfälle aus `contract/fixtures/` einzeln durchspielen.
 - `tests/Frontend/`: Unit-Tests mit `node --test tests/Frontend/` im Container (Aufteilung, Größengrenze,
   Teilstück-Logik, Link- und Freigabeseite, Snippets).
+
+## Konfiguration aus dem Kalkulator (N27)
+
+`main.js` merkt sich die letzte Meldung `ldMensura:configurationChange` je Produkt, der nachgeladene Upload-Baustein holt
+sie beim Start nach. Ändert sich die Konfiguration während eines Uploads, wird danach einmal nachgeprüft. Ohne bekannte
+Konfiguration zeigt die Datei „Format noch nicht geprüft“ statt „Alles in Ordnung“. Im Warenkorb prüft der Baustein jede
+Datei gegen die Position nach.
