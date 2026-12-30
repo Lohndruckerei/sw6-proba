@@ -104,8 +104,7 @@
                     "scale": "Scale up to final size (%w% × %h% mm) – check resolution",
                     "scaledText": "We enlarge your file to %w% × %h% mm. You can see the resolution after enlarging under “Resolution” in the check; if it is too low, please upload a larger file.",
                     "scaledLive": "The file will be enlarged to the final size.",
-                    "wrongTitle": "Wrong format.",
-                    "wrongText": "Please upload another file in the selected format (final size plus bleed) or remove this file.",
+                    "keptText": "You are keeping the selected format %w% × %h% mm. Your file has a different format. You can upload a matching file instead.",
                     "not": {
                         "fixedFormat": "The format cannot be freely chosen for this product. Please upload a file in the selected format.",
                         "outOfRange": "The file format is outside the possible sizes of this product. Please upload another file.",

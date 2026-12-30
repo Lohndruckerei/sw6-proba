@@ -1106,15 +1106,22 @@ export default class LdProbaUploadPlugin extends window.PluginBaseClass {
         if ((this.entries.find((e) => e.id === id)?.acks || []).includes('format.size')) this.acknowledge(id, 'format.size', false, null);
     }
 
-    /** „Angegebenes Format beibehalten“: die Datei gilt als „Format falsch“, der Kunde lädt eine andere hoch. */
+    /** „Angegebenes Format beibehalten“: aus dem Format-Fehler wird ein Hinweis (shownUpload). */
     keepFormat(id) {
         if (!this.entries.some((e) => e.id === id)) return;
         this.setEntry(id, { formatKept: true, formatScaled: false });
         this.updateSummary(id);
-        this.announce(this.t('check.format.wrongTitle'));
+        const { w, h } = this.expectedFormat(id);
+        this.announce(this.t('check.format.keptText', { w, h }));
         this.changed();
         // G-24: bewusste Entscheidung an der Position festhalten, damit die Druckvorstufe sie in der Akte sieht
         this.acknowledge(id, 'format.size', true, null);
+    }
+
+    expectedFormat(id) {
+        const results = this.entries.find((e) => e.id === id)?.upload?.quickCheck?.results || [];
+        const { widthMm = '', heightMm = '' } = results.find((r) => r.key === 'format.size')?.expected || {};
+        return { w: String(widthMm).replace('.', ','), h: String(heightMm).replace('.', ',') };
     }
 
     /** Hinweis bestätigen bzw. Bestätigung zurücknehmen (S9) und an der Position speichern. */

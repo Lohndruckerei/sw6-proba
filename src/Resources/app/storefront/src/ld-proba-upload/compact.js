@@ -9,7 +9,7 @@ import { renderCheck } from './render-check.js';
 import { renderContour } from './render-contour.js';
 import { renderPages } from './render-pages.js';
 import { renderPreview } from './preview.js';
-import { openApprovals, overallStatus } from './quick-check.js';
+import { openApprovals, overallStatus, shownUpload } from './quick-check.js';
 import { needsContourChoice, contourMissing } from './contour.js';
 import { distributionStatus, needsDistribution, pagesQuestion, splitDecidable } from './distribution.js';
 
@@ -17,7 +17,7 @@ import { distributionStatus, needsDistribution, pagesQuestion, splitDecidable } 
 export function openSections(entry, { multiPart = false } = {}) {
     if (entry.status !== 'done') return [];
     const open = [];
-    if (openApprovals(entry).length || overallStatus(entry.upload) === 'error') open.push('check');
+    if (openApprovals(entry).length || overallStatus(shownUpload(entry)) === 'error') open.push('check');
     if (needsContourChoice(entry.upload) && !entry.contour) open.push('contour');
     else if (contourMissing(entry.upload) && !open.includes('check')) open.push('check');
     const pages = entry.upload?.pages;
@@ -31,13 +31,13 @@ export function openSections(entry, { multiPart = false } = {}) {
 
 /** Prüfergebnis in wenigen Worten: { text, cls: ok|warning|error|later }. */
 export function verdict(entry, { t, multiPart = false }) {
-    const status = overallStatus(entry.upload);
+    const status = overallStatus(shownUpload(entry));
     const open = openSections(entry, { multiPart });
     if (status === 'error') return { text: t('row.verdict.error'), cls: 'error' };
     if (openApprovals(entry).length) return { text: t('row.verdict.confirm'), cls: 'warning' };
     if (open.includes('contour') || open.includes('pages')) return { text: t('row.verdict.missing'), cls: 'warning' };
     if (status === 'warning') {
-        const n = (entry.upload?.quickCheck?.results || []).filter((r) => r.status === 'warning').length || 1;
+        const n = (shownUpload(entry)?.quickCheck?.results || []).filter((r) => r.status === 'warning').length || 1;
         return { text: t(n === 1 ? 'row.verdict.hint' : 'row.verdict.hints', { count: n }), cls: 'warning' };
     }
     if (status === 'not_checked') return { text: t('row.verdict.later'), cls: 'later' };
@@ -51,7 +51,7 @@ export function missingText(entry, { t, multiPart = false }) {
     if (openApprovals(entry).length) parts.push(t('row.open.confirm'));
     if (open.includes('contour')) parts.push(t('row.open.contour'));
     if (open.includes('pages')) parts.push(t('row.open.pages'));
-    if (overallStatus(entry.upload) === 'error') parts.push(t('row.open.error'));
+    if (overallStatus(shownUpload(entry)) === 'error') parts.push(t('row.open.error'));
     return parts.join(' ');
 }
 

@@ -29,6 +29,26 @@ export function overallStatus(upload) {
     return worst || 'ok';
 }
 
+/**
+ * Sicht des Kunden auf eine Datei: Nach „Angegebenes Format beibehalten“ sind die Format-Punkte ein Hinweis, kein Fehler
+ * (wie KeptFormat auf dem Server). Das gespeicherte Prüfergebnis bleibt unverändert.
+ */
+export function shownUpload(entry) {
+    const upload = entry?.upload;
+    const results = upload?.quickCheck?.results || [];
+    if (!entry?.formatKept || !results.some((r) => r.key === 'format.size')) return upload;
+    let changed = false;
+    const shown = results.map((r) => {
+        if (!['format.size', 'format.ratio'].includes(r.key) || !['error', 'warning'].includes(r.status)) return r;
+        changed = true;
+        const { fix, ...rest } = r;
+        return { ...rest, status: 'warning', kept: true };
+    });
+    if (!changed) return upload;
+    const status = shown.map((r) => r.status).sort((a, b) => ORDER[a] - ORDER[b])[0];
+    return { ...upload, quickCheck: { ...upload.quickCheck, status, results: shown } };
+}
+
 /** Schlüssel der Hinweise, die der Kunde ausdrücklich bestätigen muss (S9). */
 export function approvalKeys(upload) {
     return (upload?.quickCheck?.results || []).filter((r) => r.customerApproval).map((r) => r.key);

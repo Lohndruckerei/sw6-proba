@@ -20,6 +20,31 @@ final class KeptFormat
     }
 
     /**
+     * Gesamtstand einer Datei, wie der Kunde ihn sieht (Warenkorb, Bestellabschluss): Beibehaltene Format-Punkte
+     * zählen als Hinweis. Das gespeicherte Prüfergebnis bleibt unverändert.
+     *
+     * @param array<string, mixed> $quickCheck
+     * @param list<string>         $acknowledged
+     */
+    public static function customerStatus(array $quickCheck, array $acknowledged): string
+    {
+        $status = (string) ($quickCheck['status'] ?? CheckResult::NOT_CHECKED);
+        $results = (array) ($quickCheck['results'] ?? []);
+        if (!\in_array('format.size', array_column($results, 'key'), true)) {
+            return $status;
+        }
+        $changed = false;
+        $shown = [];
+        foreach ($results as $result) {
+            $covered = self::covers((string) ($result['key'] ?? ''), (string) ($result['status'] ?? ''), $acknowledged);
+            $changed = $changed || $covered;
+            $shown[] = $covered ? CheckResult::WARNING : (string) ($result['status'] ?? CheckResult::NOT_CHECKED);
+        }
+
+        return $changed ? CheckResult::worst($shown) : $status;
+    }
+
+    /**
      * @param list<string> $acknowledged Regelschlüssel der Bestätigungen dieser Datei(en)
      */
     public static function covers(string $ruleKey, string $result, array $acknowledged): bool

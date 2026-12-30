@@ -20,6 +20,15 @@ final class KeptFormatTest extends TestCase
         self::assertFalse(KeptFormat::covers('format.size', 'not_checked', ['format.size']));
     }
 
+    public function testCustomerSeesHintInsteadOfError(): void
+    {
+        $check = ['status' => 'error', 'results' => [['key' => 'format.size', 'status' => 'error'], ['key' => 'format.ratio', 'status' => 'warning']]];
+        self::assertSame('warning', KeptFormat::customerStatus($check, ['format.size']));
+        self::assertSame('error', KeptFormat::customerStatus($check, []));
+        $check['results'][] = ['key' => 'fonts.embedded', 'status' => 'error'];
+        self::assertSame('error', KeptFormat::customerStatus($check, ['format.size']));
+    }
+
     public function testDeepCheckKeepsThemDone(): void
     {
         $merge = CheckItemMerger::merge(

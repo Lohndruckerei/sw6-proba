@@ -123,10 +123,21 @@ test('Formatabweichung: Entscheidung „Endformat übernehmen / beibehalten“ (
     const inCart = RC.renderCheck(entry(upload), { ...ctx, adoptFormat: false });
     assert.doesNotMatch(inCart, /data-lp-adopt-format/);
     assert.match(inCart, /data-lp-keep-format/);
-    // nach „beibehalten“: Format falsch, keine Knöpfe mehr
-    const kept = RC.renderCheck(entry(upload, { formatKept: true }), { ...ctx, adoptFormat: true });
-    assert.match(kept, /Format falsch\./);
-    assert.doesNotMatch(kept, /data-lp-adopt-format|data-lp-keep-format/);
+    // nach „beibehalten“: nur noch ein Hinweis (Auftrag 30.12.), keine Knöpfe mehr
+    const full = { ...upload, quickCheck: { status: 'error', results: [
+        { ...upload.quickCheck.results[0], fix: 'Bitte neu hochladen', expected: { widthMm: 600, heightMm: 500 } },
+        { key: 'format.ratio', status: 'warning', message: 'Verhältnis weicht ab' },
+    ] } };
+    const keptEntry = entry(full, { formatKept: true });
+    const kept = RC.renderCheck(keptEntry, { ...ctx, adoptFormat: true });
+    assert.match(kept, /Sie behalten das angegebene Format 600 × 500 mm bei\./);
+    assert.doesNotMatch(kept, /Format falsch|Bitte neu hochladen|is-error|data-lp-adopt-format|data-lp-keep-format/);
+    assert.equal(Q.shownUpload(keptEntry).quickCheck.status, 'warning');
+    assert.equal(full.quickCheck.status, 'error', 'gespeichertes Ergebnis bleibt');
+    assert.match(RC.renderCheck(entry(full), ctx), /is-error/, 'vor der Wahl wie bisher');
+    // ein anderer echter Fehler derselben Datei bleibt rot
+    const other = { ...full, quickCheck: { status: 'error', results: [...full.quickCheck.results, { key: 'fonts.embedded', status: 'error', message: 'Schrift fehlt' }] } };
+    assert.equal(Q.shownUpload(entry(other, { formatKept: true })).quickCheck.status, 'error');
     // ohne Vorschlag keine Entscheidung
     const plain = { ...upload, quickCheck: { status: 'error', results: [{ key: 'format.size', status: 'error', message: 'x' }] } };
     assert.doesNotMatch(RC.renderCheck(entry(plain), { ...ctx, adoptFormat: true }), /data-lp-adopt-format/);

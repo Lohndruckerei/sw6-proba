@@ -9,6 +9,7 @@ use Lohndruckerei\Proba\Core\Content\Artwork\DeliveryType;
 use Lohndruckerei\Proba\Core\Content\Artwork\ProbaArtworkEntity;
 use Lohndruckerei\Proba\Core\Content\CheckItem\CheckResult;
 use Lohndruckerei\Proba\Core\Content\Upload\ProbaUploadEntity;
+use Lohndruckerei\Proba\Service\Preflight\KeptFormat;
 use Lohndruckerei\Proba\Service\LogWriter;
 use Lohndruckerei\Proba\Service\QuickCheck\CheckProfileResolver;
 use Lohndruckerei\Proba\Service\Naming\VersionParts;
@@ -498,7 +499,7 @@ class CartArtworkService
         foreach ($own as $index => $upload) {
             // Sicht des Teils (bei Teilen ohne Seitenergebnisse je Teil, mit Formatvergleich)
             $quickCheck = (array) ($item['uploads'][$index]['quickCheck'] ?? $upload->getQuickCheck() ?? []);
-            $statuses[] = $quickCheck['status'] ?? CheckResult::NOT_CHECKED;
+            $statuses[] = KeptFormat::customerStatus($quickCheck, isset($acknowledged[$upload->getId() . '|format.size']) ? ['format.size'] : []);
             foreach ($quickCheck['results'] ?? [] as $result) {
                 if (($result['customerApproval'] ?? false) && !isset($acknowledged[$upload->getId() . '|' . $result['key']])) {
                     $item['openApprovals'][] = ['uploadId' => $upload->getId(), 'key' => $result['key'], 'message' => $result['message']];
